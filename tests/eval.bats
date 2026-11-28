@@ -72,3 +72,16 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   [[ "$(grep 'fake:b' <<<"$output")" == *"cheapest passing"* ]]
   [[ "$(grep 'fake:a' <<<"$output")" != *"cheapest passing"* ]]
 }
+
+@test "case data and labels come from IGOR_EVAL_DATA_DIR when set" {
+  DATA="$BATS_TEST_TMPDIR/data"; mkdir -p "$DATA/toy"
+  command mv "$SUITE/cases.jsonl" "$SUITE/labels.jsonl" "$DATA/toy/"
+  export IGOR_EVAL_DATA_DIR="$DATA"
+  eval_run "$SUITE" dev fake:a
+  [ "$(run_field score 1)" = 0.75 ]
+}
+
+@test "eval_data_dir falls back to the suite dir" {
+  unset IGOR_EVAL_DATA_DIR
+  [ "$(eval_data_dir "$SUITE")" = "$SUITE" ]
+}

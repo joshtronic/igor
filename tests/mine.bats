@@ -39,3 +39,10 @@ setup() {
   jq -e '.id=="demo#1" and .state.subject=="feat: add alpha" and (.state|has("head")|not)
          and .source.pr==1 and (.source.head|length)==40' "$S/cases.jsonl"
 }
+
+@test "commit mode makes a case per first-parent commit" {
+  run --separate-stderr mine_commits "$R/src" demo
+  [ "$status" -eq 0 ]
+  jq -e 'select(.subject=="docs: more") | .id=="demo@\(.head[0:12])" and .files==["README.md"]' <<<"$output"
+  [ "$(wc -l <<<"$output")" -eq 3 ]
+}
