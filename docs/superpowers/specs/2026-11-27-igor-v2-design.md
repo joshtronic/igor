@@ -6,7 +6,7 @@ Date: 2026-11-27 · Status: draft for the operator's review · Public, built in 
 
 Igor is a self-owned software factory that works across its operators'
 projects, with people as the pilots. The operator plans work with Claude;
-Igor's workers shape, build, break, review, deploy and verify it; the operator makes
+Igor's agents shape, build, break, review, deploy and verify it; the operator makes
 the calls that only they can make.
 
 v1 (`~/Code/igor-v1`, ~16k lines of bash, ~6 months live, ~1,100 merged PRs)
@@ -29,18 +29,18 @@ and actively pulls them back in.
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
-- A cockpit (`igor`) showing every issue's stage across all repos, live worker
+- A cockpit (`igor`) showing every issue's stage across all repos, live agent
   state, and what's waiting on the operator.
 - A staged spine from shaped ticket to verified-in-production, with
   harness-generated evidence at every stage.
-- First-class evals: every prompt/worker/judge graded, drift detected, and any
+- First-class evals: every prompt/agent/judge graded, drift detected, and any
   model/provider/effort config gradeable against any role.
 - Model-agnostic: Anthropic is one adapter; others plug in by contract.
 - Aggressive engagement: Igor pushes the operator (hourly when waiting, 8am–8pm daily),
   learns over time what the operator actually needs to see.
 - Frugal: deterministic code by default; LLM only where judgment is needed;
   always the smallest change that meets the outcomes.
-- Safe: workers read hostile text, so they hold no credentials.
+- Safe: agents read hostile text, so they hold no credentials.
 
 **Non-goals (for now)**
 - GitLab and Forgejo adapters (seam kept, not built).
@@ -57,7 +57,7 @@ and actively pulls them back in.
 - Reviews that don't converge (v1: one PR reviewed 45 times).
 - The interactive chat becoming the control plane (v1: requests lost in
   transcripts that are deleted after ~30 days).
-- Personal Claude config leaking into workers (v1: 8 plugins, ~7k tokens of
+- Personal Claude config leaking into agents (v1: 8 plugins, ~7k tokens of
   noise, the operator's email, and a forge token in every `-p` session).
 - A silently broken ledger (v1: all of August missing).
 - Plowing ahead on many things at once, then spinning wheels fixing them.
@@ -76,10 +76,10 @@ From recon of the v1 production host (May–Nov 2026):
 | 20 crashes all `error_max_turns`, $6–9 each, thrown away | Turn cap triggers a handoff, never a crash. |
 | 21+ unparseable model outputs in 60 days | Label-line/sentinel parsing, structured output where available, parser regression evals. |
 | Ship Report and needs-you used different definitions | One needs-you source of truth. |
-| `-p` sessions loaded all user plugins/hooks/skills | Dedicated config dir per worker; nothing personal loads. |
+| `-p` sessions loaded all user plugins/hooks/skills | Dedicated config dir per agent; nothing personal loads. |
 | Forgejo-era PR history lost with the redirect | Igor keeps its own append-only outcome log. |
 | Zero usage-window hits on Max 5x at ~3.5 runs/day | Subscription is ample today; still detect and back off. |
-| Bash = 75% of worker tool calls | Sandbox and allowlists designed around Bash; give a repo map to cut spelunking. |
+| Bash = 75% of agent tool calls | Sandbox and allowlists designed around Bash; give a repo map to cut spelunking. |
 | Deterministic maintenance audits + finding fingerprints worked | Generalize into one shared fingerprint/baseline/dismiss primitive. |
 | igor user is in the `docker` group (root-equivalent) | Rootless Podman. |
 
@@ -109,7 +109,7 @@ From recon of the v1 production host (May–Nov 2026):
 ## 5. Approaches considered
 
 **A. Shell control plane + tmux as the cockpit — chosen.** One `igor` bash CLI;
-systemd timer drives the spine; workers are `claude -p` processes in rootless
+systemd timer drives the spine; agents are `claude -p` processes in rootless
 Podman; the cockpit is a real tmux session with a shell-rendered overview.
 Everything installs from Debian packages. Escape hatch: any single piece that
 outgrows shell (likely the overview renderer or a long-lived chat connection)
@@ -130,14 +130,14 @@ subagents burn tokens. Rejected. Also rejected: Pi (Node), workmux and herdr
 **Naming:** Igor is the system. People who plan work, make decisions and
 review are **operators**; an instance can have more than one. Each kind of
 work is a **role** (doctor, scout, engineer, breaker, reviewer, SRE, judge),
-and a running instance of a role is a **worker**.
+and a running instance of a role is a **agent**.
 
 ## 6. Design
 
 ### 6.1 Deployment and access
 
 - Igor lives on the agents box as its own user. State, tmux session, and
-  workers all run there.
+  agents all run there.
 - **`igor` (no arguments) boots the cockpit**: attach-or-create a tmux session
   on the box. The operator runs it locally as `ssh -t <igor-user>@agents igor`, likely
   in its own terminal tab.
@@ -204,8 +204,8 @@ pass.** Adapter kinds:
   implementations of the same contract. Never direct-from-server mail.
 - **Log source**: local journald first; ssh-pull from remote hosts later.
 
-A worker is configured as **(role prompt, model adapter, model, effort)**;
-worker and reviewer must differ by model and/or effort.
+A agent is configured as **(role prompt, model adapter, model, effort)**;
+agent and reviewer must differ by model and/or effort.
 
 ### 6.4 The spine
 
@@ -223,7 +223,7 @@ Every issue moves through:
    to the operator; minor ones flow on.
 2. **Tests**: failing unit tests and e2e cases for the outcomes, written first.
 3. **Built**: the smallest change that makes them pass.
-4. **Broken**: the breaker worker runs mutation and exploratory testing;
+4. **Broken**: the breaker agent runs mutation and exploratory testing;
    real findings go back to Built.
 5. **Reviewed**: blind review (see 6.7).
 6. **You** (conditional — see Autonomy ramp): The operator gets a demo with evidence; how deep they read depends on the
@@ -237,6 +237,12 @@ Every issue moves through:
    tag; `.igor/` says where), not merely "the deploy job succeeded".
 8. **Verified**: outcomes checked in production; SRE watches the service's
    log fingerprints and probes for a window after deploy (6.11).
+
+**PRs are a ledger, not a gate.** Every change gets a PR because it is the
+one linkable record of the diff, the story, the evidence, review findings,
+the comprehension check and the decision, and it is the unit of revert.
+Whether a human gates the merge is decided by risk tier and track record
+(below), never by the PR's existence; Igor merges its own PRs when allowed.
 
 **Autonomy ramp.** Full autonomy is the goal; the operator as PR gate is a
 starting position, not a fixture. Modeled on Anthropic's risk-scaled review,
@@ -270,7 +276,7 @@ Scheduling:
   grinding.
 - Always frugal: one attempt, never "min/max/goldilocks" variants.
 
-### 6.5 Workers
+### 6.5 Agents
 
 Roles (each a prompt in the `skills` repo with its own eval suite):
 
@@ -289,13 +295,13 @@ Roles (each a prompt in the `skills` repo with its own eval suite):
 
 Starting lineup to be confirmed or overturned by evals: Jev/Haiku for decisions, Sonnet for
 the engineer, Opus for reviewer and breaker. No Claude Code subagents: one
-worker is one process doing one thing.
+agent is one process doing one thing.
 
 **Projects and lanes.** A *project* is the unit Igor works on, and a repo is
 optional: a project may attach a repo, a site URL, a server, or an inbox.
 Repo-backed projects run the full spine and produce PRs; projects without a
 repo (a site with no source, a personal ops lane) produce inbox items and
-recommendations. Cross-project skills (SEO, SRE) are one global worker
+recommendations. Cross-project skills (SEO, SRE) are one global agent
 making per-project passes. Engineering stays the focus: any non-engineering
 lane (e.g. email triage) is admitted only with defined outcomes, an eval
 suite, and a measured payoff — v1's SEO, sports digest and CEO surface are
@@ -304,14 +310,14 @@ the cautionary tale.
 ### 6.6 Context
 
 Igor owns context; this is a deliberate learning goal.
-- **No long sessions with auto-compaction.** Every worker turn is a fresh
+- **No long sessions with auto-compaction.** Every agent turn is a fresh
   process. The harness assembles a **context packet**: ticket, repo map,
   per-repo rules, the previous stage's handoff note, relevant decisions.
 - **Compaction is explicit.** Every turn ends by writing a handoff note; the
   next turn starts from the note, never a transcript.
 - **Handoff notes are evaluated**: did the next turn succeed given this note?
 - Hitting a turn cap produces a handoff and a resumable state, not a crash.
-- Workers run with a **dedicated Claude config dir** containing only what
+- Agents run with a **dedicated Claude config dir** containing only what
   that role needs: no user plugins, hooks, skills, memory or MCP servers.
   The Claude CLI version is **pinned**; upgrades go through evals.
 - **CLI upgrade lane** (the CLI ships very often): the built-in auto-updater
@@ -324,7 +330,7 @@ Igor owns context; this is a deliberate learning goal.
   "client too old / please update" failure is its own error kind and triggers
   the lane immediately.
 
-- **Framing is honest and observed.** Worker prompts never say the work
+- **Framing is honest and observed.** Agent prompts never say the work
   is unobserved, unreviewed or "training data"; it is reviewed (reviewer,
   harness facts, the operator). A preliminary study (Nov 2026, Opus 5.5)
   found exactly that framing cut kernel quality 25% and inflated turns 60%.
@@ -337,7 +343,7 @@ Igor owns context; this is a deliberate learning goal.
   regression can be bisected instead of guessed. Refusals and "overly
   cautious" stops are their own outcome kind in the ledger and evals.
 - **Agent-written state is data, not authority.** Handoff notes and any rules
-  a worker writes for itself are reviewable and evaluated; they can't
+  a agent writes for itself are reviewable and evaluated; they can't
   change policy, scope or risk tier. Model apologies aren't evidence; diffs
   and logs are.
 - **Refusals are an outcome, not an error.** Claude can return a normal
@@ -367,7 +373,7 @@ Igor owns context; this is a deliberate learning goal.
   quietly removing model features while reporting them as active: the risk is
   a story that diverges from the facts.)
 - **No eval leakage.** Held-back tests, answer keys, graders and cache live
-  outside the sandbox; exam replays look like ordinary tickets, so a worker
+  outside the sandbox; exam replays look like ordinary tickets, so a agent
   can't tell an eval from real work.
 
 ### 6.7 Proof and review
@@ -376,7 +382,7 @@ Igor owns context; this is a deliberate learning goal.
   and how it claims the outcomes are met. The harness writes the *facts* by
   running everything itself. The reviewer checks the story against the facts
   (a claim the facts contradict is a finding).
-- **Evidence bundle (the facts) per PR, written by the harness, never by the worker**:
+- **Evidence bundle (the facts) per PR, written by the harness, never by the agent**:
   lint, unit results and coverage delta, mutation score, e2e results and
   e2e-coverage delta (where measurable), eval drift for any touched prompt,
   dependency changes, screenshots/video for anything visible, cost and tokens.
@@ -414,8 +420,8 @@ Igor owns context; this is a deliberate learning goal.
   bad → question eval case. Igor posts a failing `igor/alignment` status check
   while misaligned; a merge that overrides it in GitHub is allowed and
   recorded in the decision log for backtesting.
-- **Gates on everything a worker produces** (it's data): secret scan, no
-  changes to `.github/workflows/` or `.igor/` without high tier (no worker
+- **Gates on everything a agent produces** (it's data): secret scan, no
+  changes to `.github/workflows/` or `.igor/` without high tier (no agent
   can lower its own risk tier), harness-written dependency audit, external
   link check, label-line/sentinel parsing (never model-hand-written JSON
   around a long body).
@@ -426,7 +432,7 @@ Igor owns context; this is a deliberate learning goal.
   current version.** Bootstrap: a new prompt version enters as an
   **apprentice** once it clears the mined v1 cases and the operator signs off
   on one graded run; it shows as apprentice in the cockpit until it has N
-  graded real tasks, then it's trusted. Prompts and worker configs never change without the operator's sign-off. (Name pending the operator's pick.) Every prompt, worker config, and judge has its suite
+  graded real tasks, then it's trusted. Prompts and agent configs never change without the operator's sign-off. (Name pending the operator's pick.) Every prompt, agent config, and judge has its suite
   next to it. The harness refuses to load a prompt whose content hash has no
   passing eval result. (Fail-closed.)
 - **v1 history available**: the v1 host (journal since 2026-05-22, stored
@@ -479,13 +485,13 @@ Igor owns context; this is a deliberate learning goal.
   default is an M1b call.
 
 - `igor` opens a tmux session: home window is the **overview**; one window
-  per active worker thread streaming the worker live; the operator can drop into any
+  per active agent thread streaming the agent live; the operator can drop into any
   thread for an interactive session seeded from its handoff note.
 - Overview shows: every repo, its current issue, a stage track
-  (`shaped … verified`), worker state, waiting-on-operator list with ages and next
+  (`shaped … verified`), agent state, waiting-on-operator list with ages and next
   nag time, subscription window usage, spend, eval health with sparklines.
-- **Worker states: blocked / working / done / idle** (borrowed from herdr).
-  Worker wrappers emit **OSC 7501** status so compatible terminals show it
+- **Agent states: blocked / working / done / idle** (borrowed from herdr).
+  Agent wrappers emit **OSC 7501** status so compatible terminals show it
   too, and tmux window names carry the state.
 - **btop is the visual bar**: titled panels with numbered hotkeys in the
   border, braille graphs, gradient meters, a selectable list. Zellij is the
@@ -505,7 +511,7 @@ Igor owns context; this is a deliberate learning goal.
   window governs *pinging only*: work continues around the clock whenever
   there's work to do. At the start of the window, a ping goes out right away
   if anything is waiting. Email says
-  what's waiting and how old it is ("3 blocked workers, oldest 2h"); it's a
+  what's waiting and how old it is ("3 blocked agents, oldest 2h"); it's a
   pointer, not a digest.
 - **Availability**: The operator can set "out until X" (standup-style); nagging pauses
   and resumes.
@@ -517,7 +523,7 @@ Igor owns context; this is a deliberate learning goal.
 
 ### 6.12 SRE and log watching
 
-- **One SRE worker, making per-project passes.**
+- **One SRE agent, making per-project passes.**
 - **Hourly, deterministic**: collect logs (journald first; remote hosts via
   ssh pull with a read-only, forced-command key and a cursor), fingerprint
   lines (strip ids/numbers/timestamps), count per window, keep a per-fingerprint
@@ -547,12 +553,12 @@ Igor owns context; this is a deliberate learning goal.
 
 ### 6.14 Security and isolation
 
-- **Threat model**: workers read hostile text — web pages, dependencies,
+- **Threat model**: agents read hostile text — web pages, dependencies,
   log lines, issue content. Assume prompt injection.
 - **Users**: the Igor user runs the harness and holds credentials (App key,
-  ssh keys, email, Jev key). Workers run inside rootless Podman, whose
+  ssh keys, email, Jev key). Agents run inside rootless Podman, whose
   unprivileged mapped uid *is* the "separate user" — no second real Unix user
-  or sudo rule needed. *(Builder-check call.)* Workers hold **no credentials**
+  or sudo rule needed. *(Builder-check call.)* Agents hold **no credentials**
   except the Claude subscription token, which `claude -p` requires: a long-lived
   `claude setup-token` OAuth token passed into the container as
   `CLAUDE_CODE_OAUTH_TOKEN` with `ANTHROPIC_API_KEY` unset (brrrty pattern).
@@ -565,7 +571,7 @@ Igor owns context; this is a deliberate learning goal.
   Outbound internet goes through an egress allowlist (tinyproxy: model APIs,
   package registries, whatever `.igor/` declares) as soon as the sandbox lands. Possible later upgrade: gVisor
   runtime under Podman.
-- **No secrets in any worker environment.**
+- **No secrets in any agent environment.**
 - **Harness does all outward actions** (push, comment, label, merge, deploy)
   with a freshly minted App token.
 
@@ -588,7 +594,7 @@ Igor owns context; this is a deliberate learning goal.
 3. Eval runner (call evals + one turn eval path), with the first exam cases
    mined from v1's history.
 4. GitHub App auth + GitHub forge adapter (issues, labels, timeline, PRs).
-5. One worker (engineer) taking one igor.bot ticket through
+5. One agent (engineer) taking one igor.bot ticket through
    Shaped → Tests → Built → You → Deployed → Verified (Scout, Broken, Reviewed
    stubbed or skipped in M1).
 6. `igor` cockpit overview showing it.
@@ -612,9 +618,9 @@ contents; which v1 histories to mine first.
 
 ## 9. Related repos
 
-- `skills` (standalone, public, GPL): worker role prompts and the operator's general skills,
+- `skills` (standalone, public, GPL): agent role prompts and the operator's general skills,
   each admitted only with an eval suite. Distillery's 15 skills (zero evals,
-  confirmed) port one at a time; `worker-contract` and `review-directive` first.
+  confirmed) port one at a time; `agent-contract` and `review-directive` first.
 - Igor points at a skills repo by URL in the instance config, so anyone can
   use the public set as-is or fork their own; personal-only material (voice,
   private context) lives in the private instance config, not the skills repo.

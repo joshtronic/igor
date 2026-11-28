@@ -1,6 +1,6 @@
 # M1a: Proof Foundation Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic agents:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Every LLM call Igor makes goes through a model adapter, writes a fail-closed ledger row, and can only use a prompt that has passed its eval suite and been signed off by the operator. The milestone ends with one real suite (risk-tier judge) mined from v1 history, hand-labeled, and graded across Jev and Claude Haiku.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** bash ≥ 5.2, sqlite3, jq, curl, git, coreutils (`sha256sum`), bats-core (tests), shellcheck (lint). All Debian packages. Claude Code CLI (`claude -p`) and the TypeSafe System One API (Jev).
 
-**Spec:** `docs/superpowers/specs/2026-11-27-igor-v2-design.md` (sections 4, 6.2, 6.3, 6.6, 6.8, 6.15, 7). M1b (GitHub App, forge adapter, engineer worker on igor.bot, cockpit) is a separate plan written after this one lands. Deferred from M1 to M1b on purpose: the CLI upgrade lane; the **turn-eval path** (needs the sandbox and worktrees the engineer worker brings), subscription usage-window tracking, and scheduled drift runs (nightly canary / weekly full).
+**Spec:** `docs/superpowers/specs/2026-11-27-igor-v2-design.md` (sections 4, 6.2, 6.3, 6.6, 6.8, 6.15, 7). M1b (GitHub App, forge adapter, engineer agent on igor.bot, cockpit) is a separate plan written after this one lands. Deferred from M1 to M1b on purpose: the CLI upgrade lane; the **turn-eval path** (needs the sandbox and worktrees the engineer agent brings), subscription usage-window tracking, and scheduled drift runs (nightly canary / weekly full).
 
 ## Global Constraints
 
@@ -267,7 +267,7 @@ On every invocation the adapter writes into `out_dir`:
 - Produces:
   - `gate_status SUITE_DIR` → echo `unproven|apprentice|trusted` for the current hash (`unproven` when no row exists).
   - `gate_signoff SUITE_DIR` → requires a passing `eval_runs` row on the `test` split for the current hash, prints that run's report and asks `Sign off <suite> @ <hash12>? [y/N]` on the TTY, and on `y` upserts `prompt_versions` with `state='apprentice'` and `signed_off_at`. No passing run → exit 1 with `no passing test-split run for <hash12>`. Idempotent: signing an already-apprentice hash again changes nothing.
-  - `gate_require SUITE_DIR` → exit 0 when apprentice/trusted for the current hash, else exit 3 with `prompt <suite> @ <hash12> is <state>: run evals and sign off`. Workers (M1b) and judges call this before using any prompt.
+  - `gate_require SUITE_DIR` → exit 0 when apprentice/trusted for the current hash, else exit 3 with `prompt <suite> @ <hash12> is <state>: run evals and sign off`. Agents (M1b) and judges call this before using any prompt.
   - `gate_record_graded SUITE_DIR` → increments `graded_tasks` and promotes to `trusted` when it reaches `IGOR_TRUST_AFTER` (default 10).
   - CLI: `igor eval signoff <suite>`, `igor eval status <suite>`.
 
