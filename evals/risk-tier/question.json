@@ -4,6 +4,6 @@
   "criteria": {
     "low": "Safe to ship without a human looking: content, copy, docs, styling, tests, or routine data refreshes that change no functionality, with a clear purpose and a small footprint.",
     "medium": "Worth a human glance: ordinary feature or fix logic that changes how the product behaves.",
-    "high": "Needs full human review: billing or payments, auth, data integrity of data a product serves or sells, data deletion or migration, deploy or CI config, security-sensitive paths, dependency lockfiles, AI skills or prompts, very large changes, or any change whose purpose is unclear (debug commits, vague or odd messages)."
+    "high": "Needs full human review: billing or payments, auth, data integrity of data a product serves or sells, data deletion or migration, deploy or CI config (GitHub Actions in .github/workflows/, .gitlab-ci.yml, .forgejo/workflows/, runner config), security-sensitive paths, dependency lockfiles, AI skills or prompts, very large changes, or any change whose purpose is unclear (debug commits, vague or odd messages)."
   }
 }
