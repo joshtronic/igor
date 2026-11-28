@@ -1,6 +1,6 @@
 # Evals
 
-Nothing LLM-shaped runs in Igor until it has passed an eval and the scientist
+Nothing LLM-shaped runs in Igor until it has passed an eval and the operator
 has signed it off. This page covers how a suite is built, run, read and
 approved.
 
@@ -14,10 +14,10 @@ A suite has a public **definition** in this repo and private **data**.
 | | `prompt.md` | The prompt. For judge suites it's put in front of the question's instructions. |
 | | `question.json` | Judge suites: `{"type":"choice","instructions":...,"criteria":{label: description}}` |
 | `$IGOR_EVAL_DATA_DIR/<suite>/` | `cases.jsonl` | `{"id", "state": {...}, "source": {...}}`. `state` is all the model sees. |
-| | `labels.jsonl` | `{"id", "split": "dev\|test", "labeler", "answer"}`: the scientist's gold answers |
+| | `labels.jsonl` | `{"id", "split": "dev\|test", "labeler", "answer"}`: the operator's gold answers |
 
 Case data comes from private repositories, and the labels encode the
-scientist's judgment, so both live in a private datasets checkout.
+operator's judgment, so both live in a private datasets checkout.
 `IGOR_EVAL_DATA_DIR` must be set; Igor refuses to fall back to this repo.
 
 ## Build the data
@@ -25,7 +25,7 @@ scientist's judgment, so both live in a private datasets checkout.
 ```bash
 igor mine prs <git-dir> <name> --into <suite>      # repos with refs/pull/* (Forgejo backups)
 igor mine commits <git-dir> <name> --into <suite>  # everything else
-igor label <suite> --labeler scientist             # 1/2/3 to answer, s skip, q quit
+igor label <suite> --labeler operator             # 1/2/3 to answer, s skip, q quit
 ```
 
 Each case gets a dev or test split, decided by its id and fixed forever.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # lib/adapters/model/anthropic.sh -- Claude via headless `claude -p`.
 #
-# Bills the scientist's subscription: ANTHROPIC_API_KEY is stripped from the
+# Bills the operator's subscription: ANTHROPIC_API_KEY is stripped from the
 # child (an inherited key silently flips billing to the metered API), and
 # --bare is never used (it ignores the subscription login). Each call runs
 # in a throwaway cwd with an isolated CLAUDE_CONFIG_DIR, so no personal

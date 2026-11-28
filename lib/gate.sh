@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # lib/gate.sh -- no prompt runs without a passing eval for its exact content
-# hash and the scientist's sign-off of the exact config that passed.
+# hash and the operator's sign-off of the exact config that passed.
 # States per (suite, hash): unproven -> apprentice -> trusted.
 
 _gate_where() { printf 'suite=%s AND hash=%s' "$(db_quote "$1")" "$(db_quote "$2")"; }
@@ -14,7 +14,7 @@ gate_status() {
 }
 
 # gate_signoff SUITE_DIR -- show the cheapest passing test-split run for the
-# current hash and ask the scientist to sign off that exact config.
+# current hash and ask the operator to sign off that exact config.
 gate_signoff() {
   local dir="$1" suite hash run adapter model effort answer now
   suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
