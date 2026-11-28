@@ -19,9 +19,14 @@ _model_load() {
 _model_invoke() {
   local role="$1" ref="$2" adapter="$3" model="$4" effort="$5" out="$6" fn="$7" id rc=0
   shift 7
+  local timeout_s="${IGOR_CALL_TIMEOUT_S:-300}"
+  [[ "$timeout_s" =~ ^[0-9]+$ ]] || die "IGOR_CALL_TIMEOUT_S must be whole seconds, got '$timeout_s'"
   mkdir -p "$out"
-  command rm -f "$out/meta.json"
-  id=$(ledger_start "$adapter" "$model" "$effort" "$role" "$ref" "${IGOR_CALL_TIMEOUT_S:-300}")
+  command rm -f "$out/meta.json" "$out/result.txt"
+  # Fail closed: no ledger row, no model call.
+  id=$(ledger_start "$adapter" "$model" "$effort" "$role" "$ref" "$timeout_s") \
+    || die "ledger_start failed; refusing model call"
+  [[ "$id" =~ ^[0-9]+$ ]] || die "ledger_start returned no id; refusing model call"
   "$fn" "$@" || rc=$?
   if [ ! -s "$out/meta.json" ]; then
     model_meta_write "$out" false other null null null 0 "adapter $adapter wrote no meta (rc=$rc)"

@@ -10,7 +10,16 @@
 #
 # Config: IGOR_CLAUDE_VERSION (required), IGOR_CLAUDE_BIN (default claude),
 # IGOR_CLAUDE_TOKEN_FILE (long-lived `claude setup-token` token, optional),
-# IGOR_CALL_TIMEOUT_S (default 300).
+# IGOR_CALL_TIMEOUT_S (default 300), IGOR_CHILD_ENV_PASS (extra variable
+# names allowed through to the child; tests use it for the fake CLI).
+#
+# The child environment is an allowlist: everything else the harness holds
+# (other tokens, ANTHROPIC_BASE_URL and friends that reroute billing) is
+# dropped. The OAuth token is exported inside a subshell, never placed on
+# any process's argv.
+
+_ANTHROPIC_ENV_ALLOW="PATH HOME USER LOGNAME LANG LC_ALL LC_CTYPE TERM TMPDIR TZ"
+
 
 anthropic_capabilities() { echo "call judge effort cost tokens"; }
 
@@ -42,22 +51,33 @@ _anthropic_run() {
   local -a args=(-p --model "$model" --system-prompt "$system" --tools ""
                  --strict-mcp-config --no-session-persistence --output-format json)
   [ "$effort" != "-" ] && args+=(--effort "$effort")
-  local -a envs=("CLAUDE_CONFIG_DIR=$IGOR_STATE_DIR/claude-config" "DISABLE_AUTOUPDATER=1")
-  if [ -n "${IGOR_CLAUDE_TOKEN_FILE:-}" ]; then
-    if [ ! -r "$IGOR_CLAUDE_TOKEN_FILE" ]; then
-      model_meta_write "$out" false auth null null null 0 "token file unreadable: $IGOR_CLAUDE_TOKEN_FILE"
-      return 1
-    fi
-    envs+=("CLAUDE_CODE_OAUTH_TOKEN=$(head -n1 "$IGOR_CLAUDE_TOKEN_FILE")")
+  local token_file="${IGOR_CLAUDE_TOKEN_FILE:-}"
+  if [ -n "$token_file" ] && [ ! -r "$token_file" ]; then
+    model_meta_write "$out" false auth null null null 0 "token file unreadable: $token_file"
+    return 1
   fi
-  mkdir -p "$IGOR_STATE_DIR/claude-config"
+  [[ "$user" = /* ]] || user="$PWD/$user"
+  local cfg="$IGOR_STATE_DIR/claude-config"
+  [[ "$cfg" = /* ]] || cfg="$PWD/$cfg"
+  mkdir -p "$cfg"
   scratch=$(mktemp -d)
-  envelope=$(cd "$scratch" && env -u ANTHROPIC_API_KEY "${envs[@]}" \
-      timeout "${IGOR_CALL_TIMEOUT_S:-300}" "$bin" "${args[@]}" < "$user" 2>"$scratch/stderr") || rc=$?
+  envelope=$(
+    allow=" $_ANTHROPIC_ENV_ALLOW ${IGOR_CHILD_ENV_PASS:-} "
+    for v in $(compgen -e); do
+      [[ "$allow" == *" $v "* ]] || unset "$v" 2>/dev/null || true
+    done
+    export CLAUDE_CONFIG_DIR="$cfg" DISABLE_AUTOUPDATER=1
+    if [ -n "$token_file" ]; then
+      CLAUDE_CODE_OAUTH_TOKEN=$(head -n1 "$token_file"); export CLAUDE_CODE_OAUTH_TOKEN
+    fi
+    cd "$scratch" || exit 1
+    exec timeout "${IGOR_CALL_TIMEOUT_S:-300}" "$bin" "${args[@]}"
+  ) < "$user" 2>"$scratch/stderr" || rc=$?
   lat=$(( $(now_ms) - start ))
   if ! jq -e 'type == "object"' >/dev/null 2>&1 <<<"$envelope"; then
-    model_meta_write "$out" false other null null null "$lat" \
-      "non-JSON output (rc=$rc): $(head -c 200 <<<"$envelope") $(head -c 200 "$scratch/stderr")"
+    err="$(head -c 300 <<<"$envelope") $(head -c 300 "$scratch/stderr")"
+    model_meta_write "$out" false "$(_anthropic_classify "$err")" null null null "$lat" \
+      "non-JSON output (rc=$rc): ${err:0:400}"
     command rm -rf "$scratch"
     return 1
   fi
@@ -94,8 +114,8 @@ anthropic_judge() {
   # shellcheck disable=SC2086
   if ! choice=$(labels_choice "$out/result.txt" CHOICE $choices 2>/dev/null); then
     local reply; reply=$(head -c 200 "$out/result.txt")
-    model_meta_write "$out" false other null null null \
-      "$(jq '.latency_ms' "$out/meta.json")" "unparseable judge reply: $reply"
+    jq --arg d "unparseable judge reply: $reply" '.ok = false | .kind = "other" | .detail = $d' \
+      "$out/meta.json" > "$out/meta.json.tmp" && command mv -f "$out/meta.json.tmp" "$out/meta.json"
     return 1
   fi
   conf=$(labels_parse "$out/result.txt" CHOICE | jq -r '.CONFIDENCE // empty')

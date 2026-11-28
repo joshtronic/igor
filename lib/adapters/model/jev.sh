@@ -3,7 +3,9 @@
 # with calibrated confidence. Judge only; no free-text calls.
 #
 # Config: IGOR_JEV_KEY_FILE (API key file, read at use), IGOR_JEV_BASE_URL
-# (default https://api.typesafe.ai), IGOR_CALL_TIMEOUT_S (default 300).
+# (default https://api.typesafe.ai), IGOR_CALL_TIMEOUT_S (default 300; the
+# whole call, retries included, fits inside it), IGOR_JEV_RETRY_CAP_S
+# (longest Retry-After honored, default 30).
 # The key reaches curl via --config on stdin, never argv.
 
 jev_capabilities() { echo "judge"; }
@@ -25,16 +27,22 @@ jev_judge() {
   tmp=$(mktemp -d)
   jq -n --arg m "$model" --slurpfile s "$state" --slurpfile q "$question" \
     '{model: $m, state: $s[0], questions: {q: $q[0]}}' > "$tmp/req.json"
+  local budget="${IGOR_CALL_TIMEOUT_S:-300}" t0 left
+  t0=$(date +%s)
   for attempt in 1 2 3 4; do
+    left=$(( budget - ($(date +%s) - t0) ))
+    if [ "$left" -le 0 ]; then status=timeout; break; fi
     status=$(printf 'header = "Authorization: Bearer %s"\n' "$key" \
       | curl -sS --config - -X POST -H 'Content-Type: application/json' \
-          --max-time "${IGOR_CALL_TIMEOUT_S:-300}" --data-binary "@$tmp/req.json" \
+          --max-time "$left" --data-binary "@$tmp/req.json" \
           -o "$tmp/body" -D "$tmp/hdr" -w '%{http_code}' "$url" 2>"$tmp/err") || status=000
     case "$status" in
       429|529)
         [ "$attempt" -lt 4 ] || break
         wait=$(tr -d '\r' < "$tmp/hdr" | awk -F': *' 'tolower($1)=="retry-after"{print $2}')
         [[ "$wait" =~ ^[0-9]+$ ]] || wait=$(awk -v n="$attempt" 'BEGIN{print 0.25 * 2^(n-1)}')
+        wait=$(awk -v w="$wait" -v c="${IGOR_JEV_RETRY_CAP_S:-30}" -v l="$(( budget - ($(date +%s) - t0) ))" \
+          'BEGIN{m = w; if (c < m) m = c; if (l < m) m = l; if (m < 0) m = 0; print m}')
         sleep "$wait"
         ;;
       *) break ;;

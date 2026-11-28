@@ -11,6 +11,7 @@ setup() {
   OUT="$BATS_TEST_TMPDIR/out"; mkdir -p "$OUT"
   export IGOR_CLAUDE_VERSION=2.1.326
   export FAKE_CLAUDE_LOG="$BATS_TEST_TMPDIR/claude.log"
+  export IGOR_CHILD_ENV_PASS="FAKE_CLAUDE_OUT FAKE_CLAUDE_RC FAKE_CLAUDE_LOG FAKE_CLAUDE_VERSION"
 }
 
 call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
