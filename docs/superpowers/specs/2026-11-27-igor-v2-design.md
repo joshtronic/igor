@@ -310,6 +310,11 @@ the cautionary tale.
 ### 6.6 Context
 
 Igor owns context; this is a deliberate learning goal.
+- **Context packets are built stable-first, volatile-last** (system prompt,
+  repo rules and map, decisions, ticket, then the diff or handoff note), so
+  prompt caching holds across turns: one changed early byte invalidates
+  everything after it. `claude -p` caches automatically; API calls add cache
+  markers once a prefix passes the model's minimum cacheable size.
 - **No long sessions with auto-compaction.** Every agent turn is a fresh
   process. The harness assembles a **context packet**: ticket, repo map,
   per-repo rules, the previous stage's handoff note, relevant decisions.
@@ -598,6 +603,13 @@ Igor owns context; this is a deliberate learning goal.
 - Interactive Claude spend is tracked too, so the operator sees total cost of
   ownership across plans.
 - Self-work (Igor on Igor) has an explicit budget.
+- **Route by measured cost per role, not by habit.** The subscription
+  (`claude -p`) carries long agentic turns, where a flat fee wins; the
+  metered API (`anthropic-api`) and Jev carry high-volume one-shot work
+  (judges, triage, votes) so it doesn't drain usage windows. The matrix and
+  the ledger give cost and quality per role per route; each metered provider
+  has a daily spend cap. Everything can already run metered, so a change in
+  subscription billing is a config change with a known price.
 
 ## 7. Milestones
 
