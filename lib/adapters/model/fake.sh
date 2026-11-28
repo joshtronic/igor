@@ -4,6 +4,7 @@
 #   FAKE_CHOICE   label returned by judge (default: first criteria key)
 #   FAKE_FAIL     limit|auth|other -- fail with that kind
 #   FAKE_COST     cost_usd reported (default 0)
+#   FAKE_NO_META  return 1 without writing meta.json (a crashed adapter)
 
 fake_capabilities() { echo "call judge cost tokens"; }
 
@@ -20,6 +21,7 @@ _fake_finish() {
 
 fake_call() {
   local out="$5"
+  [ -n "${FAKE_NO_META:-}" ] && return 1
   mkdir -p "$out"
   printf '%s\n' "${FAKE_RESULT:-fake result}" > "$out/result.txt"
   _fake_finish "$out"

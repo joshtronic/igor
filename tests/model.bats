@@ -46,8 +46,7 @@ rows() { db_query "SELECT * FROM ledger" | jq "$1"; }
 }
 
 @test "adapter that writes no meta is recorded as a failure" {
-  fake_call() { return 1; }
-  export -f fake_call
+  export FAKE_NO_META=1
   run model_call eval:t ref1 fake m - "$C/system.txt" "$C/user.txt" "$OUT"
   [ "$status" -eq 1 ]
   rows '.[0]' | jq -e '.ok==0 and .kind=="other" and .finished_at != null'
