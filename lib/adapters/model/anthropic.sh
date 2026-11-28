@@ -101,7 +101,9 @@ _anthropic_run() {
   jq -r '.result // ""' <<<"$envelope" > "$out/result.txt"
   model_meta_write "$out" true ok \
     "$(jq '.total_cost_usd // null' <<<"$envelope")" \
-    "$(jq '.usage.input_tokens // null' <<<"$envelope")" \
+    "$(jq '.usage | if (.input_tokens | type) == "number"
+           then .input_tokens + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)
+           else null end' <<<"$envelope")" \
     "$(jq '.usage.output_tokens // null' <<<"$envelope")" \
     "$lat" "ok"
 }
