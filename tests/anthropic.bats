@@ -132,3 +132,15 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
   [ "$status" -eq 1 ]
   jq -e '.ok==false and .cost_usd==0.002 and .input_tokens==300' "$OUT/meta.json"
 }
+
+@test "the user prompt reaches claude on stdin" {
+  export FAKE_CLAUDE_OUT="$X/ok.json"
+  call < /dev/null
+  grep -qx 'Say hi.' "$FAKE_CLAUDE_LOG.stdin"
+}
+
+@test "judge sends the case state on stdin" {
+  export FAKE_CLAUDE_OUT="$X/judge_ok.json"
+  anthropic_judge haiku "$C/question.json" "$C/state.json" "$OUT" < /dev/null
+  grep -q 'docs: fix typo' "$FAKE_CLAUDE_LOG.stdin"
+}
