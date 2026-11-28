@@ -11,7 +11,7 @@ setup() {
   OUT="$BATS_TEST_TMPDIR/out"; mkdir -p "$OUT"
   export IGOR_CLAUDE_VERSION=2.1.326
   export FAKE_CLAUDE_LOG="$BATS_TEST_TMPDIR/claude.log"
-  export IGOR_CHILD_ENV_PASS="FAKE_CLAUDE_OUT FAKE_CLAUDE_RC FAKE_CLAUDE_LOG FAKE_CLAUDE_VERSION"
+  export IGOR_CHILD_ENV_PASS="FAKE_CLAUDE_OUT FAKE_CLAUDE_RC FAKE_CLAUDE_LOG FAKE_CLAUDE_VERSION FAKE_CLAUDE_STDERR"
 }
 
 call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
@@ -143,4 +143,12 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
   export FAKE_CLAUDE_OUT="$X/judge_ok.json"
   anthropic_judge haiku "$C/question.json" "$C/state.json" "$OUT" < /dev/null
   grep -q 'docs: fix typo' "$FAKE_CLAUDE_LOG.stdin"
+}
+
+@test "a failure reported only on stderr is captured and classified" {
+  : > "$BATS_TEST_TMPDIR/empty.txt"
+  export FAKE_CLAUDE_OUT="$BATS_TEST_TMPDIR/empty.txt" FAKE_CLAUDE_RC=1 FAKE_CLAUDE_STDERR="Not logged in. Please run /login"
+  run call
+  [ "$status" -eq 1 ]
+  jq -e '.kind=="auth" and (.detail|test("Not logged in"))' "$OUT/meta.json"
 }
