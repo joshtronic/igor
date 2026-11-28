@@ -10,11 +10,13 @@
 
 jev_capabilities() { echo "judge"; }
 
-jev_version() { echo "systemone-v1"; }
+_JEV_SRC="${BASH_SOURCE[0]}"
 
-# jev_judge MODEL QUESTION_FILE STATE_FILE OUT_DIR
+jev_version() { printf 'systemone-v1+%s\n' "$(sha256_hex < "$_JEV_SRC" | cut -c1-8)"; }
+
+# jev_judge MODEL EFFORT QUESTION_FILE STATE_FILE OUT_DIR (effort is ignored)
 jev_judge() {
-  local model="$1" question="$2" state="$3" out="$4"
+  local model="$1" question="$3" state="$4" out="$5"
   local url="${IGOR_JEV_BASE_URL:-https://api.typesafe.ai}/v1/systemone"
   local key tmp status attempt wait start lat choice
   mkdir -p "$out"
@@ -65,7 +67,7 @@ jev_judge() {
   fi
   printf '%s\n' "$choice" > "$out/result.txt"
   model_meta_write "$out" true ok null null null "$lat" "ok" \
-    "$(jq '.answers.q.confidence // null' "$tmp/body")" \
-    "$(jq -c '.answers.q.probabilities // null' "$tmp/body")"
+    "$(jq '.answers.q.confidence | if type == "number" then . else null end' "$tmp/body")" \
+    "$(jq -c '.answers.q.probabilities | if type == "object" then . else null end' "$tmp/body")"
   command rm -rf "$tmp"
 }

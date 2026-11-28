@@ -52,8 +52,24 @@ label_run() {
   done 3<<<"$todo"
 }
 
+# label_choices SUITE_DIR GIVEN -- the answer set: the question's criteria
+# keys by default; a given list must be a subset of them (a typo would make
+# gold labels that can never match).
+label_choices() {
+  local dir="$1" given="$2" keys c
+  if [ -f "$dir/question.json" ]; then
+    keys=$(jq -r '.criteria | keys_unsorted | join(" ")' "$dir/question.json")
+    [ -n "$given" ] || { printf '%s\n' "$keys"; return 0; }
+    for c in $given; do
+      [[ " $keys " == *" $c "* ]] || die "choice '$c' is not one of the question's criteria: $keys"
+    done
+  fi
+  [ -n "$given" ] || die "--choices is required for suites without question.json"
+  printf '%s\n' "$given"
+}
+
 cmd_label() {
-  local suite="${1:?usage: igor label <suite> --labeler <id> --choices \"a b c\"}" labeler="" choice_list=""
+  local suite="${1:?usage: igor label <suite> --labeler <id> [--choices \"a b c\"]}" labeler="" choice_list=""
   shift
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -62,7 +78,8 @@ cmd_label() {
       *) die "unknown option: $1" ;;
     esac
   done
-  [ -n "$labeler" ] && [ -n "$choice_list" ] || die "--labeler and --choices are required"
-  # shellcheck disable=SC2086
-  label_run "$(eval_data_dir "$(eval_suite_dir "$suite")")" "$labeler" $choice_list
+  [ -n "$labeler" ] || die "--labeler is required"
+  local def; def=$(eval_suite_dir "$suite")
+  read -ra picked <<<"$(label_choices "$def" "$choice_list")"
+  label_run "$(eval_data_dir "$def")" "$labeler" "${picked[@]}"
 }

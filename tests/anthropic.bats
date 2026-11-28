@@ -156,7 +156,7 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
 @test "judge passes effort through to claude" {
   export FAKE_CLAUDE_OUT="$X/judge_ok.json"
   anthropic_judge sonnet low "$C/question.json" "$C/state.json" "$OUT" < /dev/null
-  grep '^ARGV:' "$FAKE_CLAUDE_LOG" | grep -q -- '--effort low'
+  grep -q -- '--effort low' "$FAKE_CLAUDE_LOG"
 }
 
 @test "version changes when the adapter's own code changes" {

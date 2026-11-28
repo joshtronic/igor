@@ -42,8 +42,8 @@ model_call() {
   _model_invoke "$1" "$2" "$3" "$4" "$5" "$8" "${3}_call" "$4" "$5" "$6" "$7" "$8"
 }
 
-# model_judge ROLE REF ADAPTER MODEL QUESTION_FILE STATE_FILE OUT_DIR
+# model_judge ROLE REF ADAPTER MODEL EFFORT QUESTION_FILE STATE_FILE OUT_DIR
 model_judge() {
   _model_load "$3" "$4" judge || return $?
-  _model_invoke "$1" "$2" "$3" "$4" - "$7" "${3}_judge" "$4" "$5" "$6" "$7"
+  _model_invoke "$1" "$2" "$3" "$4" "$5" "$8" "${3}_judge" "$4" "$5" "$6" "$7" "$8"
 }

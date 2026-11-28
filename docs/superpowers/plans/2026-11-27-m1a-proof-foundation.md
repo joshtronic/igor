@@ -311,7 +311,7 @@ On every invocation the adapter writes into `out_dir`:
 
 **Files:**
 - Create: `evals/risk-tier/{suite.conf,prompt.md,question.json}`, `docs/evals.md`
-- Data (committed): `evals/risk-tier/cases.jsonl`, `evals/risk-tier/labels.jsonl`
+- Data (private, never in this repo): `$IGOR_EVAL_DATA_DIR/risk-tier/{cases,labels}.jsonl`, kept in the private `igor-datasets` repo (revised: case data from private repos must not be public)
 
 **Interfaces:**
 - Consumes: everything above.

@@ -23,7 +23,14 @@ _ANTHROPIC_ENV_ALLOW="PATH HOME USER LOGNAME LANG LC_ALL LC_CTYPE TERM TMPDIR TZ
 
 anthropic_capabilities() { echo "call judge effort cost tokens"; }
 
-anthropic_version() { "${IGOR_CLAUDE_BIN:-claude}" --version 2>/dev/null | awk 'NR==1{print $1}'; }
+_ANTHROPIC_SRC="${BASH_SOURCE[0]}"
+
+# _anthropic_cli_version -- the claude CLI's own version (what IGOR_CLAUDE_VERSION pins).
+_anthropic_cli_version() { "${IGOR_CLAUDE_BIN:-claude}" --version 2>/dev/null | awk 'NR==1{print $1}'; }
+
+# anthropic_version -- CLI version plus a hash of this adapter's code, so a
+# change to the wrapper prompts or flags busts eval caches like a CLI upgrade.
+anthropic_version() { printf '%s+%s\n' "$(_anthropic_cli_version)" "$(sha256_hex < "$_ANTHROPIC_SRC" | cut -c1-8)"; }
 
 # _anthropic_classify TEXT -- limit | auth | other (patterns proven in v1).
 _anthropic_classify() {
@@ -42,7 +49,7 @@ _anthropic_run() {
   local bin="${IGOR_CLAUDE_BIN:-claude}" start ver scratch envelope rc=0 err kind lat
   start=$(now_ms)
   mkdir -p "$out"
-  ver=$(anthropic_version)
+  ver=$(_anthropic_cli_version)
   if [ -z "${IGOR_CLAUDE_VERSION:-}" ] || [ "$ver" != "$IGOR_CLAUDE_VERSION" ]; then
     model_meta_write "$out" false other null null null 0 \
       "claude version ${ver:-missing} != pinned ${IGOR_CLAUDE_VERSION:-unset}"
@@ -102,17 +109,17 @@ _anthropic_run() {
 # anthropic_call MODEL EFFORT SYSTEM_FILE USER_FILE OUT_DIR
 anthropic_call() { _anthropic_run "$1" "$2" "$(cat "$3")" "$4" "$5"; }
 
-# anthropic_judge MODEL QUESTION_FILE STATE_FILE OUT_DIR -- typed decision,
-# emulated with label lines (CHOICE / CONFIDENCE).
+# anthropic_judge MODEL EFFORT QUESTION_FILE STATE_FILE OUT_DIR -- typed
+# decision, emulated with label lines (CHOICE / CONFIDENCE).
 anthropic_judge() {
-  local model="$1" question="$2" state="$3" out="$4" system choices choice conf
+  local model="$1" effort="$2" question="$3" state="$4" out="$5" system choices choice conf
   choices=$(jq -r '.criteria | keys_unsorted | join(" ")' "$question")
   system=$(jq -r --arg list "${choices// /, }" '
     "You are a precise classifier.\n\n" + .instructions + "\n\nChoices:\n"
     + ([.criteria | to_entries[] | "- " + .key + ": " + .value] | join("\n"))
     + "\n\nThe input is JSON. Reply with exactly two lines and nothing else:\n"
     + "CHOICE: <one of: " + $list + ">\nCONFIDENCE: <a number from 0 to 1>"' "$question")
-  _anthropic_run "$model" - "$system" "$state" "$out" || return 1
+  _anthropic_run "$model" "$effort" "$system" "$state" "$out" || return 1
   # shellcheck disable=SC2086
   if ! choice=$(labels_choice "$out/result.txt" CHOICE $choices 2>/dev/null); then
     local reply; reply=$(head -c 200 "$out/result.txt")
