@@ -458,6 +458,9 @@ Igor owns context; this is a deliberate learning goal.
   **Turn evals / "the exam"**: replay a historical ticket from its starting
   commit in a sandbox; grade with real tests plus held-back tests from the
   merged solution; also score diff size against the reference (frugality).
+- **Candidates beyond Anthropic** get adapters as soon as the matrix can use
+  them: Google Gemini (Neon is a serious contender as of Nov 2026), OpenAI
+  (Codex), xAI, and others. Each is admitted on eval results alone.
 - **Model matrix**: every suite runs against any (adapter, model, effort);
   record score, cost, tokens, latency. Each role uses the **cheapest config
   that clears its bar**. Claude is the baseline. When the matrix finds a
