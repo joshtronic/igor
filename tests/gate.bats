@@ -27,7 +27,7 @@ setup() {
 }
 
 @test "signoff after a passing run makes it apprentice" {
-  eval_run "$SUITE" test fake:a
+  eval_run "$SUITE" test fake:a-1
   gate_signoff "$SUITE" <<< y
   [ "$(gate_status "$SUITE")" = apprentice ]
   run gate_require "$SUITE"
@@ -35,13 +35,13 @@ setup() {
 }
 
 @test "answering no leaves it unproven" {
-  eval_run "$SUITE" test fake:a
+  eval_run "$SUITE" test fake:a-1
   gate_signoff "$SUITE" <<< n || true
   [ "$(gate_status "$SUITE")" = unproven ]
 }
 
 @test "signing off twice changes nothing" {
-  eval_run "$SUITE" test fake:a
+  eval_run "$SUITE" test fake:a-1
   gate_signoff "$SUITE" <<< y
   t1=$(db_query "SELECT signed_off_at FROM prompt_versions" | jq -r '.[0].signed_off_at')
   gate_signoff "$SUITE" <<< y
@@ -50,7 +50,7 @@ setup() {
 }
 
 @test "one-byte edit after signoff is refused again" {
-  eval_run "$SUITE" test fake:a
+  eval_run "$SUITE" test fake:a-1
   gate_signoff "$SUITE" <<< y
   printf ' ' >> "$SUITE/prompt.md"
   run gate_require "$SUITE"
@@ -60,7 +60,7 @@ setup() {
 
 @test "graded tasks promote to trusted at threshold" {
   export IGOR_TRUST_AFTER=2
-  eval_run "$SUITE" test fake:a
+  eval_run "$SUITE" test fake:a-1
   gate_signoff "$SUITE" <<< y
   gate_record_graded "$SUITE"
   [ "$(gate_status "$SUITE")" = apprentice ]
@@ -69,10 +69,10 @@ setup() {
 }
 
 @test "sign-off binds the config that passed" {
-  eval_run "$SUITE" test fake:a
+  eval_run "$SUITE" test fake:a-1
   gate_signoff "$SUITE" <<< y
-  gate_require "$SUITE" fake:a:-
-  run gate_require "$SUITE" fake:b:-
+  gate_require "$SUITE" fake:a-1:-
+  run gate_require "$SUITE" fake:b-1:-
   [ "$status" -eq 3 ]
 }
 
@@ -82,7 +82,7 @@ setup() {
 }
 
 @test "the same prompt in two suites is tracked separately" {
-  eval_run "$SUITE" test fake:a
+  eval_run "$SUITE" test fake:a-1
   gate_signoff "$SUITE" <<< y
   cp -R "$SUITE" "$BATS_TEST_TMPDIR/toy2"
   [ "$(gate_status "$BATS_TEST_TMPDIR/toy2")" = unproven ]

@@ -22,6 +22,7 @@ _fake_finish() {
     return 1
   fi
   model_meta_write "$out" true ok "${!cost_var:-${FAKE_COST:-0}}" 10 2 1 "fake" "${3:-null}"
+  model_meta_set "$out" model_resolved "\"fake-$2-resolved\""
 }
 
 fake_call() {

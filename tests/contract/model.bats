@@ -21,8 +21,8 @@ setup() {
 
 has_cap() { [[ " $("${FN}_capabilities") " == *" $1 "* ]]; }
 
-@test "capabilities include judge" {
-  has_cap judge
+@test "capabilities include call or judge" {
+  has_cap call || has_cap judge
 }
 
 @test "version prints non-empty" {
@@ -41,14 +41,19 @@ has_cap() { [[ " $("${FN}_capabilities") " == *" $1 "* ]]; }
 }
 
 @test "judge returns one of the criteria keys" {
+  has_cap judge || skip "no judge capability"
   "${FN}_judge" "$MODEL_UNDER_TEST" - "$C/question.json" "$C/state.json" "$OUT"
   grep -qxE 'low|high' "$OUT/result.txt"
-  jq -e '.ok == true and .kind == "ok"' "$OUT/meta.json"
+  jq -e '.ok == true and .kind == "ok" and (.model_resolved | type) == "string"' "$OUT/meta.json"
 }
 
 @test "failure sets ok=false, a kind, and returns 1" {
   contract_stub_fail
-  run "${FN}_judge" "$MODEL_UNDER_TEST" - "$C/question.json" "$C/state.json" "$OUT"
+  if has_cap judge; then
+    run "${FN}_judge" "$MODEL_UNDER_TEST" - "$C/question.json" "$C/state.json" "$OUT"
+  else
+    run "${FN}_call" "$MODEL_UNDER_TEST" - "$C/system.txt" "$C/user.txt" "$OUT"
+  fi
   [ "$status" -eq 1 ]
   jq -e '.ok == false and (.kind | IN("limit","auth","refusal","other"))' "$OUT/meta.json"
 }
@@ -63,6 +68,6 @@ has_cap() { [[ " $("${FN}_capabilities") " == *" $1 "* ]]; }
 @test "no ANTHROPIC_API_KEY reaches the child" {
   contract_spawns_child || skip "adapter spawns no child process"
   export ANTHROPIC_API_KEY=sk-should-not-leak
-  "${FN}_judge" "$MODEL_UNDER_TEST" - "$C/question.json" "$C/state.json" "$OUT" || true
+  "${FN}_call" "$MODEL_UNDER_TEST" - "$C/system.txt" "$C/user.txt" "$OUT" || true
   ! contract_child_env | grep -q "^ENV:ANTHROPIC_API_KEY=" || false
 }

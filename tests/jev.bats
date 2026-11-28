@@ -80,3 +80,9 @@ calls() { grep -c '^ARGV:' "$FAKE_CURL_LOG"; }
   judge
   jq -e '.confidence == null and .probabilities == null' "$OUT/meta.json"
 }
+
+@test "records the model that actually answered" {
+  export FAKE_CURL_SEQ=200:ok.json
+  judge
+  jq -e '.model_resolved == "jev-1.13.0"' "$OUT/meta.json"
+}
