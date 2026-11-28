@@ -5,7 +5,8 @@
 # Config: IGOR_JEV_KEY_FILE (API key file, read at use), IGOR_JEV_BASE_URL
 # (default https://api.typesafe.ai), IGOR_CALL_TIMEOUT_S (default 300; the
 # whole call, retries included, fits inside it), IGOR_JEV_RETRY_CAP_S
-# (longest Retry-After honored, default 30).
+# (longest Retry-After honored, default 30), IGOR_JEV_PRICE_PER_BTOK ($ per
+# billion input tokens for the cost estimate, default 42).
 # The key reaches curl via --config on stdin, never argv.
 
 jev_capabilities() { echo "judge"; }
@@ -66,9 +67,15 @@ jev_judge() {
     return 1
   fi
   printf '%s\n' "$choice" > "$out/result.txt"
-  model_meta_write "$out" true ok null null null "$lat" "ok" \
+  # Jev doesn't report usage. Estimate input tokens at ~4 bytes each and price
+  # them at the published $42 per billion input tokens; flagged as estimated.
+  local est_tok est_cost
+  est_tok=$(( ($(wc -c < "$tmp/req.json") + 3) / 4 ))
+  est_cost=$(awk -v t="$est_tok" -v p="${IGOR_JEV_PRICE_PER_BTOK:-42}" 'BEGIN{printf "%.12f", t * p / 1e9}')
+  model_meta_write "$out" true ok "$est_cost" "$est_tok" null "$lat" "ok (cost estimated)" \
     "$(jq '.answers.q.confidence | if type == "number" then . else null end' "$tmp/body")" \
     "$(jq -c '.answers.q.probabilities | if type == "object" then . else null end' "$tmp/body")"
   model_meta_set "$out" model_resolved "$(jq '.model | if type == "string" then . else null end' "$tmp/body")"
+  model_meta_set "$out" cost_estimated true
   command rm -rf "$tmp"
 }
