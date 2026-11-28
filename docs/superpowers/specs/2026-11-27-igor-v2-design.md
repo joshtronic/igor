@@ -550,6 +550,10 @@ Igor owns context; this is a deliberate learning goal.
   Security-critical findings that need judgment become tickets; a skimmable
   dependency list is in the feed.
 - Dismissed finding sets stay quiet (fingerprint).
+- **Lockfiles are high risk outside this lane.** A lockfile or dependency
+  manifest change inside an ordinary PR is a supply-chain vector and is
+  high tier. The dependency lane is the one place they flow automatically,
+  because it carries its own gate (harness-written audit, tests green).
 
 ### 6.14 Security and isolation
 
