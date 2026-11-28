@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# lib/adapters/model/jev.sh -- TypeSafe System One (Jev): typed decisions
+# with calibrated confidence. Judge only; no free-text calls.
+#
+# Config: IGOR_JEV_KEY_FILE (API key file, read at use), IGOR_JEV_BASE_URL
+# (default https://api.typesafe.ai), IGOR_CALL_TIMEOUT_S (default 300).
+# The key reaches curl via --config on stdin, never argv.
+
+jev_capabilities() { echo "judge"; }
+
+jev_version() { echo "systemone-v1"; }
+
+# jev_judge MODEL QUESTION_FILE STATE_FILE OUT_DIR
+jev_judge() {
+  local model="$1" question="$2" state="$3" out="$4"
+  local url="${IGOR_JEV_BASE_URL:-https://api.typesafe.ai}/v1/systemone"
+  local key tmp status attempt wait start lat choice
+  mkdir -p "$out"
+  start=$(now_ms)
+  key=$(head -n1 "${IGOR_JEV_KEY_FILE:-/nonexistent}" 2>/dev/null || true)
+  if [ -z "$key" ]; then
+    model_meta_write "$out" false auth null null null 0 "jev key file missing or empty: ${IGOR_JEV_KEY_FILE:-unset}"
+    return 1
+  fi
+  tmp=$(mktemp -d)
+  jq -n --arg m "$model" --slurpfile s "$state" --slurpfile q "$question" \
+    '{model: $m, state: $s[0], questions: {q: $q[0]}}' > "$tmp/req.json"
+  for attempt in 1 2 3 4; do
+    status=$(printf 'header = "Authorization: Bearer %s"\n' "$key" \
+      | curl -sS --config - -X POST -H 'Content-Type: application/json' \
+          --max-time "${IGOR_CALL_TIMEOUT_S:-300}" --data-binary "@$tmp/req.json" \
+          -o "$tmp/body" -D "$tmp/hdr" -w '%{http_code}' "$url" 2>"$tmp/err") || status=000
+    case "$status" in
+      429|529)
+        [ "$attempt" -lt 4 ] || break
+        wait=$(tr -d '\r' < "$tmp/hdr" | awk -F': *' 'tolower($1)=="retry-after"{print $2}')
+        [[ "$wait" =~ ^[0-9]+$ ]] || wait=$(awk -v n="$attempt" 'BEGIN{print 0.25 * 2^(n-1)}')
+        sleep "$wait"
+        ;;
+      *) break ;;
+    esac
+  done
+  lat=$(( $(now_ms) - start ))
+  if [ "$status" != 200 ]; then
+    local kind=other
+    case "$status" in 401|403) kind=auth ;; esac
+    model_meta_write "$out" false "$kind" null null null "$lat" \
+      "jev HTTP $status after $attempt attempt(s): $(head -c 200 "$tmp/body" 2>/dev/null) $(head -c 200 "$tmp/err")"
+    command rm -rf "$tmp"
+    return 1
+  fi
+  choice=$(jq -r '.answers.q.choice // empty' "$tmp/body" 2>/dev/null || true)
+  if [ -z "$choice" ] || ! jq -e --arg c "$choice" '.criteria | has($c)' "$question" >/dev/null; then
+    model_meta_write "$out" false other null null null "$lat" "jev returned no valid choice: $(head -c 200 "$tmp/body")"
+    command rm -rf "$tmp"
+    return 1
+  fi
+  printf '%s\n' "$choice" > "$out/result.txt"
+  model_meta_write "$out" true ok null null null "$lat" "ok" \
+    "$(jq '.answers.q.confidence // null' "$tmp/body")" \
+    "$(jq -c '.answers.q.probabilities // null' "$tmp/body")"
+  command rm -rf "$tmp"
+}

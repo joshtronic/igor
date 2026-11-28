@@ -27,6 +27,8 @@ calls() { grep -c '^ARGV:' "$FAKE_CURL_LOG"; }
   export FAKE_CURL_SEQ=200:ok.json
   judge
   grep -q -- '/v1/systemone' "$FAKE_CURL_LOG"
+  jq -e '.model=="jev-1.13.0" and .state.subject=="docs: fix typo"
+         and .questions.q.type=="choice" and (.questions.q.criteria|has("low"))' "$FAKE_CURL_LOG.req"
 }
 
 @test "429 then 200 retries once and succeeds" {
