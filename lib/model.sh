@@ -2,6 +2,9 @@
 # lib/model.sh -- the only door to a model. Loads the adapter, checks its
 # capability, opens a ledger row, invokes, and always finishes the row.
 
+# model_fn ADAPTER FN -- an adapter's function name ("anthropic-api" -> anthropic_api_FN).
+model_fn() { printf '%s_%s\n' "${1//-/_}" "$2"; }
+
 _model_load() {
   local adapter="$1" model="$2" cap="$3" f
   [ -n "$model" ] || die "model not set (no defaults; set it in the suite or config)"
@@ -9,7 +12,7 @@ _model_load() {
   [ -f "$f" ] || die "unknown model adapter: $adapter"
   # shellcheck disable=SC1090
   source "$f"
-  if [[ " $("${adapter}_capabilities") " != *" $cap "* ]]; then
+  if [[ " $("$(model_fn "$adapter" capabilities)") " != *" $cap "* ]]; then
     log "adapter $adapter has no '$cap' capability"
     return 2
   fi
@@ -39,11 +42,11 @@ _model_invoke() {
 # model_call ROLE REF ADAPTER MODEL EFFORT SYSTEM_FILE USER_FILE OUT_DIR
 model_call() {
   _model_load "$3" "$4" call || return $?
-  _model_invoke "$1" "$2" "$3" "$4" "$5" "$8" "${3}_call" "$4" "$5" "$6" "$7" "$8"
+  _model_invoke "$1" "$2" "$3" "$4" "$5" "$8" "$(model_fn "$3" call)" "$4" "$5" "$6" "$7" "$8"
 }
 
 # model_judge ROLE REF ADAPTER MODEL EFFORT QUESTION_FILE STATE_FILE OUT_DIR
 model_judge() {
   _model_load "$3" "$4" judge || return $?
-  _model_invoke "$1" "$2" "$3" "$4" "$5" "$8" "${3}_judge" "$4" "$5" "$6" "$7" "$8"
+  _model_invoke "$1" "$2" "$3" "$4" "$5" "$8" "$(model_fn "$3" judge)" "$4" "$5" "$6" "$7" "$8"
 }
