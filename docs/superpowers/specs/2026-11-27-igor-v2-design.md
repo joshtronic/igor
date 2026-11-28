@@ -301,6 +301,17 @@ Igor owns context; this is a deliberate learning goal.
   that role needs: no user plugins, hooks, skills, memory or MCP servers.
   The Claude CLI version is **pinned**; upgrades go through evals.
 
+- **Framing is honest and observed.** Henchman prompts never say the work
+  is unobserved, unreviewed or "training data"; it is reviewed (reviewer,
+  harness facts, the scientist). A preliminary study (Nov 2026, Opus 5.5)
+  found exactly that framing cut kernel quality 25% and inflated turns 60%.
+  Framing variants are an eval variable we can test ourselves.
+- **Effort is a drift signal.** Turns, wall time and timeout rate per role are
+  tracked alongside scores; a rise in effort with a flat score is flagged.
+- **No eval leakage.** Held-back tests, answer keys, graders and cache live
+  outside the sandbox; exam replays look like ordinary tickets, so a henchman
+  can't tell an eval from real work.
+
 ### 6.7 Proof and review
 
 - **Story vs facts.** The builder writes the PR's *story*: what changed, why,
