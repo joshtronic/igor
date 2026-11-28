@@ -96,7 +96,8 @@ _eval_run_config() {
   local dir="$1" suite="$2" kind="$3" role="$4" repeats="$5" hash="$6" work="$7" run_id="$8"
   local adapter="$9" ver="${10}" model="${11}" effort="${12}" pass="${13}"
   local item id answer state r key cdir out cached ok got correct conf
-  local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() kind stop=0
+  local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() kind stop=0 t0
+  t0=$(date +%s)
   while IFS= read -r item <&3; do
     id=$(jq -r .id <<<"$item"); answer=$(jq -r .answer <<<"$item")
     state=$(jq -c .state <<<"$item")
@@ -155,7 +156,8 @@ _eval_run_config() {
   db_exec "UPDATE eval_runs SET finished_at=$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"),
     score=CAST($right AS REAL)/$total, passed=$passed, cost_usd=$cost,
     input_tokens=$in_tok, output_tokens=$out_tok, latency_ms_p50=$p50 WHERE id=$run_id"
-  log "eval $suite $adapter:$model:$effort -> $right/$total$([ "$failed" -gt 0 ] && echo " ($failed failed)")"
+  local secs=$(( $(date +%s) - t0 ))
+  log "eval $suite $adapter:$model:$effort -> $right/$total in $((secs / 60))m$(printf '%02d' $((secs % 60)))s$([ "$failed" -gt 0 ] && echo " ($failed failed)")"
 }
 
 # eval_report SUITE_DIR -- latest finished run per config on the current prompt hash.
@@ -179,8 +181,35 @@ eval_report() {
               ((.input_tokens + .output_tokens)|tostring), (.latency_ms_p50|tostring),
               (if (. as $r | $best | index($r)) != null then "◀ cheapest passing" else "" end) ] | @tsv' <<<"$rows" \
     | while IFS=$'\t' read -r c s sc p co t l mark; do
+        [ "$co" = "?" ] || co=$(LC_ALL=C printf '%.4f' "$co")
         printf '%-34s %-5s %6s %5s %9s %9s %7s %s\n' "$c" "$s" "$sc" "$p" "$co" "$t" "$l" "$mark"
       done
+}
+
+# eval_misses SUITE_DIR SPLIT -- cases any config got wrong on the latest
+# runs for the current hash: the label, each config's majority answer, and
+# the case itself. This is what prompt tuning and label review work from.
+eval_misses() {
+  local dir="$1" split="$2" suite hash rows
+  suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
+  rows=$(db_query "SELECT r.adapter || ':' || r.model || (CASE WHEN r.effort = '-' THEN '' ELSE ':' || r.effort END) AS cfg,
+      e.case_id AS id, e.expected, e.got
+    FROM eval_results e JOIN eval_runs r ON r.id = e.run_id
+    WHERE r.id IN (SELECT max(id) FROM eval_runs
+      WHERE suite=$(db_quote "$suite") AND prompt_hash=$(db_quote "$hash") AND split=$(db_quote "$split")
+        AND finished_at IS NOT NULL GROUP BY adapter, model, effort)")
+  jq -r --slurpfile cases "$(eval_data_dir "$dir")/cases.jsonl" '
+    ($cases | map({(.id): .state}) | add) as $state
+    | group_by(.id) | map({
+        id: .[0].id, expected: .[0].expected,
+        answers: (group_by(.cfg) | map({cfg: .[0].cfg,
+          got: (group_by(.got) | max_by(length) | .[0].got)}))})
+    | map(.expected as $e | . + {wrong: ([.answers[] | select(.got != $e)] | length)})
+    | map(select(.wrong > 0)) | sort_by(-.wrong, .id)
+    | .[] | ($state[.id] // {}) as $s
+    | "\(.id)  label=\(.expected)  " + ([.answers[] | "\(.cfg)=\(.got)"] | join(" "))
+      + "  (\(.wrong)/\(.answers | length) wrong)\n    \($s.subject // "")  |  \($s.diffstat // "")  |  "
+      + (($s.files // [])[:6] | join(", "))' <<<"$rows"
 }
 
 cmd_eval() {
@@ -203,6 +232,12 @@ cmd_eval() {
       db_migrate >/dev/null
       eval_report "$(eval_suite_dir "${1:?usage: igor eval report <suite>}")"
       ;;
+    misses)
+      local name="${1:?usage: igor eval misses <suite> [--split dev|test]}" split=dev
+      [ "${2:-}" = --split ] && split="${3:?split}"
+      db_migrate >/dev/null
+      eval_misses "$(eval_suite_dir "$name")" "$split"
+      ;;
     signoff)
       db_migrate >/dev/null
       gate_signoff "$(eval_suite_dir "${1:?usage: igor eval signoff <suite>}")"
@@ -211,6 +246,6 @@ cmd_eval() {
       db_migrate >/dev/null
       gate_status "$(eval_suite_dir "${1:?usage: igor eval status <suite>}")"
       ;;
-    *) die "usage: igor eval run|report|signoff|status <suite>" ;;
+    *) die "usage: igor eval run|report|misses|signoff|status <suite>" ;;
   esac
 }
