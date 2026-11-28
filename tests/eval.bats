@@ -190,3 +190,23 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   [[ "$output" == *alias* ]]
   [ "$(ledger_rows)" -eq 0 ]
 }
+
+@test "MUST_CATCH: missing a must-catch label fails the run whatever the score" {
+  sed -i.bak 's/PASS_SCORE=0.7/PASS_SCORE=0.5/' "$SUITE/suite.conf"
+  echo "MUST_CATCH=high" >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(run_field score 1)" = 0.75 ]
+  [ "$(run_field passed 1)" = 0 ]
+  [ "$(run_field must_catch_missed 1)" -eq 3 ]
+}
+
+@test "MUST_CATCH: catching every high passes despite over-flagging" {
+  sed -i.bak 's/PASS_SCORE=0.7/PASS_SCORE=0.2/' "$SUITE/suite.conf"
+  echo "MUST_CATCH=high" >> "$SUITE/suite.conf"
+  export FAKE_CHOICE=high
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(run_field passed 1)" = 1 ]
+  [ "$(run_field must_catch_missed 1)" -eq 0 ]
+  run eval_report "$SUITE"
+  [[ "$output" == *MISSED* ]]
+}

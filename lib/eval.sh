@@ -2,7 +2,8 @@
 # lib/eval.sh -- eval suites, the model matrix runner, and its report.
 #
 # A suite is a directory (evals/<name>/):
-#   suite.conf    KIND=judge|call, ROLE, PASS_SCORE, REPEATS, MATRIX=adapter:model:effort (repeatable)
+#   suite.conf    KIND=judge|call, ROLE, PASS_SCORE, REPEATS, MUST_CATCH (optional: a label
+#                 that must never be missed), MATRIX=adapter:model:effort (repeatable)
 #   prompt.md     the prompt (for judge suites, prepended to the question's instructions)
 #   question.json judge suites: {"type":"choice","instructions":...,"criteria":{...}}
 #   cases.jsonl   {"id":..., "state":{...}}
@@ -102,6 +103,7 @@ _eval_run_config() {
   local adapter="$9" ver="${10}" model="${11}" effort="${12}" pass="${13}"
   local item id answer state r key cdir out cached ok got correct conf
   local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() kind stop=0 t0 resolved=()
+  local must; must=$(_eval_conf "$dir" MUST_CATCH); local missed=0
   t0=$(date +%s)
   while IFS= read -r item <&3; do
     id=$(jq -r .id <<<"$item"); answer=$(jq -r .answer <<<"$item")
@@ -142,6 +144,7 @@ _eval_run_config() {
       db_exec "INSERT INTO eval_results(run_id,case_id,repeat,expected,got,correct,confidence,cached)
         VALUES ($run_id,$(db_quote "$id"),$r,$(db_quote "$answer"),$(db_quote "$got"),$correct,$conf,$cached)"
       total=$((total + 1)); right=$((right + correct))
+      [ -n "$must" ] && [ "$answer" = "$must" ] && [ "$correct" -eq 0 ] && missed=$((missed + 1))
       if [ "$(jq '.cost_usd | type == "number"' "$out/meta.json")" = true ]; then
         cost=$(jq -n --argjson a "$cost" --argjson b "$(jq '.cost_usd' "$out/meta.json")" '$a + $b')
       else
@@ -157,11 +160,11 @@ _eval_run_config() {
   done 3< "$work/items.jsonl"
   local p50 passed
   p50=$(printf '%s\n' "${lats[@]}" | sort -n | awk '{a[NR]=$1} END{print (NR ? a[int((NR+1)/2)] : 0)}')
-  passed=$(awk -v r="$right" -v t="$total" -v p="$pass" -v f="$failed" -v s="$stop" 'BEGIN{print (t > 0 && r/t >= p && f == 0 && s == 0) ? 1 : 0}')
+  passed=$(awk -v r="$right" -v t="$total" -v p="$pass" -v f="$failed" -v s="$stop" -v m="$missed" 'BEGIN{print (t > 0 && r/t >= p && f == 0 && s == 0 && m == 0) ? 1 : 0}')
   [ "$cost_known" -eq 1 ] || cost=NULL
   db_exec "UPDATE eval_runs SET finished_at=$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"),
     score=CAST($right AS REAL)/$total, passed=$passed, cost_usd=$cost,
-    input_tokens=$in_tok, output_tokens=$out_tok, latency_ms_p50=$p50,
+    input_tokens=$in_tok, output_tokens=$out_tok, latency_ms_p50=$p50, must_catch_missed=$missed,
     model_resolved=$(r=$(printf '%s\n' "${resolved[@]}" | grep -v '^$' | sort -u | paste -sd, -); [ -n "$r" ] && db_quote "$r" || echo NULL)
     WHERE id=$run_id"
   local secs=$(( $(date +%s) - t0 ))
@@ -172,25 +175,26 @@ _eval_run_config() {
 eval_report() {
   local dir="$1" suite hash rows
   suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
-  rows=$(db_query "SELECT adapter, model, effort, model_resolved, split, score, passed, cost_usd, input_tokens, output_tokens, latency_ms_p50
+  rows=$(db_query "SELECT adapter, model, effort, model_resolved, split, score, must_catch_missed, passed, cost_usd, input_tokens, output_tokens, latency_ms_p50
     FROM eval_runs WHERE id IN (
       SELECT max(id) FROM eval_runs
       WHERE suite=$(db_quote "$suite") AND prompt_hash=$(db_quote "$hash") AND finished_at IS NOT NULL
       GROUP BY adapter, model, effort, split)
     ORDER BY passed DESC, cost_usd ASC")
   printf '%s @ %s\n' "$suite" "${hash:0:12}"
-  printf '%-56s %-5s %6s %5s %9s %9s %7s\n' CONFIG SPLIT SCORE PASS COST TOKENS P50MS
+  printf '%-56s %-5s %6s %6s %5s %9s %9s %7s\n' CONFIG SPLIT SCORE MISSED PASS COST TOKENS P50MS
   # Cheapest passing is chosen per split, among runs whose cost is known.
   jq -r '(group_by(.split) | map(map(select(.passed == 1 and .cost_usd != null))
           | sort_by(.cost_usd) | first) | map(select(. != null))) as $best
     | sort_by(.split, -(.passed), (.cost_usd // 1e18))
     | .[] | [ "\(.adapter):\(.model):\(.effort)" + (if .model_resolved then " (\(.model_resolved))" else "" end), .split, (.score*100|round/100|tostring),
+              ((.must_catch_missed // 0)|tostring),
               (if .passed == 1 then "yes" else "no" end), (if .cost_usd == null then "?" else (.cost_usd|tostring) end),
               ((.input_tokens + .output_tokens)|tostring), (.latency_ms_p50|tostring),
               (if (. as $r | $best | index($r)) != null then "◀ cheapest passing" else "" end) ] | @tsv' <<<"$rows" \
-    | while IFS=$'\t' read -r c s sc p co t l mark; do
+    | while IFS=$'\t' read -r c s sc mi p co t l mark; do
         [ "$co" = "?" ] || co=$(LC_ALL=C printf '%.4f' "$co")
-        printf '%-56s %-5s %6s %5s %9s %9s %7s %s\n' "$c" "$s" "$sc" "$p" "$co" "$t" "$l" "$mark"
+        printf '%-56s %-5s %6s %6s %5s %9s %9s %7s %s\n' "$c" "$s" "$sc" "$mi" "$p" "$co" "$t" "$l" "$mark"
       done
 }
 
