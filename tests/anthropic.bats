@@ -16,11 +16,11 @@ setup() {
 
 call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
 
-@test "ok envelope maps result, cost and tokens" {
+@test "ok envelope maps result, cost and tokens (cached input counts)" {
   export FAKE_CLAUDE_OUT="$X/ok.json"
   call
   [ "$(cat "$OUT/result.txt")" = hello ]
-  jq -e '.ok and .kind=="ok" and .cost_usd==0.0123 and .input_tokens==812 and .output_tokens==40' "$OUT/meta.json"
+  jq -e '.ok and .kind=="ok" and .cost_usd==0.0123 and .input_tokens==2012 and .output_tokens==40' "$OUT/meta.json"
 }
 
 @test "usage-limit envelope fails with kind=limit" {

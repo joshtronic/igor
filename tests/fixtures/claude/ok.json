@@ -1,1 +1,1 @@
-{"type":"result","is_error":false,"result":"hello","total_cost_usd":0.0123,"usage":{"input_tokens":812,"output_tokens":40},"session_id":"s1"}
+{"type":"result","is_error":false,"result":"hello","total_cost_usd":0.0123,"usage":{"input_tokens":812,"output_tokens":40,"cache_read_input_tokens":1000,"cache_creation_input_tokens":200},"session_id":"s1"}
