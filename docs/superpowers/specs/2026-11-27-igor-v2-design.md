@@ -91,7 +91,7 @@ From recon of the v1 production host (May–Nov 2026):
   the subscription login, so it can't be used. Be frugal now so a future
   change is survivable.
 - **Stack:** bash + Debian packages (`bash`, `jq`, `sqlite3`, `gh`, `curl`,
-  `git`, `tmux`, `fzf`, `podman`, `msmtp`, `openssl`). A compiled Go
+  `git`, `tmux`, `fzf`, `podman`, `openssl`). A compiled Go
   binary is acceptable if a piece outgrows shell; no `node_modules`, ever.
 - **Host:** the existing agents box (Debian 13). v2 runs **side by side with
   v1** under a **new Unix user** (the scientist creates it). v1 uses "agent" names
@@ -197,7 +197,9 @@ pass.** Adapter kinds:
 - **Forge**: GitHub first (issues, labels, timeline, PRs, status checks, App
   auth).
 - **Sandbox**: rootless Podman first.
-- **Notifier**: email via `msmtp` first.
+- **Notifier**: email via the SMTP2GO HTTP API first (curl + key file);
+  Resend, SES, or SMTP relay through a provider (msmtp) are other
+  implementations of the same contract. Never direct-from-server mail.
 - **Log source**: local journald first; ssh-pull from remote hosts later.
 
 A henchman is configured as **(role prompt, model adapter, model, effort)**;
@@ -315,6 +317,17 @@ Igor owns context; this is a deliberate learning goal.
   harness facts, the scientist). A preliminary study (Nov 2026, Opus 5.5)
   found exactly that framing cut kernel quality 25% and inflated turns 60%.
   Framing variants are an eval variable we can test ourselves.
+- **Matched baselines.** Model comparisons (turn evals, the exam) always start
+  each run from the identical commit in a fresh worktree; no model ever
+  continues from another model's state.
+- **Per-turn forensics.** Every turn records its git diff, a config hash
+  (prompt hash + adapter version + model + effort) and its session id, so a
+  regression can be bisected instead of guessed. Refusals and "overly
+  cautious" stops are their own outcome kind in the ledger and evals.
+- **Agent-written state is data, not authority.** Handoff notes and any rules
+  a henchman writes for itself are reviewable and evaluated; they can't
+  change policy, scope or risk tier. Model apologies aren't evidence; diffs
+  and logs are.
 - **Effort is a drift signal.** Turns, wall time and timeout rate per role are
   tracked alongside scores; a rise in effort with a flat score is flagged.
 - **Silent-scope check.** Every hunk in a diff must trace to the ticket's
