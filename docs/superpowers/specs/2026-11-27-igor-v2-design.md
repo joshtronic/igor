@@ -338,6 +338,23 @@ Igor owns context; this is a deliberate learning goal.
   a henchman writes for itself are reviewable and evaluated; they can't
   change policy, scope or risk tier. Model apologies aren't evidence; diffs
   and logs are.
+- **Refusals are an outcome, not an error.** Claude can return a normal
+  response with `stop_reason: "refusal"` and a `stop_details.category`
+  (`cyber`, `bio`, `frontier_llm`, `reasoning_extraction`, `general_harms`,
+  or null). The ledger records kind `refusal` plus category; partial output
+  is discarded; refusal rates are tracked per (model, role) in the matrix;
+  a fallback to another model is a recorded, budgeted retry. `frontier_llm`
+  is a live risk for Igor's own eval/harness work, and some categories are
+  billed even with no output. (How `claude -p` surfaces a refusal must be
+  verified on the server before detection is written — M1b.)
+- **Never ask a model to print its reasoning.** Prompts, skills and handoff
+  notes ask for a summary of actions taken, evidence and current state —
+  never "reasoning", "thinking", scratchpads or a reasoning log, which
+  trigger `reasoning_extraction` refusals.
+- **Shed self-made rules.** Each turn reviews the rules inherited from earlier
+  handoff notes and drops any not justified by the ticket or policy
+  (Anthropic's guidance on overcaution in long tasks). Session ids are kept
+  per turn so problems can be reported with evidence.
 - **Effort is a drift signal.** Turns, wall time and timeout rate per role are
   tracked alongside scores; a rise in effort with a flat score is flagged.
 - **Silent-scope check.** Every hunk in a diff must trace to the ticket's
