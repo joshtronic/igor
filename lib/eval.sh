@@ -35,13 +35,17 @@ eval_data_dir() {
 _EVAL_COMPOSE=v1
 
 # eval_prompt_hash SUITE_DIR -- sha256 over everything that shapes the
-# suite's behavior or its bar: suite.conf, prompt.md, question.json, each
-# framed by name and size, plus the composition version.
+# suite's behavior or its bar: suite.conf (except MATRIX), prompt.md,
+# question.json, each framed by name and size, plus the composition version.
 eval_prompt_hash() {
   local f
   {
     printf 'compose %s\n' "$_EVAL_COMPOSE"
-    for f in suite.conf prompt.md question.json; do
+    # suite.conf minus MATRIX lines: the bar is part of the prompt's identity,
+    # the list of configs graded against it is not (sign-off binds the config).
+    local conf; conf=$({ grep -vE '^MATRIX=' "$1/suite.conf" || true; })
+    printf 'suite.conf %s\n%s\n' "${#conf}" "$conf"
+    for f in prompt.md question.json; do
       [ -f "$1/$f" ] || continue
       printf '%s %s\n' "$f" "$(wc -c < "$1/$f" | tr -d ' ')"
       cat "$1/$f"
@@ -81,7 +85,7 @@ eval_run() {
     effort=${effort:--}
     [ -z "$filter" ] || [ "$filter" = "$adapter:$model" ] || continue
     _model_load "$adapter" "$model" "$cap" || die "suite $suite: $adapter can't $cap"
-    ver=$("${adapter}_version")
+    ver=$("$(model_fn "$adapter" version)")
     run_id=$(db_query "INSERT INTO eval_runs(suite,prompt_hash,adapter,model,effort,split,repeats,started_at)
       VALUES ($(db_quote "$suite"),$(db_quote "$hash"),$(db_quote "$adapter"),$(db_quote "$model"),
               $(db_quote "$effort"),$(db_quote "$split"),$((repeats)),$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"));
