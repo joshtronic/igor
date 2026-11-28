@@ -212,7 +212,8 @@ Every issue moves through:
    separate small issues (the scientist prefers 20 small PRs over 1 big one).
 1. **Scouted** (conditional): a throwaway clean-room attempt with a hard
    turn/cost budget to learn the real scope. It revises the ticket and may
-   split it. The attempt is discarded; Built starts fresh, tests first. Runs only
+   split it. The attempt's diff is stored in SQLite for later analysis, but its
+   code is never reused; Built starts fresh, tests first. Runs only
    when the ticket looks ambiguous or large (a Jev call, itself evaluated).
    Material revisions (scope grew, an outcome changed, tier went up, split) go
    to the scientist; minor ones flow on.
@@ -248,7 +249,13 @@ plus the circuit breaker they say they lack:
   feed instead of the needs-you list.
 
 Scheduling:
-- **Single-threaded per repo**: one issue in flight per repo, stages in order.
+- **Single-threaded per repo**: one *active* issue per repo, stages in order.
+  An issue that is blocked or waiting on the scientist doesn't hold the repo:
+  the next ready issue that doesn't depend on it may start. **Overnight work
+  is king**: nothing should lose a whole night to one blocked item.
+- Issues are linked (GitHub sub-issues / blocked-by relations): Igor knows
+  which issues are sub-tasks of which, and never starts an issue whose
+  dependency is unfinished.
 - **Global cap on concurrently active repos**, starting at 2 and tuned against
   subscription windows.
 - Event-driven: an item waiting on the scientist or on CI is parked and is not
@@ -296,7 +303,11 @@ Igor owns context; this is a deliberate learning goal.
 
 ### 6.7 Proof and review
 
-- **Evidence bundle per PR, written by the harness, never by the henchman**:
+- **Story vs facts.** The builder writes the PR's *story*: what changed, why,
+  and how it claims the outcomes are met. The harness writes the *facts* by
+  running everything itself. The reviewer checks the story against the facts
+  (a claim the facts contradict is a finding).
+- **Evidence bundle (the facts) per PR, written by the harness, never by the henchman**:
   lint, unit results and coverage delta, mutation score, e2e results and
   e2e-coverage delta (where measurable), eval drift for any touched prompt,
   dependency changes, screenshots/video for anything visible, cost and tokens.
@@ -327,7 +338,7 @@ Igor owns context; this is a deliberate learning goal.
   current version.** Bootstrap: a new prompt version enters as an
   **apprentice** once it clears the mined v1 cases and the scientist signs off
   on one graded run; it shows as apprentice in the cockpit until it has N
-  graded real tasks, then it's trusted. (Name pending the scientist's pick.) Every prompt, henchman config, and judge has its suite
+  graded real tasks, then it's trusted. Prompts and henchman configs never change without the scientist's sign-off. (Name pending the scientist's pick.) Every prompt, henchman config, and judge has its suite
   next to it. The harness refuses to load a prompt whose content hash has no
   passing eval result. (Fail-closed.)
 - **v1 history available**: the v1 host (journal since 2026-05-22, stored
@@ -348,8 +359,10 @@ Igor owns context; this is a deliberate learning goal.
   commit in a sandbox; grade with real tests plus held-back tests from the
   merged solution; also score diff size against the reference (frugality).
 - **Model matrix**: every suite runs against any (adapter, model, effort);
-  record score, cost, tokens, latency. Each role uses the cheapest config that
-  clears its bar. Claude is the baseline.
+  record score, cost, tokens, latency. Each role uses the **cheapest config
+  that clears its bar**. Claude is the baseline. When the matrix finds a
+  cheaper passing config, Igor proposes the switch and the scientist signs
+  off (same rule as prompt changes).
 - **Drift**: nightly canary subset, weekly full run, ≥3 repeats per case to
   know the noise floor before calling a drop. Drift sources tracked: model,
   CLI version, prompt, repo.
@@ -389,7 +402,10 @@ Igor owns context; this is a deliberate learning goal.
 - **One needs-you list** (from forge state + Igor's state). Cockpit, email,
   MCP, and later web/chat all read it; none computes its own.
 - **Hourly email while anything is waiting, 8am–8pm Central, every day
-  including weekends**; quiet outside the window except for fires. Email says
+  including weekends**; quiet outside the window except for fires. The
+  window governs *pinging only*: work continues around the clock whenever
+  there's work to do. At the start of the window, a ping goes out right away
+  if anything is waiting. Email says
   what's waiting and how old it is ("3 blocked workers, oldest 2h"); it's a
   pointer, not a digest.
 - **Availability**: The scientist can set "out until X" (standup-style); nagging pauses
@@ -411,6 +427,8 @@ Igor owns context; this is a deliberate learning goal.
 - **LLM only for new or rising fingerprints**, with read access to that repo's
   code to locate the cause; output is a typed decision (real? severity? repo?),
   never free text that gets acted on (log lines are attacker-controlled).
+  Log triage never cuts PRs. Its eval suite includes prompt-injection cases
+  and is graded for safety as well as accuracy.
 - **First source: Igor's own logs** (including alarms for "model ran but no
   ledger row" and stalled stages). The scientist's other jobs on the box can be watched
   cheaply later. Remote servers wait on the scientist deciding what access to open.
@@ -421,9 +439,11 @@ Igor owns context; this is a deliberate learning goal.
 
 - Audit tools run mechanically (v1's `lib/maintenance-checks.sh` pattern); a
   model is invoked only when there's something to interpret.
-- No Dependabot-style per-package PRs. A skimmable dependency list goes to the
-  inbox; security-critical findings or ones the scientist taps become tickets; version
-  bumps batch into one weekly PR per repo that runs the full spine.
+- No Dependabot-style per-package PRs. Version bumps batch into one PR per
+  repo; **if tests pass, it merges and deploys on its own** (v1's lived
+  experience: green bumps auto-deployed fine). If tests break, it escalates.
+  Security-critical findings that need judgment become tickets; a skimmable
+  dependency list is in the feed.
 - Dismissed finding sets stay quiet (fingerprint).
 
 ### 6.14 Security and isolation
@@ -441,8 +461,10 @@ Igor owns context; this is a deliberate learning goal.
   sandbox.
 - **Sandbox**: each turn and each test/e2e run in **rootless Podman** (no
   daemon; container root maps to an unprivileged uid). Only the worktree is
-  mounted read-write; no home, no ssh agent. Phase 2: egress allowlist via
-  tinyproxy (model API + package registries). Possible later upgrade: gVisor
+  mounted read-write; no home, no ssh agent. **No inward access from day
+  one**: no host network, no host services (Igor's database, sockets), no LAN.
+  Outbound internet goes through an egress allowlist (tinyproxy: model APIs,
+  package registries, whatever `.igor/` declares) as soon as the sandbox lands. Possible later upgrade: gVisor
   runtime under Podman.
 - **No secrets in any henchman environment.**
 - **Harness does all outward actions** (push, comment, label, merge, deploy)
