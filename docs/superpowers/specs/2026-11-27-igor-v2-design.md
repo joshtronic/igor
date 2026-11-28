@@ -91,7 +91,7 @@ From recon of the v1 production host (May–Nov 2026):
   the subscription login, so it can't be used. Be frugal now so a future
   change is survivable.
 - **Stack:** bash + Debian packages (`bash`, `jq`, `sqlite3`, `gh`, `curl`,
-  `git`, `tmux`, `fzf`, `podman`, `msmtp`, `openssl`). A compiled Rust or Go
+  `git`, `tmux`, `fzf`, `podman`, `msmtp`, `openssl`). A compiled Go
   binary is acceptable if a piece outgrows shell; no `node_modules`, ever.
 - **Host:** the existing agents box (Debian 13). v2 runs **side by side with
   v1** under a **new Unix user** (the scientist creates it). v1 uses "agent" names
@@ -113,7 +113,7 @@ systemd timer drives the spine; henchmen are `claude -p` processes in rootless
 Podman; the cockpit is a real tmux session with a shell-rendered overview.
 Everything installs from Debian packages. Escape hatch: any single piece that
 outgrows shell (likely the overview renderer or a long-lived chat connection)
-becomes one small Rust/Go binary behind a shell-facing interface, decided per
+becomes one small Go binary behind a shell-facing interface, decided per
 piece on evidence.
 
 **B. Shell steps + a compiled daemon from day one** (event loop, rich TUI, MCP,
