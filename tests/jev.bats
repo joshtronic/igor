@@ -20,7 +20,7 @@ calls() { grep -c '^ARGV:' "$FAKE_CURL_LOG"; }
   export FAKE_CURL_SEQ=200:ok.json
   judge
   [ "$(cat "$OUT/result.txt")" = low ]
-  jq -e '.ok and .confidence==0.83 and .probabilities.high==0.17 and .cost_usd==null' "$OUT/meta.json"
+  jq -e '.ok and .confidence==0.83 and .probabilities.high==0.17 and .cost_estimated==true' "$OUT/meta.json"
 }
 
 @test "request body carries model, state and the question" {
@@ -85,4 +85,10 @@ calls() { grep -c '^ARGV:' "$FAKE_CURL_LOG"; }
   export FAKE_CURL_SEQ=200:ok.json
   judge
   jq -e '.model_resolved == "jev-1.13.0"' "$OUT/meta.json"
+}
+
+@test "cost is estimated from request size at Jev's published price" {
+  export FAKE_CURL_SEQ=200:ok.json
+  judge
+  jq -e '.cost_usd > 0 and .cost_usd < 0.0001 and .cost_estimated == true and .input_tokens > 0' "$OUT/meta.json"
 }
