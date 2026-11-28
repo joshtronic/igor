@@ -5,18 +5,22 @@
 #   FAKE_FAIL     limit|auth|other -- fail with that kind
 #   FAKE_COST     cost_usd reported (default 0)
 #   FAKE_NO_META  return 1 without writing meta.json (a crashed adapter)
+#   FAKE_COST_<model>  per-model cost override
+#   FAKE_FAIL_ON  judge fails (kind other) when the state file contains this text
+#   FAKE_VERSION  version string (default fake-1)
 
 fake_capabilities() { echo "call judge cost tokens"; }
 
-fake_version() { echo "fake-1"; }
+fake_version() { echo "${FAKE_VERSION:-fake-1}"; }
 
+# _fake_finish OUT MODEL [CONFIDENCE]
 _fake_finish() {
-  local out="$1"
+  local out="$1" cost_var="FAKE_COST_${2//[^A-Za-z0-9_]/_}"
   if [ -n "${FAKE_FAIL:-}" ]; then
     model_meta_write "$out" false "$FAKE_FAIL" null null null 0 "fake failure: $FAKE_FAIL"
     return 1
   fi
-  model_meta_write "$out" true ok "${FAKE_COST:-0}" 10 2 1 "fake" "${2:-null}"
+  model_meta_write "$out" true ok "${!cost_var:-${FAKE_COST:-0}}" 10 2 1 "fake" "${3:-null}"
 }
 
 fake_call() {
@@ -24,13 +28,17 @@ fake_call() {
   [ -n "${FAKE_NO_META:-}" ] && return 1
   mkdir -p "$out"
   printf '%s\n' "${FAKE_RESULT:-fake result}" > "$out/result.txt"
-  _fake_finish "$out"
+  _fake_finish "$out" "$1"
 }
 
 fake_judge() {
   local question="$2" out="$4" choice
   mkdir -p "$out"
+  if [ -n "${FAKE_FAIL_ON:-}" ] && grep -qF "$FAKE_FAIL_ON" "$3"; then
+    model_meta_write "$out" false other null null null 0 "fake failure on matching state"
+    return 1
+  fi
   choice="${FAKE_CHOICE:-$(jq -r '.criteria | keys_unsorted[0]' "$question")}"
   printf '%s\n' "$choice" > "$out/result.txt"
-  _fake_finish "$out" 0.9
+  _fake_finish "$out" "$1" 0.9
 }

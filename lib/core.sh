@@ -52,3 +52,9 @@ model_meta_write() {
       latency_ms:$lat, confidence:$conf, probabilities:$probs, detail:$detail}' \
     > "$out/meta.json"
 }
+
+# sha256_hex -- sha256 of stdin as hex (coreutils or BSD shasum).
+sha256_hex() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1
+  else shasum -a 256 | cut -d' ' -f1; fi
+}

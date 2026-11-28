@@ -442,6 +442,13 @@ Igor owns context; this is a deliberate learning goal.
 
 ### 6.10 The cockpit
 
+- **One state API, many views.** Every view renders from a single snapshot
+  command, `igor state --json`, and acts through `igor <action>` commands.
+  The cockpit can therefore run on the box (ssh + multiplexer) *or* locally,
+  calling the same commands over ssh (ControlMaster keeps it fast); the MCP
+  server, the web view and a future app use the same seam. Where it runs by
+  default is an M1b call.
+
 - `igor` opens a tmux session: home window is the **overview**; one window
   per active worker thread streaming the henchman live; the scientist can drop into any
   thread for an interactive session seeded from its handoff note.
@@ -452,7 +459,10 @@ Igor owns context; this is a deliberate learning goal.
   Henchman wrappers emit **OSC 7501** status so compatible terminals show it
   too, and tmux window names carry the state.
 - **btop is the visual bar**: titled panels with numbered hotkeys in the
-  border, braille graphs, gradient meters, a selectable list. Must look good: truecolor, box drawing, braille sparklines, `fzf` pickers,
+  border, braille graphs, gradient meters, a selectable list. Zellij is the
+  bar for chrome: chevron tabs and status bar, a key-hint footer, floating
+  titled panes. The multiplexer sits behind a seam (tmux by default as a
+  Debian package; zellij considered for its web client). Must look good: truecolor, box drawing, braille sparklines, `fzf` pickers,
   tmux popups/menus for actions, flicker-free frame rendering. Purple accent.
   Shell first; the renderer is the first escape-hatch candidate if shell
   limits it.
