@@ -25,6 +25,6 @@ status="${entry%%:*}" file="${entry#*:}"
 [ -n "$out" ] && cp "$FAKE_CURL_DIR/$file" "$out"
 if [ -n "$hdr" ]; then
   : > "$hdr"
-  case "$status" in 429|529) printf 'Retry-After: 0\r\n' > "$hdr" ;; esac
+  case "$status" in 429|529) printf "Retry-After: %s\r\n" "${FAKE_RETRY_AFTER:-0}" > "$hdr" ;; esac
 fi
 printf '%s' "$status"
