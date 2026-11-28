@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# lib/model.sh -- the only door to a model. Loads the adapter, checks its
+# capability, opens a ledger row, invokes, and always finishes the row.
+
+_model_load() {
+  local adapter="$1" model="$2" cap="$3" f
+  [ -n "$model" ] || die "model not set (no defaults; set it in the suite or config)"
+  f="${IGOR_ROOT:-$(igor_root)}/lib/adapters/model/$adapter.sh"
+  [ -f "$f" ] || die "unknown model adapter: $adapter"
+  # shellcheck disable=SC1090
+  source "$f"
+  if [[ " $("${adapter}_capabilities") " != *" $cap "* ]]; then
+    log "adapter $adapter has no '$cap' capability"
+    return 2
+  fi
+}
+
+# _model_invoke ROLE REF ADAPTER MODEL EFFORT OUT FN ARGS...
+_model_invoke() {
+  local role="$1" ref="$2" adapter="$3" model="$4" effort="$5" out="$6" fn="$7" id rc=0
+  shift 7
+  local timeout_s="${IGOR_CALL_TIMEOUT_S:-300}"
+  [[ "$timeout_s" =~ ^[0-9]+$ ]] || die "IGOR_CALL_TIMEOUT_S must be whole seconds, got '$timeout_s'"
+  mkdir -p "$out"
+  command rm -f "$out/meta.json" "$out/result.txt"
+  # Fail closed: no ledger row, no model call.
+  id=$(ledger_start "$adapter" "$model" "$effort" "$role" "$ref" "$timeout_s") \
+    || die "ledger_start failed; refusing model call"
+  [[ "$id" =~ ^[0-9]+$ ]] || die "ledger_start returned no id; refusing model call"
+  "$fn" "$@" || rc=$?
+  if [ ! -s "$out/meta.json" ]; then
+    model_meta_write "$out" false other null null null 0 "adapter $adapter wrote no meta (rc=$rc)"
+    [ "$rc" -eq 0 ] && rc=1
+  fi
+  ledger_finish "$id" "$out/meta.json"
+  return "$rc"
+}
+
+# model_call ROLE REF ADAPTER MODEL EFFORT SYSTEM_FILE USER_FILE OUT_DIR
+model_call() {
+  _model_load "$3" "$4" call || return $?
+  _model_invoke "$1" "$2" "$3" "$4" "$5" "$8" "${3}_call" "$4" "$5" "$6" "$7" "$8"
+}
+
+# model_judge ROLE REF ADAPTER MODEL EFFORT QUESTION_FILE STATE_FILE OUT_DIR
+model_judge() {
+  _model_load "$3" "$4" judge || return $?
+  _model_invoke "$1" "$2" "$3" "$4" "$5" "$8" "${3}_judge" "$4" "$5" "$6" "$7" "$8"
+}
