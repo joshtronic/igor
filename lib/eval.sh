@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# lib/eval.sh -- eval suites, the model matrix runner, and its report.
+#
+# A suite is a directory (evals/<name>/):
+#   suite.conf    KIND=judge|call, ROLE, PASS_SCORE, REPEATS, MATRIX=adapter:model:effort (repeatable)
+#   prompt.md     the prompt (for judge suites, prepended to the question's instructions)
+#   question.json judge suites: {"type":"choice","instructions":...,"criteria":{...}}
+#   cases.jsonl   {"id":..., "state":{...}}
+#   labels.jsonl  {"id":..., "split":"dev|test", "labeler":..., "answer":...}
+# Responses are cached by (adapter, adapter version, model, effort, prompt
+# hash, case, repeat): a rerun with nothing changed makes no model calls.
+
+# Missing keys are normal (defaults apply); never let grep's exit 1 trip errexit.
+_eval_conf() { { grep -E "^$2=" "$1/suite.conf" || true; } | head -n1 | cut -d= -f2-; }
+_eval_matrix() { { grep -E '^MATRIX=' "$1/suite.conf" || true; } | cut -d= -f2-; }
+
+# eval_suite_dir NAME_OR_PATH -- resolve a suite name to its directory.
+eval_suite_dir() {
+  if [ -d "$1" ]; then (cd "$1" && pwd)
+  elif [ -d "${IGOR_ROOT:-$(igor_root)}/evals/$1" ]; then printf '%s\n' "${IGOR_ROOT:-$(igor_root)}/evals/$1"
+  else die "no such eval suite: $1"; fi
+}
+
+# eval_data_dir SUITE_DIR -- where a suite's cases.jsonl and labels.jsonl live.
+# Definitions (prompt, question, config) are public; case data and the
+# operator's labels are private, under IGOR_EVAL_DATA_DIR/<suite>/. Unset
+# fails closed: private data must never fall back into the public repo.
+eval_data_dir() {
+  [ -n "${IGOR_EVAL_DATA_DIR:-}" ] || die "IGOR_EVAL_DATA_DIR is not set (eval data is private; point it at your datasets checkout)"
+  printf '%s/%s\n' "$IGOR_EVAL_DATA_DIR" "$(basename "$1")"
+}
+
+# How a judge suite's prompt is composed (prompt.md prepended to the
+# question's instructions). Bump when that composition changes.
+_EVAL_COMPOSE=v1
+
+# eval_prompt_hash SUITE_DIR -- sha256 over everything that shapes the
+# suite's behavior or its bar: suite.conf, prompt.md, question.json, each
+# framed by name and size, plus the composition version.
+eval_prompt_hash() {
+  local f
+  {
+    printf 'compose %s\n' "$_EVAL_COMPOSE"
+    for f in suite.conf prompt.md question.json; do
+      [ -f "$1/$f" ] || continue
+      printf '%s %s\n' "$f" "$(wc -c < "$1/$f" | tr -d ' ')"
+      cat "$1/$f"
+    done
+  } | sha256_hex
+}
+
+# eval_run SUITE_DIR SPLIT [ADAPTER:MODEL]
+eval_run() {
+  local dir="$1" split="$2" filter="${3:-}"
+  local suite kind role pass repeats hash labelers work entry adapter model effort cap ver run_id
+  suite=$(basename "$dir")
+  kind=$(_eval_conf "$dir" KIND); role=$(_eval_conf "$dir" ROLE)
+  pass=$(_eval_conf "$dir" PASS_SCORE); repeats=$(_eval_conf "$dir" REPEATS)
+  repeats=${repeats:-3}
+  [ -n "$kind" ] && [ -n "$role" ] && [ -n "$pass" ] || die "suite $suite: KIND, ROLE and PASS_SCORE are required"
+  case "$kind" in judge) cap=judge ;; call) cap=call ;; *) die "suite $suite: unknown KIND $kind" ;; esac
+  local data; data=$(eval_data_dir "$dir")
+  [ -f "$data/cases.jsonl" ] && [ -f "$data/labels.jsonl" ] || die "suite $suite: no cases/labels in $data"
+  labelers=$(jq -rs '[.[].labeler] | unique | join(" ")' "$data/labels.jsonl")
+  [ "$(wc -w <<<"$labelers")" -eq 1 ] || die "suite $suite has more than one labeler ($labelers); pick one"
+  hash=$(eval_prompt_hash "$dir")
+  work=$(mktemp -d)
+  if [ "$kind" = judge ]; then
+    jq --rawfile p "$dir/prompt.md" \
+      '.instructions = (if ($p | test("\\S")) then $p + "\n\n" + .instructions else .instructions end)' \
+      "$dir/question.json" > "$work/question.json"
+  fi
+  jq -cn --slurpfile c "$data/cases.jsonl" --slurpfile l "$data/labels.jsonl" --arg s "$split" '
+    $l[] | select(.split == $s) as $lab
+    | ($c[] | select(.id == $lab.id)) as $case
+    | {id: $lab.id, answer: $lab.answer, state: $case.state}' > "$work/items.jsonl"
+  [ -s "$work/items.jsonl" ] || die "suite $suite: no labeled cases in split '$split'"
+
+  while IFS= read -r entry; do
+    IFS=: read -r adapter model effort <<<"$entry"
+    effort=${effort:--}
+    [ -z "$filter" ] || [ "$filter" = "$adapter:$model" ] || continue
+    _model_load "$adapter" "$model" "$cap" || die "suite $suite: $adapter can't $cap"
+    ver=$("${adapter}_version")
+    run_id=$(db_query "INSERT INTO eval_runs(suite,prompt_hash,adapter,model,effort,split,repeats,started_at)
+      VALUES ($(db_quote "$suite"),$(db_quote "$hash"),$(db_quote "$adapter"),$(db_quote "$model"),
+              $(db_quote "$effort"),$(db_quote "$split"),$((repeats)),$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"));
+      SELECT last_insert_rowid() AS id;" | jq '.[0].id')
+    _eval_run_config "$dir" "$suite" "$kind" "$role" "$repeats" "$hash" "$work" "$run_id" "$adapter" "$ver" "$model" "$effort" "$pass"
+  done < <(_eval_matrix "$dir")
+  command rm -rf "$work"
+}
+
+# _eval_run_config ... -- one matrix entry over every item × repeat.
+_eval_run_config() {
+  local dir="$1" suite="$2" kind="$3" role="$4" repeats="$5" hash="$6" work="$7" run_id="$8"
+  local adapter="$9" ver="${10}" model="${11}" effort="${12}" pass="${13}"
+  local item id answer state r key cdir out cached ok got correct conf
+  local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() kind stop=0
+  while IFS= read -r item <&3; do
+    id=$(jq -r .id <<<"$item"); answer=$(jq -r .answer <<<"$item")
+    state=$(jq -c .state <<<"$item")
+    printf '%s\n' "$state" > "$work/state.json"
+    for ((r = 1; r <= repeats; r++)); do
+      key=$(printf '%s|%s|%s|%s|%s|%s|%s' "$adapter" "$ver" "$model" "$effort" "$hash" "$state" "$r" | sha256_hex)
+      cdir="$IGOR_STATE_DIR/eval-cache/$key"
+      if [ -s "$cdir/meta.json" ] && jq -e '.ok' "$cdir/meta.json" >/dev/null; then
+        out="$cdir"; cached=1
+      else
+        out="$work/out-$run_id-$id-$r"; cached=0
+        if [ "$kind" = judge ]; then
+          model_judge "eval:$role" "eval:$suite:$id#$r" "$adapter" "$model" "$effort" \
+            "$work/question.json" "$work/state.json" "$out" || true
+        else
+          model_call "eval:$role" "eval:$suite:$id#$r" "$adapter" "$model" "$effort" \
+            "$dir/prompt.md" "$work/state.json" "$out" || true
+        fi
+        if jq -e '.ok' "$out/meta.json" >/dev/null 2>&1; then
+          mkdir -p "$cdir" && command cp -f "$out/result.txt" "$out/meta.json" "$cdir/"
+        fi
+      fi
+      ok=$(jq -r '.ok' "$out/meta.json")
+      got=""; correct=0
+      if [ "$ok" = true ]; then
+        got=$(head -n1 "$out/result.txt" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+        [ "$got" = "$answer" ] && correct=1
+      else
+        failed=$((failed + 1))
+        kind=$(jq -r '.kind // "other"' "$out/meta.json")
+        if [ "$kind" = limit ] || [ "$kind" = auth ]; then
+          log "eval $suite $adapter:$model: $kind failure; stopping this config"
+          stop=1
+        fi
+      fi
+      conf=$(jq -r 'if (.confidence | type) == "number" then .confidence else "NULL" end' "$out/meta.json")
+      db_exec "INSERT INTO eval_results(run_id,case_id,repeat,expected,got,correct,confidence,cached)
+        VALUES ($run_id,$(db_quote "$id"),$r,$(db_quote "$answer"),$(db_quote "$got"),$correct,$conf,$cached)"
+      total=$((total + 1)); right=$((right + correct))
+      if [ "$(jq '.cost_usd | type == "number"' "$out/meta.json")" = true ]; then
+        cost=$(jq -n --argjson a "$cost" --argjson b "$(jq '.cost_usd' "$out/meta.json")" '$a + $b')
+      else
+        cost_known=0
+      fi
+      in_tok=$((in_tok + $(jq '.input_tokens | if type == "number" then floor else 0 end' "$out/meta.json")))
+      out_tok=$((out_tok + $(jq '.output_tokens | if type == "number" then floor else 0 end' "$out/meta.json")))
+      lats+=("$(jq '.latency_ms | if type == "number" then floor else 0 end' "$out/meta.json")")
+      [ "$stop" -eq 1 ] && break
+    done
+    [ "$stop" -eq 1 ] && break
+  done 3< "$work/items.jsonl"
+  local p50 passed
+  p50=$(printf '%s\n' "${lats[@]}" | sort -n | awk '{a[NR]=$1} END{print (NR ? a[int((NR+1)/2)] : 0)}')
+  passed=$(awk -v r="$right" -v t="$total" -v p="$pass" -v f="$failed" -v s="$stop" 'BEGIN{print (t > 0 && r/t >= p && f == 0 && s == 0) ? 1 : 0}')
+  [ "$cost_known" -eq 1 ] || cost=NULL
+  db_exec "UPDATE eval_runs SET finished_at=$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"),
+    score=CAST($right AS REAL)/$total, passed=$passed, cost_usd=$cost,
+    input_tokens=$in_tok, output_tokens=$out_tok, latency_ms_p50=$p50 WHERE id=$run_id"
+  log "eval $suite $adapter:$model:$effort -> $right/$total$([ "$failed" -gt 0 ] && echo " ($failed failed)")"
+}
+
+# eval_report SUITE_DIR -- latest finished run per config on the current prompt hash.
+eval_report() {
+  local dir="$1" suite hash rows
+  suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
+  rows=$(db_query "SELECT adapter, model, effort, split, score, passed, cost_usd, input_tokens, output_tokens, latency_ms_p50
+    FROM eval_runs WHERE id IN (
+      SELECT max(id) FROM eval_runs
+      WHERE suite=$(db_quote "$suite") AND prompt_hash=$(db_quote "$hash") AND finished_at IS NOT NULL
+      GROUP BY adapter, model, effort, split)
+    ORDER BY passed DESC, cost_usd ASC")
+  printf '%s @ %s\n' "$suite" "${hash:0:12}"
+  printf '%-34s %-5s %6s %5s %9s %9s %7s\n' CONFIG SPLIT SCORE PASS COST TOKENS P50MS
+  # Cheapest passing is chosen per split, among runs whose cost is known.
+  jq -r '(group_by(.split) | map(map(select(.passed == 1 and .cost_usd != null))
+          | sort_by(.cost_usd) | first) | map(select(. != null))) as $best
+    | sort_by(.split, -(.passed), (.cost_usd // 1e18))
+    | .[] | [ "\(.adapter):\(.model):\(.effort)", .split, (.score*100|round/100|tostring),
+              (if .passed == 1 then "yes" else "no" end), (if .cost_usd == null then "?" else (.cost_usd|tostring) end),
+              ((.input_tokens + .output_tokens)|tostring), (.latency_ms_p50|tostring),
+              (if (. as $r | $best | index($r)) != null then "◀ cheapest passing" else "" end) ] | @tsv' <<<"$rows" \
+    | while IFS=$'\t' read -r c s sc p co t l mark; do
+        printf '%-34s %-5s %6s %5s %9s %9s %7s %s\n' "$c" "$s" "$sc" "$p" "$co" "$t" "$l" "$mark"
+      done
+}
+
+cmd_eval() {
+  local sub="${1:-}"; shift || true
+  case "$sub" in
+    run)
+      local name="${1:?usage: igor eval run <suite> [--split dev|test] [--only adapter:model]}" split=dev only=""
+      shift
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --split) split="$2"; shift 2 ;;
+          --only) only="$2"; shift 2 ;;
+          *) die "unknown option: $1" ;;
+        esac
+      done
+      db_migrate >/dev/null
+      eval_run "$(eval_suite_dir "$name")" "$split" "$only"
+      ;;
+    report)
+      db_migrate >/dev/null
+      eval_report "$(eval_suite_dir "${1:?usage: igor eval report <suite>}")"
+      ;;
+    signoff)
+      db_migrate >/dev/null
+      gate_signoff "$(eval_suite_dir "${1:?usage: igor eval signoff <suite>}")"
+      ;;
+    status)
+      db_migrate >/dev/null
+      gate_status "$(eval_suite_dir "${1:?usage: igor eval status <suite>}")"
+      ;;
+    *) die "usage: igor eval run|report|signoff|status <suite>" ;;
+  esac
+}

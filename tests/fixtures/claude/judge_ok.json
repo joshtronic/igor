@@ -1,0 +1,10 @@
+{
+  "type": "result",
+  "is_error": false,
+  "result": "CHOICE: low\nCONFIDENCE: 0.8",
+  "total_cost_usd": 0.002,
+  "usage": {
+    "input_tokens": 300,
+    "output_tokens": 9
+  }
+}

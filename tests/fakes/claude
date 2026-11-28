@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Fake claude CLI for tests.
+#   FAKE_CLAUDE_VERSION  version printed for --version (default 2.1.326)
+#   FAKE_CLAUDE_OUT      file printed as stdout for -p runs
+#   FAKE_CLAUDE_RC       exit status for -p runs (default 0)
+#   FAKE_CLAUDE_STDERR   text written to stderr for -p runs
+#   FAKE_CLAUDE_LOG      append argv and env here; stdin goes to $FAKE_CLAUDE_LOG.stdin
+if [ "${1:-}" = "--version" ]; then
+  echo "${FAKE_CLAUDE_VERSION:-2.1.326} (Claude Code)"
+  exit 0
+fi
+if [ -n "${FAKE_CLAUDE_LOG:-}" ]; then
+  { printf 'ARGV:'; printf ' %s' "$@"; echo; env | sort | sed 's/^/ENV:/'; } >> "$FAKE_CLAUDE_LOG"
+fi
+if [ -n "${FAKE_CLAUDE_LOG:-}" ]; then cat >> "${FAKE_CLAUDE_LOG}.stdin"; else cat > /dev/null; fi
+[ -n "${FAKE_CLAUDE_STDERR:-}" ] && printf '%s\n' "$FAKE_CLAUDE_STDERR" >&2
+cat "${FAKE_CLAUDE_OUT:?}"
+exit "${FAKE_CLAUDE_RC:-0}"
