@@ -2,17 +2,17 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Every LLM call Igor makes goes through a model adapter, writes a fail-closed ledger row, and can only use a prompt that has passed its eval suite and been signed off by the scientist. The milestone ends with one real suite (risk-tier judge) mined from v1 history, hand-labeled, and graded across Jev and Claude Haiku.
+**Goal:** Every LLM call Igor makes goes through a model adapter, writes a fail-closed ledger row, and can only use a prompt that has passed its eval suite and been signed off by the operator. The milestone ends with one real suite (risk-tier judge) mined from v1 history, hand-labeled, and graded across Jev and Claude Haiku.
 
-**Architecture:** A bash CLI (`bin/igor`) dispatches to sourced libraries in `lib/`. State is one SQLite database with numbered SQL migrations. Model adapters are shell files implementing a fixed function contract, verified by a shared contract test suite. The eval runner reads suite directories in `evals/`, runs cases across a matrix of (adapter, model, effort) configs with repeats, caches responses by content hash, and records results. A prompt gate refuses any prompt hash without a passing result and the scientist's sign-off.
+**Architecture:** A bash CLI (`bin/igor`) dispatches to sourced libraries in `lib/`. State is one SQLite database with numbered SQL migrations. Model adapters are shell files implementing a fixed function contract, verified by a shared contract test suite. The eval runner reads suite directories in `evals/`, runs cases across a matrix of (adapter, model, effort) configs with repeats, caches responses by content hash, and records results. A prompt gate refuses any prompt hash without a passing result and the operator's sign-off.
 
 **Tech Stack:** bash ≥ 5.2, sqlite3, jq, curl, git, coreutils (`sha256sum`), bats-core (tests), shellcheck (lint). All Debian packages. Claude Code CLI (`claude -p`) and the TypeSafe System One API (Jev).
 
-**Spec:** `docs/superpowers/specs/2026-11-27-igor-v2-design.md` (sections 4, 6.2, 6.3, 6.6, 6.8, 6.15, 7). M1b (GitHub App, forge adapter, engineer henchman on igor.bot, cockpit) is a separate plan written after this one lands. Deferred from M1 to M1b on purpose: the CLI upgrade lane; the **turn-eval path** (needs the sandbox and worktrees the engineer henchman brings), subscription usage-window tracking, and scheduled drift runs (nightly canary / weekly full).
+**Spec:** `docs/superpowers/specs/2026-11-27-igor-v2-design.md` (sections 4, 6.2, 6.3, 6.6, 6.8, 6.15, 7). M1b (GitHub App, forge adapter, engineer worker on igor.bot, cockpit) is a separate plan written after this one lands. Deferred from M1 to M1b on purpose: the CLI upgrade lane; the **turn-eval path** (needs the sandbox and worktrees the engineer worker brings), subscription usage-window tracking, and scheduled drift runs (nightly canary / weekly full).
 
 ## Global Constraints
 
-- License GPL-3.0. Public repo is generic: no personal names, hostnames or credentials; the human is "the scientist".
+- License GPL-3.0. Public repo is generic: no personal names, hostnames or credentials; the human is "the operator".
 - Dependencies are Debian packages only; no npm/node_modules.
 - Every remote/mutating step is check-then-act (idempotent).
 - Never have a model hand-write JSON around a long body: use label lines plus a `===BODY===` sentinel; the harness builds JSON.
@@ -22,7 +22,7 @@
 - Claude CLI version is pinned in config (`IGOR_CLAUDE_VERSION`); a mismatch refuses to run.
 - No secrets in any model call's environment except what that adapter needs.
 - The ledger fails closed: a model invocation without a finished ledger row is an alarm.
-- An LLM-shaped component may not run without a passing eval for its current content hash and the scientist's sign-off ("apprentice" state; "trusted" after N graded real tasks — N configured, default 10).
+- An LLM-shaped component may not run without a passing eval for its current content hash and the operator's sign-off ("apprentice" state; "trusted" after N graded real tasks — N configured, default 10).
 - Paths: state `${IGOR_STATE_DIR:-$HOME/.local/state/igor}`, config `${IGOR_CONFIG:-$HOME/.config/igor/igor.conf}` (KEY=value lines). Names use "igor", never "agent" (v1 runs side by side).
 - Commits: conventional prefixes; failing tests committed before implementation (`test:` then `feat:`).
 
@@ -267,7 +267,7 @@ On every invocation the adapter writes into `out_dir`:
 - Produces:
   - `gate_status SUITE_DIR` → echo `unproven|apprentice|trusted` for the current hash (`unproven` when no row exists).
   - `gate_signoff SUITE_DIR` → requires a passing `eval_runs` row on the `test` split for the current hash, prints that run's report and asks `Sign off <suite> @ <hash12>? [y/N]` on the TTY, and on `y` upserts `prompt_versions` with `state='apprentice'` and `signed_off_at`. No passing run → exit 1 with `no passing test-split run for <hash12>`. Idempotent: signing an already-apprentice hash again changes nothing.
-  - `gate_require SUITE_DIR` → exit 0 when apprentice/trusted for the current hash, else exit 3 with `prompt <suite> @ <hash12> is <state>: run evals and sign off`. Henchmen (M1b) and judges call this before using any prompt.
+  - `gate_require SUITE_DIR` → exit 0 when apprentice/trusted for the current hash, else exit 3 with `prompt <suite> @ <hash12> is <state>: run evals and sign off`. Workers (M1b) and judges call this before using any prompt.
   - `gate_record_graded SUITE_DIR` → increments `graded_tasks` and promotes to `trusted` when it reaches `IGOR_TRUST_AFTER` (default 10).
   - CLI: `igor eval signoff <suite>`, `igor eval status <suite>`.
 
@@ -275,7 +275,7 @@ On every invocation the adapter writes into `out_dir`:
 - [ ] **Step 2: Run** `bats tests/gate.bats` — Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `make test lint` — Expected: PASS.
-- [ ] **Step 5: Commit** — `test: prompt gate` / `feat: prompt gate with scientist sign-off`.
+- [ ] **Step 5: Commit** — `test: prompt gate` / `feat: prompt gate with operator sign-off`.
 
 ### Task 10: Mine v1 history into exam cases
 
@@ -321,16 +321,16 @@ On every invocation the adapter writes into `out_dir`:
 - `docs/evals.md`: suite format, labeling, running, sign-off, how to read the report.
 
 - [ ] **Step 1: Mine cases** from the Forgejo-era backups and v1 host mirrors: `igor mine prs <git-dir> <name> --into risk-tier` for igor.bot, certifiedtradejobs.com, ginpop.com, idolidle.com and distillery (≈ 200 to 550 cases). Verify: `wc -l evals/risk-tier/cases.jsonl` ≥ 200.
-- [ ] **Step 2: Scientist labels** at least 80 cases: `igor label risk-tier --labeler scientist --choices "low medium high"`. Verify: `jq -s 'group_by(.split)|map({(.[0].split):length})|add' evals/risk-tier/labels.jsonl` shows both `dev` and `test` ≥ 30.
+- [ ] **Step 2: Operator labels** at least 80 cases: `igor label risk-tier --labeler operator --choices "low medium high"`. Verify: `jq -s 'group_by(.split)|map({(.[0].split):length})|add' evals/risk-tier/labels.jsonl` shows both `dev` and `test` ≥ 30.
 - [ ] **Step 3: Run the dev split** across the matrix: `igor eval run risk-tier --split dev`, then `igor eval report risk-tier`. Expected: a report row per matrix entry with non-null score and cost, and `igor ledger check` exits 0.
 - [ ] **Step 4: Iterate on `prompt.md`/`question.json`** on dev only until at least one config passes. Each edit is a new hash; earlier runs stay in the database as history.
 - [ ] **Step 5: Run the test split once:** `igor eval run risk-tier --split test`. Expected: at least one passing config. Rerun the same command and confirm the report is identical with zero new ledger rows (cache check).
-- [ ] **Step 6: Scientist signs off:** `igor eval signoff risk-tier`, then `igor eval status risk-tier` → `apprentice`.
+- [ ] **Step 6: Operator signs off:** `igor eval signoff risk-tier`, then `igor eval status risk-tier` → `apprentice`.
 - [ ] **Step 7: Commit** — `feat: risk-tier judge suite with v1-mined cases` (suite files, cases, labels, docs/evals.md).
 
 ---
 
-## Preconditions (scientist)
+## Preconditions (operator)
 
 - Install on the agents box (Debian): `bats shellcheck sqlite3 jq curl git`. Bash 5.2 is already present on Debian 13.
 - Install on the dev laptop if you're running tests there: `brew install bash bats-core shellcheck`. Real verification happens on the box.

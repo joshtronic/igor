@@ -1,9 +1,10 @@
 # Igor
 
-Igor is a lab assistant for software: a self-owned factory that works
-across one scientist's projects. Henchmen shape, build, break, review,
-deploy and verify the work; the scientist makes the calls only a human can.
-Everything LLM-shaped is proven with evals before it runs. See
+Igor is a self-owned software factory: a harness that takes work its
+operators have planned and moves it through shaping, tests, build, review,
+deploy and verification, with people making the calls only people should
+make. Everything an LLM does is proven with evals before it runs. (Igor is
+named for the lab assistant: it does the work, you run the lab.) See
 [the design](docs/superpowers/specs/2026-11-27-igor-v2-design.md).
 
 ## Development

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lib/label.sh -- the scientist hand-labels eval cases: gold answers.
+# lib/label.sh -- the operator hand-labels eval cases: gold answers.
 # One key per case: 1..n picks a choice, s skips, q quits (labels so far are
 # kept). Works the same piped or at a terminal.
 

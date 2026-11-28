@@ -23,7 +23,7 @@ eval_suite_dir() {
 
 # eval_data_dir SUITE_DIR -- where a suite's cases.jsonl and labels.jsonl live.
 # Definitions (prompt, question, config) are public; case data and the
-# scientist's labels are private, under IGOR_EVAL_DATA_DIR/<suite>/. Unset
+# operator's labels are private, under IGOR_EVAL_DATA_DIR/<suite>/. Unset
 # fails closed: private data must never fall back into the public repo.
 eval_data_dir() {
   [ -n "${IGOR_EVAL_DATA_DIR:-}" ] || die "IGOR_EVAL_DATA_DIR is not set (eval data is private; point it at your datasets checkout)"

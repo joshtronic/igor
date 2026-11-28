@@ -1,16 +1,16 @@
 # Igor v2 — Design
 
-Date: 2026-11-27 · Status: draft for the scientist's review · Public, built in the open
+Date: 2026-11-27 · Status: draft for the operator's review · Public, built in the open
 
 ## 1. Intent
 
-Igor is the scientist's lab assistant: a self-owned software factory that works across
-all of the scientist's projects, with the scientist as the pilot. The scientist plans work with Claude;
-Igor's henchmen shape, build, break, review, deploy and verify it; the scientist makes
+Igor is a self-owned software factory that works across its operators'
+projects, with people as the pilots. The operator plans work with Claude;
+Igor's workers shape, build, break, review, deploy and verify it; the operator makes
 the calls that only they can make.
 
 v1 (`~/Code/igor-v1`, ~16k lines of bash, ~6 months live, ~1,100 merged PRs)
-proved the loop works. v2 starts clean because the scientist's opinions and the models
+proved the loop works. v2 starts clean because the operator's opinions and the models
 have both moved, and because v1's shape — a 5,200-line `tick.sh` around one
 agent — can't carry multiple roles, multiple models, or proof as a foundation.
 
@@ -18,34 +18,34 @@ The deepest "why": **everything must be provable, not vibes.** Every LLM-shaped
 piece ships with a dataset, a grader, and drift tracking from its very first
 prompt. Second: **own the state and the guarantees, rent the loop.** Model
 vendors can change billing or vanish; Igor's tickets, decisions, context
-handoffs, evals and ledger must not. Third: the scientist wants to understand and own
+handoffs, evals and ledger must not. Third: the operator wants to understand and own
 the system design (context management especially) end to end.
 
 Reframe from the brainstorm: v1 looked busy but was mostly **silently waiting
-on the scientist**. v2 is less "autonomous claw" and more **`top` for the scientist's projects**:
-one cockpit over every repo that makes "waiting on the scientist" impossible to miss,
+on the operator**. v2 is less "autonomous claw" and more **`top` for the operator's projects**:
+one cockpit over every repo that makes "waiting on the operator" impossible to miss,
 and actively pulls them back in.
 
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
 - A cockpit (`igor`) showing every issue's stage across all repos, live worker
-  state, and what's waiting on the scientist.
+  state, and what's waiting on the operator.
 - A staged spine from shaped ticket to verified-in-production, with
   harness-generated evidence at every stage.
-- First-class evals: every prompt/henchman/judge graded, drift detected, and any
+- First-class evals: every prompt/worker/judge graded, drift detected, and any
   model/provider/effort config gradeable against any role.
 - Model-agnostic: Anthropic is one adapter; others plug in by contract.
-- Aggressive engagement: Igor pushes the scientist (hourly when waiting, 8am–8pm daily),
-  learns over time what the scientist actually needs to see.
+- Aggressive engagement: Igor pushes the operator (hourly when waiting, 8am–8pm daily),
+  learns over time what the operator actually needs to see.
 - Frugal: deterministic code by default; LLM only where judgment is needed;
   always the smallest change that meets the outcomes.
-- Safe: henchmen read hostile text, so they hold no credentials.
+- Safe: workers read hostile text, so they hold no credentials.
 
 **Non-goals (for now)**
 - GitLab and Forgejo adapters (seam kept, not built).
 - Web dashboard, browser push, iOS app, Discord, pixel office — later milestones.
-- Managing the scientist's other cron jobs (stonks, kronos, netwatch…) — Igor may *watch*
+- Managing the operator's other cron jobs (stonks, kronos, netwatch…) — Igor may *watch*
   their logs, never own them.
 - Blogging/reading/ideation pipelines from v1 — dropped.
 - macOS support. Linux (Debian) only; a work copy would be a second Igor on EC2.
@@ -57,8 +57,8 @@ and actively pulls them back in.
 - Reviews that don't converge (v1: one PR reviewed 45 times).
 - The interactive chat becoming the control plane (v1: requests lost in
   transcripts that are deleted after ~30 days).
-- Personal Claude config leaking into henchmen (v1: 8 plugins, ~7k tokens of
-  noise, the scientist's email, and a forge token in every `-p` session).
+- Personal Claude config leaking into workers (v1: 8 plugins, ~7k tokens of
+  noise, the operator's email, and a forge token in every `-p` session).
 - A silently broken ledger (v1: all of August missing).
 - Plowing ahead on many things at once, then spinning wheels fixing them.
 - Node/npm dependency trees.
@@ -70,22 +70,22 @@ From recon of the v1 production host (May–Nov 2026):
 | Finding | v2 consequence |
 |---|---|
 | ~1,100 PRs merged; ~400 blog posts at ~$0.80; issue work ~$4/merge Jul–Aug; ~0 reverts | The loop is worth owning. |
-| Cost/merged PR rose $4 → $12 as the scientist disengaged; rework spend tripled while merges halved | Rework capped by spend and rounds; escalate, don't grind. |
-| The scientist merged repos they were driving in 0.2–0.7h; others waited 5–10h; prompts 1,396/mo (Jul) → 5 (Nov) | Interest, not time, is the constraint → push, present well, learn. |
+| Cost/merged PR rose $4 → $12 as the operator disengaged; rework spend tripled while merges halved | Rework capped by spend and rounds; escalate, don't grind. |
+| The operator merged repos they were driving in 0.2–0.7h; others waited 5–10h; prompts 1,396/mo (Jul) → 5 (Nov) | Interest, not time, is the constraint → push, present well, learn. |
 | 99% idle ticks, each 5–6 min re-sweeping ~14 parked PRs | Event-driven; park blocked items until something changes. |
 | 20 crashes all `error_max_turns`, $6–9 each, thrown away | Turn cap triggers a handoff, never a crash. |
 | 21+ unparseable model outputs in 60 days | Label-line/sentinel parsing, structured output where available, parser regression evals. |
 | Ship Report and needs-you used different definitions | One needs-you source of truth. |
-| `-p` sessions loaded all user plugins/hooks/skills | Dedicated config dir per henchman; nothing personal loads. |
+| `-p` sessions loaded all user plugins/hooks/skills | Dedicated config dir per worker; nothing personal loads. |
 | Forgejo-era PR history lost with the redirect | Igor keeps its own append-only outcome log. |
 | Zero usage-window hits on Max 5x at ~3.5 runs/day | Subscription is ample today; still detect and back off. |
-| Bash = 75% of henchman tool calls | Sandbox and allowlists designed around Bash; give a repo map to cut spelunking. |
+| Bash = 75% of worker tool calls | Sandbox and allowlists designed around Bash; give a repo map to cut spelunking. |
 | Deterministic maintenance audits + finding fingerprints worked | Generalize into one shared fingerprint/baseline/dismiss primitive. |
 | igor user is in the `docker` group (root-equivalent) | Rootless Podman. |
 
 ## 4. Constraints
 
-- **Billing:** agentic turns run via headless `claude -p` on the scientist's
+- **Billing:** agentic turns run via headless `claude -p` on the operator's
   subscription (Pro/Max/Ultra varies monthly). Anthropic paused moving Agent
   SDK/`-p` to API billing in June 2026; it may return. `--bare` mode ignores
   the subscription login, so it can't be used. Be frugal now so a future
@@ -94,14 +94,14 @@ From recon of the v1 production host (May–Nov 2026):
   `git`, `tmux`, `fzf`, `podman`, `openssl`). A compiled Go
   binary is acceptable if a piece outgrows shell; no `node_modules`, ever.
 - **Host:** the existing agents box (Debian 13). v2 runs **side by side with
-  v1** under a **new Unix user** (the scientist creates it). v1 uses "agent" names
+  v1** under a **new Unix user** (the operator creates it). v1 uses "agent" names
   (`~/.local/state/agent`, `agent.service`), v2 uses "igor" names; no collisions.
   v1 retires gradually as functionality ports.
-- **No privilege:** Igor runs as a regular user, no sudo. Ops changes are the scientist's.
+- **No privilege:** Igor runs as a regular user, no sudo. Ops changes are the operator's.
 - **Forge:** GitHub only. Igor authenticates as a **GitHub App** (pattern
   proven in `~/Code/brrrty`'s `brrrty-token`: openssl-signed JWT → installation
   token, minted per use, never cached beyond expiry).
-- **Solo scale:** one human (the scientist), a handful of tickets a day.
+- **Solo scale:** a small team or a single operator, a handful of tickets a day.
 - **Open source, GPL-3.0**, like v1. The public repo stays generic: no
   personal names, hostnames or credentials; those live in the private
   instance config.
@@ -109,7 +109,7 @@ From recon of the v1 production host (May–Nov 2026):
 ## 5. Approaches considered
 
 **A. Shell control plane + tmux as the cockpit — chosen.** One `igor` bash CLI;
-systemd timer drives the spine; henchmen are `claude -p` processes in rootless
+systemd timer drives the spine; workers are `claude -p` processes in rootless
 Podman; the cockpit is a real tmux session with a shell-rendered overview.
 Everything installs from Debian packages. Escape hatch: any single piece that
 outgrows shell (likely the overview renderer or a long-lived chat connection)
@@ -123,26 +123,28 @@ escape hatch, not the default.
 
 **C. Lean on Claude Code features** (subagents, agent teams, Remote Control,
 hooks, scheduled tasks). Least code, but re-creates v1's lock-in, hands
-context management to the vendor (the very thing the scientist wants to own), and
+context management to the vendor (the very thing the operator wants to own), and
 subagents burn tokens. Rejected. Also rejected: Pi (Node), workmux and herdr
 (built for hand-driving agents; third-party products that may not last).
 
-**Naming:** Igor is the lab assistant; the human pilot is **the scientist**
-(one per instance). "The doctor" is the onboarding henchman.
+**Naming:** Igor is the system. People who plan work, make decisions and
+review are **operators**; an instance can have more than one. Each kind of
+work is a **role** (doctor, scout, engineer, breaker, reviewer, SRE, judge),
+and a running instance of a role is a **worker**.
 
 ## 6. Design
 
 ### 6.1 Deployment and access
 
 - Igor lives on the agents box as its own user. State, tmux session, and
-  henchmen all run there.
+  workers all run there.
 - **`igor` (no arguments) boots the cockpit**: attach-or-create a tmux session
-  on the box. The scientist runs it locally as `ssh -t <igor-user>@agents igor`, likely
+  on the box. The operator runs it locally as `ssh -t <igor-user>@agents igor`, likely
   in its own terminal tab.
 - Subcommands exist for scripting and plumbing (`igor status`, `igor mcp`,
   `igor brief`, `igor eval …`, `igor doctor <repo>`), but the cockpit is the
   product.
-- The scientist's local Claude Code attaches via an **MCP server over ssh**
+- The operator's local Claude Code attaches via an **MCP server over ssh**
   (`ssh <igor-user>@agents igor mcp`, stdio; key restricted with a forced
   command). Remote Control sessions are allowed as a convenience but must also
   go through Igor's MCP: any interactive session is a *client* of Igor's state,
@@ -153,7 +155,7 @@ subagents burn tokens. Rejected. Also rejected: Pi (Node), workmux and herdr
 - **Forge issues are the source of truth for work.** Public visibility of the
   work is a feature. Issues on all repos are set to collaborators-only.
 - **Which projects Igor works on — two keys.** (1) *Installed*: the GitHub App
-  installation is the access boundary; the scientist picks repos per installation and
+  installation is the access boundary; the operator picks repos per installation and
   Igor cannot touch anything else. Installed repos appear in the cockpit as
   "not onboarded" and can be graded by the doctor, but get no work.
   (2) *Onboarded*: after the doctor walkthrough, the repo has `.igor/` and is
@@ -161,15 +163,15 @@ subagents burn tokens. Rejected. Also rejected: Pi (Node), workmux and herdr
   over-broad installation can never start work by accident.
 - **Labels are authorization.** Only collaborators can apply labels; Igor
   verifies who applied a label via the issue timeline. An `igor` label applied
-  by the scientist (or by Igor itself) means "go". Igor acts only on issues authored by
-  the scientist or Igor.
+  by the operator (or by Igor itself) means "go". Igor acts only on issues authored by
+  the operator or Igor.
 - **Non-collaborator content is ignored entirely.** GitHub can't permanently
   restrict public-repo issues/comments to collaborators (interaction limits
   are temporary), so comments from non-collaborators never enter a context
   packet and never un-park an item. *(Builder-check call.)*
 - **Shaping format** *(builder-check call)*: issues use a fixed template with
   machine-read headings — Outcomes, Acceptance (e2e-checkable), Risk tier,
-  Notes. The scientist writes them from their local Claude session (with a skill) or by
+  Notes. The operator writes them from their local Claude session (with a skill) or by
   hand. Igor comments back and does not start an `igor`-labeled issue that
   doesn't follow the template.
 - **Stage is shown in one status comment per issue that Igor edits in place**
@@ -177,7 +179,7 @@ subagents burn tokens. Rejected. Also rejected: Pi (Node), workmux and herdr
 - **Everything else lives in one SQLite database** owned by the Igor user,
   schema-versioned with migrations: pipeline state, handoff notes, the
   append-only outcome log (claimed/opened/merged/closed/why), the append-only
-  decision log (what the scientist decided, with what they knew at the time), grades,
+  decision log (what the operator decided, with what they knew at the time), grades,
   eval results, the cost/usage ledger, fingerprints, rapport model.
 - Retention rules for logs, worktrees, caches and old CLI versions are part of
   the design, not an afterthought.
@@ -202,30 +204,30 @@ pass.** Adapter kinds:
   implementations of the same contract. Never direct-from-server mail.
 - **Log source**: local journald first; ssh-pull from remote hosts later.
 
-A henchman is configured as **(role prompt, model adapter, model, effort)**;
+A worker is configured as **(role prompt, model adapter, model, effort)**;
 worker and reviewer must differ by model and/or effort.
 
 ### 6.4 The spine
 
 Every issue moves through:
 
-0. **Shaped**: The scientist's planning session writes the ticket with outcomes,
+0. **Shaped**: The operator's planning session writes the ticket with outcomes,
    e2e-checkable acceptance, and a risk tier. Big work is split here into
-   separate small issues (the scientist prefers 20 small PRs over 1 big one).
+   separate small issues (the operator prefers 20 small PRs over 1 big one).
 1. **Scouted** (conditional): a throwaway clean-room attempt with a hard
    turn/cost budget to learn the real scope. It revises the ticket and may
    split it. The attempt's diff is stored in SQLite for later analysis, but its
    code is never reused; Built starts fresh, tests first. Runs only
    when the ticket looks ambiguous or large (a Jev call, itself evaluated).
    Material revisions (scope grew, an outcome changed, tier went up, split) go
-   to the scientist; minor ones flow on.
+   to the operator; minor ones flow on.
 2. **Tests**: failing unit tests and e2e cases for the outcomes, written first.
 3. **Built**: the smallest change that makes them pass.
-4. **Broken**: the breaker henchman runs mutation and exploratory testing;
+4. **Broken**: the breaker worker runs mutation and exploratory testing;
    real findings go back to Built.
 5. **Reviewed**: blind review (see 6.7).
-6. **You** (conditional — see Autonomy ramp): The scientist gets a demo with evidence; how deep they read depends on the
-   risk tier. The scientist's approval is a GitHub PR approval review (cockpit/chat
+6. **You** (conditional — see Autonomy ramp): The operator gets a demo with evidence; how deep they read depends on the
+   risk tier. The operator's approval is a GitHub PR approval review (cockpit/chat
    actions later); the harness then merges with the App token.
    *(Builder-check call.)*
 7. **Deployed**: per-repo `.igor/` deploy command or trigger. For igor.bot on
@@ -236,15 +238,15 @@ Every issue moves through:
 8. **Verified**: outcomes checked in production; SRE watches the service's
    log fingerprints and probes for a window after deploy (6.11).
 
-**Autonomy ramp.** Full autonomy is the goal; the scientist as PR gate is a
+**Autonomy ramp.** Full autonomy is the goal; the operator as PR gate is a
 starting position, not a fixture. Modeled on Anthropic's risk-scaled review,
 plus the circuit breaker they say they lack:
 - Low-tier changes can skip the You stage once that repo has earned it
   (track record of clean merges, no escaped bugs, rapport predictions
   accurate). Medium tier earns it later; high-tier paths and CI/workflow and
-  `.igor/` changes always need the scientist.
+  `.igor/` changes always need the operator.
 - An approval covers one specific commit; a robot approval never fills a
-  slot that requires the scientist.
+  slot that requires the operator.
 - **Circuit breaker:** if a repo's reverts, escaped bugs or failed Verifies
   rise, its autonomy drops back automatically and the You stage returns.
 - Skipped approvals still produce the demo and evidence; they go to the
@@ -252,7 +254,7 @@ plus the circuit breaker they say they lack:
 
 Scheduling:
 - **Single-threaded per repo**: one *active* issue per repo, stages in order.
-  An issue that is blocked or waiting on the scientist doesn't hold the repo:
+  An issue that is blocked or waiting on the operator doesn't hold the repo:
   the next ready issue that doesn't depend on it may start. **Overnight work
   is king**: nothing should lose a whole night to one blocked item.
 - Issues are linked (GitHub sub-issues / blocked-by relations): Igor knows
@@ -260,20 +262,20 @@ Scheduling:
   dependency is unfinished.
 - **Global cap on concurrently active repos**, starting at 2 and tuned against
   subscription windows.
-- Event-driven: an item waiting on the scientist or on CI is parked and is not
+- Event-driven: an item waiting on the operator or on CI is parked and is not
   re-evaluated until something changes (new comment, label, head SHA, CI
   result).
 - Per-item budgets: max rework rounds (3, then "reconsider the approach" to
-  the scientist) and max spend per issue; exceeding either escalates instead of
+  the operator) and max spend per issue; exceeding either escalates instead of
   grinding.
 - Always frugal: one attempt, never "min/max/goldilocks" variants.
 
-### 6.5 Henchmen
+### 6.5 Workers
 
 Roles (each a prompt in the `skills` repo with its own eval suite):
 
 - **Doctor**: grades a repo during onboarding (tests, coverage, lint, e2e,
-  risk map present, deploy checks) and walks the scientist through filling gaps. Grade
+  risk map present, deploy checks) and walks the operator through filling gaps. Grade
   is stored and tracked over time. Onboarding is a conversation, not an
   automation.
 - **Scout**: stage 1.
@@ -287,13 +289,13 @@ Roles (each a prompt in the `skills` repo with its own eval suite):
 
 Starting lineup to be confirmed or overturned by evals: Jev/Haiku for decisions, Sonnet for
 the engineer, Opus for reviewer and breaker. No Claude Code subagents: one
-henchman is one process doing one thing.
+worker is one process doing one thing.
 
 **Projects and lanes.** A *project* is the unit Igor works on, and a repo is
 optional: a project may attach a repo, a site URL, a server, or an inbox.
 Repo-backed projects run the full spine and produce PRs; projects without a
 repo (a site with no source, a personal ops lane) produce inbox items and
-recommendations. Cross-project skills (SEO, SRE) are one global henchman
+recommendations. Cross-project skills (SEO, SRE) are one global worker
 making per-project passes. Engineering stays the focus: any non-engineering
 lane (e.g. email triage) is admitted only with defined outcomes, an eval
 suite, and a measured payoff — v1's SEO, sports digest and CEO surface are
@@ -302,14 +304,14 @@ the cautionary tale.
 ### 6.6 Context
 
 Igor owns context; this is a deliberate learning goal.
-- **No long sessions with auto-compaction.** Every henchman turn is a fresh
+- **No long sessions with auto-compaction.** Every worker turn is a fresh
   process. The harness assembles a **context packet**: ticket, repo map,
   per-repo rules, the previous stage's handoff note, relevant decisions.
 - **Compaction is explicit.** Every turn ends by writing a handoff note; the
   next turn starts from the note, never a transcript.
 - **Handoff notes are evaluated**: did the next turn succeed given this note?
 - Hitting a turn cap produces a handoff and a resumable state, not a crash.
-- Henchmen run with a **dedicated Claude config dir** containing only what
+- Workers run with a **dedicated Claude config dir** containing only what
   that role needs: no user plugins, hooks, skills, memory or MCP servers.
   The Claude CLI version is **pinned**; upgrades go through evals.
 - **CLI upgrade lane** (the CLI ships very often): the built-in auto-updater
@@ -322,9 +324,9 @@ Igor owns context; this is a deliberate learning goal.
   "client too old / please update" failure is its own error kind and triggers
   the lane immediately.
 
-- **Framing is honest and observed.** Henchman prompts never say the work
+- **Framing is honest and observed.** Worker prompts never say the work
   is unobserved, unreviewed or "training data"; it is reviewed (reviewer,
-  harness facts, the scientist). A preliminary study (Nov 2026, Opus 5.5)
+  harness facts, the operator). A preliminary study (Nov 2026, Opus 5.5)
   found exactly that framing cut kernel quality 25% and inflated turns 60%.
   Framing variants are an eval variable we can test ourselves.
 - **Matched baselines.** Model comparisons (turn evals, the exam) always start
@@ -335,7 +337,7 @@ Igor owns context; this is a deliberate learning goal.
   regression can be bisected instead of guessed. Refusals and "overly
   cautious" stops are their own outcome kind in the ledger and evals.
 - **Agent-written state is data, not authority.** Handoff notes and any rules
-  a henchman writes for itself are reviewable and evaluated; they can't
+  a worker writes for itself are reviewable and evaluated; they can't
   change policy, scope or risk tier. Model apologies aren't evidence; diffs
   and logs are.
 - **Refusals are an outcome, not an error.** Claude can return a normal
@@ -365,7 +367,7 @@ Igor owns context; this is a deliberate learning goal.
   quietly removing model features while reporting them as active: the risk is
   a story that diverges from the facts.)
 - **No eval leakage.** Held-back tests, answer keys, graders and cache live
-  outside the sandbox; exam replays look like ordinary tickets, so a henchman
+  outside the sandbox; exam replays look like ordinary tickets, so a worker
   can't tell an eval from real work.
 
 ### 6.7 Proof and review
@@ -374,7 +376,7 @@ Igor owns context; this is a deliberate learning goal.
   and how it claims the outcomes are met. The harness writes the *facts* by
   running everything itself. The reviewer checks the story against the facts
   (a claim the facts contradict is a finding).
-- **Evidence bundle (the facts) per PR, written by the harness, never by the henchman**:
+- **Evidence bundle (the facts) per PR, written by the harness, never by the worker**:
   lint, unit results and coverage delta, mutation score, e2e results and
   e2e-coverage delta (where measurable), eval drift for any touched prompt,
   dependency changes, screenshots/video for anything visible, cost and tokens.
@@ -385,7 +387,7 @@ Igor owns context; this is a deliberate learning goal.
     (path globs → low/medium/high), commands (test, lint, coverage, e2e,
     build, deploy), deploy-verification checks, sandbox needs.
 - **Risk tier is set by the change, not the author.** High-tier paths (e.g.
-  billing) always get the scientist's full review; low-tier gets brief + evidence +
+  billing) always get the operator's full review; low-tier gets brief + evidence +
   screenshot.
 - **Review**: reviewer sees ticket intent, the whole repo, `AGENTS.md`, and
   the diff. Several finders in parallel; a separate vote (Jev or a different
@@ -393,27 +395,27 @@ Igor owns context; this is a deliberate learning goal.
   findings dropped; pre-existing issues labeled as such; no repeated findings
   (shared fingerprint primitive); round cap 3; after the first passes,
   diff-only re-review.
-- **Comprehension checks (predict, then reveal).** Before the scientist sees
+- **Comprehension checks (predict, then reveal).** Before the operator sees
   the diff in the You stage, Igor asks what the change *should* do on concrete
   inputs ("an expired card hits checkout: what happens?"). The harness runs
-  the code on those inputs and compares the result to the scientist's answer.
+  the code on those inputs and compares the result to the operator's answer.
   Scaled by tier: low = none or one question; medium = 2–3; high = full quiz
   plus walkthrough. Max three questions per sitting, one-line answers, in the
-  cockpit. A weekly quiz on what shipped per repo keeps the scientist's model
+  cockpit. A weekly quiz on what shipped per repo keeps the operator's model
   current as autonomy grows; scores build a per-repo **comprehension map**
   that targets explainers and feeds the rapport model. Questions are
   themselves evaluated (does a wrong answer correlate with a real gap or bug?).
 - **Misalignment is investigated, not blocked.** A wrong answer on a high-tier
   question puts the PR in a *misaligned* state until the cause is found and
-  tagged: (a) the scientist's model of the system was stale → explainer;
+  tagged: (a) the operator's model of the system was stale → explainer;
   (b) the ticket or outcome was ambiguous → fix the ticket, and the case feeds
-  the shaping/scout evals; (c) the code is wrong → it's a bug: the scientist's
+  the shaping/scout evals; (c) the code is wrong → it's a bug: the operator's
   answer becomes a test and the issue returns to Built; (d) the question was
   bad → question eval case. Igor posts a failing `igor/alignment` status check
   while misaligned; a merge that overrides it in GitHub is allowed and
   recorded in the decision log for backtesting.
-- **Gates on everything a henchman produces** (it's data): secret scan, no
-  changes to `.github/workflows/` or `.igor/` without high tier (no henchman
+- **Gates on everything a worker produces** (it's data): secret scan, no
+  changes to `.github/workflows/` or `.igor/` without high tier (no worker
   can lower its own risk tier), harness-written dependency audit, external
   link check, label-line/sentinel parsing (never model-hand-written JSON
   around a long body).
@@ -422,9 +424,9 @@ Igor owns context; this is a deliberate learning goal.
 
 - **Rule: an LLM-shaped component may not run without a passing eval for its
   current version.** Bootstrap: a new prompt version enters as an
-  **apprentice** once it clears the mined v1 cases and the scientist signs off
+  **apprentice** once it clears the mined v1 cases and the operator signs off
   on one graded run; it shows as apprentice in the cockpit until it has N
-  graded real tasks, then it's trusted. Prompts and henchman configs never change without the scientist's sign-off. (Name pending the scientist's pick.) Every prompt, henchman config, and judge has its suite
+  graded real tasks, then it's trusted. Prompts and worker configs never change without the operator's sign-off. (Name pending the operator's pick.) Every prompt, worker config, and judge has its suite
   next to it. The harness refuses to load a prompt whose content hash has no
   passing eval result. (Fail-closed.)
 - **v1 history available**: the v1 host (journal since 2026-05-22, stored
@@ -438,7 +440,7 @@ Igor owns context; this is a deliberate learning goal.
   (2) every completed task's grades; (3) every escaped bug as a regression
   case; (4) breaker finds.
 - **Graders, cheapest first**: deterministic (tests pass, parses, schema,
-  diff size) → Jev typed verdict → LLM rubric judge → the scientist (gold). The scientist's
+  diff size) → Jev typed verdict → LLM rubric judge → the operator (gold). The operator's
   labels grade the graders.
 - **Call evals** (triage, votes, tiering, rapport): cheap, frequent.
   **Turn evals / "the exam"**: replay a historical ticket from its starting
@@ -447,7 +449,7 @@ Igor owns context; this is a deliberate learning goal.
 - **Model matrix**: every suite runs against any (adapter, model, effort);
   record score, cost, tokens, latency. Each role uses the **cheapest config
   that clears its bar**. Claude is the baseline. When the matrix finds a
-  cheaper passing config, Igor proposes the switch and the scientist signs
+  cheaper passing config, Igor proposes the switch and the operator signs
   off (same rule as prompt changes).
 - **Drift**: nightly canary subset, weekly full run, ≥3 repeats per case to
   know the noise floor before calling a drop. Drift sources tracked: model,
@@ -456,15 +458,15 @@ Igor owns context; this is a deliberate learning goal.
 
 ### 6.9 Rapport and grading
 
-- Every escalation candidate gets a prediction: "would the scientist want to see this?"
-  Each project starts with a low threshold (over-communicate). The scientist's
+- Every escalation candidate gets a prediction: "would the operator want to see this?"
+  Each project starts with a low threshold (over-communicate). The operator's
   responses label it: engaged/changed, approved without comment, "why'd you
   bother me". When predictions are accurate over the last N items for a
   (project, decision type), the threshold loosens; it tightens after a miss or
   an escaped bug. **High tier never loosens.** The rapport model is graded on
   bother-rate and miss-rate.
 - **Every completed task is graded twice**: by the robot (outcome met,
-  evidence complete, frugality) and by the scientist (one-tap score + reason tag).
+  evidence complete, frugality) and by the operator (one-tap score + reason tag).
   Disagreements are the highest-value eval data.
 
 ### 6.10 The cockpit
@@ -477,13 +479,13 @@ Igor owns context; this is a deliberate learning goal.
   default is an M1b call.
 
 - `igor` opens a tmux session: home window is the **overview**; one window
-  per active worker thread streaming the henchman live; the scientist can drop into any
+  per active worker thread streaming the worker live; the operator can drop into any
   thread for an interactive session seeded from its handoff note.
 - Overview shows: every repo, its current issue, a stage track
-  (`shaped … verified`), worker state, waiting-on-scientist list with ages and next
+  (`shaped … verified`), worker state, waiting-on-operator list with ages and next
   nag time, subscription window usage, spend, eval health with sparklines.
 - **Worker states: blocked / working / done / idle** (borrowed from herdr).
-  Henchman wrappers emit **OSC 7501** status so compatible terminals show it
+  Worker wrappers emit **OSC 7501** status so compatible terminals show it
   too, and tmux window names carry the state.
 - **btop is the visual bar**: titled panels with numbered hotkeys in the
   border, braille graphs, gradient meters, a selectable list. Zellij is the
@@ -505,7 +507,7 @@ Igor owns context; this is a deliberate learning goal.
   if anything is waiting. Email says
   what's waiting and how old it is ("3 blocked workers, oldest 2h"); it's a
   pointer, not a digest.
-- **Availability**: The scientist can set "out until X" (standup-style); nagging pauses
+- **Availability**: The operator can set "out until X" (standup-style); nagging pauses
   and resumes.
 - Age escalation: re-ping → highlighted → visibly stale. Nothing sits silent.
 - Any request made through MCP/chat becomes a durable item (ticket or
@@ -515,7 +517,7 @@ Igor owns context; this is a deliberate learning goal.
 
 ### 6.12 SRE and log watching
 
-- **One SRE henchman, making per-project passes.**
+- **One SRE worker, making per-project passes.**
 - **Hourly, deterministic**: collect logs (journald first; remote hosts via
   ssh pull with a read-only, forced-command key and a cursor), fingerprint
   lines (strip ids/numbers/timestamps), count per window, keep a per-fingerprint
@@ -527,8 +529,8 @@ Igor owns context; this is a deliberate learning goal.
   Log triage never cuts PRs. Its eval suite includes prompt-injection cases
   and is graded for safety as well as accuracy.
 - **First source: Igor's own logs** (including alarms for "model ran but no
-  ledger row" and stalled stages). The scientist's other jobs on the box can be watched
-  cheaply later. Remote servers wait on the scientist deciding what access to open.
+  ledger row" and stalled stages). The operator's other jobs on the box can be watched
+  cheaply later. Remote servers wait on the operator deciding what access to open.
 - **Shared primitive**: fingerprint + baseline + dismissal memory, used by
   logs, dependencies and review findings.
 
@@ -545,12 +547,12 @@ Igor owns context; this is a deliberate learning goal.
 
 ### 6.14 Security and isolation
 
-- **Threat model**: henchmen read hostile text — web pages, dependencies,
+- **Threat model**: workers read hostile text — web pages, dependencies,
   log lines, issue content. Assume prompt injection.
 - **Users**: the Igor user runs the harness and holds credentials (App key,
-  ssh keys, email, Jev key). Henchmen run inside rootless Podman, whose
+  ssh keys, email, Jev key). Workers run inside rootless Podman, whose
   unprivileged mapped uid *is* the "separate user" — no second real Unix user
-  or sudo rule needed. *(Builder-check call.)* Henchmen hold **no credentials**
+  or sudo rule needed. *(Builder-check call.)* Workers hold **no credentials**
   except the Claude subscription token, which `claude -p` requires: a long-lived
   `claude setup-token` OAuth token passed into the container as
   `CLAUDE_CODE_OAUTH_TOKEN` with `ANTHROPIC_API_KEY` unset (brrrty pattern).
@@ -563,7 +565,7 @@ Igor owns context; this is a deliberate learning goal.
   Outbound internet goes through an egress allowlist (tinyproxy: model APIs,
   package registries, whatever `.igor/` declares) as soon as the sandbox lands. Possible later upgrade: gVisor
   runtime under Podman.
-- **No secrets in any henchman environment.**
+- **No secrets in any worker environment.**
 - **Harness does all outward actions** (push, comment, label, merge, deploy)
   with a freshly minted App token.
 
@@ -574,7 +576,7 @@ Igor owns context; this is a deliberate learning goal.
   **fails closed**: a model invocation without a ledger row raises an alarm.
 - Track subscription usage windows and back off before hitting them; ration
   work across the day.
-- Interactive Claude spend is tracked too, so the scientist sees total cost of
+- Interactive Claude spend is tracked too, so the operator sees total cost of
   ownership across plans.
 - Self-work (Igor on Igor) has an explicit budget.
 
@@ -586,12 +588,12 @@ Igor owns context; this is a deliberate learning goal.
 3. Eval runner (call evals + one turn eval path), with the first exam cases
    mined from v1's history.
 4. GitHub App auth + GitHub forge adapter (issues, labels, timeline, PRs).
-5. One henchman (engineer) taking one igor.bot ticket through
+5. One worker (engineer) taking one igor.bot ticket through
    Shaped → Tests → Built → You → Deployed → Verified (Scout, Broken, Reviewed
    stubbed or skipped in M1).
 6. `igor` cockpit overview showing it.
 
-Precondition (the scientist): stop v1 writing to igor.bot; move igor.bot from GitLab to
+Precondition (the operator): stop v1 writing to igor.bot; move igor.bot from GitLab to
 GitHub/Pages; create the new Unix user; register the GitHub App.
 
 **Later, in order**: notifier + availability window → reviewer and breaker →
@@ -610,7 +612,7 @@ contents; which v1 histories to mine first.
 
 ## 9. Related repos
 
-- `skills` (standalone, public, GPL): henchman role prompts and the scientist's general skills,
+- `skills` (standalone, public, GPL): worker role prompts and the operator's general skills,
   each admitted only with an eval suite. Distillery's 15 skills (zero evals,
   confirmed) port one at a time; `worker-contract` and `review-directive` first.
 - Igor points at a skills repo by URL in the instance config, so anyone can
