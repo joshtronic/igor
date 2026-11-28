@@ -57,10 +57,10 @@ eval_run() {
   kind=$(_eval_conf "$dir" KIND); role=$(_eval_conf "$dir" ROLE)
   pass=$(_eval_conf "$dir" PASS_SCORE); repeats=$(_eval_conf "$dir" REPEATS)
   repeats=${repeats:-3}
-  [ -n "$kind" ] && [ -n "$role" ] && [ -n "$pass" ] || die "suite $suite: KIND, ROLE and PASS_SCORE are required"
+  if ! { [ -n "$kind" ] && [ -n "$role" ] && [ -n "$pass" ]; }; then die "suite $suite: KIND, ROLE and PASS_SCORE are required"; fi
   case "$kind" in judge) cap=judge ;; call) cap=call ;; *) die "suite $suite: unknown KIND $kind" ;; esac
   local data; data=$(eval_data_dir "$dir")
-  [ -f "$data/cases.jsonl" ] && [ -f "$data/labels.jsonl" ] || die "suite $suite: no cases/labels in $data"
+  if ! { [ -f "$data/cases.jsonl" ] && [ -f "$data/labels.jsonl" ]; }; then die "suite $suite: no cases/labels in $data"; fi
   labelers=$(jq -rs '[.[].labeler] | unique | join(" ")' "$data/labels.jsonl")
   [ "$(wc -w <<<"$labelers")" -eq 1 ] || die "suite $suite has more than one labeler ($labelers); pick one"
   hash=$(eval_prompt_hash "$dir")
