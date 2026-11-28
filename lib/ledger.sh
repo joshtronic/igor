@@ -23,7 +23,8 @@ ledger_finish() {
     ok=$(jq 'if .ok == true then 1 else 0 end' "$m"),
     kind=$(db_quote "$(jq -r '.kind // "other"' "$m")"),
     cost_usd=$(_num cost_usd), input_tokens=$(_num input_tokens),
-    output_tokens=$(_num output_tokens), latency_ms=$(_num latency_ms)
+    output_tokens=$(_num output_tokens), latency_ms=$(_num latency_ms),
+    model_resolved=$(v=$(jq -r 'if (.model_resolved | type) == "string" then .model_resolved else "" end' "$m"); [ -n "$v" ] && db_quote "$v" || echo NULL)
     WHERE id=$id AND finished_at IS NULL;
     SELECT changes() AS n;" | jq '.[0].n')
   [ "$n" = 1 ] || die "ledger_finish: no open ledger row $id"

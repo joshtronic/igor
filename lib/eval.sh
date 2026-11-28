@@ -84,6 +84,7 @@ eval_run() {
     IFS=: read -r adapter model effort <<<"$entry"
     effort=${effort:--}
     [ -z "$filter" ] || [ "$filter" = "$adapter:$model" ] || continue
+    model_id_pinned "$model" || die "suite $suite: model '$model' looks like an alias; pin a full versioned model id"
     _model_load "$adapter" "$model" "$cap" || die "suite $suite: $adapter can't $cap"
     ver=$("$(model_fn "$adapter" version)")
     run_id=$(db_query "INSERT INTO eval_runs(suite,prompt_hash,adapter,model,effort,split,repeats,started_at)
@@ -100,7 +101,7 @@ _eval_run_config() {
   local dir="$1" suite="$2" kind="$3" role="$4" repeats="$5" hash="$6" work="$7" run_id="$8"
   local adapter="$9" ver="${10}" model="${11}" effort="${12}" pass="${13}"
   local item id answer state r key cdir out cached ok got correct conf
-  local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() kind stop=0 t0
+  local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() kind stop=0 t0 resolved=()
   t0=$(date +%s)
   while IFS= read -r item <&3; do
     id=$(jq -r .id <<<"$item"); answer=$(jq -r .answer <<<"$item")
@@ -149,6 +150,7 @@ _eval_run_config() {
       in_tok=$((in_tok + $(jq '.input_tokens | if type == "number" then floor else 0 end' "$out/meta.json")))
       out_tok=$((out_tok + $(jq '.output_tokens | if type == "number" then floor else 0 end' "$out/meta.json")))
       lats+=("$(jq '.latency_ms | if type == "number" then floor else 0 end' "$out/meta.json")")
+      resolved+=("$(jq -r '.model_resolved // empty' "$out/meta.json")")
       [ "$stop" -eq 1 ] && break
     done
     [ "$stop" -eq 1 ] && break
@@ -159,7 +161,9 @@ _eval_run_config() {
   [ "$cost_known" -eq 1 ] || cost=NULL
   db_exec "UPDATE eval_runs SET finished_at=$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"),
     score=CAST($right AS REAL)/$total, passed=$passed, cost_usd=$cost,
-    input_tokens=$in_tok, output_tokens=$out_tok, latency_ms_p50=$p50 WHERE id=$run_id"
+    input_tokens=$in_tok, output_tokens=$out_tok, latency_ms_p50=$p50,
+    model_resolved=$(r=$(printf '%s\n' "${resolved[@]}" | grep -v '^$' | sort -u | paste -sd, -); [ -n "$r" ] && db_quote "$r" || echo NULL)
+    WHERE id=$run_id"
   local secs=$(( $(date +%s) - t0 ))
   log "eval $suite $adapter:$model:$effort -> $right/$total in $((secs / 60))m$(printf '%02d' $((secs % 60)))s$([ "$failed" -gt 0 ] && echo " ($failed failed)")"
 }
@@ -168,25 +172,25 @@ _eval_run_config() {
 eval_report() {
   local dir="$1" suite hash rows
   suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
-  rows=$(db_query "SELECT adapter, model, effort, split, score, passed, cost_usd, input_tokens, output_tokens, latency_ms_p50
+  rows=$(db_query "SELECT adapter, model, effort, model_resolved, split, score, passed, cost_usd, input_tokens, output_tokens, latency_ms_p50
     FROM eval_runs WHERE id IN (
       SELECT max(id) FROM eval_runs
       WHERE suite=$(db_quote "$suite") AND prompt_hash=$(db_quote "$hash") AND finished_at IS NOT NULL
       GROUP BY adapter, model, effort, split)
     ORDER BY passed DESC, cost_usd ASC")
   printf '%s @ %s\n' "$suite" "${hash:0:12}"
-  printf '%-34s %-5s %6s %5s %9s %9s %7s\n' CONFIG SPLIT SCORE PASS COST TOKENS P50MS
+  printf '%-56s %-5s %6s %5s %9s %9s %7s\n' CONFIG SPLIT SCORE PASS COST TOKENS P50MS
   # Cheapest passing is chosen per split, among runs whose cost is known.
   jq -r '(group_by(.split) | map(map(select(.passed == 1 and .cost_usd != null))
           | sort_by(.cost_usd) | first) | map(select(. != null))) as $best
     | sort_by(.split, -(.passed), (.cost_usd // 1e18))
-    | .[] | [ "\(.adapter):\(.model):\(.effort)", .split, (.score*100|round/100|tostring),
+    | .[] | [ "\(.adapter):\(.model):\(.effort)" + (if .model_resolved then " (\(.model_resolved))" else "" end), .split, (.score*100|round/100|tostring),
               (if .passed == 1 then "yes" else "no" end), (if .cost_usd == null then "?" else (.cost_usd|tostring) end),
               ((.input_tokens + .output_tokens)|tostring), (.latency_ms_p50|tostring),
               (if (. as $r | $best | index($r)) != null then "◀ cheapest passing" else "" end) ] | @tsv' <<<"$rows" \
     | while IFS=$'\t' read -r c s sc p co t l mark; do
         [ "$co" = "?" ] || co=$(LC_ALL=C printf '%.4f' "$co")
-        printf '%-34s %-5s %6s %5s %9s %9s %7s %s\n' "$c" "$s" "$sc" "$p" "$co" "$t" "$l" "$mark"
+        printf '%-56s %-5s %6s %5s %9s %9s %7s %s\n' "$c" "$s" "$sc" "$p" "$co" "$t" "$l" "$mark"
       done
 }
 
