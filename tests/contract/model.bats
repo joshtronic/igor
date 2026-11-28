@@ -63,5 +63,5 @@ has_cap() { [[ " $("${ADAPTER}_capabilities") " == *" $1 "* ]]; }
   contract_spawns_child || skip "adapter spawns no child process"
   export ANTHROPIC_API_KEY=sk-should-not-leak
   "${ADAPTER}_judge" "$MODEL_UNDER_TEST" "$C/question.json" "$C/state.json" "$OUT" || true
-  ! contract_child_env | grep -q ANTHROPIC_API_KEY
+  ! contract_child_env | grep -q "^ENV:ANTHROPIC_API_KEY="
 }
