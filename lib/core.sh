@@ -40,6 +40,16 @@ now_ms() {
   echo $(( s / 1000000 ))
 }
 
+# model_meta_set OUT_DIR KEY JSON -- set one field in OUT_DIR/meta.json.
+model_meta_set() {
+  jq --arg k "$2" --argjson v "$3" '.[$k] = $v' "$1/meta.json" > "$1/meta.json.tmp" \
+    && command mv -f "$1/meta.json.tmp" "$1/meta.json"
+}
+
+# model_id_pinned MODEL -- 0 when MODEL is a full versioned id, not an alias
+# like "haiku" or "sonnet" that silently changes meaning when models ship.
+model_id_pinned() { [[ "$1" =~ [0-9] ]]; }
+
 # model_meta_write OUT_DIR OK KIND COST IN_TOK OUT_TOK LATENCY_MS DETAIL [CONFIDENCE] [PROBS_JSON]
 # Writes OUT_DIR/meta.json, the adapter contract's result record. Numeric
 # fields take the string "null" when unknown.

@@ -75,19 +75,7 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
   grep -q -- '--effort high' "$FAKE_CLAUDE_LOG"
 }
 
-@test "judge parses CHOICE and CONFIDENCE" {
-  export FAKE_CLAUDE_OUT="$X/judge_ok.json"
-  anthropic_judge haiku - "$C/question.json" "$C/state.json" "$OUT"
-  [ "$(cat "$OUT/result.txt")" = low ]
-  jq -e '.ok and .confidence==0.8' "$OUT/meta.json"
-}
 
-@test "judge rejects a choice outside the criteria" {
-  export FAKE_CLAUDE_OUT="$X/judge_bad.json"
-  run anthropic_judge haiku - "$C/question.json" "$C/state.json" "$OUT"
-  [ "$status" -eq 1 ]
-  jq -e '.ok==false and .kind=="other"' "$OUT/meta.json"
-}
 
 @test "the token never appears on any process's argv" {
   export FAKE_CLAUDE_OUT="$X/ok.json"
@@ -126,12 +114,6 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
   jq -e '.kind=="auth"' "$OUT/meta.json"
 }
 
-@test "unparseable judge reply keeps the cost it incurred" {
-  export FAKE_CLAUDE_OUT="$X/judge_bad.json"
-  run anthropic_judge haiku - "$C/question.json" "$C/state.json" "$OUT"
-  [ "$status" -eq 1 ]
-  jq -e '.ok==false and .cost_usd==0.002 and .input_tokens==300' "$OUT/meta.json"
-}
 
 @test "the user prompt reaches claude on stdin" {
   export FAKE_CLAUDE_OUT="$X/ok.json"
@@ -139,11 +121,6 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
   grep -qx 'Say hi.' "$FAKE_CLAUDE_LOG.stdin"
 }
 
-@test "judge sends the case state on stdin" {
-  export FAKE_CLAUDE_OUT="$X/judge_ok.json"
-  anthropic_judge haiku - "$C/question.json" "$C/state.json" "$OUT" < /dev/null
-  grep -q 'docs: fix typo' "$FAKE_CLAUDE_LOG.stdin"
-}
 
 @test "a failure reported only on stderr is captured and classified" {
   : > "$BATS_TEST_TMPDIR/empty.txt"
@@ -153,11 +130,6 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
   jq -e '.kind=="auth" and (.detail|test("Not logged in"))' "$OUT/meta.json"
 }
 
-@test "judge passes effort through to claude" {
-  export FAKE_CLAUDE_OUT="$X/judge_ok.json"
-  anthropic_judge sonnet low "$C/question.json" "$C/state.json" "$OUT" < /dev/null
-  grep -q -- '--effort low' "$FAKE_CLAUDE_LOG"
-}
 
 @test "version changes when the adapter's own code changes" {
   v1=$(anthropic_version)
@@ -165,4 +137,14 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
   echo '# tweak' >> "$BATS_TEST_TMPDIR/a.sh"
   source "$BATS_TEST_TMPDIR/a.sh"
   [ "$(anthropic_version)" != "$v1" ]
+}
+
+@test "records the model that actually answered" {
+  export FAKE_CLAUDE_OUT="$X/ok.json"
+  call
+  jq -e '.model_resolved == "claude-haiku-5-5"' "$OUT/meta.json"
+}
+
+@test "claude -p is never a judge (decisions are metered API or Jev)" {
+  [[ " $(anthropic_capabilities) " != *" judge "* ]]
 }

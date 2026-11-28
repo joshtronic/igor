@@ -69,5 +69,6 @@ jev_judge() {
   model_meta_write "$out" true ok null null null "$lat" "ok" \
     "$(jq '.answers.q.confidence | if type == "number" then . else null end' "$tmp/body")" \
     "$(jq -c '.answers.q.probabilities | if type == "object" then . else null end' "$tmp/body")"
+  model_meta_set "$out" model_resolved "$(jq '.model | if type == "string" then . else null end' "$tmp/body")"
   command rm -rf "$tmp"
 }
