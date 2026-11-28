@@ -64,5 +64,5 @@ cmd_label() {
   done
   [ -n "$labeler" ] && [ -n "$choices" ] || die "--labeler and --choices are required"
   # shellcheck disable=SC2086
-  label_run "$(eval_suite_dir "$suite")" "$labeler" $choices
+  label_run "$(eval_data_dir "$(eval_suite_dir "$suite")")" "$labeler" $choices
 }

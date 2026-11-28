@@ -33,8 +33,8 @@ setup() {
 
 @test "--into writes eval cases without shas in state and skips ids already present" {
   S="$BATS_TEST_TMPDIR/suite"; mkdir -p "$S"
-  mine_into "$B" demo "$S" 2>/dev/null
-  mine_into "$B" demo "$S" 2>/dev/null
+  mine_into prs "$B" demo "$S" 2>/dev/null
+  mine_into prs "$B" demo "$S" 2>/dev/null
   [ "$(wc -l < "$S/cases.jsonl")" -eq 1 ]
   jq -e '.id=="demo#1" and .state.subject=="feat: add alpha" and (.state|has("head")|not)
          and .source.pr==1 and (.source.head|length)==40' "$S/cases.jsonl"

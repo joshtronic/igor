@@ -20,6 +20,14 @@ eval_suite_dir() {
   else die "no such eval suite: $1"; fi
 }
 
+# eval_data_dir SUITE_DIR -- where a suite's cases.jsonl and labels.jsonl live.
+# Definitions (prompt, question, config) are public; case data and the
+# scientist's labels are private, kept under IGOR_EVAL_DATA_DIR/<suite>/.
+eval_data_dir() {
+  if [ -n "${IGOR_EVAL_DATA_DIR:-}" ]; then printf '%s/%s\n' "$IGOR_EVAL_DATA_DIR" "$(basename "$1")"
+  else printf '%s\n' "$1"; fi
+}
+
 # eval_prompt_hash SUITE_DIR -- sha256 over the prompt files' contents.
 eval_prompt_hash() {
   { cat "$1/prompt.md"; [ -f "$1/question.json" ] && cat "$1/question.json"; } | sha256_hex
@@ -35,7 +43,9 @@ eval_run() {
   repeats=${repeats:-3}
   [ -n "$kind" ] && [ -n "$role" ] && [ -n "$pass" ] || die "suite $suite: KIND, ROLE and PASS_SCORE are required"
   case "$kind" in judge) cap=judge ;; call) cap=call ;; *) die "suite $suite: unknown KIND $kind" ;; esac
-  labelers=$(jq -rs '[.[].labeler] | unique | join(" ")' "$dir/labels.jsonl")
+  local data; data=$(eval_data_dir "$dir")
+  [ -f "$data/cases.jsonl" ] && [ -f "$data/labels.jsonl" ] || die "suite $suite: no cases/labels in $data"
+  labelers=$(jq -rs '[.[].labeler] | unique | join(" ")' "$data/labels.jsonl")
   [ "$(wc -w <<<"$labelers")" -eq 1 ] || die "suite $suite has more than one labeler ($labelers); pick one"
   hash=$(eval_prompt_hash "$dir")
   work=$(mktemp -d)
@@ -44,7 +54,7 @@ eval_run() {
       '.instructions = (if ($p | test("\\S")) then $p + "\n\n" + .instructions else .instructions end)' \
       "$dir/question.json" > "$work/question.json"
   fi
-  jq -cn --slurpfile c "$dir/cases.jsonl" --slurpfile l "$dir/labels.jsonl" --arg s "$split" '
+  jq -cn --slurpfile c "$data/cases.jsonl" --slurpfile l "$data/labels.jsonl" --arg s "$split" '
     $l[] | select(.split == $s) as $lab
     | ($c[] | select(.id == $lab.id)) as $case
     | {id: $lab.id, answer: $lab.answer, state: $case.state}' > "$work/items.jsonl"

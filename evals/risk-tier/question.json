@@ -1,9 +1,9 @@
 {
   "type": "choice",
-  "instructions": "How risky is this merged change to the product it ships in, judging by its subject, files and size?",
+  "instructions": "How much human review does this merged change need before it ships, judging by its repository, subject, files and size?",
   "criteria": {
-    "low": "Docs, copy, content, styling, or tests only; additive and isolated.",
-    "medium": "Ordinary feature or fix logic.",
-    "high": "Billing or payments, auth, data deletion or migration, deploy or CI config, or security-sensitive paths."
+    "low": "Safe to ship without a human looking: content, copy, docs, styling, tests, or routine data refreshes that change no functionality.",
+    "medium": "Worth a human glance: ordinary feature or fix logic that changes how the product behaves.",
+    "high": "Needs full human review: billing or payments, auth, data integrity of data a product serves or sells, data deletion or migration, deploy or CI config, or security-sensitive paths."
   }
 }
