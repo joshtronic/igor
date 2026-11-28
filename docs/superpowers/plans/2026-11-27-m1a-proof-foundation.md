@@ -8,7 +8,7 @@
 
 **Tech Stack:** bash ≥ 5.2, sqlite3, jq, curl, git, coreutils (`sha256sum`), bats-core (tests), shellcheck (lint). All Debian packages. Claude Code CLI (`claude -p`) and the TypeSafe System One API (Jev).
 
-**Spec:** `docs/superpowers/specs/2026-11-27-igor-v2-design.md` (sections 4, 6.2, 6.3, 6.6, 6.8, 6.15, 7). M1b (GitHub App, forge adapter, engineer henchman on igor.bot, cockpit) is a separate plan written after this one lands. Deferred from M1 to M1b on purpose: the **turn-eval path** (needs the sandbox and worktrees the engineer henchman brings), subscription usage-window tracking, and scheduled drift runs (nightly canary / weekly full).
+**Spec:** `docs/superpowers/specs/2026-11-27-igor-v2-design.md` (sections 4, 6.2, 6.3, 6.6, 6.8, 6.15, 7). M1b (GitHub App, forge adapter, engineer henchman on igor.bot, cockpit) is a separate plan written after this one lands. Deferred from M1 to M1b on purpose: the CLI upgrade lane; the **turn-eval path** (needs the sandbox and worktrees the engineer henchman brings), subscription usage-window tracking, and scheduled drift runs (nightly canary / weekly full).
 
 ## Global Constraints
 
@@ -70,6 +70,7 @@ Model adapter contract — every `lib/adapters/model/<name>.sh` defines:
 | Function | Args | Stdout | Return |
 |---|---|---|---|
 | `<name>_capabilities` | — | space-separated subset of `call judge effort cost tokens` | 0 |
+| `<name>_version` | — | adapter/backend version string (e.g. `claude --version`; `jev:<model>` for APIs) | 0 |
 | `<name>_call` | `model effort system_file user_file out_dir` | — | 0 ok / 1 fail |
 | `<name>_judge` | `model question_file state_file out_dir` | — | 0 ok / 1 fail |
 
@@ -239,7 +240,7 @@ On every invocation the adapter writes into `out_dir`:
   - `labels.jsonl`: `{"id":..., "split":"dev|test", "labeler":"<id>", "answer":"<label>"}`.
 - Produces:
   - `eval_prompt_hash SUITE_DIR` → sha256 of the prompt files' contents.
-  - `eval_run SUITE_DIR SPLIT [MATRIX_FILTER]` → for each matrix entry: insert `eval_runs`; for each labeled case in SPLIT × REPEATS, look up the cache at `$IGOR_STATE_DIR/eval-cache/<sha256(adapter|model|effort|prompt_hash|case_state|repeat)>/`; on a hit reuse `result.txt`/`meta.json` with `cached=1`, otherwise call `model_judge`/`model_call` with role `eval:<ROLE>` and store the result in the cache. Insert `eval_results`. Set the run's `score` (correct / total), `passed` (score ≥ PASS_SCORE and no repeat failed with `kind` ≠ ok), and its cost, token and latency totals. Exactly one labeler per suite is required (cuppa rule: mixing labelers mixes rules); more than one → die naming both.
+  - `eval_run SUITE_DIR SPLIT [MATRIX_FILTER]` → for each matrix entry: insert `eval_runs`; for each labeled case in SPLIT × REPEATS, look up the cache at `$IGOR_STATE_DIR/eval-cache/<sha256(adapter|adapter_version|model|effort|prompt_hash|case_state|repeat)>/` (`adapter_version` comes from a new contract function `<name>_version`, e.g. the pinned `claude --version`; a CLI upgrade must never be masked by cached results); on a hit reuse `result.txt`/`meta.json` with `cached=1`, otherwise call `model_judge`/`model_call` with role `eval:<ROLE>` and store the result in the cache. Insert `eval_results`. Set the run's `score` (correct / total), `passed` (score ≥ PASS_SCORE and no repeat failed with `kind` ≠ ok), and its cost, token and latency totals. Exactly one labeler per suite is required (cuppa rule: mixing labelers mixes rules); more than one → die naming both.
   - `eval_report SUITE_DIR` → table to stdout, one row per (adapter, model, effort) for the latest run on the current prompt hash: `score pass cost tokens p50ms`, sorted by passed desc, then cost asc. The cheapest passing row is marked `◀ cheapest passing`.
   - CLI: `igor eval run <suite> [--split dev|test] [--only adapter:model]`, `igor eval report <suite>`.
 
@@ -247,7 +248,7 @@ On every invocation the adapter writes into `out_dir`:
   - `"run scores against labels"` (`FAKE_CHOICE=low`, labels 3 low / 1 high → score 0.75)
   - `"repeats multiply results"` (`REPEATS=3` → 12 `eval_results` rows per run)
   - `"second identical run is fully cached"` → zero new ledger rows; every result `cached=1`; same score
-  - `"editing prompt.md busts the cache"` → new ledger rows appear
+  - `"editing prompt.md busts the cache" and `"a different adapter version busts the cache"`` → new ledger rows appear
   - `"two labelers is an error"`
   - `"a failed repeat fails the run even at a high score"`
   - `"report marks cheapest passing config"` (stub costs: `a`=0.02, `b`=0.01, both passing → `b` marked)

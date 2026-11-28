@@ -300,6 +300,15 @@ Igor owns context; this is a deliberate learning goal.
 - Henchmen run with a **dedicated Claude config dir** containing only what
   that role needs: no user plugins, hooks, skills, memory or MCP servers.
   The Claude CLI version is **pinned**; upgrades go through evals.
+- **CLI upgrade lane** (the CLI ships very often): the built-in auto-updater
+  is disabled. A daily deterministic job checks for a new version, installs it
+  side by side (native installer keeps versions under
+  `~/.local/share/claude/versions/`), and runs the canary suites on both the
+  pinned and new versions. Within the noise floor → the pin moves forward on
+  its own and the change is logged to the feed; a drop → an inbox item with
+  the score diff. Keep the last 3 versions for rollback; prune the rest. A
+  "client too old / please update" failure is its own error kind and triggers
+  the lane immediately.
 
 - **Framing is honest and observed.** Henchman prompts never say the work
   is unobserved, unreviewed or "training data"; it is reviewed (reviewer,
