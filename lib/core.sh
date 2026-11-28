@@ -31,3 +31,24 @@ igor_load_config() {
   export IGOR_CONFIG="$cfg"
   export IGOR_STATE_DIR="${IGOR_STATE_DIR:-$HOME/.local/state/igor}"
 }
+
+# now_ms -- epoch milliseconds.
+now_ms() {
+  local s
+  s=$(date +%s%N 2>/dev/null)
+  [[ "$s" == *N ]] && s="$(date +%s)000000000"
+  echo $(( s / 1000000 ))
+}
+
+# model_meta_write OUT_DIR OK KIND COST IN_TOK OUT_TOK LATENCY_MS DETAIL [CONFIDENCE] [PROBS_JSON]
+# Writes OUT_DIR/meta.json, the adapter contract's result record. Numeric
+# fields take the string "null" when unknown.
+model_meta_write() {
+  local out="$1"
+  jq -n --argjson ok "$2" --arg kind "$3" --argjson cost "$4" \
+    --argjson in_tok "$5" --argjson out_tok "$6" --argjson lat "$7" \
+    --arg detail "$8" --argjson conf "${9:-null}" --argjson probs "${10:-null}" \
+    '{ok:$ok, kind:$kind, cost_usd:$cost, input_tokens:$in_tok, output_tokens:$out_tok,
+      latency_ms:$lat, confidence:$conf, probabilities:$probs, detail:$detail}' \
+    > "$out/meta.json"
+}
