@@ -87,3 +87,9 @@ judge() { anthropic_api_judge "${1:-claude-haiku-5-5}" "${2:--}" "$C/question.js
   ! grep -q sk-ant-test "$FAKE_CURL_LOG" || false
   grep -q sk-ant-test "$FAKE_CURL_LOG.stdin"
 }
+
+@test "records the model that actually answered" {
+  export FAKE_CURL_SEQ=200:judge_ok.json
+  judge
+  jq -e '.model_resolved == "claude-haiku-5-5"' "$OUT/meta.json"
+}

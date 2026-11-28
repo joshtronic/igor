@@ -35,3 +35,12 @@ setup() {
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
+
+@test "ledger keeps the resolved model" {
+  id=$(ledger_start fake m - judge:x ref1 60)
+  mkdir -p "$BATS_TEST_TMPDIR/o"
+  model_meta_write "$BATS_TEST_TMPDIR/o" true ok 0 1 1 1 fine
+  jq '.model_resolved = "m-2026-11"' "$BATS_TEST_TMPDIR/o/meta.json" > "$BATS_TEST_TMPDIR/o/m" && mv "$BATS_TEST_TMPDIR/o/m" "$BATS_TEST_TMPDIR/o/meta.json"
+  ledger_finish "$id" "$BATS_TEST_TMPDIR/o/meta.json"
+  [ "$(db_query "SELECT model_resolved FROM ledger WHERE id=$id" | jq -r '.[0].model_resolved')" = m-2026-11 ]
+}
