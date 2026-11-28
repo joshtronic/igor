@@ -71,8 +71,10 @@ _anthropic_run() {
       CLAUDE_CODE_OAUTH_TOKEN=$(head -n1 "$token_file"); export CLAUDE_CODE_OAUTH_TOKEN
     fi
     cd "$scratch" || exit 1
-    exec timeout "${IGOR_CALL_TIMEOUT_S:-300}" "$bin" "${args[@]}"
-  ) < "$user" 2>"$scratch/stderr" || rc=$?
+    # Redirects live inside the substitution: ones on the assignment would
+    # apply after it ran, handing claude the caller's stdin and stderr.
+    exec timeout "${IGOR_CALL_TIMEOUT_S:-300}" "$bin" "${args[@]}" < "$user" 2>"$scratch/stderr"
+  ) || rc=$?
   lat=$(( $(now_ms) - start ))
   if ! jq -e 'type == "object"' >/dev/null 2>&1 <<<"$envelope"; then
     err="$(head -c 300 <<<"$envelope") $(head -c 300 "$scratch/stderr")"
