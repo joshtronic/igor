@@ -7,23 +7,26 @@ _ledger_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 # ledger_start ADAPTER MODEL EFFORT ROLE REF TIMEOUT_S -- echo the row id.
 ledger_start() {
+  [[ "$6" =~ ^[0-9]+$ ]] || die "ledger_start: timeout must be whole seconds, got '$6'"
   db_query "INSERT INTO ledger(started_at,adapter,model,effort,role,ref,pid,timeout_s)
     VALUES ($(db_quote "$(_ledger_now)"),$(db_quote "$1"),$(db_quote "$2"),$(db_quote "$3"),
-            $(db_quote "$4"),$(db_quote "$5"),$$,$(( $6 )));
+            $(db_quote "$4"),$(db_quote "$5"),$$,$6);
     SELECT last_insert_rowid() AS id;" | jq '.[0].id'
 }
 
 # ledger_finish ID META_FILE -- close the row with the adapter's meta.json.
 ledger_finish() {
-  local id=$(( $1 )) m="$2"
-  db_exec "UPDATE ledger SET finished_at=$(db_quote "$(_ledger_now)"),
-    ok=$(jq 'if .ok then 1 else 0 end' "$m"),
-    kind=$(db_quote "$(jq -r '.kind' "$m")"),
-    cost_usd=$(jq '.cost_usd // "NULL"' -r "$m"),
-    input_tokens=$(jq '.input_tokens // "NULL"' -r "$m"),
-    output_tokens=$(jq '.output_tokens // "NULL"' -r "$m"),
-    latency_ms=$(jq '.latency_ms // "NULL"' -r "$m")
-    WHERE id=$id"
+  local id="$1" m="$2" n
+  [[ "$id" =~ ^[0-9]+$ ]] || die "ledger_finish: bad id '$id'"
+  _num() { jq -r --arg k "$1" 'if (.[$k] | type) == "number" then .[$k] else "NULL" end' "$m"; }
+  n=$(db_query "UPDATE ledger SET finished_at=$(db_quote "$(_ledger_now)"),
+    ok=$(jq 'if .ok == true then 1 else 0 end' "$m"),
+    kind=$(db_quote "$(jq -r '.kind // "other"' "$m")"),
+    cost_usd=$(_num cost_usd), input_tokens=$(_num input_tokens),
+    output_tokens=$(_num output_tokens), latency_ms=$(_num latency_ms)
+    WHERE id=$id AND finished_at IS NULL;
+    SELECT changes() AS n;" | jq '.[0].n')
+  [ "$n" = 1 ] || die "ledger_finish: no open ledger row $id"
 }
 
 # ledger_check -- report rows still open past timeout+60s; exit 1 if any.
