@@ -621,6 +621,58 @@ Igor owns context; this is a deliberate learning goal.
   has a daily spend cap. Everything can already run metered, so a change in
   subscription billing is a config change with a known price.
 
+### 6.16 Lessons from v1's own retrospective
+
+v1 wrote up its lessons before retirement (37 of them; 17 were already in
+this design). These are the ones this design adopts:
+
+- **Only an explicit success commits.** An agent turn has a typed outcome
+  (success / turn-cap / crash / refusal); anything but success (unset or
+  nonzero exit, a leftover stash) means no commit and a re-queue. v1's single
+  most expensive failure mode. Part of the `turn` contract, with contract tests.
+- **Adapter fixtures come from the real API.** Stubbed tests only test our
+  assumptions. Forge and model adapter fixtures are recorded from live calls,
+  and every function gets one live run before it's relied on.
+- **Every finding has a consumer.** Each review finding class has a named
+  destination: back to Built, the feed, or a new ticket. "Pre-existing" and
+  non-blocking findings don't evaporate.
+- **Review keeps an adjudicator.** The vote pre-filters findings; the engineer
+  may still dismiss a surviving finding with reasoning on the record. Fix-or-
+  dismiss outcomes (converged / stuck) are eval data for the reviewer.
+- **The issue body is the spec.** Comments never enter a context packet as
+  requirements; the template check flags a needed value that lives only in a
+  comment; scout revisions edit the body in place rather than appending.
+- **Correct a spec by deleting the wrong text,** then grep for the wrong
+  phrasing elsewhere. When several independent attempts make the same
+  mistake, suspect the input, not the agents.
+- **Shaping knows the budget.** Ticket writing knows the turn and spend caps;
+  tests never count toward a size limit (v1 agents deleted passing tests to fit).
+- **Guardrails live where agents can't reach them.** High-tier rules are
+  mirrored in GitHub rulesets / CODEOWNERS with required operator review and
+  the App off the bypass list; protection gates *how* something merges, never
+  only *who* (v1's "only the human can merge" caused 405s).
+- **Always compare against fresh remote state:** `fetch --all --prune` and
+  read `origin/<ref>`, never a working tree, for scope checks, baselines and
+  evidence diffs.
+- **One meaning per forge primitive** (labels, assignment, closing keywords).
+  A failed lookup means skip and retry, never data — a failed timeline read
+  must not decide authorization.
+- **Destructive operations validate their target** (`rsync --delete`,
+  `rm -rf "$VAR"`): empty or dangerous paths are refused; the doctor checks
+  deploy commands for this.
+- **Readiness checks run the thing.** The doctor proves CI fails on a broken
+  test rather than reading config.
+- **Sandboxes get memory and CPU limits;** a crashed turn keeps its raw output
+  stream.
+- **Seams control throughput.** At slicing, check file overlap between
+  tickets and land shared "foundation" changes first, since independent
+  issues in one repo may now run while another is blocked.
+- **Shell convention:** a function that changes shell options restores the
+  caller's; errexit must not leak across function boundaries (bats-tested).
+- **Ship-and-score where stakes are low.** Sign-off gates prompt *versions*,
+  not individual outputs; low-stakes outputs ship and are graded afterwards,
+  and autonomous throughput is sized to what operators can review.
+
 ## 7. Milestones
 
 **M1 — proof first, then one useful thing.**
