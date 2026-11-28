@@ -289,6 +289,16 @@ Starting lineup to be confirmed or overturned by evals: Jev/Haiku for decisions,
 the engineer, Opus for reviewer and breaker. No Claude Code subagents: one
 henchman is one process doing one thing.
 
+**Projects and lanes.** A *project* is the unit Igor works on, and a repo is
+optional: a project may attach a repo, a site URL, a server, or an inbox.
+Repo-backed projects run the full spine and produce PRs; projects without a
+repo (a site with no source, a personal ops lane) produce inbox items and
+recommendations. Cross-project skills (SEO, SRE) are one global henchman
+making per-project passes. Engineering stays the focus: any non-engineering
+lane (e.g. email triage) is admitted only with defined outcomes, an eval
+suite, and a measured payoff — v1's SEO, sports digest and CEO surface are
+the cautionary tale.
+
 ### 6.6 Context
 
 Igor owns context; this is a deliberate learning goal.
