@@ -77,14 +77,14 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
 
 @test "judge parses CHOICE and CONFIDENCE" {
   export FAKE_CLAUDE_OUT="$X/judge_ok.json"
-  anthropic_judge haiku "$C/question.json" "$C/state.json" "$OUT"
+  anthropic_judge haiku - "$C/question.json" "$C/state.json" "$OUT"
   [ "$(cat "$OUT/result.txt")" = low ]
   jq -e '.ok and .confidence==0.8' "$OUT/meta.json"
 }
 
 @test "judge rejects a choice outside the criteria" {
   export FAKE_CLAUDE_OUT="$X/judge_bad.json"
-  run anthropic_judge haiku "$C/question.json" "$C/state.json" "$OUT"
+  run anthropic_judge haiku - "$C/question.json" "$C/state.json" "$OUT"
   [ "$status" -eq 1 ]
   jq -e '.ok==false and .kind=="other"' "$OUT/meta.json"
 }
@@ -128,7 +128,7 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
 
 @test "unparseable judge reply keeps the cost it incurred" {
   export FAKE_CLAUDE_OUT="$X/judge_bad.json"
-  run anthropic_judge haiku "$C/question.json" "$C/state.json" "$OUT"
+  run anthropic_judge haiku - "$C/question.json" "$C/state.json" "$OUT"
   [ "$status" -eq 1 ]
   jq -e '.ok==false and .cost_usd==0.002 and .input_tokens==300' "$OUT/meta.json"
 }
@@ -141,7 +141,7 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
 
 @test "judge sends the case state on stdin" {
   export FAKE_CLAUDE_OUT="$X/judge_ok.json"
-  anthropic_judge haiku "$C/question.json" "$C/state.json" "$OUT" < /dev/null
+  anthropic_judge haiku - "$C/question.json" "$C/state.json" "$OUT" < /dev/null
   grep -q 'docs: fix typo' "$FAKE_CLAUDE_LOG.stdin"
 }
 
@@ -151,4 +151,18 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
   run call
   [ "$status" -eq 1 ]
   jq -e '.kind=="auth" and (.detail|test("Not logged in"))' "$OUT/meta.json"
+}
+
+@test "judge passes effort through to claude" {
+  export FAKE_CLAUDE_OUT="$X/judge_ok.json"
+  anthropic_judge sonnet low "$C/question.json" "$C/state.json" "$OUT" < /dev/null
+  grep '^ARGV:' "$FAKE_CLAUDE_LOG" | grep -q -- '--effort low'
+}
+
+@test "version changes when the adapter's own code changes" {
+  v1=$(anthropic_version)
+  cp "$IGOR_ROOT/lib/adapters/model/anthropic.sh" "$BATS_TEST_TMPDIR/a.sh"
+  echo '# tweak' >> "$BATS_TEST_TMPDIR/a.sh"
+  source "$BATS_TEST_TMPDIR/a.sh"
+  [ "$(anthropic_version)" != "$v1" ]
 }

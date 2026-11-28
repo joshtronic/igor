@@ -13,7 +13,7 @@ setup() {
   export IGOR_JEV_KEY_FILE="$BATS_TEST_TMPDIR/jev-key"
 }
 
-judge() { jev_judge jev-1.13.0 "$C/question.json" "$C/state.json" "$OUT"; }
+judge() { jev_judge jev-1.13.0 - "$C/question.json" "$C/state.json" "$OUT"; }
 calls() { grep -c '^ARGV:' "$FAKE_CURL_LOG"; }
 
 @test "ok maps choice, confidence, probabilities" {
@@ -70,6 +70,13 @@ calls() { grep -c '^ARGV:' "$FAKE_CURL_LOG"; }
 
 @test "a huge Retry-After is capped" {
   export FAKE_CURL_SEQ=429:429.txt,200:ok.json FAKE_RETRY_AFTER=3600 IGOR_JEV_RETRY_CAP_S=0
-  run timeout 20 bash -c "source '$IGOR_ROOT/lib/core.sh'; source '$IGOR_ROOT/lib/adapters/model/jev.sh'; jev_judge jev-1.13.0 '$C/question.json' '$C/state.json' '$OUT'"
+  run timeout 20 bash -c "source '$IGOR_ROOT/lib/core.sh'; source '$IGOR_ROOT/lib/adapters/model/jev.sh'; jev_judge jev-1.13.0 - '$C/question.json' '$C/state.json' '$OUT'"
   [ "$status" -eq 0 ]
+}
+
+@test "a non-numeric confidence from the API is coerced to null" {
+  printf '%s\n' '{"answers":{"q":{"choice":"low","confidence":"NULL); DROP TABLE x; --","probabilities":"nope"}}}' > "$BATS_TEST_TMPDIR/evil.json"
+  export FAKE_CURL_DIR="$BATS_TEST_TMPDIR" FAKE_CURL_SEQ=200:evil.json
+  judge
+  jq -e '.confidence == null and .probabilities == null' "$OUT/meta.json"
 }
