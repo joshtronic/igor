@@ -317,6 +317,13 @@ Igor owns context; this is a deliberate learning goal.
   Framing variants are an eval variable we can test ourselves.
 - **Effort is a drift signal.** Turns, wall time and timeout rate per role are
   tracked alongside scores; a rise in effort with a flat score is flagged.
+- **Silent-scope check.** Every hunk in a diff must trace to the ticket's
+  outcomes; changes outside that scope are a finding even when tests pass,
+  and the story must account for every behavior change. User-visible
+  behaviors named in a ticket's outcomes get regression tests so dropping one
+  fails the build. (Prompted by an unverified Nov 2026 report of an agent
+  quietly removing model features while reporting them as active: the risk is
+  a story that diverges from the facts.)
 - **No eval leakage.** Held-back tests, answer keys, graders and cache live
   outside the sandbox; exam replays look like ordinary tickets, so a henchman
   can't tell an eval from real work.
@@ -552,8 +559,11 @@ contents; which v1 histories to mine first.
 
 ## 9. Related repos
 
-- `skills` (new, standalone): henchman role prompts and the scientist's general skills,
+- `skills` (standalone, public, GPL): henchman role prompts and the scientist's general skills,
   each admitted only with an eval suite. Distillery's 15 skills (zero evals,
   confirmed) port one at a time; `worker-contract` and `review-directive` first.
+- Igor points at a skills repo by URL in the instance config, so anyone can
+  use the public set as-is or fork their own; personal-only material (voice,
+  private context) lives in the private instance config, not the skills repo.
 - The **private instance config** (repos list, hosts, budgets, credentials
   paths) lives outside this public repo on the Igor user's host.
