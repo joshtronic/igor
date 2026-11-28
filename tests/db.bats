@@ -8,11 +8,13 @@ setup() {
   igor_load_config
 }
 
-@test "migrate creates schema at version 1" {
+latest() { ls "$IGOR_ROOT"/migrations/[0-9][0-9][0-9]_*.sql | wc -l | tr -d ' '; }
+
+@test "migrate brings the schema to the latest version" {
   db_migrate
   run db_query "SELECT version FROM schema_version"
   [ "$status" -eq 0 ]
-  [ "$(jq -c . <<<"$output")" = '[{"version":1}]' ]
+  [ "$(jq -c . <<<"$output")" = "[{\"version\":$(latest)}]" ]
 }
 
 @test "migrate twice is a no-op" {
@@ -20,7 +22,7 @@ setup() {
   db_exec "INSERT INTO ledger(started_at,adapter,model,role,timeout_s) VALUES ('t','fake','m','r',60)"
   run db_migrate
   [ "$status" -eq 0 ]
-  [ "$(db_query 'SELECT version FROM schema_version' | jq -c .)" = '[{"version":1}]' ]
+  [ "$(db_query 'SELECT version FROM schema_version' | jq '.[0].version')" -eq "$(latest)" ]
   [ "$(db_query 'SELECT count(*) AS n FROM ledger' | jq '.[0].n')" -eq 1 ]
 }
 

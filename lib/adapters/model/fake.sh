@@ -8,6 +8,7 @@
 #   FAKE_COST_<model>  per-model cost override
 #   FAKE_FAIL_ON  judge fails (kind other) when the state file contains this text
 #   FAKE_VERSION  version string (default fake-1)
+#   FAKE_CONFIDENCE  raw JSON confidence for judge (default 0.9)
 
 fake_capabilities() { echo "call judge cost tokens"; }
 
@@ -31,14 +32,15 @@ fake_call() {
   _fake_finish "$out" "$1"
 }
 
+# fake_judge MODEL EFFORT QUESTION_FILE STATE_FILE OUT_DIR
 fake_judge() {
-  local question="$2" out="$4" choice
+  local question="$3" out="$5" choice
   mkdir -p "$out"
-  if [ -n "${FAKE_FAIL_ON:-}" ] && grep -qF "$FAKE_FAIL_ON" "$3"; then
+  if [ -n "${FAKE_FAIL_ON:-}" ] && grep -qF "$FAKE_FAIL_ON" "$4"; then
     model_meta_write "$out" false other null null null 0 "fake failure on matching state"
     return 1
   fi
   choice="${FAKE_CHOICE:-$(jq -r '.criteria | keys_unsorted[0]' "$question")}"
   printf '%s\n' "$choice" > "$out/result.txt"
-  _fake_finish "$out" "$1" 0.9
+  _fake_finish "$out" "$1" "${FAKE_CONFIDENCE:-0.9}"
 }
