@@ -59,17 +59,17 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
   grep -q -- '--strict-mcp-config' "$FAKE_CLAUDE_LOG"
   grep -q -- '--tools' "$FAKE_CLAUDE_LOG"
   grep -q -- '--no-session-persistence' "$FAKE_CLAUDE_LOG"
-  ! grep -q -- '--bare' "$FAKE_CLAUDE_LOG"
+  ! grep '^ARGV:' "$FAKE_CLAUDE_LOG" | grep -q -- '--bare' || false
   grep -qx "ENV:CLAUDE_CONFIG_DIR=$IGOR_STATE_DIR/claude-config" "$FAKE_CLAUDE_LOG"
   grep -qx "ENV:CLAUDE_CODE_OAUTH_TOKEN=tok-123" "$FAKE_CLAUDE_LOG"
   grep -qx "ENV:DISABLE_AUTOUPDATER=1" "$FAKE_CLAUDE_LOG"
-  ! grep -q '^ENV:ANTHROPIC_API_KEY=' "$FAKE_CLAUDE_LOG"
+  ! grep -q '^ENV:ANTHROPIC_API_KEY=' "$FAKE_CLAUDE_LOG" || false
 }
 
 @test "effort flag only when given" {
   export FAKE_CLAUDE_OUT="$X/ok.json"
   call -
-  ! grep -q -- '--effort' "$FAKE_CLAUDE_LOG"
+  ! grep '^ARGV:' "$FAKE_CLAUDE_LOG" | grep -q -- '--effort' || false
   call high
   grep -q -- '--effort high' "$FAKE_CLAUDE_LOG"
 }
@@ -86,4 +86,48 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
   run anthropic_judge haiku "$C/question.json" "$C/state.json" "$OUT"
   [ "$status" -eq 1 ]
   jq -e '.ok==false and .kind=="other"' "$OUT/meta.json"
+}
+
+@test "the token never appears on any process's argv" {
+  export FAKE_CLAUDE_OUT="$X/ok.json"
+  printf 'tok-123\n' > "$BATS_TEST_TMPDIR/tok"
+  export IGOR_CLAUDE_TOKEN_FILE="$BATS_TEST_TMPDIR/tok"
+  mkdir -p "$BATS_TEST_TMPDIR/shim"
+  printf '#!/bin/bash\necho "ENVARGV: $*" >> %s/env.log\nexec /usr/bin/env "$@"\n' "$BATS_TEST_TMPDIR" > "$BATS_TEST_TMPDIR/shim/env"
+  chmod +x "$BATS_TEST_TMPDIR/shim/env"
+  PATH="$BATS_TEST_TMPDIR/shim:$PATH" call
+  ! grep -q tok-123 "$BATS_TEST_TMPDIR/env.log" 2>/dev/null || false
+  ! grep '^ARGV:' "$FAKE_CLAUDE_LOG" | grep -q tok-123 || false
+  grep -qx "ENV:CLAUDE_CODE_OAUTH_TOKEN=tok-123" "$FAKE_CLAUDE_LOG"
+}
+
+@test "relative prompt paths work" {
+  export FAKE_CLAUDE_OUT="$X/ok.json"
+  cd "$C"
+  anthropic_call haiku - system.txt user.txt "$OUT"
+  jq -e '.ok' "$OUT/meta.json"
+}
+
+@test "child env is an allowlist: billing/routing and foreign secrets don't pass" {
+  export FAKE_CLAUDE_OUT="$X/ok.json"
+  export ANTHROPIC_BASE_URL=http://elsewhere ANTHROPIC_AUTH_TOKEN=a CLAUDE_CODE_USE_BEDROCK=1 GITHUB_TOKEN=ghp_x
+  call
+  ! grep -qE '^ENV:(ANTHROPIC_BASE_URL|ANTHROPIC_AUTH_TOKEN|CLAUDE_CODE_USE_BEDROCK|GITHUB_TOKEN)=' "$FAKE_CLAUDE_LOG" || false
+  grep -q '^ENV:PATH=' "$FAKE_CLAUDE_LOG"
+  grep -q '^ENV:HOME=' "$FAKE_CLAUDE_LOG"
+}
+
+@test "plain-text auth failure is classified as auth" {
+  printf 'Credit balance is too low\n' > "$BATS_TEST_TMPDIR/plain.txt"
+  export FAKE_CLAUDE_OUT="$BATS_TEST_TMPDIR/plain.txt" FAKE_CLAUDE_RC=1
+  run call
+  [ "$status" -eq 1 ]
+  jq -e '.kind=="auth"' "$OUT/meta.json"
+}
+
+@test "unparseable judge reply keeps the cost it incurred" {
+  export FAKE_CLAUDE_OUT="$X/judge_bad.json"
+  run anthropic_judge haiku "$C/question.json" "$C/state.json" "$OUT"
+  [ "$status" -eq 1 ]
+  jq -e '.ok==false and .cost_usd==0.002 and .input_tokens==300' "$OUT/meta.json"
 }

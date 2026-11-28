@@ -64,6 +64,12 @@ calls() { grep -c '^ARGV:' "$FAKE_CURL_LOG"; }
 @test "key never appears in curl argv" {
   export FAKE_CURL_SEQ=200:ok.json
   judge
-  ! grep -q key-abc "$FAKE_CURL_LOG"
+  ! grep -q key-abc "$FAKE_CURL_LOG" || false
   grep -q key-abc "$FAKE_CURL_LOG.stdin"
+}
+
+@test "a huge Retry-After is capped" {
+  export FAKE_CURL_SEQ=429:429.txt,200:ok.json FAKE_RETRY_AFTER=3600 IGOR_JEV_RETRY_CAP_S=0
+  run timeout 20 bash -c "source '$IGOR_ROOT/lib/core.sh'; source '$IGOR_ROOT/lib/adapters/model/jev.sh'; jev_judge jev-1.13.0 '$C/question.json' '$C/state.json' '$OUT'"
+  [ "$status" -eq 0 ]
 }
