@@ -476,6 +476,16 @@ Igor owns context; this is a deliberate learning goal.
   CLI version, prompt, repo.
 - Eval spend is in the ledger and scheduled into subscription-window slack.
 
+- **Verification freshness.** Every check records when it was last proven and
+  is re-proven on a schedule: tests are mutation-checked periodically (does
+  this test still fail when the code it guards is broken?), operators blindly
+  re-label a sample of past cases (intra-rater reliability, Cohen's kappa),
+  and canary evals re-run. Stale checks surface in the cockpit ("40 days since
+  this suite's labels were rechecked").
+- **Doctor finding: large data in git.** Very large data files committed to a
+  repo (e.g. weekly 15k-line job dumps) are flagged as a code smell during
+  onboarding, with a recommendation to move them to a datastore.
+
 ### 6.9 Rapport and grading
 
 - Every escalation candidate gets a prediction: "would the operator want to see this?"
