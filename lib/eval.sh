@@ -162,6 +162,14 @@ cmd_eval() {
       db_migrate >/dev/null 2>&1
       eval_report "$(eval_suite_dir "${1:?usage: igor eval report <suite>}")"
       ;;
+    signoff)
+      db_migrate >/dev/null 2>&1
+      gate_signoff "$(eval_suite_dir "${1:?usage: igor eval signoff <suite>}")"
+      ;;
+    status)
+      db_migrate >/dev/null 2>&1
+      gate_status "$(eval_suite_dir "${1:?usage: igor eval status <suite>}")"
+      ;;
     *) die "usage: igor eval run|report|signoff|status <suite>" ;;
   esac
 }
