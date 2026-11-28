@@ -147,3 +147,26 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   sed -i.bak 's/PASS_SCORE=0.7/PASS_SCORE=0.1/' "$SUITE/suite.conf"
   [ "$(eval_prompt_hash "$SUITE")" != "$h1" ]
 }
+
+@test "the per-config log line includes elapsed time" {
+  run --separate-stderr eval_run "$SUITE" dev fake:a
+  [[ "$stderr" =~ \ in\ [0-9]+m[0-9]+s ]]
+}
+
+@test "report rounds cost to four decimals" {
+  export FAKE_COST_a=0.0045499999999 FAKE_COST_b=0.01
+  eval_run "$SUITE" dev
+  run eval_report "$SUITE"
+  [[ "$(grep 'fake:a' <<<"$output")" == *" 0.0546 "* ]]
+}
+
+@test "misses lists only cases some config got wrong, with every config's answer" {
+  eval_run "$SUITE" dev
+  run eval_misses "$SUITE" dev
+  [ "$status" -eq 0 ]
+  [[ "$output" == *c4* ]]
+  [[ "$output" == *"change 4"* ]]
+  [[ "$output" == *"fake:a=low"* ]]
+  [[ "$output" == *"fake:b=low"* ]]
+  [[ "$output" != *c1* ]]
+}
