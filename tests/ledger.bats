@@ -19,7 +19,7 @@ setup() {
   mkdir -p "$BATS_TEST_TMPDIR/o"
   model_meta_write "$BATS_TEST_TMPDIR/o" true ok 0.01 5 6 70 fine
   ledger_finish "$id" "$BATS_TEST_TMPDIR/o/meta.json"
-  db_query "SELECT * FROM ledger WHERE id=$id" | jq -e '.[0] | .ok==1 and .kind=="ok" and .cost_usd==0.01 and .input_tokens==5 and .output_tokens==6 and .latency_ms==70 and .finished_at != null'
+  db_query "SELECT * FROM ledger WHERE id=$id" | jq -e '.[0] | .ok==1 and .kind=="ok" and ((.cost_usd - 0.01) | fabs) < 1e-9 and .input_tokens==5 and .output_tokens==6 and .latency_ms==70 and .finished_at != null'
 }
 
 @test "killed call leaves an open row that ledger_check reports" {

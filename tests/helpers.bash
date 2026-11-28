@@ -1,5 +1,8 @@
 # Shared bats helpers. Load with: load helpers   (or ../helpers from subdirs)
 
+# run --separate-stderr and friends need bats >= 1.5 (Debian 13 ships 1.11).
+bats_require_minimum_version 1.5.0
+
 igor_test_root() {
   local d="$BATS_TEST_DIRNAME"
   while [ "$d" != "/" ] && [ ! -x "$d/bin/igor" ]; do d="$(dirname "$d")"; done
