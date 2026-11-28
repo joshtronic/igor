@@ -209,7 +209,7 @@ On every invocation the adapter writes into `out_dir`:
 **Interfaces:**
 - Consumes: `db_exec`, `db_query`, `db_quote`, adapter contract.
 - Produces:
-  - `ledger_start adapter model effort role ref timeout_s` → echo the new ledger id (row with `started_at`, `pid=$$`, `plan=$IGOR_PLAN`).
+  - `ledger_start adapter model effort role ref timeout_s` → echo the new ledger id (row with `started_at`, `pid=$$`; `plan` stays NULL in M1a — plan tracking is a later dated history, not config).
   - `ledger_finish id meta_json` → sets `finished_at`, `ok`, `kind`, cost, tokens, latency from meta.
   - `ledger_check` → stdout one line per open row whose `started_at` is older than `timeout_s + 60` (format `OPEN <id> <role> <adapter>/<model> started <ts>`); exit 1 if any, 0 if none. `igor ledger check` → `cmd_ledger check`.
   - `model_call role ref adapter model effort system_file user_file out_dir` and `model_judge role ref adapter model question_file state_file out_dir`: source the adapter, refuse with exit 2 if the capability is missing, `ledger_start`, invoke, `ledger_finish` (on both success and failure), return the adapter's status. An empty `model` → `die "model not set"` (no defaults). These are the only functions anything else may use to reach a model.
@@ -335,5 +335,5 @@ On every invocation the adapter writes into `out_dir`:
 - Install on the agents box (Debian): `bats shellcheck sqlite3 jq curl git`. Bash 5.2 is already present on Debian 13.
 - Install on the dev laptop if you're running tests there: `brew install bash bats-core shellcheck`. Real verification happens on the box.
 - Create the v2 Unix user (any name; v1 keeps `igor`/"agent" paths). Install the pinned `claude` CLI for it and run `claude setup-token`.
-- Put the Jev API key in a file (mode 600) and point `IGOR_JEV_KEY_FILE` at it in `~/.config/igor/igor.conf`. Set `IGOR_JEV_MODEL`, `IGOR_CLAUDE_VERSION`, and `IGOR_PLAN` (the current Claude subscription, e.g. `max5x`, recorded on every ledger row).
+- Put the Jev API key in a file (mode 600) and point `IGOR_JEV_KEY_FILE` at it in `~/.config/igor/igor.conf`. Set `IGOR_JEV_MODEL`, `IGOR_CLAUDE_VERSION` and `IGOR_CLAUDE_TOKEN_FILE`.
 - Make the Forgejo backups and v1 host mirrors readable by the v2 user (copy or read-only mount) for Task 12.
