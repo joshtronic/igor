@@ -451,7 +451,8 @@ Igor owns context; this is a deliberate learning goal.
 - **Worker states: blocked / working / done / idle** (borrowed from herdr).
   Henchman wrappers emit **OSC 7501** status so compatible terminals show it
   too, and tmux window names carry the state.
-- Must look good: truecolor, box drawing, braille sparklines, `fzf` pickers,
+- **btop is the visual bar**: titled panels with numbered hotkeys in the
+  border, braille graphs, gradient meters, a selectable list. Must look good: truecolor, box drawing, braille sparklines, `fzf` pickers,
   tmux popups/menus for actions, flicker-free frame rendering. Purple accent.
   Shell first; the renderer is the first escape-hatch candidate if shell
   limits it.
