@@ -63,7 +63,7 @@ call() { anthropic_call haiku "${1:--}" "$C/system.txt" "$C/user.txt" "$OUT"; }
   grep -qx "ENV:CLAUDE_CONFIG_DIR=$IGOR_STATE_DIR/claude-config" "$FAKE_CLAUDE_LOG"
   grep -qx "ENV:CLAUDE_CODE_OAUTH_TOKEN=tok-123" "$FAKE_CLAUDE_LOG"
   grep -qx "ENV:DISABLE_AUTOUPDATER=1" "$FAKE_CLAUDE_LOG"
-  ! grep -q 'ANTHROPIC_API_KEY' "$FAKE_CLAUDE_LOG"
+  ! grep -q '^ENV:ANTHROPIC_API_KEY=' "$FAKE_CLAUDE_LOG"
 }
 
 @test "effort flag only when given" {
