@@ -53,16 +53,16 @@ label_run() {
 }
 
 cmd_label() {
-  local suite="${1:?usage: igor label <suite> --labeler <id> --choices \"a b c\"}" labeler="" choices=""
+  local suite="${1:?usage: igor label <suite> --labeler <id> --choices \"a b c\"}" labeler="" choice_list=""
   shift
   while [ $# -gt 0 ]; do
     case "$1" in
       --labeler) labeler="$2"; shift 2 ;;
-      --choices) choices="$2"; shift 2 ;;
+      --choices) choice_list="$2"; shift 2 ;;
       *) die "unknown option: $1" ;;
     esac
   done
-  [ -n "$labeler" ] && [ -n "$choices" ] || die "--labeler and --choices are required"
+  [ -n "$labeler" ] && [ -n "$choice_list" ] || die "--labeler and --choices are required"
   # shellcheck disable=SC2086
-  label_run "$(eval_data_dir "$(eval_suite_dir "$suite")")" "$labeler" $choices
+  label_run "$(eval_data_dir "$(eval_suite_dir "$suite")")" "$labeler" $choice_list
 }
