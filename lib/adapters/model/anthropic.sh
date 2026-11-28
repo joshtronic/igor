@@ -21,7 +21,9 @@
 _ANTHROPIC_ENV_ALLOW="PATH HOME USER LOGNAME LANG LC_ALL LC_CTYPE TERM TMPDIR TZ"
 
 
-anthropic_capabilities() { echo "call judge effort cost tokens"; }
+# No judge capability: decisions go to the metered API or Jev, never claude -p
+# (it wraps every call in a full agent session: slower and noisier to measure).
+anthropic_capabilities() { echo "call effort cost tokens"; }
 
 _ANTHROPIC_SRC="${BASH_SOURCE[0]}"
 
@@ -106,32 +108,8 @@ _anthropic_run() {
            else null end' <<<"$envelope")" \
     "$(jq '.usage.output_tokens // null' <<<"$envelope")" \
     "$lat" "ok"
+  model_meta_set "$out" model_resolved "$(jq '(.modelUsage // {} | keys | first) // .model // null' <<<"$envelope")"
 }
 
 # anthropic_call MODEL EFFORT SYSTEM_FILE USER_FILE OUT_DIR
 anthropic_call() { _anthropic_run "$1" "$2" "$(cat "$3")" "$4" "$5"; }
-
-# anthropic_judge MODEL EFFORT QUESTION_FILE STATE_FILE OUT_DIR -- typed
-# decision, emulated with label lines (CHOICE / CONFIDENCE).
-anthropic_judge() {
-  local model="$1" effort="$2" question="$3" state="$4" out="$5" system choices choice conf
-  choices=$(jq -r '.criteria | keys_unsorted | join(" ")' "$question")
-  system=$(jq -r --arg list "${choices// /, }" '
-    "You are a precise classifier.\n\n" + .instructions + "\n\nChoices:\n"
-    + ([.criteria | to_entries[] | "- " + .key + ": " + .value] | join("\n"))
-    + "\n\nThe input is JSON. Reply with exactly two lines and nothing else:\n"
-    + "CHOICE: <one of: " + $list + ">\nCONFIDENCE: <a number from 0 to 1>"' "$question")
-  _anthropic_run "$model" "$effort" "$system" "$state" "$out" || return 1
-  # shellcheck disable=SC2086
-  if ! choice=$(labels_choice "$out/result.txt" CHOICE $choices 2>/dev/null); then
-    local reply; reply=$(head -c 200 "$out/result.txt")
-    jq --arg d "unparseable judge reply: $reply" '.ok = false | .kind = "other" | .detail = $d' \
-      "$out/meta.json" > "$out/meta.json.tmp" && command mv -f "$out/meta.json.tmp" "$out/meta.json"
-    return 1
-  fi
-  conf=$(labels_parse "$out/result.txt" CHOICE | jq -r '.CONFIDENCE // empty')
-  [[ "$conf" =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]] || conf=null
-  printf '%s\n' "$choice" > "$out/result.txt"
-  jq --argjson c "$conf" '.confidence = $c' "$out/meta.json" > "$out/meta.json.tmp" \
-    && command mv -f "$out/meta.json.tmp" "$out/meta.json"
-}

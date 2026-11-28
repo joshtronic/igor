@@ -95,6 +95,7 @@ _anthropic_api_finish() {
       return 1 ;;
   esac
   model_meta_write "$out" true ok "$cost" "$in_tok" "$out_tok" "$lat" ok
+  model_meta_set "$out" model_resolved "$(jq '.model | if type == "string" then . else null end' "$r")"
   jq -r '[.content[] | select(.type == "text") | .text] | join("")' "$r"
 }
 
