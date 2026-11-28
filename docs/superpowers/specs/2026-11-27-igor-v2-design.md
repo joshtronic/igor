@@ -326,6 +326,25 @@ Igor owns context; this is a deliberate learning goal.
   findings dropped; pre-existing issues labeled as such; no repeated findings
   (shared fingerprint primitive); round cap 3; after the first passes,
   diff-only re-review.
+- **Comprehension checks (predict, then reveal).** Before the scientist sees
+  the diff in the You stage, Igor asks what the change *should* do on concrete
+  inputs ("an expired card hits checkout: what happens?"). The harness runs
+  the code on those inputs and compares the result to the scientist's answer.
+  Scaled by tier: low = none or one question; medium = 2–3; high = full quiz
+  plus walkthrough. Max three questions per sitting, one-line answers, in the
+  cockpit. A weekly quiz on what shipped per repo keeps the scientist's model
+  current as autonomy grows; scores build a per-repo **comprehension map**
+  that targets explainers and feeds the rapport model. Questions are
+  themselves evaluated (does a wrong answer correlate with a real gap or bug?).
+- **Misalignment is investigated, not blocked.** A wrong answer on a high-tier
+  question puts the PR in a *misaligned* state until the cause is found and
+  tagged: (a) the scientist's model of the system was stale → explainer;
+  (b) the ticket or outcome was ambiguous → fix the ticket, and the case feeds
+  the shaping/scout evals; (c) the code is wrong → it's a bug: the scientist's
+  answer becomes a test and the issue returns to Built; (d) the question was
+  bad → question eval case. Igor posts a failing `igor/alignment` status check
+  while misaligned; a merge that overrides it in GitHub is allowed and
+  recorded in the decision log for backtesting.
 - **Gates on everything a henchman produces** (it's data): secret scan, no
   changes to `.github/workflows/` or `.igor/` without high tier (no henchman
   can lower its own risk tier), harness-written dependency audit, external
