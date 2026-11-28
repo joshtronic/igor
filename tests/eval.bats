@@ -170,3 +170,9 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   [[ "$output" == *"fake:b=low"* ]]
   [[ "$output" != *c1* ]]
 }
+
+@test "adding a MATRIX config does not change the prompt hash" {
+  h1=$(eval_prompt_hash "$SUITE")
+  echo "MATRIX=fake:c:-" >> "$SUITE/suite.conf"
+  [ "$(eval_prompt_hash "$SUITE")" = "$h1" ]
+}
