@@ -10,6 +10,7 @@ setup() {
   cp -R "$IGOR_ROOT/tests/fixtures/evals/toy" "$SUITE"
   # make a test split: c1..c3 low + c4 high, same as dev
   sed 's/"dev"/"test"/' "$SUITE/labels.jsonl" > "$SUITE/l.tmp" && mv "$SUITE/l.tmp" "$SUITE/labels.jsonl"
+  export IGOR_EVAL_DATA_DIR="$BATS_TEST_TMPDIR"
   export FAKE_CHOICE=low
 }
 
@@ -20,7 +21,7 @@ setup() {
 }
 
 @test "signoff without a passing test run is refused" {
-  run bash -c "source '$IGOR_ROOT/lib/core.sh'; for f in db ledger labels model eval gate; do source '$IGOR_ROOT/lib/'\$f.sh; done; gate_signoff '$SUITE' <<< y"
+  run bash -c "source '$IGOR_ROOT/lib/core.sh'; for f in db ledger labels model eval gate; do source '$IGOR_ROOT/lib/'\$f.sh; done; export IGOR_EVAL_DATA_DIR='$BATS_TEST_TMPDIR'; gate_signoff '$SUITE' <<< y"
   [ "$status" -eq 1 ]
   [[ "$output" == *"no passing test-split run"* ]]
 }
@@ -65,4 +66,24 @@ setup() {
   [ "$(gate_status "$SUITE")" = apprentice ]
   gate_record_graded "$SUITE"
   [ "$(gate_status "$SUITE")" = trusted ]
+}
+
+@test "sign-off binds the config that passed" {
+  eval_run "$SUITE" test fake:a
+  gate_signoff "$SUITE" <<< y
+  gate_require "$SUITE" fake:a:-
+  run gate_require "$SUITE" fake:b:-
+  [ "$status" -eq 3 ]
+}
+
+@test "graded task on an unsigned prompt is an error" {
+  run gate_record_graded "$SUITE"
+  [ "$status" -ne 0 ]
+}
+
+@test "the same prompt in two suites is tracked separately" {
+  eval_run "$SUITE" test fake:a
+  gate_signoff "$SUITE" <<< y
+  cp -R "$SUITE" "$BATS_TEST_TMPDIR/toy2"
+  [ "$(gate_status "$BATS_TEST_TMPDIR/toy2")" = unproven ]
 }

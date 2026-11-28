@@ -43,3 +43,11 @@ answers() { jq -r '"\(.id)=\(.answer)"' "$SUITE/labels.jsonl" | paste -sd' ' -; 
   printf '9\nx\n2\n' | lab
   [ "$(answers)" = "a=medium" ]
 }
+
+@test "choices default to the question's criteria and unknown choices are refused" {
+  cp "$IGOR_ROOT/tests/fixtures/contract/question.json" "$SUITE/question.json"
+  [ "$(label_choices "$SUITE" "")" = "low high" ]
+  run label_choices "$SUITE" "low med"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *med* ]]
+}

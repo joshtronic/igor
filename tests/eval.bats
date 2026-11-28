@@ -8,6 +8,7 @@ setup() {
   db_migrate 2>/dev/null
   SUITE="$BATS_TEST_TMPDIR/toy"
   cp -R "$IGOR_ROOT/tests/fixtures/evals/toy" "$SUITE"
+  export IGOR_EVAL_DATA_DIR="$BATS_TEST_TMPDIR"
   export FAKE_CHOICE=low
 }
 
@@ -81,7 +82,68 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   [ "$(run_field score 1)" = 0.75 ]
 }
 
-@test "eval_data_dir falls back to the suite dir" {
+@test "eval data dir unset fails closed (private data never lands in the repo)" {
   unset IGOR_EVAL_DATA_DIR
-  [ "$(eval_data_dir "$SUITE")" = "$SUITE" ]
+  run eval_data_dir "$SUITE"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *IGOR_EVAL_DATA_DIR* ]]
+}
+
+@test "bin/igor eval run works when optional keys are missing" {
+  sed -i.bak '/^REPEATS=/d' "$SUITE/suite.conf"
+  run "$IGOR_ROOT/bin/igor" eval run "$SUITE" --only fake:a
+  [ "$status" -eq 0 ]
+  [ "$(db_query 'SELECT repeats FROM eval_runs' | jq '.[0].repeats')" -eq 3 ]
+}
+
+@test "bin/igor eval run names a missing required key" {
+  sed -i.bak '/^PASS_SCORE=/d' "$SUITE/suite.conf"
+  run "$IGOR_ROOT/bin/igor" eval run "$SUITE"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *PASS_SCORE* ]]
+}
+
+@test "unknown cost is NULL, shown as ?, and never 'cheapest'" {
+  export FAKE_COST_a=null FAKE_COST_b=0.01
+  eval_run "$SUITE" dev
+  [ "$(db_query "SELECT cost_usd FROM eval_runs WHERE model='a'" | jq '.[0].cost_usd')" = null ]
+  run eval_report "$SUITE"
+  [[ "$(grep 'fake:a' <<<"$output")" == *"?"* ]]
+  [[ "$(grep 'fake:a' <<<"$output")" != *cheapest* ]]
+  [[ "$(grep 'fake:b' <<<"$output")" == *cheapest* ]]
+}
+
+@test "cheapest passing is marked per split" {
+  export FAKE_COST_a=0.02 FAKE_COST_b=0.01
+  sed 's/"dev"/"test"/' "$SUITE/labels.jsonl" >> "$SUITE/labels.jsonl"
+  eval_run "$SUITE" dev
+  eval_run "$SUITE" test
+  run eval_report "$SUITE"
+  [ "$(grep -c cheapest <<<"$output")" -eq 2 ]
+}
+
+@test "a malicious confidence value can't run SQL" {
+  export FAKE_CONFIDENCE='"NULL,1); DELETE FROM ledger; SELECT max(1"'
+  eval_run "$SUITE" dev fake:a
+  [ "$(ledger_rows)" -gt 0 ]
+  [ "$(db_query 'SELECT count(*) AS n FROM eval_results WHERE confidence IS NOT NULL' | jq '.[0].n')" -eq 0 ]
+}
+
+@test "effort is passed to judge adapters and recorded" {
+  sed -i.bak 's/MATRIX=fake:a:-/MATRIX=fake:a:low/' "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a
+  [ "$(db_query "SELECT effort FROM ledger LIMIT 1" | jq -r '.[0].effort')" = low ]
+}
+
+@test "a usage-limit failure stops the config instead of grinding" {
+  export FAKE_FAIL=limit
+  eval_run "$SUITE" dev fake:a
+  [ "$(ledger_rows)" -eq 1 ]
+  [ "$(run_field passed 1)" = 0 ]
+}
+
+@test "suite.conf is part of the prompt hash" {
+  h1=$(eval_prompt_hash "$SUITE")
+  sed -i.bak 's/PASS_SCORE=0.7/PASS_SCORE=0.1/' "$SUITE/suite.conf"
+  [ "$(eval_prompt_hash "$SUITE")" != "$h1" ]
 }

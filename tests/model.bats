@@ -20,7 +20,7 @@ rows() { db_query "SELECT * FROM ledger" | jq "$1"; }
 
 @test "failed call still finishes its row" {
   export FAKE_FAIL=limit
-  run model_judge judge:x ref1 fake m "$C/question.json" "$C/state.json" "$OUT"
+  run model_judge judge:x ref1 fake m - "$C/question.json" "$C/state.json" "$OUT"
   [ "$status" -eq 1 ]
   rows '.[0]' | jq -e '.ok==0 and .kind=="limit" and .finished_at != null'
 }
@@ -50,4 +50,9 @@ rows() { db_query "SELECT * FROM ledger" | jq "$1"; }
   run model_call eval:t ref1 fake m - "$C/system.txt" "$C/user.txt" "$OUT"
   [ "$status" -eq 1 ]
   rows '.[0]' | jq -e '.ok==0 and .kind=="other" and .finished_at != null'
+}
+
+@test "model_judge records the effort it was given" {
+  model_judge judge:x ref1 fake m low "$C/question.json" "$C/state.json" "$OUT"
+  rows '.[0]' | jq -e '.effort=="low"'
 }

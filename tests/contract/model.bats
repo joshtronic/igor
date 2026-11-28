@@ -40,14 +40,14 @@ has_cap() { [[ " $("${ADAPTER}_capabilities") " == *" $1 "* ]]; }
 }
 
 @test "judge returns one of the criteria keys" {
-  "${ADAPTER}_judge" "$MODEL_UNDER_TEST" "$C/question.json" "$C/state.json" "$OUT"
+  "${ADAPTER}_judge" "$MODEL_UNDER_TEST" - "$C/question.json" "$C/state.json" "$OUT"
   grep -qxE 'low|high' "$OUT/result.txt"
   jq -e '.ok == true and .kind == "ok"' "$OUT/meta.json"
 }
 
 @test "failure sets ok=false, a kind, and returns 1" {
   contract_stub_fail
-  run "${ADAPTER}_judge" "$MODEL_UNDER_TEST" "$C/question.json" "$C/state.json" "$OUT"
+  run "${ADAPTER}_judge" "$MODEL_UNDER_TEST" - "$C/question.json" "$C/state.json" "$OUT"
   [ "$status" -eq 1 ]
   jq -e '.ok == false and (.kind | IN("limit","auth","other"))' "$OUT/meta.json"
 }
@@ -62,6 +62,6 @@ has_cap() { [[ " $("${ADAPTER}_capabilities") " == *" $1 "* ]]; }
 @test "no ANTHROPIC_API_KEY reaches the child" {
   contract_spawns_child || skip "adapter spawns no child process"
   export ANTHROPIC_API_KEY=sk-should-not-leak
-  "${ADAPTER}_judge" "$MODEL_UNDER_TEST" "$C/question.json" "$C/state.json" "$OUT" || true
+  "${ADAPTER}_judge" "$MODEL_UNDER_TEST" - "$C/question.json" "$C/state.json" "$OUT" || true
   ! contract_child_env | grep -q "^ENV:ANTHROPIC_API_KEY=" || false
 }
