@@ -36,7 +36,7 @@ has_cap() { [[ " $("${ADAPTER}_capabilities") " == *" $1 "* ]]; }
   [ -s "$OUT/result.txt" ]
   jq -e 'has("ok") and has("kind") and has("cost_usd") and has("input_tokens")
          and has("output_tokens") and has("latency_ms") and has("detail")
-         and (.kind | IN("ok","limit","auth","other"))' "$OUT/meta.json"
+         and (.kind | IN("ok","limit","auth","refusal","other"))' "$OUT/meta.json"
 }
 
 @test "judge returns one of the criteria keys" {
@@ -49,7 +49,7 @@ has_cap() { [[ " $("${ADAPTER}_capabilities") " == *" $1 "* ]]; }
   contract_stub_fail
   run "${ADAPTER}_judge" "$MODEL_UNDER_TEST" - "$C/question.json" "$C/state.json" "$OUT"
   [ "$status" -eq 1 ]
-  jq -e '.ok == false and (.kind | IN("limit","auth","other"))' "$OUT/meta.json"
+  jq -e '.ok == false and (.kind | IN("limit","auth","refusal","other"))' "$OUT/meta.json"
 }
 
 @test "effort is ignored when unsupported" {
