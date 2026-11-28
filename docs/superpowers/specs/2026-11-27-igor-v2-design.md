@@ -392,6 +392,12 @@ Igor owns context; this is a deliberate learning goal.
   - `.igor/`: machine-read, line-oriented, shell-parseable: the risk map
     (path globs → low/medium/high), commands (test, lint, coverage, e2e,
     build, deploy), deploy-verification checks, sandbox needs.
+- **Two tiers by default: ship unseen (low) or a human reviews it (high).**
+  Medium/one-vs-two approvers only matters for larger teams and is optional
+  per instance; how deeply a human reviews is the comprehension check's job.
+  Anything that can execute unattended (CI/deploy workflows, package
+  manifests that can carry scripts, lockfiles, build/container files, hooks,
+  scheduled units) and AI skills/prompts are always high.
 - **Risk tier is set by the change, not the author.** High-tier paths (e.g.
   billing) always get the operator's full review; low-tier gets brief + evidence +
   screenshot.
