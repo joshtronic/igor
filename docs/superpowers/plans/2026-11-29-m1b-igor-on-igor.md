@@ -358,7 +358,8 @@ Security, §7 Milestones)
   - `KIND=turn`, `ROLE=engineer`, `REPEATS=1`
   - `PASS_SCORE=0.7` (a proposal; the operator sets the bar at sign-off)
   - `GRADE_CMD=make test lint`
-  - `MATRIX=anthropic:claude-sonnet-5-5:medium` (§6.5 starting lineup)
+  - `MATRIX=anthropic:claude-sonnet-5-5:medium` (§6.5 starting lineup, the production candidate)
+  - Research rows, same exam: `anthropic:claude-opus-5-5:medium` and `anthropic:claude-haiku-5-5:-`, to measure the cost/quality curve. Run overnight. **Never Fable.** Only the Sonnet row is a sign-off candidate unless the operator chooses otherwise.
 - `prompt.md` says:
   - The work is reviewed by the operator and a harness that runs the tests.
   - Work the ticket test-first: commit failing tests (`test:`), then the smallest implementation (`feat:`/`fix:`). Stay inside the ticket's outcomes.
