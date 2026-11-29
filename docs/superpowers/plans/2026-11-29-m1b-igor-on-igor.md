@@ -435,6 +435,15 @@ Security, §7 Milestones)
 - [ ] **Step 4:** Run → PASS; `make test lint` green.
 - [ ] **Step 5:** Commit `test:` / `feat: igor tick (strict spine: shaped → PR → operator approval → merge → deployed → verified)`.
 
+**Conflicts resolve themselves (never blocking):** one item builds at a time, but waiting PRs never hold the next item. When a merge leaves another open PR conflicting (`mergeable=false`, checked each tick for open items):
+1. In a sandbox, the harness merges the default branch into the PR branch (a merge commit; history is never rewritten).
+2. A clean textual merge needs no model: rerun `TEST_CMD`, push.
+3. Textual conflicts start an engineer turn whose packet is the conflict (both sides, the ticket, the handoff note). It resolves the conflict, `TEST_CMD` must pass, then push.
+4. The new head invalidates the earlier approval. Igor comments the **resolution diff only** (what the merge commit changed relative to both parents, `git diff --cc`), so re-review is small.
+5. Two failed resolutions park the item for the operator.
+
+Tests: `a PR made conflicting by another merge is auto-merged with main and re-tested`; `a textual conflict runs a resolution turn and re-requests approval with the resolution diff`; `two failed resolutions park the item`.
+
 **Self-deploy safety (Igor's own repo):**
 - Before `DEPLOY_CMD`, the tick records `last_good_sha` (the box checkout's current HEAD) in state.
 - `contrib/systemd/igor-tick.service` has `OnFailure=igor-rollback.service`. `igor-rollback` is a small script that `igor setup` installs to `~/.local/bin`, outside the repo, so a broken merge can't break it. When the tick fails within `IGOR_ROLLBACK_WINDOW` ticks (default 3) of a self-deploy, it resets the deploy checkout to `last_good_sha` (`git -C ~/igor reset --hard`; this checkout is a deploy target, never edited by hand), records a `rollback` event, comments on the merged PR and reopens the issue as parked.
