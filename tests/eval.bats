@@ -337,3 +337,10 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   eval_run "$SUITE" dev fake:a-1
   [ "$(run_field passed 2)" = 0 ]
 }
+
+@test "a failed call never changes how later calls are made (judge stays judge)" {
+  export FAKE_FAIL_ON="change 4"
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE got='fake result'" | jq '.[0].n')" -eq 0 ]
+  [ "$(db_query "SELECT count(*) AS n FROM ledger WHERE ok=0" | jq '.[0].n')" -eq 3 ]
+}
