@@ -369,6 +369,7 @@ Security, §7 Milestones)
 - [ ] **Step 5:** Commit `feat: engineer prompt and exam suite` (the prompt changes recorded in the PR).
 
 - [ ] **Step 6: The first exam is unlimited.** Run every case at `burst=0`, bounded only by the safety budget, to measure each ticket's natural step count and cost. Freeze the size thresholds from that distribution. Choose the stepped burst levels from it (e.g. near its median and 90th percentile, plus v1's 100) instead of guessing. The stepped runs come after sign-off, as research, and don't block M1b.
+- [ ] **Experiment "one big vs. split" (research, after sign-off):** for each compound case (N consecutive PRs), run (a) the compound ticket at `burst=0` and (b) its N original tickets in sequence, each starting from the previous result with its handoff note, graded at the end by the union of held-back tests. Same total work and grade, two ways of working. Report pass rate, completion, cost, wall time, rounds and diff size, paired per compound case. Pre-registered rule: if capping or splitting raises rounds, investigate.
 - [ ] **Step 7: Publish.** `igor eval readme SUITE` renders a marked section of `README.md` (`<!-- igor:exam -->` … `<!-- /igor:exam -->`) with aggregates only: config, date, cases per size, pass rate with interval, completion, median cost, steps and rounds. Never case content: eval data stays private. It lands through a normal PR.
 
 ### Task 9: The spine runner (`igor tick`), strict by default
