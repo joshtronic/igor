@@ -61,13 +61,16 @@ Security, §7 Milestones)
 
 ## Rulings made while planning
 
-- **Network, M1b:** the sandbox gets outbound internet through Podman's
-  default rootless network (pasta) with no host loopback and no host
-  services mounted. The tinyproxy egress allowlist (§6.14) is deferred to
-  the first non-Igor repo or the first issue not written by the operator,
-  whichever comes first. Cost if wrong: an injected agent could reach the
-  LAN. In M1b the only input text is the operator's own issues on Igor's
-  repo.
+- **Network, M1b: default-deny egress from day one.** The agent container
+  joins only an internal Podman network (`igor-agents`, created with
+  `--internal`, no outside route). A proxy container, `igor-egress`
+  (tinyproxy installed inside its own image, so nothing on the host), sits on
+  that network and the default one. It allows CONNECT only to hosts on an
+  allowlist: `api.anthropic.com`, plus whatever the repo's `.igor/config`
+  declares in `EGRESS_HOSTS` (e.g. `registry.npmjs.org`). Agents never need
+  GitHub: the harness does all fetching and pushing. Claude runs with
+  `HTTPS_PROXY` set and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`. Denied
+  requests are logged so the list can be tuned from evidence.
 - **The engineer covers Tests + Built in one turn** (§6.5 assigns both
   stages to the engineer). Scout, Broken and Reviewed are skipped (§7 item
   5). The harness checks both stages deterministically afterwards.
@@ -246,11 +249,13 @@ Security, §7 Milestones)
     - `--cap-drop=all`, `--security-opt=no-new-privileges`, `--pids-limit=512`, `--memory=4g`
     - `--read-only`, plus `--tmpfs /tmp` and `--tmpfs /home/agent`
     - `-v WORKDIR:/work:Z`, `-v OUT_DIR:/out:Z`, `-w /work`
-    - `--network=pasta:--no-map-gw`, `--userns=keep-id`
+    - `--network=igor-agents` (internal; egress only via the proxy), `--userns=keep-id`
     - no home or ssh mounts
     - with `--claude`: the pinned CLI binary (`$HOME/.local/share/claude/versions/$IGOR_CLAUDE_VERSION`) mounted read-only at `/usr/local/bin/claude`; `--secret igor-claude-token,type=env,target=CLAUDE_CODE_OAUTH_TOKEN`; `-e CLAUDE_CONFIG_DIR=/home/agent/.claude`; `-e DISABLE_AUTOUPDATER=1`
     - killed after TIMEOUT_S (`timeout --kill-after=10`)
     - exit status in `OUT_DIR/.exit`
+  - `sandbox_egress_up HOSTS...`: ensures the `igor-agents` internal network and the `igor-egress` proxy container (image `containers/egress.Containerfile`: debian-slim + tinyproxy, `FilterDefaultDeny Yes`, `ConnectPort 443`), with the filter file regenerated from HOSTS. Idempotent. `sandbox_run` uses `--network=igor-agents` and `-e HTTPS_PROXY=http://igor-egress:8888` instead of pasta.
+  - `sandbox_egress_denied [SINCE]`: the denied hosts from the proxy log.
   - `sandbox_secret_sync`: (re)creates the Podman secret `igor-claude-token` from `IGOR_CLAUDE_TOKEN_FILE` via stdin (`podman secret create --replace igor-claude-token -`).
 
 - [ ] **Step 1: Failing contract tests** (the fake podman logs argv and env):
@@ -262,6 +267,8 @@ Security, §7 Milestones)
   - Real-podman smoke, skipped unless `IGOR_TEST_PODMAN=1` (run on the box):
     - `podman: container cannot read the host home`: `cat /home/igor2/.config/igor/igor.conf` fails.
     - `podman: /work is writable, root fs is not`.
+    - `podman: egress allows api.anthropic.com and denies example.com`, and the denial shows in `sandbox_egress_denied`.
+    - `podman: a direct connection that bypasses the proxy fails` (`curl --noproxy '*' https://api.anthropic.com` fails).
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run → PASS locally. On the box: `IGOR_TEST_PODMAN=1 bats tests/contract/sandbox.bats` → PASS.
