@@ -327,6 +327,49 @@ eval_sweep() {
   | awk -F'\t' 'NF == 4 { printf "  %6.2f %8d %10d %7.3f\n", $1, $2, $3, $4; next } { print }'
 }
 
+# eval_ensemble SUITE_DIR SPLIT K -- every K-model combination of the
+# latest runs, voted two ways: majority, and any-must (the MUST_CATCH label
+# wins if any member says it). Scored from stored answers; no model calls.
+# Concept: ensemble selection -- the best team isn't always the K best
+# individuals, because members that fail the same way add nothing.
+eval_ensemble() {
+  local dir="$1" split="$2" k="${3:-3}" suite hash must pass rows
+  suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
+  must=$(_eval_conf "$dir" MUST_CATCH); pass=$(_eval_conf "$dir" PASS_SCORE)
+  [[ "$k" =~ ^[0-9]+$ ]] && [ "$k" -ge 2 ] || die "ensemble size must be 2 or more"
+  rows=$(db_query "SELECT r.adapter || ':' || r.model || (CASE WHEN r.effort = '-' THEN '' ELSE ':' || r.effort END) AS cfg,
+      r.cost_usd AS cost, e.case_id AS id, e.repeat AS rep, e.expected, e.got
+    FROM eval_results e JOIN eval_runs r ON r.id = e.run_id
+    WHERE r.id IN (SELECT max(id) FROM eval_runs WHERE suite=$(db_quote "$suite")
+      AND prompt_hash=$(db_quote "$hash") AND split=$(db_quote "$split") AND finished_at IS NOT NULL
+      GROUP BY adapter, model, effort)")
+  printf '%-70s %-9s %6s %6s %6s %5s %8s\n' COMBO RULE SCORE MISSED EXTRA PASS COST
+  jq -r --argjson k "$k" --arg m "$must" --argjson pass "${pass:-0}" '
+    def combos($n): if $n == 0 then [[]] elif length < $n then []
+      else (.[0] as $h | (.[1:] | combos($n - 1) | map([$h] + .))) + (.[1:] | combos($n)) end;
+    (map({(.cfg): .cost}) | add) as $cost
+    | (group_by([.id, .rep]) | map({expected: .[0].expected, votes: (map({(.cfg): .got}) | add)})) as $cases
+    | ([.[].cfg] | unique | combos($k))[] as $team
+    | ["majority", "any-must"][] as $rule
+    | [$cases[] | select([.votes[$team[]]] | all(. != null))
+        | ([.votes[$team[]]]) as $v
+        | (if $rule == "any-must" and $m != "" and ($v | index($m)) != null then $m
+           else ($v | group_by(.) | max_by(length) | .[0]) end) as $d
+        | {expected, d: $d}] as $out
+    | ($out | length) as $n
+    | select($n > 0)
+    | ($out | map(select(.d == .expected)) | length / $n) as $score
+    | ($out | map(select($m != "" and .expected == $m and .d != $m)) | length) as $missed
+    | ($out | map(select($m != "" and .expected != $m and .d == $m)) | length) as $extra
+    | ([$team[] | $cost[.]] | if any(. == null) then null else add end) as $c
+    | [($team | join("+")), (if $rule == "any-must" then "any-" + $m else $rule end), ($score * 100 | round / 100), $missed, $extra,
+       (if $missed == 0 and $score >= $pass then "yes" else "no" end),
+       (if $c == null then "?" else ($c * 10000 | round / 10000) end)]
+    | @tsv' <<<"$rows" \
+  | sort -t$'\t' -k6,6r -k3,3gr -k7,7g \
+  | awk -F'\t' '{ printf "%-70s %-9s %6.2f %6d %6d %5s %8s\n", $1, $2, $3, $4, $5, $6, $7 }'
+}
+
 cmd_eval() {
   local sub="${1:-}"; shift || true
   case "$sub" in
@@ -346,6 +389,15 @@ cmd_eval() {
     report)
       db_migrate >/dev/null
       eval_report "$(eval_suite_dir "${1:?usage: igor eval report <suite>}")"
+      ;;
+    ensemble)
+      local name="${1:?usage: igor eval ensemble <suite> [--split dev|test] [--size K]}" split=dev size=3
+      shift
+      while [ $# -gt 0 ]; do
+        case "$1" in --split) split="$2"; shift 2 ;; --size) size="$2"; shift 2 ;; *) die "unknown option: $1" ;; esac
+      done
+      db_migrate >/dev/null
+      eval_ensemble "$(eval_suite_dir "$name")" "$split" "$size"
       ;;
     sweep)
       local name="${1:?usage: igor eval sweep <suite> [--split dev|test]}" split=dev
@@ -367,6 +419,6 @@ cmd_eval() {
       db_migrate >/dev/null
       gate_status "$(eval_suite_dir "${1:?usage: igor eval status <suite>}")"
       ;;
-    *) die "usage: igor eval run|report|misses|sweep|signoff|status <suite>" ;;
+    *) die "usage: igor eval run|report|misses|sweep|ensemble|signoff|status <suite>" ;;
   esac
 }
