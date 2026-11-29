@@ -565,12 +565,13 @@ Igor owns context; this is a deliberate learning goal.
 - **Every completed task is graded twice**: by the robot (outcome met,
   evidence complete, frugality) and by the operator (one-tap score + reason tag).
   Disagreements are the highest-value eval data.
-- **The daily quiz is the labelling loop.** Once a day (and on demand,
-  `igor quiz`), the operator grades yesterday's ungraded material: robot
-  decisions (risk tier, triage, escalations), completed tasks, review findings.
-  Every answer is a gold label with provenance and feeds that suite's
-  dataset. The queue is ordered by value and capped (default 20 a day; label
-  fatigue lowers label quality):
+- **The quiz is the labelling loop.** Small batches, often: 5-10 items a few
+  times a day inside the availability window (and on demand, `igor quiz`),
+  delivered with the hourly nudge. Nudging escalates as the backlog grows or
+  ages. The operator grades robot decisions (risk tier, triage, escalations),
+  completed tasks and review findings. Every answer is a gold label with
+  provenance and feeds that suite's dataset. Each batch is ordered by value
+  (label fatigue lowers label quality, so small batches beat a daily slog):
   1. **Disagreements first:** the trio split, robot vs operator, or low
      confidence (active learning: label where the models are unsure).
   2. **A random slice** of everything else, so the dataset stays
@@ -579,6 +580,26 @@ Igor owns context; this is a deliberate learning goal.
      so the operator's own consistency (and the noise ceiling) stays measured.
   Ungraded items roll over; the oldest are dropped from the queue (never from
   the record) once they're past usefulness.
+- **Judgment labels now, outcome labels later.** A quiz grades the call given
+  what was known at the time ("was this high?"), so it needs no delay.
+  Outcomes arrive on their own clock and are attached deterministically, not
+  by quiz: a revert, a fix-forward (a later change to the same lines or files
+  within the outcome window, default 7 days, or an issue or commit that
+  references it), a failed Verify, an SRE alert. When an outcome contradicts
+  a label (a "low" that needed a fix three days later), that pair comes back
+  as a quiz item: those are the most valuable cases there are.
+- **Prompt rework is triggered by data, not the calendar.** For each signed-off
+  prompt the harness tracks fresh labels since sign-off and the shadow
+  judge's live score on them, with its interval. It notifies the operator,
+  with the misses attached, when either holds:
+  - **Significant drift:** the live interval's upper bound falls below the
+    signed-off score (rule of thumb at ~85%: ~50 fresh labels detect a
+    10-point drop, ~200 detect 5 points).
+  - **A miss cluster:** K misses sharing a pattern (a file class, a rule
+    gap, a repo), the error analysis a rework would start from.
+  The rework itself goes through the usual gate: dev to iterate, test held
+  out, the operator's sign-off. Fresh labels keep landing in both splits
+  automatically, so the test split never goes stale.
 
 ### 6.10 The cockpit
 
