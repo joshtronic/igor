@@ -616,6 +616,20 @@ Igor owns context; this is a deliberate learning goal.
 - Overview shows: every repo, its current issue, a stage track
   (`shaped … verified`), agent state, waiting-on-operator list with ages and next
   nag time, subscription window usage, spend, eval health with sparklines.
+- **The overview is a health HUD**, three panels above the repo list:
+  - **In flight:** one row per active issue, a box per spine stage
+    (Shaped → … → Verified), filled when done, the current stage coloured by
+    agent state (working, blocked, waiting on the operator), with its age.
+  - **Grading:** a meter of ungraded decisions by suite with the oldest
+    item's age, the operator's last measured self-agreement, and hotkeys to
+    start a quiz batch or opt into a recheck round.
+  - **Health:** per signed-off prompt, its gate status (apprentice/trusted),
+    live score on fresh labels against the signed-off score with the
+    interval, and a drift light: **ok** (the interval still covers the
+    signed-off score), **watching** (lower, but not significant yet; shows
+    fresh labels against the count needed to tell), **drift** (significant;
+    a rework notice has gone out). Plus spend, subscription window and
+    provider errors.
 - **Agent states: blocked / working / done / idle** (borrowed from herdr).
   Agent wrappers emit **OSC 7501** status so compatible terminals show it
   too, and tmux window names carry the state.
