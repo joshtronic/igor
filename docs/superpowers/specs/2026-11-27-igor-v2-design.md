@@ -18,7 +18,12 @@ The deepest "why": **everything must be provable, not vibes.** Every LLM-shaped
 piece ships with a dataset, a grader, and drift tracking from its very first
 prompt. Second: **own the state and the guarantees, rent the loop.** Model
 vendors can change billing or vanish; Igor's tickets, decisions, context
-handoffs, evals and ledger must not. Third: the operator wants to understand and own
+handoffs, evals and ledger must not. Renting the loop is for now, not
+forever: the expected destination is an owned tool loop (an adapter over the
+Messages API and other providers, with every step in the ledger). The switch
+happens role by role, when turn evals show the owned loop matching `claude -p`
+at an acceptable metered cost. Until then, `claude -p` turns log their full
+event stream (`--output-format stream-json`) so each step is still visible. Third: the operator wants to understand and own
 the system design (context management especially) end to end.
 
 Reframe from the brainstorm: v1 looked busy but was mostly **silently waiting

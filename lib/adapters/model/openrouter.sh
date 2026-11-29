@@ -75,15 +75,25 @@ _openrouter_finish() {
     return 1
   fi
   model_meta_write "$out" true ok "$cost" "$in_tok" "$out_tok" "$lat" ok
-  model_meta_set "$out" model_resolved "$(jq '.model | if type == "string" then . else null end' "$r")"
+  # The answering host goes with the model: the same open-weights model
+  # can score differently on different hosts.
+  model_meta_set "$out" model_resolved "$(jq '(.model | if type == "string" then . else null end) as $m
+    | if $m and (.provider | type) == "string" then "\($m) via \(.provider)" else $m end' "$r")"
   jq -r '.choices[0].message.content // ""' "$r"
 }
 
 # _openrouter_common MODEL EFFORT -- JSON fields every request carries.
+# MODEL may pin one serving endpoint as MODEL@ENDPOINT (e.g.
+# openai/gpt-oss-120b@deepinfra/bf16): open-weights models are served by
+# many hosts at different quantizations, so an eval names the one it means.
+# A pinned call never falls back to another host.
 _openrouter_common() {
-  jq -n --arg m "$1" --arg e "$2" --arg zdr "${IGOR_OPENROUTER_ZDR:-}" '
+  local model="${1%@*}" pin=""
+  [ "$model" = "$1" ] || pin="${1##*@}"
+  jq -n --arg m "$model" --arg pin "$pin" --arg e "$2" --arg zdr "${IGOR_OPENROUTER_ZDR:-}" '
     {model: $m, provider: ({data_collection: "deny", require_parameters: true}
-       + (if $zdr == "1" then {zdr: true} else {} end))}
+       + (if $zdr == "1" then {zdr: true} else {} end)
+       + (if $pin == "" then {} else {only: [$pin], allow_fallbacks: false} end))}
     + (if $e == "-" then {} else {reasoning: {effort: $e}} end)'
 }
 
