@@ -28,6 +28,18 @@ igor mine commits <git-dir> <name> --into <suite>  # everything else
 igor label <suite> --labeler operator             # 1/2/3 to answer, s skip, q quit
 ```
 
+Every label records when it was made, how long the decision took, and the
+rubric in force (a hash of the suite's prompt files), so labels can be
+re-mined later.
+
+```bash
+igor label <suite> --labeler operator --recheck 20   # blind re-label 20 random past cases
+igor label <suite> --agreement                       # agreement %, Cohen's kappa, flips, staleness
+```
+
+Rechecks go to `labels.recheck.jsonl` and never change your original labels.
+Kappa above about 0.8 is strong; below about 0.6 means the rubric is unclear.
+
 Each case gets a dev or test split, decided by its id and fixed forever.
 Tune on **dev**; touch **test** once per prompt version.
 
