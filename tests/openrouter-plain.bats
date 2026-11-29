@@ -42,3 +42,9 @@ judge() { openrouter_plain_judge amazon/nova-micro-v1 - "$C/question.json" "$C/s
   judge
   [ "$(cat "$OUT/result.txt")" = low ]
 }
+
+@test "plain honors a pinned host too" {
+  export FAKE_CURL_SEQ=200:plain_ok.json
+  openrouter_plain_judge amazon/nova-micro-v1@amazon-bedrock - "$C/question.json" "$C/state.json" "$OUT"
+  jq -e '.model=="amazon/nova-micro-v1" and .provider.only==["amazon-bedrock"] and .provider.allow_fallbacks==false' "$FAKE_CURL_LOG.req"
+}
