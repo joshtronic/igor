@@ -10,6 +10,7 @@
 #   FAKE_FAIL_ON  judge fails (kind other) when the state file contains this text
 #   FAKE_VERSION  version string (default fake-1)
 #   FAKE_CONFIDENCE  raw JSON confidence for judge (default 0.9)
+#   FAKE_SLEEP    seconds each judge call takes (default 0)
 
 fake_capabilities() { echo "call judge cost tokens"; }
 
@@ -42,6 +43,7 @@ fake_judge() {
     model_meta_write "$out" false other null null null 0 "fake failure on matching state"
     return 1
   fi
+  [ -n "${FAKE_SLEEP:-}" ] && sleep "$FAKE_SLEEP"
   local per="FAKE_CHOICE_${1//[^A-Za-z0-9_]/_}"
   choice="${!per:-${FAKE_CHOICE:-$(jq -r '.criteria | keys_unsorted[0]' "$question")}}"
   printf '%s\n' "$choice" > "$out/result.txt"
