@@ -454,12 +454,13 @@ Security, §7 Milestones)
     - `jev:jev-1.13.0:-`
     - `openrouter:google/gemma-4-26b-a4b-it@coreweave/bf16:-`
     - `anthropic-api:claude-haiku-5-5:-`
-  - Writes one `shadow_decisions` row per member and echoes the majority call plus the votes for the PR body.
+  - Writes one `shadow_decisions` row per member. **Blind:** nothing appears on the PR until the operator's review lands (an approval in either channel, or changes requested). Then Igor posts the majority call and votes as a PR comment, so they can't anchor the review.
   - Never gates. A member failure is recorded and doesn't block.
   - Only runs when `gate_status evals/risk-tier` is apprentice or trusted.
 
 - [ ] **Step 1: Failing tests:**
-  - `shadow writes one row per member and a majority line`.
+  - `shadow writes one row per member and nothing on the PR before the operator's review`.
+  - `the votes are posted as a comment after an approval or changes requested`.
   - `a member failure is recorded and the PR still opens`.
   - `a rule decision skips the models` (e.g. a `.github/workflows` file → high by rule, no model calls).
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
