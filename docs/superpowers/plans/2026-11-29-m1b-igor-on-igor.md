@@ -327,6 +327,7 @@ Security, §7 Milestones)
     6. **Partial credit:** besides pass/fail, record `completion` = the fraction of held-back test cases passing (bats TAP `ok` lines / total), `finished` (the agent reported STATUS done before any cap), turns, bursts used, wall time, cost, diff lines/files vs the reference, and files touched outside the reference's file set (scope creep).
     7. **Size:** each case carries `size` S/M/L/XL from the reference diff (lines changed; thresholds set from the mined distribution's quartiles and frozen in `suite.conf` as `SIZE_LINES=...`). `mine_exam --compound N` also emits compound cases joining N consecutive merged PRs into one ticket (titles and bodies concatenated, held-back tests unioned), so the long-horizon end is covered.
   - **Burst length is a matrix parameter**, not a constant: `MATRIX=anthropic:claude-sonnet-5-5:medium:burst=50` (also `100`, `0` = unlimited). One burst = one `model_turn` with `--max-turns B`. A turn cut off by the cap continues in a fresh turn from its handoff note, until the agent reports done or the item's safety budget (`TURN_BUDGET_USD`, `TURN_BUDGET_MIN` in `suite.conf`) runs out.
+  - **Before each case runs, a prediction is recorded:** a one-shot estimator call (the decision trio's cheapest member, Jev, as a `choice` judge over S/M/L/XL with confidence, plus an expected step count from a labelled call) reads only the ticket and predicts size and steps. Predictions are graded against the measured outcome, so the estimator is its own suite and gets calibrated like any judge. Later it picks burst length and whether to scout.
   - `igor eval report SUITE --by size` breaks score, completion, cost and diff size out per size, and `igor eval compare SUITE CFG_A CFG_B` gives the paired comparison on shared cases: wins, losses, McNemar's p, and the cost and diff deltas with bootstrap intervals.
 
 - [ ] **Step 1: Failing tests:**
@@ -366,6 +367,9 @@ Security, §7 Milestones)
 - [ ] **Step 3:** `bin/igor eval run engineer --split test` once the prompt is final. Report score, interval, cost and turn counts to the operator.
 - [ ] **Step 4:** **Stop for the operator:** sign-off (`igor eval signoff engineer`) and the pass bar are theirs.
 - [ ] **Step 5:** Commit `feat: engineer prompt and exam suite` (the prompt changes recorded in the PR).
+
+- [ ] **Step 6: The first exam is unlimited.** Run every case at `burst=0`, bounded only by the safety budget, to measure each ticket's natural step count and cost. Freeze the size thresholds from that distribution. Choose the stepped burst levels from it (e.g. near its median and 90th percentile, plus v1's 100) instead of guessing. The stepped runs come after sign-off, as research, and don't block M1b.
+- [ ] **Step 7: Publish.** `igor eval readme SUITE` renders a marked section of `README.md` (`<!-- igor:exam -->` … `<!-- /igor:exam -->`) with aggregates only: config, date, cases per size, pass rate with interval, completion, median cost, steps and rounds. Never case content: eval data stays private. It lands through a normal PR.
 
 ### Task 9: The spine runner (`igor tick`), strict by default
 
