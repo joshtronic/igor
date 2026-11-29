@@ -79,12 +79,14 @@ label_run() {
 
 # label_recheck DATA_DIR LABELER N CHOICE... -- blind re-label of N random
 # past cases into labels.recheck.jsonl (intra-rater reliability). Originals
-# are never shown and never changed. IGOR_RECHECK_SEED fixes the sample.
+# are never shown and never changed. IGOR_RECHECK_SEED fixes the sample;
+# IGOR_RECHECK_SPLIT limits it to one split.
 label_recheck() {
   local dir="$1" labeler="$2" n="$3"; shift 3
   local pick total i=0 case out id
   [ -s "$dir/labels.jsonl" ] || die "nothing labeled yet in $dir"
-  pick=$(jq -r --arg l "$labeler" 'select(.labeler == $l) | .id' "$dir/labels.jsonl" \
+  pick=$(jq -r --arg l "$labeler" --arg sp "${IGOR_RECHECK_SPLIT:-}" \
+      'select(.labeler == $l and ($sp == "" or .split == $sp)) | .id' "$dir/labels.jsonl" \
     | awk -v seed="${IGOR_RECHECK_SEED:-$RANDOM}" 'BEGIN{srand(seed)} {print rand() "\t" $0}' \
     | sort -k1,1 | head -n "$n" | cut -f2-)
   total=$(wc -l <<<"$pick")
@@ -142,7 +144,7 @@ label_choices() {
 }
 
 cmd_label() {
-  local suite="${1:?usage: igor label <suite> --labeler <id> [--choices \"a b c\"] [--recheck N | --agreement]}"
+  local suite="${1:?usage: igor label <suite> --labeler <id> [--choices \"a b c\"] [--recheck N [--split dev|test] | --agreement]}"
   local labeler="" choice_list="" recheck="" agreement=""
   shift
   while [ $# -gt 0 ]; do
@@ -150,6 +152,7 @@ cmd_label() {
       --labeler) labeler="$2"; shift 2 ;;
       --choices) choice_list="$2"; shift 2 ;;
       --recheck) recheck="$2"; shift 2 ;;
+      --split) export IGOR_RECHECK_SPLIT="$2"; shift 2 ;;
       --agreement) agreement=1; shift ;;
       *) die "unknown option: $1" ;;
     esac
