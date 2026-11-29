@@ -215,6 +215,7 @@ Security, §7 Milestones)
   - `git_mirror REPO` → path of the bare mirror `$IGOR_STATE_DIR/mirrors/<owner>__<name>.git`, created or fetched. The remote is `IGOR_GIT_REMOTE_BASE` (default `https://github.com/`) + REPO. The token comes in through `GIT_ASKPASS=lib/git-askpass.sh`, which reads `IGOR_GIT_TOKEN_FILE`.
   - `git_fresh_clone MIRROR REF DIR`: `git clone --no-hardlinks`, then a detached checkout of REF. Sets `user.name`/`user.email` to the bot identity (`IGOR_GIT_NAME`, `IGOR_GIT_EMAIL`). Removes the `origin` remote.
   - `git_bundle_import MIRROR BUNDLE BRANCH BASE_SHA`: runs `git bundle verify` in the mirror and checks BASE_SHA is an ancestor of the bundle's head, then `git fetch BUNDLE HEAD:refs/heads/BRANCH`, with `-c core.hooksPath=/dev/null` and no command run in any agent directory. Echoes the new head SHA.
+  - `git_coauthor MIRROR BRANCH BASE_SHA`: adds `Co-authored-by: $IGOR_OPERATOR_COAUTHOR` to every commit in BASE..BRANCH that lacks it. It runs `git rebase --exec 'git commit --amend --no-edit --trailer ...'` in a harness-owned temporary worktree of the mirror, with hooks off, and echoes the new head. `IGOR_OPERATOR_COAUTHOR` defaults to the operator's GitHub noreply address (`<id>+<login>@users.noreply.github.com`, looked up by `igor setup`), so no personal email lands in public history.
   - `git_push MIRROR BRANCH`: `--force-with-lease`, with `-c core.hooksPath=/dev/null`.
   - `git_diff_stat MIRROR BASE HEAD` → `files lines`.
 
@@ -222,6 +223,7 @@ Security, §7 Milestones)
   - `fresh clone is detached at REF with bot identity and no origin`.
   - `bundle import ignores the agent clone's hooks and config`: the agent clone gets an executable `.git/hooks/post-checkout` and `core.fsmonitor` that touch `$BATS_TEST_TMPDIR/pwned`. After `git bundle create` from it and `git_bundle_import`, `[ ! -e pwned ]`, and the branch exists in the mirror.
   - `a bundle not based on BASE_SHA is refused`.
+  - `every imported commit carries the operator co-author trailer exactly once` (including a commit that already had it).
   - `push uses askpass and never puts the token on argv` (local bare "remote"; inspect a `GIT_TRACE` log: no token).
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement `lib/git.sh` and `lib/git-askpass.sh` (prints the first line of `IGOR_GIT_TOKEN_FILE`).
