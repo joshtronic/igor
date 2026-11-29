@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # lib/adapters/model/fake.sh -- deterministic adapter for tests.
 #   FAKE_RESULT   text returned by call (default "fake result")
-#   FAKE_CHOICE   label returned by judge (default: first criteria key)
+#   FAKE_CHOICE   label returned by judge (default: first criteria key);
+#                 FAKE_CHOICE_<model> overrides it per model
 #   FAKE_FAIL     limit|auth|other -- fail with that kind
 #   FAKE_COST     cost_usd reported (default 0)
 #   FAKE_NO_META  return 1 without writing meta.json (a crashed adapter)
@@ -41,7 +42,8 @@ fake_judge() {
     model_meta_write "$out" false other null null null 0 "fake failure on matching state"
     return 1
   fi
-  choice="${FAKE_CHOICE:-$(jq -r '.criteria | keys_unsorted[0]' "$question")}"
+  local per="FAKE_CHOICE_${1//[^A-Za-z0-9_]/_}"
+  choice="${!per:-${FAKE_CHOICE:-$(jq -r '.criteria | keys_unsorted[0]' "$question")}}"
   printf '%s\n' "$choice" > "$out/result.txt"
   _fake_finish "$out" "$1" "${FAKE_CONFIDENCE:-0.9}"
 }
