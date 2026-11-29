@@ -283,3 +283,17 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   [ "$(eval_prompt_hash "$SUITE")" != "$h" ]
   [ "$(eval_input_hash "$SUITE")" = "$i" ]
 }
+
+@test "ensemble: scores every trio under majority and any-high from stored answers" {
+  printf 'MUST_CATCH=high\nMATRIX=fake:c-1:-\n' >> "$SUITE/suite.conf"
+  export FAKE_CHOICE_a_1=low FAKE_CHOICE_b_1=high FAKE_CHOICE_c_1=low
+  eval_run "$SUITE" dev
+  before=$(ledger_rows)
+  run eval_ensemble "$SUITE" dev 3
+  [ "$status" -eq 0 ]
+  [ "$(ledger_rows)" -eq "$before" ]
+  # majority of (low, high, low) = low: right on c1-c3, misses c4 -> 0.75, 3 missed
+  [[ "$(grep 'majority' <<<"$output")" =~ 0\.75.*\ 3\  ]]
+  # any-high: always high -> 0.25, nothing missed
+  [[ "$(grep 'any-high' <<<"$output")" =~ 0\.25.*\ 0\  ]]
+}
