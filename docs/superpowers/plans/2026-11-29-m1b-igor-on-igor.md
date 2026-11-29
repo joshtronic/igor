@@ -435,6 +435,12 @@ Security, §7 Milestones)
 - [ ] **Step 4:** Run → PASS; `make test lint` green.
 - [ ] **Step 5:** Commit `test:` / `feat: igor tick (strict spine: shaped → PR → operator approval → merge → deployed → verified)`.
 
+**Self-deploy safety (Igor's own repo):**
+- Before `DEPLOY_CMD`, the tick records `last_good_sha` (the box checkout's current HEAD) in state.
+- `contrib/systemd/igor-tick.service` has `OnFailure=igor-rollback.service`. `igor-rollback` is a small script that `igor setup` installs to `~/.local/bin`, outside the repo, so a broken merge can't break it. When the tick fails within `IGOR_ROLLBACK_WINDOW` ticks (default 3) of a self-deploy, it resets the deploy checkout to `last_good_sha` (`git -C ~/igor reset --hard`; this checkout is a deploy target, never edited by hand), records a `rollback` event, comments on the merged PR and reopens the issue as parked.
+- **Healthchecks.io:** each successful tick pings `IGOR_HEALTHCHECK_URL` (stored in a file, not on argv), and a failed tick pings `/fail`. A missed or failed ping alarms through healthchecks.io's own channels, independent of Igor. That covers "Igor is down and can't tell you."
+- Tests: `a failed tick after a self-deploy rolls the checkout back to last_good and parks the issue`; `a failed tick unrelated to a recent deploy does not roll back`; `success pings the healthcheck URL and failure pings /fail`.
+
 ### Task 10: Shadow risk-tier on every PR
 
 **Files:**
