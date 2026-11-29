@@ -497,6 +497,7 @@ Tests: `a PR made conflicting by another merge is auto-merged with main and re-t
 - Test: `tests/setup.bats`
 
 **Interfaces:**
+- **Setup runs from the operator's laptop** (`igor setup --host USER@HOST`) and configures the server over ssh. The only prerequisite is ssh access to the box, which an operator always has. The manifest flow's browser callback lands on the laptop's `127.0.0.1`, so no port forwarding is needed. Secrets are typed on the laptop (no echo) and streamed over ssh stdin straight into mode-600 files on the box. They never hit an argv on either machine or the laptop's disk. Every remote step is one `ssh HOST bash -s` with the script on stdin. Running `igor setup` on the box itself still works (`--host` omitted), with a printed `ssh -L` hint for the callback.
 - `igor setup`: idempotent. Each step checks before it acts and prints what it did or skipped:
   1. **check:** required Debian packages present (bash ≥ 5.2, sqlite3, jq, curl, git, openssl, podman, bats, shellcheck, tmux). Missing ones are listed in a single `sudo apt install ...` line for the operator. Igor never runs sudo. Also checks rootless podman works and linger is on.
   2. **config:** writes `~/.config/igor/igor.conf` from prompts, with defaults. Never overwrites a key that's already set.
