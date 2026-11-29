@@ -59,6 +59,16 @@ Security, §7 Milestones)
 3. Linger is already on for the Igor user (checked), so systemd user timers
    run without a login.
 
+## Order: critical path first
+
+Build Tasks 1, 2, 3, 4, 5, 6, 7 (lean), 8 (one model, no step cap, about 20 accepted tickets, operator sign-off), 9, then 11. Igor then starts working on its own backlog.
+
+Deferred, as Igor's own tickets or overnight research:
+- Task 10 (shadow risk-tier)
+- Task 12 (`igor setup`)
+- the exam's research rows (Opus, Haiku), stepped bursts, compound tickets, the big-vs-split experiment and README publishing
+- the HUD, `igor state`, the quiz
+
 ## Rulings made while planning
 
 - **Network, M1b: default-deny egress from day one.** The agent container
