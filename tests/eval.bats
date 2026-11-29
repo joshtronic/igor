@@ -316,7 +316,7 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   export FAKE_CHOICE_a_1=low
   jq -c '.answer="low"' "$SUITE/labels.jsonl" > "$SUITE/l" && mv "$SUITE/l" "$SUITE/labels.jsonl"
   eval_run "$SUITE" dev fake:a-1
-  [ "$(run_field ci_low 1)" = "$(run_field ci_high 1)" ]
+  awk -v l="$(run_field ci_low 1)" -v h="$(run_field ci_high 1)" 'BEGIN{exit !(l == 1 && h == 1)}'
 }
 
 @test "report marks a config dominated on score, cost and p95" {
