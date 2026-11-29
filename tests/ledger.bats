@@ -44,3 +44,11 @@ setup() {
   ledger_finish "$id" "$BATS_TEST_TMPDIR/o/meta.json"
   [ "$(db_query "SELECT model_resolved FROM ledger WHERE id=$id" | jq -r '.[0].model_resolved')" = m-2026-11 ]
 }
+
+@test "a failed call keeps the provider's error detail in the ledger" {
+  id=$(ledger_start fake m - judge:x ref1 60)
+  mkdir -p "$BATS_TEST_TMPDIR/o"
+  model_meta_write "$BATS_TEST_TMPDIR/o" false limit null null null 5 "openrouter HTTP 429: Rate limit exceeded: free-models-per-day"
+  ledger_finish "$id" "$BATS_TEST_TMPDIR/o/meta.json"
+  [[ "$(db_query "SELECT detail FROM ledger WHERE id=$id" | jq -r '.[0].detail')" == *"free-models-per-day"* ]]
+}
