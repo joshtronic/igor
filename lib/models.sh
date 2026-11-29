@@ -12,8 +12,11 @@ models_openrouter_lowest() {
   [[ "$since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "since must be YYYY-MM-DD"
   tmp=$(mktemp -d)
   local status
-  status=$(curl -sS -o "$tmp/models.json" -w '%{http_code}' "$url" 2>"$tmp/err" < /dev/null) || status=000
-  [ "$status" = 200 ] || { command rm -rf "$tmp"; die "openrouter models list: HTTP $status"; }
+  status=$(curl -sS --proto =https --max-time 30 -o "$tmp/models.json" -w '%{http_code}' "$url" 2>"$tmp/err" < /dev/null) || status=000
+  if [ "$status" != 200 ]; then
+    local err; err=$(head -c 200 "$tmp/err"); command rm -rf "$tmp"
+    die "openrouter models list: HTTP $status $err"
+  fi
   jq -r --arg p "$providers" --arg since "$since" '
     ($p | split(",")) as $want
     | ($since + "T00:00:00Z" | fromdateiso8601) as $t
@@ -22,7 +25,7 @@ models_openrouter_lowest() {
        | select(.id | test("image|audio|tts|realtime|search|embed|lyria|guard"; "i") | not)
        | select((.created // 0) >= $t)
        | (.id | split("/")[0]) as $prov | select($want | index($prov))
-       | (.pricing.prompt | tonumber) as $in | (.pricing.completion | tonumber) as $out
+       | ((.pricing.prompt // "0") | tonumber? // 0) as $in | ((.pricing.completion // "0") | tonumber? // 0) as $out
        | select($in > 0 and $out > 0)
        | {prov: $prov, id, price: ($in + $out),
           structured: ((.supported_parameters // []) | index("structured_outputs") != null)}]
@@ -38,8 +41,8 @@ cmd_models() {
       shift
       while [ $# -gt 0 ]; do
         case "$1" in
-          --providers) providers="$2"; shift 2 ;;
-          --since) since="$2"; shift 2 ;;
+          --providers) providers="${2:?--providers needs a value}"; shift 2 ;;
+          --since) since="${2:?--since needs a value}"; shift 2 ;;
           *) die "unknown option: $1" ;;
         esac
       done

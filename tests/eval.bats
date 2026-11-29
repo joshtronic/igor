@@ -369,3 +369,65 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   [ "$(ledger_rows)" -le 3 ]
   [ "$(run_field passed 1)" = 0 ]
 }
+
+@test "review: a fatal error in a parallel call fails the run (never passed=1)" {
+  ledger_finish() { die "boom: ledger broken"; }
+  export -f ledger_finish
+  run env IGOR_EVAL_CONCURRENCY=4 bash -c "source '$IGOR_ROOT/lib/core.sh'; for f in db ledger labels model eval; do source '$IGOR_ROOT/lib/'\$f.sh; done; ledger_finish() { die 'boom: ledger broken'; }; eval_run '$SUITE' dev fake:a-1"
+  [ "$status" -ne 0 ]
+  [ "$(db_query "SELECT count(*) AS n FROM eval_runs WHERE passed=1" | jq '.[0].n')" -eq 0 ]
+}
+
+@test "review: a non-integer MAX_P95_MS or non-numeric cost budget is refused" {
+  echo "MAX_P95_MS=0.5" >> "$SUITE/suite.conf"
+  run eval_run "$SUITE" dev fake:a-1
+  [ "$status" -ne 0 ]; [[ "$output" == *MAX_P95_MS* ]]
+  sed -i.bak '/MAX_P95_MS/d' "$SUITE/suite.conf"; echo "MAX_COST_PER_DECISION=cheap" >> "$SUITE/suite.conf"
+  run eval_run "$SUITE" dev fake:a-1
+  [ "$status" -ne 0 ]; [[ "$output" == *MAX_COST_PER_DECISION* ]]
+}
+
+@test "review: budgets name the reason they failed" {
+  export FAKE_COST_a_1=0.01
+  printf 'MAX_COST_PER_DECISION=0.001\n' >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  [[ "$(run_field budget_fail 1)" == *"cost per decision"* ]]
+}
+
+@test "review: dominance needs a complete run that misses no more highs" {
+  echo "MUST_CATCH=high" >> "$SUITE/suite.conf"
+  h=$(eval_prompt_hash "$SUITE")
+  ins() { db_exec "INSERT INTO eval_runs(suite,prompt_hash,adapter,model,effort,split,repeats,started_at,finished_at,score,passed,cost_usd,latency_ms_p95,error_rate,must_catch_missed,answers)
+    VALUES ('toy','$h','fake','$1','-','dev',3,'t','t',$2,$3,$4,10,$5,$6,$7)"; }
+  ins b-1 0.80 1 0.02 0    0 12   # complete, catches every high
+  ins m-1 0.90 0 0.01 0    1 12   # cheaper and higher score, but misses a high
+  ins p-1 1.00 0 0.001 0.25 0 3   # stopped early: partial
+  run eval_report "$SUITE"
+  [[ "$(grep '^fake:b-1' <<<"$output")" != *dominated* ]]
+}
+
+@test "review: an all-rules run finishes (no model latencies)" {
+  printf 'subject high .\nsubject low .\n' > "$SUITE/rules.conf"
+  echo "RULES=rules.conf" >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(run_field finished_at 1)" != null ]
+  [ "$(ledger_rows)" -eq 0 ]
+}
+
+@test "review: runs record the concurrency they ran at" {
+  IGOR_EVAL_CONCURRENCY=3 eval_run "$SUITE" dev fake:a-1
+  [ "$(run_field concurrency 1)" -eq 3 ]
+}
+
+@test "review: concurrency overshoot after a limit is at most the limit" {
+  export FAKE_FAIL=limit
+  IGOR_EVAL_CONCURRENCY=2 eval_run "$SUITE" dev fake:a-1
+  [ "$(ledger_rows)" -le 2 ]
+}
+
+@test "review: concurrency keeps per-case states apart" {
+  export FAKE_FAIL_ON="change 4" IGOR_EVAL_CONCURRENCY=4
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE case_id='c4' AND got=''" | jq '.[0].n')" -eq 3 ]
+  [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE case_id!='c4' AND got='low'" | jq '.[0].n')" -eq 9 ]
+}
