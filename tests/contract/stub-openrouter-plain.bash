@@ -1,4 +1,4 @@
-# Contract hooks for the openrouter adapter (drives tests/fakes/curl).
+# Contract hooks for the openrouter-plain adapter (drives tests/fakes/curl).
 export FAKE_CURL_DIR="$IGOR_ROOT/tests/fixtures/openrouter"
 export FAKE_CURL_LOG="$BATS_TEST_TMPDIR/curl.log"
 printf 'sk-or-test\n' > "$BATS_TEST_TMPDIR/or-key"
