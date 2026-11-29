@@ -5,7 +5,9 @@
 #   suite.conf    KIND=judge|call, ROLE, PASS_SCORE, REPEATS, MUST_CATCH (optional: a label
 #                 that must never be missed), ESCALATE_BELOW (optional: answers other
 #                 than MUST_CATCH below this confidence become MUST_CATCH), RULES
-#                 (optional: a rules file of deterministic decisions, see below), MATRIX=adapter:model:effort (repeatable)
+#                 (optional: a rules file of deterministic decisions, see below),
+#                 MAX_COST_PER_DECISION and MAX_P95_MS (optional budgets: a config
+#                 over either fails, as does an unknown cost under a cost budget), MATRIX=adapter:model:effort (repeatable)
 #   prompt.md     the prompt (for judge suites, prepended to the question's instructions)
 #   question.json judge suites: {"type":"choice","instructions":...,"criteria":{...}}
 #   cases.jsonl   {"id":..., "state":{...}}
@@ -149,8 +151,9 @@ _eval_run_config() {
   local dir="$1" suite="$2" kind="$3" role="$4" repeats="$5" hash="$6" work="$7" run_id="$8"
   local adapter="$9" ver="${10}" model="${11}" effort="${12}" pass="${13}"
   local item id answer state r key cdir out cached ok got correct conf
-  local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() kind stop=0 t0 resolved=()
+  local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() stop=0 t0 resolved=()
   local must; must=$(_eval_conf "$dir" MUST_CATCH); local missed=0 raw rule ruled=0 jtotal=0 jright=0
+  local -A case_right=() case_total=()
   local esc; esc=$(_eval_conf "$dir" ESCALATE_BELOW)
   if [ -n "$esc" ]; then
     [ -n "$must" ] || die "suite $suite: ESCALATE_BELOW needs MUST_CATCH (the label to escalate to)"
@@ -168,6 +171,7 @@ _eval_run_config() {
         db_exec "INSERT INTO eval_results(run_id,case_id,repeat,expected,got,raw_got,correct,confidence,cached,decided_by)
           VALUES ($run_id,$(db_quote "$id"),$r,$(db_quote "$answer"),$(db_quote "$rule"),$(db_quote "$rule"),$correct,NULL,0,'rule')"
         total=$((total + 1)); right=$((right + correct)); ruled=$((ruled + 1))
+        case_right[$id]=$(( ${case_right[$id]:-0} + correct )); case_total[$id]=$(( ${case_total[$id]:-0} + 1 ))
         [ -n "$must" ] && [ "$answer" = "$must" ] && [ "$correct" -eq 0 ] && missed=$((missed + 1))
       done
       continue
@@ -197,9 +201,9 @@ _eval_run_config() {
         [ "$got" = "$answer" ] && correct=1
       else
         failed=$((failed + 1))
-        kind=$(jq -r '.kind // "other"' "$out/meta.json")
-        if [ "$kind" = limit ] || [ "$kind" = auth ]; then
-          log "eval $suite $adapter:$model: $kind failure; stopping this config"
+        local fkind; fkind=$(jq -r '.kind // "other"' "$out/meta.json")
+        if [ "$fkind" = limit ] || [ "$fkind" = auth ]; then
+          log "eval $suite $adapter:$model: $fkind failure; stopping this config"
           stop=1
         fi
       fi
@@ -215,6 +219,7 @@ _eval_run_config() {
       db_exec "INSERT INTO eval_results(run_id,case_id,repeat,expected,got,raw_got,correct,confidence,cached,decided_by)
         VALUES ($run_id,$(db_quote "$id"),$r,$(db_quote "$answer"),$(db_quote "$got"),$(db_quote "$raw"),$correct,$conf,$cached,'model')"
       total=$((total + 1)); right=$((right + correct)); jtotal=$((jtotal + 1)); jright=$((jright + correct))
+      case_right[$id]=$(( ${case_right[$id]:-0} + correct )); case_total[$id]=$(( ${case_total[$id]:-0} + 1 ))
       [ -n "$must" ] && [ "$answer" = "$must" ] && [ "$correct" -eq 0 ] && missed=$((missed + 1))
       if [ "$(jq '.cost_usd | type == "number"' "$out/meta.json")" = true ]; then
         cost=$(jq -n --argjson a "$cost" --argjson b "$(jq '.cost_usd' "$out/meta.json")" '$a + $b')
@@ -229,13 +234,42 @@ _eval_run_config() {
     done
     [ "$stop" -eq 1 ] && break
   done 3< "$work/items.jsonl"
-  local p50 passed
+  local p50 p95 passed ci budget_fail="" max_cost max_p95 c
   p50=$(printf '%s\n' "${lats[@]}" | sort -n | awk '{a[NR]=$1} END{print (NR ? a[int((NR+1)/2)] : 0)}')
-  passed=$(awk -v r="$right" -v t="$total" -v p="$pass" -v f="$failed" -v s="$stop" -v m="$missed" 'BEGIN{print (t > 0 && r/t >= p && f == 0 && s == 0 && m == 0) ? 1 : 0}')
+  p95=$(printf '%s\n' "${lats[@]}" | sort -n | awk '{a[NR]=$1} END{i=int(NR*0.95+0.999); if(i<1)i=1; print (NR ? a[i] : 0)}')
+  # Cluster bootstrap: resample whole cases (their repeats aren't independent),
+  # seeded so a run always reports the same interval.
+  ci=$(for c in "${!case_total[@]}"; do printf '%s %s\n' "${case_right[$c]}" "${case_total[$c]}"; done \
+    | awk -v seed="${IGOR_BOOT_SEED:-42}" -v B="${IGOR_BOOT_ITERS:-1000}" '
+        { r[NR]=$1; t[NR]=$2 } END {
+          if (NR == 0) exit
+          srand(seed)
+          for (b = 1; b <= B; b++) { R = 0; T = 0
+            for (i = 1; i <= NR; i++) { j = int(rand() * NR) + 1; R += r[j]; T += t[j] }
+            printf "%.6f\n", R / T } }' \
+    | sort -n | awk '{ s[NR] = $1 } END {
+        if (NR == 0) { print "NULL NULL"; exit }
+        lo = int(0.025 * NR) + 1; hi = int(0.975 * NR); if (hi < 1) hi = NR
+        printf "%.4f %.4f\n", s[lo], s[hi] }')
+  max_cost=$(_eval_conf "$dir" MAX_COST_PER_DECISION); max_p95=$(_eval_conf "$dir" MAX_P95_MS)
+  if [ -n "$max_cost" ] && [ "$jtotal" -gt 0 ]; then
+    if [ "$cost_known" -ne 1 ]; then budget_fail="cost unknown under a cost budget"
+    else
+      c=$(awk -v c="$cost" -v n="$jtotal" 'BEGIN{printf "%.8f", c / n}')
+      awk -v c="$c" -v m="$max_cost" 'BEGIN{exit !(c > m)}' && budget_fail="cost per decision $c > $max_cost"
+    fi
+  fi
+  if [ -n "$max_p95" ] && [ "$jtotal" -gt 0 ] && [ "$p95" -gt "$max_p95" ]; then
+    budget_fail="${budget_fail:+$budget_fail; }p95 ${p95}ms > ${max_p95}ms"
+  fi
+  passed=$(awk -v r="$right" -v t="$total" -v p="$pass" -v f="$failed" -v s="$stop" -v m="$missed" -v b="${budget_fail:+1}" 'BEGIN{print (t > 0 && r/t >= p && f == 0 && s == 0 && m == 0 && b == "") ? 1 : 0}')
   [ "$cost_known" -eq 1 ] || cost=NULL
   db_exec "UPDATE eval_runs SET finished_at=$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"),
     score=CAST($right AS REAL)/$total, passed=$passed, cost_usd=$cost,
-    input_tokens=$in_tok, output_tokens=$out_tok, latency_ms_p50=$p50, must_catch_missed=$missed,
+    input_tokens=$in_tok, output_tokens=$out_tok, latency_ms_p50=$p50, latency_ms_p95=$p95,
+    error_rate=$(awk -v f="$failed" -v t="$total" 'BEGIN{printf "%.4f", (t ? f / t : 0)}'),
+    ci_low=${ci% *}, ci_high=${ci#* },
+    budget_fail=$([ -n "$budget_fail" ] && db_quote "$budget_fail" || echo NULL), must_catch_missed=$missed,
     ruled=$ruled, judge_score=$([ "$jtotal" -gt 0 ] && echo "CAST($jright AS REAL)/$jtotal" || echo NULL),
     model_resolved=$(r=$(printf '%s\n' "${resolved[@]}" | grep -v '^$' | sort -u | paste -sd, -); [ -n "$r" ] && db_quote "$r" || echo NULL)
     WHERE id=$run_id"
@@ -243,32 +277,51 @@ _eval_run_config() {
   log "eval $suite $adapter:$model:$effort -> $right/$total in $((secs / 60))m$(printf '%02d' $((secs % 60)))s$([ "$failed" -gt 0 ] && echo " ($failed failed)")"
 }
 
-# eval_report SUITE_DIR -- latest finished run per config on the current prompt hash.
+# eval_report SUITE_DIR -- latest finished run per config and split on the
+# current hash: score with its 95% interval, missed must-catch answers, rule
+# coverage, the judge's own score, error rate, pass, cost, p50/p95 latency.
+# Marks the cheapest passing config per split and any config dominated by
+# another (at least as good on score, cost and p95, better on one).
 eval_report() {
   local dir="$1" suite hash rows
   suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
-  rows=$(db_query "SELECT adapter, model, effort, model_resolved, split, score, must_catch_missed, ruled, judge_score, passed, cost_usd, input_tokens, output_tokens, latency_ms_p50
+  rows=$(db_query "SELECT adapter, model, effort, model_resolved, split, score, ci_low, ci_high, must_catch_missed,
+      ruled, judge_score, error_rate, passed, budget_fail, cost_usd, latency_ms_p50, latency_ms_p95
     FROM eval_runs WHERE id IN (
       SELECT max(id) FROM eval_runs
       WHERE suite=$(db_quote "$suite") AND prompt_hash=$(db_quote "$hash") AND finished_at IS NOT NULL
       GROUP BY adapter, model, effort, split)
     ORDER BY passed DESC, cost_usd ASC")
   printf '%s @ %s\n' "$suite" "${hash:0:12}"
-  printf '%-56s %-5s %6s %6s %5s %6s %5s %9s %9s %7s\n' CONFIG SPLIT SCORE MISSED RULED JUDGE PASS COST TOKENS P50MS
-  # Cheapest passing is chosen per split, among runs whose cost is known.
-  jq -r '(group_by(.split) | map(map(select(.passed == 1 and .cost_usd != null))
-          | sort_by(.cost_usd) | first) | map(select(. != null))) as $best
+  printf '%-56s %-5s %5s %-11s %6s %5s %5s %5s %4s %8s %6s %6s\n' \
+    CONFIG SPLIT SCORE 95%CI MISSED RULED JUDGE ERR% PASS COST P50MS P95MS
+  jq -r '
+    def cfg: "\(.adapter):\(.model):\(.effort)";
+    def dominates($a; $b): ($a.score >= $b.score) and (($a.latency_ms_p95 // 1e18) <= ($b.latency_ms_p95 // 1e18))
+      and ($a.cost_usd != null and $b.cost_usd != null and $a.cost_usd <= $b.cost_usd)
+      and (($a.score > $b.score) or ($a.cost_usd < $b.cost_usd) or (($a.latency_ms_p95 // 0) < ($b.latency_ms_p95 // 0)));
+    . as $all
+    | (group_by(.split) | map(map(select(.passed == 1 and .cost_usd != null)) | sort_by(.cost_usd) | first)
+       | map(select(. != null))) as $best
     | sort_by(.split, -(.passed), (.cost_usd // 1e18))
-    | .[] | [ "\(.adapter):\(.model):\(.effort)" + (if .model_resolved then " (\(.model_resolved))" else "" end), .split, (.score*100|round/100|tostring),
-              ((.must_catch_missed // 0)|tostring), ((.ruled // 0)|tostring),
-              (if .judge_score == null then "-" else (.judge_score * 100 | round / 100 | tostring) end),
-              (if .passed == 1 then "yes" else "no" end), (if .cost_usd == null then "?" else (.cost_usd|tostring) end),
-              ((.input_tokens + .output_tokens)|tostring), (.latency_ms_p50|tostring),
-              (if (. as $r | $best | index($r)) != null then "◀ cheapest passing" else "" end) ] | @tsv' <<<"$rows" \
-    | while IFS=$'\t' read -r c s sc mi ru js p co t l mark; do
-        [ "$js" = "-" ] || js=$(LC_ALL=C printf '%.2f' "$js")
+    | .[] | . as $r
+    | ([$all[] | select(.split == $r.split and (cfg != ($r | cfg)) and dominates(.; $r)) | cfg] | first) as $by
+    | [ (cfg + (if .model_resolved then " (\(.model_resolved))" else "" end)), .split,
+        (.score * 100 | round / 100 | tostring),
+        (if .ci_low == null then "-" else "\(.ci_low * 100 | round / 100)-\(.ci_high * 100 | round / 100)" end),
+        ((.must_catch_missed // 0) | tostring), ((.ruled // 0) | tostring),
+        (if .judge_score == null then "-" else (.judge_score * 100 | round / 100 | tostring) end),
+        ((.error_rate // 0) * 100 | round | tostring),
+        (if .passed == 1 then "yes" else "no" end),
+        (if .cost_usd == null then "?" else (.cost_usd | tostring) end),
+        ((.latency_ms_p50 // 0) | tostring), ((.latency_ms_p95 // 0) | tostring),
+        ([ (if (. as $x | $best | index($x)) != null then "◀ cheapest passing" else empty end),
+           (if $by then "dominated by \($by)" else empty end),
+           (if .budget_fail then "over budget: \(.budget_fail)" else empty end) ] | join("; ")) ] | @tsv' <<<"$rows" \
+    | while IFS=$'\t' read -r c s sc ci mi ru js er p co p50 p95 mark; do
         [ "$co" = "?" ] || co=$(LC_ALL=C printf '%.4f' "$co")
-        printf '%-56s %-5s %6s %6s %6s %5s %5s %9s %9s %7s %s\n' "$c" "$s" "$sc" "$mi" "$ru" "$js" "$p" "$co" "$t" "$l" "$mark"
+        [ "$js" = "-" ] || js=$(LC_ALL=C printf '%.2f' "$js")
+        printf '%-56s %-5s %5s %-11s %6s %5s %5s %5s %4s %8s %6s %6s %s\n' "$c" "$s" "$sc" "$ci" "$mi" "$ru" "$js" "$er" "$p" "$co" "$p50" "$p95" "$mark"
       done
 }
 

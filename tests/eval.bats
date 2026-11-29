@@ -324,7 +324,7 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   eval_run "$SUITE" dev
   run eval_report "$SUITE"
   [[ "$(grep 'fake:a-1' <<<"$output")" == *dominated* ]]
-  [[ "$(grep 'fake:b-1' <<<"$output")" != *dominated* ]]
+  [[ "$(grep '^fake:b-1' <<<"$output")" != *dominated* ]]
 }
 
 @test "budgets: a config over MAX_COST_PER_DECISION or MAX_P95_MS fails" {
