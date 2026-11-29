@@ -318,6 +318,7 @@ Security, §7 Milestones)
 - Consumes: `git_mirror`, `git_fresh_clone`, `git_bundle_import` (Task 4), `sandbox_run` (Task 5), `model_turn` (Task 6), `label_split` (existing).
 - Produces:
   - `mine_exam REPO SUITE_DATA_DIR`: for each merge commit on the default branch whose second parent touches `tests/`, writes one JSONL line `{id: "REPO#PR", repo, base_sha: first parent, ref_sha: second parent, ticket: "# TITLE\n\nBODY", held_back: [test paths changed], ref_files, ref_lines}` to `cases.jsonl`, plus labels `{id, split, labeler:"mined", answer:"pass"}`. Title and body come from `forge` (`GET /repos/R/pulls/N`) when reachable, otherwise the merge commit message.
+  - **Tickets are rewritten solution-free before use:** a cheap model (`ticket-rewrite` call suite, Haiku via the Messages API) turns the PR title and body into the issue template (Outcomes, Acceptance) without naming the solution. A **deterministic leak scan** then rejects any ticket mentioning an identifier introduced by the reference diff (new function, variable, file or test names, extracted from `+` lines). Every rewritten ticket starts as `unreviewed`. The operator reviews them in quiz batches (accept / edit / reject), and edits are stored as the gold ticket. **Trust is measured:** the acceptance rate without edits over the last N tickets. Once it holds above the bar (default 90% over 30), review drops to a random slice. Until a case's ticket is accepted, it runs in dev only.
   - In `eval_run` for `KIND=turn`, each case:
     1. Fresh clone at `base_sha`. The held-back test files are **not** present in it: check each `held_back` path against `git ls-tree ref_sha`, and if a path exists at base, it holds the base version.
     2. `model_turn` with the suite prompt as system and the ticket as packet.
@@ -332,6 +333,8 @@ Security, §7 Milestones)
 
 - [ ] **Step 1: Failing tests:**
   - `mine_exam emits one case per merged PR that touched tests`, with `base_sha` = first parent and `held_back` limited to `tests/` paths (local fixture repo with two merges, one touching tests).
+  - `the leak scan rejects a ticket naming an identifier the reference diff introduced`.
+  - `an unreviewed ticket never enters the test split`.
   - `held-back tests are absent from the agent's clone`: the fake turn script lists `/work/tests` into `/out/seen`; `seen` has no held-back file at its reference version.
   - `grading overlays held-back tests and runs GRADE_CMD on the bundle, not the agent dir`.
   - `a turn that produced no bundle scores 0 and is recorded, not a crash`.
