@@ -175,7 +175,7 @@ Security, §7 Milestones)
 
 **Interfaces:**
 - Produces (all `REPO` = `owner/name`):
-  - `forge_issues_ready REPO LABEL`: JSON array of `{number, title, body}` for open issues that carry LABEL, where all of these hold:
+  - `forge_issues_ready REPO LABEL` (LABEL = `IGOR_LABEL`, default `igor`; the label and the branch prefix are config, not hard-coded): JSON array of `{number, title, body}` for open issues that carry LABEL, where all of these hold:
     - the author is `$IGOR_OPERATOR_LOGIN` or the App's bot login;
     - the label's latest `labeled` event in the timeline has that actor;
     - the body has the headings `## Outcomes` and `## Acceptance`.
@@ -218,7 +218,7 @@ Security, §7 Milestones)
   - `git_fresh_clone MIRROR REF DIR`: `git clone --no-hardlinks`, then a detached checkout of REF. Sets `user.name`/`user.email` to the bot identity (`IGOR_GIT_NAME`, `IGOR_GIT_EMAIL`). Removes the `origin` remote.
   - `git_bundle_import MIRROR BUNDLE BRANCH BASE_SHA`: runs `git bundle verify` in the mirror and checks BASE_SHA is an ancestor of the bundle's head, then `git fetch BUNDLE HEAD:refs/heads/BRANCH`, with `-c core.hooksPath=/dev/null` and no command run in any agent directory. Echoes the new head SHA.
   - `git_coauthor MIRROR BRANCH BASE_SHA`: adds `Co-authored-by: $IGOR_OPERATOR_COAUTHOR` to every commit in BASE..BRANCH that lacks it. It runs `git rebase --exec 'git commit --amend --no-edit --trailer ...'` in a harness-owned temporary worktree of the mirror, with hooks off, and echoes the new head. `IGOR_OPERATOR_COAUTHOR` defaults to the operator's GitHub noreply address (`<id>+<login>@users.noreply.github.com`, looked up by `igor setup`), so no personal email lands in public history.
-  - `git_push MIRROR BRANCH`: `--force-with-lease`, with `-c core.hooksPath=/dev/null`.
+  - `git_push MIRROR BRANCH`: a plain fast-forward push, with `-c core.hooksPath=/dev/null`. **Igor never force-pushes or rewrites published history.** Rework lands as new commits on the same branch, and PRs merge with merge commits. `git_coauthor` only touches commits not yet on the remote (BASE = the remote branch head, or the default branch for a new branch).
   - `git_diff_stat MIRROR BASE HEAD` → `files lines`.
 
 - [ ] **Step 1: Failing tests:**
@@ -226,6 +226,7 @@ Security, §7 Milestones)
   - `bundle import ignores the agent clone's hooks and config`: the agent clone gets an executable `.git/hooks/post-checkout` and `core.fsmonitor` that touch `$BATS_TEST_TMPDIR/pwned`. After `git bundle create` from it and `git_bundle_import`, `[ ! -e pwned ]`, and the branch exists in the mirror.
   - `a bundle not based on BASE_SHA is refused`.
   - `every imported commit carries the operator co-author trailer exactly once` (including a commit that already had it).
+  - `rework appends commits; a push that would need force is refused`.
   - `push uses askpass and never puts the token on argv` (local bare "remote"; inspect a `GIT_TRACE` log: no token).
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement `lib/git.sh` and `lib/git-askpass.sh` (prints the first line of `IGOR_GIT_TOKEN_FILE`).
@@ -375,7 +376,7 @@ Security, §7 Milestones)
       1. `gate_require evals/engineer anthropic:claude-sonnet-5-5:medium` (fails closed and parks the item with a status comment if unsigned).
       2. Build the packet stable-first: repo `AGENTS.md`/`IGOR.md` if present, ticket, last handoff, operator feedback.
       3. Run the engineer turn on a fresh clone of the default branch.
-      4. Import the bundle to branch `igor/<issue>-<slug>`.
+      4. Import the bundle to branch `$IGOR_BRANCH_PREFIX<issue>-<slug>` (default prefix `igor/`).
       5. Run `TEST_CMD` in a sandbox on a fresh clone of that branch. On failure: rounds+1 and re-turn with the failure output, up to 3 rounds, then park with "reconsider the approach".
     - **tests_built → pr_open:**
       1. Push.
