@@ -15,7 +15,12 @@ done
 log="${FAKE_CURL_LOG:-/dev/null}"
 { printf 'ARGV:'; printf ' %s' "$@"; echo; } >> "$log"
 [ -n "$req" ] && [ "$log" != /dev/null ] && cp "$req" "${log}.req"
-cat >> "${log}.stdin" 2>/dev/null || cat >/dev/null
+# Like real curl, only read stdin when told to (--config -).
+reads_stdin=""
+for ((i=0; i<${#args[@]}; i++)); do
+  [ "${args[$i]}" = "--config" ] && [ "${args[$((i+1))]:-}" = "-" ] && reads_stdin=1
+done
+if [ -n "$reads_stdin" ]; then cat >> "${log}.stdin" 2>/dev/null || cat >/dev/null; fi
 state="${FAKE_CURL_STATE:-${log}.n}"
 n=$(cat "$state" 2>/dev/null || echo 0)
 IFS=, read -ra seq <<<"${FAKE_CURL_SEQ:?}"
