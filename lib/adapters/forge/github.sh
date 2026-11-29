@@ -35,15 +35,27 @@ github_jwt() {
 # retries on transient errors; echoes the HTTP status (000 on a transport
 # failure). The bearer goes to curl on stdin.
 _github_curl() {
-  local bearer="$1" method="$2" path="$3" body="$4" out="$5" status attempt wait
+  local bearer="$1" method="$2" path="$3" body="$4" out="$5" status rc attempt wait retry
   local url="${IGOR_GITHUB_API:-https://api.github.com}$path"
   local args=(-sS --config - -X "$method" -H 'Accept: application/vnd.github+json'
     -H 'X-GitHub-Api-Version: 2022-11-28' --max-time 60 -o "$out" -w '%{http_code}')
   [ -z "$body" ] || args+=(-H 'Content-Type: application/json' --data-binary "@$body")
   for attempt in 1 2 3; do
-    status=$(printf 'header = "Authorization: Bearer %s"\n' "$bearer" | curl "${args[@]}" "$url" 2>/dev/null) || status=000
+    rc=0
+    status=$(printf 'header = "Authorization: Bearer %s"\n' "$bearer" | curl "${args[@]}" "$url" 2>/dev/null) || rc=$?
+    [ "$rc" -eq 0 ] || status=000
+    # Only idempotent methods are retried after a request may have landed;
+    # a POST/PATCH/DELETE is retried only if curl never connected (6, 7) or
+    # GitHub said 429 (not processed).
+    retry=""
     case "$status" in
-      000|429|500|502|503|504)
+      429) retry=1 ;;
+      000|500|502|503|504)
+        case "$method" in GET|HEAD|PUT) retry=1 ;; esac
+        [ "$rc" -ne 6 ] && [ "$rc" -ne 7 ] || retry=1 ;;
+    esac
+    case "$retry" in
+      1)
         [ "$attempt" -lt 3 ] || break
         wait=$(( attempt * 2 )); [ -z "${IGOR_GITHUB_RETRY_WAIT_S:-}" ] || wait="$IGOR_GITHUB_RETRY_WAIT_S"
         sleep "$wait" ;;
@@ -99,16 +111,38 @@ github_token() {
   printf '%s\n' "$tok"
 }
 
-# github_api METHOD PATH [BODY_FILE] -- body on stdout; HTTP status in
-# $GITHUB_STATUS; returns 1 on non-2xx. Repo paths (/repos/OWNER/REPO/...)
-# use that repo's installation token; other paths use $GITHUB_REPO.
+# github_api METHOD PATH [BODY_FILE] -- body on stdout; returns 1 on non-2xx.
+# $GITHUB_STATUS is set, but NOT visible to callers in $(...) (a subshell):
+# callers that need the status must use github_api_to or redirect stdout.
+# Token choice: /app and /app/* use the App JWT; /repos/OWNER/REPO/... uses
+# that repo's installation token; any other path needs GITHUB_REPO=owner/name
+# passed per call (GITHUB_REPO=o/r github_api GET /installation/repositories).
 github_api() {
-  local method="$1" path="$2" body="${3:-}" repo tok tmp
-  if [[ "$path" =~ ^/repos/([^/]+/[^/?]+) ]]; then repo="${BASH_REMATCH[1]}"; else repo="${GITHUB_REPO:-}"; fi
-  [ -n "$repo" ] || { echo "github_api: no repo for path $path (set GITHUB_REPO)" >&2; return 1; }
-  tok=$(github_token "$repo") || { GITHUB_STATUS=000; return 1; }
+  local tmp rc=0
   tmp=$(mktemp) || return 1
-  GITHUB_STATUS=$(_github_curl "$tok" "$method" "$path" "$body" "$tmp")
+  github_api_to "$tmp" "$@" || rc=$?
   cat "$tmp"; command rm -f "$tmp"
+  return "$rc"
+}
+
+# github_api_to FILE METHOD PATH [BODY_FILE] -- body to FILE; GITHUB_STATUS
+# set in the caller's shell; returns 1 on non-2xx.
+github_api_to() {
+  local file="$1" method="$2" path="$3" body="${4:-}" repo bearer
+  GITHUB_STATUS=000
+  if [ "$path" = /app ] || [[ "$path" == /app/* ]]; then
+    bearer=$(github_jwt) || return 1
+  else
+    if [[ "$path" =~ ^/repos/([^/]+/[^/?]+) ]]; then
+      repo="${BASH_REMATCH[1]}"
+    elif [[ "${GITHUB_REPO:-}" =~ ^[^/]+/[^/]+$ ]]; then
+      repo="$GITHUB_REPO"
+    else
+      echo "github_api: path $path needs GITHUB_REPO=owner/name (got '${GITHUB_REPO:-}')" >&2
+      return 1
+    fi
+    bearer=$(github_token "$repo") || return 1
+  fi
+  GITHUB_STATUS=$(_github_curl "$bearer" "$method" "$path" "$body" "$file")
   [[ "$GITHUB_STATUS" == 2* ]]
 }
