@@ -14,9 +14,9 @@ openrouter_plain_version() {
   printf 'chat-completions-plain+%s\n' "$(cat "$_OPENROUTER_PLAIN_SRC" "$_OPENROUTER_SRC" | sha256_hex | cut -c1-8)"
 }
 
-# _openrouter_plain_common MODEL EFFORT -- routing without require_parameters
-# (there's no response_format to require).
-_openrouter_plain_common() { _openrouter_common "$1" "$2" | jq -c 'del(.provider.require_parameters)'; }
+# Same routing as openrouter, require_parameters included: it only requires
+# what's sent, so it still guarantees reasoning.effort and the token limit.
+_openrouter_plain_common() { _openrouter_common "$1" "$2"; }
 
 # openrouter_plain_call MODEL EFFORT SYSTEM_FILE USER_FILE OUT_DIR
 openrouter_plain_call() {
@@ -38,7 +38,7 @@ openrouter_plain_judge() {
   jq -n --argjson c "$(_openrouter_plain_common "$model" "$effort")" --slurpfile q "$question" \
         --rawfile st "$state" --arg list "${choices// /, }" '
     $q[0] as $q
-    | $c + {max_completion_tokens: 512,
+    | $c + {max_completion_tokens: 4096,
         messages: [
           {role: "system", content: ("You are a precise classifier.\n\n" + $q.instructions + "\n\nChoices:\n"
              + ([$q.criteria | to_entries[] | "- " + .key + ": " + .value] | join("\n"))
@@ -46,7 +46,8 @@ openrouter_plain_judge() {
              + ">\nCONFIDENCE: <a number from 0 to 1>")},
           {role: "user", content: $st}]}' > "$out/.request.json"
   status=$(_openrouter_send "$out/.request.json" "$out")
-  _openrouter_finish "$status" "$(( $(now_ms) - start ))" "$out" > "$out/.reply.txt" || return 1
+  _openrouter_finish "$status" "$(( $(now_ms) - start ))" "$out" | tr -d '\r' > "$out/.reply.txt"
+  [ "${PIPESTATUS[0]}" -eq 0 ] || return 1
   # shellcheck disable=SC2086
   if ! choice=$(labels_choice "$out/.reply.txt" CHOICE $choices 2>/dev/null); then
     jq --arg d "unparseable judge reply: $(head -c 200 "$out/.reply.txt")" '.ok = false | .kind = "other" | .detail = $d' \

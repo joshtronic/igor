@@ -176,10 +176,16 @@ _eval_prefetch() {
       fi
       [ -f "$work/stop-$run_id" ] && break 2
       while [ "$(jobs -rp | wc -l)" -ge "$conc" ]; do wait -n || true; done
+      [ -f "$work/stop-$run_id" ] && break 2
       out="$work/out-$run_id-$id-$r"
+      mkdir -p "$out"; : > "$out/.started"
       (
+        # .done marks a call that finished normally (success or adapter
+        # failure); a die inside the call leaves .started without .done, and
+        # phase two then abandons the run instead of trusting its results.
         _eval_call_one "$kind" "$role" "$suite" "$dir" "$work" "$id" "$r" "$adapter" "$model" "$effort" \
           "$work/state-$run_id-$id.json" "$out"
+        : > "$out/.done"
         k=$(jq -r '.kind // "other"' "$out/meta.json" 2>/dev/null || echo other)
         if [ "$k" = limit ] || [ "$k" = auth ]; then : > "$work/stop-$run_id"; fi
       ) &
@@ -198,6 +204,10 @@ _eval_run_config() {
   local -A case_right=() case_total=()
   local conc="${IGOR_EVAL_CONCURRENCY:-4}"
   [[ "$conc" =~ ^[1-9][0-9]*$ ]] || die "IGOR_EVAL_CONCURRENCY must be a positive integer"
+  local b; b=$(_eval_conf "$dir" MAX_P95_MS)
+  [ -z "$b" ] || [[ "$b" =~ ^[0-9]+$ ]] || die "suite $suite: MAX_P95_MS must be whole milliseconds, got '$b'"
+  b=$(_eval_conf "$dir" MAX_COST_PER_DECISION)
+  [ -z "$b" ] || [[ "$b" =~ ^[0-9]*\.?[0-9]+$ ]] || die "suite $suite: MAX_COST_PER_DECISION must be a number, got '$b'"
   if [ "$conc" -gt 1 ]; then
     _eval_prefetch "$kind" "$role" "$suite" "$dir" "$work" "$run_id" "$repeats" \
       "$hash" "$adapter" "$ver" "$model" "$effort" "$conc"
@@ -231,6 +241,9 @@ _eval_run_config() {
         out="$cdir"; cached=1
       else
         out="$work/out-$run_id-$id-$r"; cached=0
+        if [ -e "$out/.started" ] && [ ! -e "$out/.done" ]; then
+          die "eval $suite $adapter:$model: a parallel call for $id#$r failed fatally; the run is abandoned (fail closed)"
+        fi
         if [ ! -s "$out/meta.json" ]; then
           # Not prefetched: serial mode, or a limit/auth stop happened.
           if [ -f "$work/stop-$run_id" ]; then stop=1; break; fi
@@ -282,8 +295,12 @@ _eval_run_config() {
     [ "$stop" -eq 1 ] && break
   done 3< "$work/items.jsonl"
   local p50 p95 passed ci budget_fail="" max_cost max_p95 c
-  p50=$(printf '%s\n' "${lats[@]}" | sort -n | awk '{a[NR]=$1} END{print (NR ? a[int((NR+1)/2)] : 0)}')
-  p95=$(printf '%s\n' "${lats[@]}" | sort -n | awk '{a[NR]=$1} END{i=int(NR*0.95+0.999); if(i<1)i=1; print (NR ? a[i] : 0)}')
+  p50=0; p95=0
+  if [ "${#lats[@]}" -gt 0 ]; then
+    p50=$(printf '%s\n' "${lats[@]}" | sort -n | awk '{a[NR]=$1} END{print (NR ? a[int((NR+1)/2)] : 0)}')
+    # nearest-rank p95 (equals the max below 20 samples)
+    p95=$(printf '%s\n' "${lats[@]}" | sort -n | awk '{a[NR]=$1} END{i=int(NR*0.95+0.999); if(i<1)i=1; print (NR ? a[i] : 0)}')
+  fi
   # Cluster bootstrap: resample whole cases (their repeats aren't independent),
   # seeded so a run always reports the same interval.
   ci=$(for c in "${!case_total[@]}"; do printf '%s %s\n' "${case_right[$c]}" "${case_total[$c]}"; done \
@@ -314,6 +331,7 @@ _eval_run_config() {
   db_exec "UPDATE eval_runs SET finished_at=$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"),
     score=CAST($right AS REAL)/$total, passed=$passed, cost_usd=$cost,
     input_tokens=$in_tok, output_tokens=$out_tok, latency_ms_p50=$p50, latency_ms_p95=$p95,
+    answers=$total, concurrency=$conc,
     error_rate=$(awk -v f="$failed" -v t="$total" 'BEGIN{printf "%.4f", (t ? f / t : 0)}'),
     ci_low=${ci% *}, ci_high=${ci#* },
     budget_fail=$([ -n "$budget_fail" ] && db_quote "$budget_fail" || echo NULL), must_catch_missed=$missed,
@@ -333,7 +351,7 @@ eval_report() {
   local dir="$1" suite hash rows
   suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
   rows=$(db_query "SELECT adapter, model, effort, model_resolved, split, score, ci_low, ci_high, must_catch_missed,
-      ruled, judge_score, error_rate, passed, budget_fail, cost_usd, latency_ms_p50, latency_ms_p95
+      ruled, judge_score, error_rate, passed, budget_fail, cost_usd, latency_ms_p50, latency_ms_p95, answers, concurrency
     FROM eval_runs WHERE id IN (
       SELECT max(id) FROM eval_runs
       WHERE suite=$(db_quote "$suite") AND prompt_hash=$(db_quote "$hash") AND finished_at IS NOT NULL
@@ -344,9 +362,16 @@ eval_report() {
     CONFIG SPLIT SCORE 95%CI MISSED RULED JUDGE ERR% PASS COST P50MS P95MS
   jq -r '
     def cfg: "\(.adapter):\(.model):\(.effort)";
-    def dominates($a; $b): ($a.score >= $b.score) and (($a.latency_ms_p95 // 1e18) <= ($b.latency_ms_p95 // 1e18))
-      and ($a.cost_usd != null and $b.cost_usd != null and $a.cost_usd <= $b.cost_usd)
-      and (($a.score > $b.score) or ($a.cost_usd < $b.cost_usd) or (($a.latency_ms_p95 // 0) < ($b.latency_ms_p95 // 0)));
+    # $a dominates $b only if $a is a complete, error-free run over the same
+    # decisions, misses no more must-catch answers, is at least as good on
+    # score, cost and p95, and strictly better on one. Unknown cost or p95
+    # (e.g. pre-008 rows) is never comparable.
+    def dominates($a; $b): ($a.answers != null and $a.answers == $b.answers and ($a.error_rate // 1) == 0)
+      and ($a.cost_usd != null and $b.cost_usd != null and $a.latency_ms_p95 != null and $b.latency_ms_p95 != null)
+      and (($a.must_catch_missed // 0) <= ($b.must_catch_missed // 0))
+      and ($a.score >= $b.score) and ($a.cost_usd <= $b.cost_usd) and ($a.latency_ms_p95 <= $b.latency_ms_p95)
+      and (($a.score > $b.score) or ($a.cost_usd < $b.cost_usd) or ($a.latency_ms_p95 < $b.latency_ms_p95)
+           or (($a.must_catch_missed // 0) < ($b.must_catch_missed // 0)));
     . as $all
     | (group_by(.split) | map(map(select(.passed == 1 and .cost_usd != null)) | sort_by(.cost_usd) | first)
        | map(select(. != null))) as $best
