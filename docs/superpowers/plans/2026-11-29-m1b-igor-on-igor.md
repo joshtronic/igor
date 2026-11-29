@@ -436,3 +436,34 @@ Security, §7 Milestones)
 - [ ] **Step 3: Stop for the operator.** They write the first ticket from the template (proposal: "`igor state --json`: the snapshot every view reads", outcomes plus acceptance) and label it `igor`.
 - [ ] **Step 4:** Watch ticks through to the PR. Report what happened at each stage, with the ledger rows and the turn's cost.
 - [ ] **Step 5:** Commit `docs: operating Igor; systemd units`.
+
+### Task 12: `igor setup`: first-run install for a third-party operator
+
+**Files:**
+- Create: `lib/setup.sh`, `install.sh` (clone + `bin/igor setup`)
+- Modify: `bin/igor` (`setup [check|github|secrets|timer]`), `docs/operating.md`
+- Test: `tests/setup.bats`
+
+**Interfaces:**
+- `igor setup`: idempotent. Each step checks before it acts and prints what it did or skipped:
+  1. **check:** required Debian packages present (bash ≥ 5.2, sqlite3, jq, curl, git, openssl, podman, bats, shellcheck, tmux). Missing ones are listed in a single `sudo apt install ...` line for the operator. Igor never runs sudo. Also checks rootless podman works and linger is on.
+  2. **config:** writes `~/.config/igor/igor.conf` from prompts, with defaults. Never overwrites a key that's already set.
+  3. **github:** the GitHub App **manifest flow**. Igor writes a manifest:
+     - name prompt, default `igor-<login>`
+     - webhook inactive
+     - permissions: contents, pull_requests, issues, checks and statuses write; metadata read; workflows none
+     - `redirect_url` = `http://127.0.0.1:<port>/callback` on the operator's machine (ssh `-L` forward when run on a server)
+
+     It serves a one-page form that POSTs the manifest to `https://github.com/settings/apps/new` (or `/organizations/ORG/settings/apps/new`), catches the `code` on the callback (a tiny `socat`/bash listener; `socat` joins the package list), and exchanges it with `POST /app-manifests/CODE/conversions`. It then writes the App ID to config and the PEM to `github-app.pem` (mode 600), and finally prints the install URL (`https://github.com/apps/<slug>/installations/new`) for picking repos.
+  4. **secrets:** prompts for each token or key with no echo and writes it to its file, mode 600 (claude setup-token, Jev, OpenRouter, Anthropic API). Runs `sandbox_secret_sync`.
+  5. **timer:** installs and enables the systemd user units.
+  6. **db:** `igor db migrate`.
+
+- [ ] **Step 1: Failing tests:**
+  - `setup is idempotent`: a second run changes nothing and reports every step as skipped.
+  - `an existing config key is never overwritten`.
+  - `the manifest asks for exactly the permissions above` (jq on the generated manifest; `workflows` absent).
+  - `the conversion response writes the App ID and a 600 PEM` (fake curl).
+  - `missing packages produce one apt line and a nonzero exit`, without running sudo.
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS; lint green.
+- [ ] **Step 5:** Commit `test:` / `feat: igor setup (first-run install, GitHub App via manifest flow)`.
