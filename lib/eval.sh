@@ -3,7 +3,8 @@
 #
 # A suite is a directory (evals/<name>/):
 #   suite.conf    KIND=judge|call, ROLE, PASS_SCORE, REPEATS, MUST_CATCH (optional: a label
-#                 that must never be missed), MATRIX=adapter:model:effort (repeatable)
+#                 that must never be missed), ESCALATE_BELOW (optional: answers other
+#                 than MUST_CATCH below this confidence become MUST_CATCH), MATRIX=adapter:model:effort (repeatable)
 #   prompt.md     the prompt (for judge suites, prepended to the question's instructions)
 #   question.json judge suites: {"type":"choice","instructions":...,"criteria":{...}}
 #   cases.jsonl   {"id":..., "state":{...}}
@@ -34,6 +35,22 @@ eval_data_dir() {
 # How a judge suite's prompt is composed (prompt.md prepended to the
 # question's instructions). Bump when that composition changes.
 _EVAL_COMPOSE=v1
+
+# eval_input_hash SUITE_DIR -- sha256 over what the model actually receives
+# (prompt.md, question.json, KIND, composition). Keys the response cache, so
+# changing only the bar (PASS_SCORE, MUST_CATCH, ESCALATE_BELOW...) re-scores
+# from cache instead of re-billing every call.
+eval_input_hash() {
+  local f
+  {
+    printf 'compose %s\nkind %s\n' "$_EVAL_COMPOSE" "$(_eval_conf "$1" KIND)"
+    for f in prompt.md question.json; do
+      [ -f "$1/$f" ] || continue
+      printf '%s %s\n' "$f" "$(wc -c < "$1/$f" | tr -d ' ')"
+      cat "$1/$f"
+    done
+  } | sha256_hex
+}
 
 # eval_prompt_hash SUITE_DIR -- sha256 over everything that shapes the
 # suite's behavior or its bar: suite.conf (except MATRIX), prompt.md,
@@ -69,6 +86,7 @@ eval_run() {
   labelers=$(jq -rs '[.[].labeler] | unique | join(" ")' "$data/labels.jsonl")
   [ "$(wc -w <<<"$labelers")" -eq 1 ] || die "suite $suite has more than one labeler ($labelers); pick one"
   hash=$(eval_prompt_hash "$dir")
+  local ihash; ihash=$(eval_input_hash "$dir")
   work=$(mktemp -d)
   if [ "$kind" = judge ]; then
     jq --rawfile p "$dir/prompt.md" \
@@ -92,7 +110,7 @@ eval_run() {
       VALUES ($(db_quote "$suite"),$(db_quote "$hash"),$(db_quote "$adapter"),$(db_quote "$model"),
               $(db_quote "$effort"),$(db_quote "$split"),$((repeats)),$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"));
       SELECT last_insert_rowid() AS id;" | jq '.[0].id')
-    _eval_run_config "$dir" "$suite" "$kind" "$role" "$repeats" "$hash" "$work" "$run_id" "$adapter" "$ver" "$model" "$effort" "$pass"
+    _eval_run_config "$dir" "$suite" "$kind" "$role" "$repeats" "$ihash" "$work" "$run_id" "$adapter" "$ver" "$model" "$effort" "$pass"
   done < <(_eval_matrix "$dir")
   command rm -rf "$work"
 }
@@ -103,7 +121,12 @@ _eval_run_config() {
   local adapter="$9" ver="${10}" model="${11}" effort="${12}" pass="${13}"
   local item id answer state r key cdir out cached ok got correct conf
   local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() kind stop=0 t0 resolved=()
-  local must; must=$(_eval_conf "$dir" MUST_CATCH); local missed=0
+  local must; must=$(_eval_conf "$dir" MUST_CATCH); local missed=0 raw
+  local esc; esc=$(_eval_conf "$dir" ESCALATE_BELOW)
+  if [ -n "$esc" ]; then
+    [ -n "$must" ] || die "suite $suite: ESCALATE_BELOW needs MUST_CATCH (the label to escalate to)"
+    [[ "$esc" =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]] || die "suite $suite: ESCALATE_BELOW must be between 0 and 1"
+  fi
   t0=$(date +%s)
   while IFS= read -r item <&3; do
     id=$(jq -r .id <<<"$item"); answer=$(jq -r .answer <<<"$item")
@@ -141,8 +164,16 @@ _eval_run_config() {
         fi
       fi
       conf=$(jq -r 'if (.confidence | type) == "number" then .confidence else "NULL" end' "$out/meta.json")
-      db_exec "INSERT INTO eval_results(run_id,case_id,repeat,expected,got,correct,confidence,cached)
-        VALUES ($run_id,$(db_quote "$id"),$r,$(db_quote "$answer"),$(db_quote "$got"),$correct,$conf,$cached)"
+      raw="$got"
+      # Selective prediction: an answer other than the must-catch label that
+      # comes with too little confidence is escalated to it (a human looks).
+      if [ "$ok" = true ] && [ -n "$esc" ] && [ "$got" != "$must" ] \
+         && { [ "$conf" = NULL ] || awk -v c="$conf" -v t="$esc" 'BEGIN{exit !(c < t)}'; }; then
+        got="$must"
+        [ "$got" = "$answer" ] && correct=1 || correct=0
+      fi
+      db_exec "INSERT INTO eval_results(run_id,case_id,repeat,expected,got,raw_got,correct,confidence,cached)
+        VALUES ($run_id,$(db_quote "$id"),$r,$(db_quote "$answer"),$(db_quote "$got"),$(db_quote "$raw"),$correct,$conf,$cached)"
       total=$((total + 1)); right=$((right + correct))
       [ -n "$must" ] && [ "$answer" = "$must" ] && [ "$correct" -eq 0 ] && missed=$((missed + 1))
       if [ "$(jq '.cost_usd | type == "number"' "$out/meta.json")" = true ]; then
@@ -224,6 +255,35 @@ eval_misses() {
       + (($s.files // [])[:6] | join(", "))' <<<"$rows"
 }
 
+# eval_sweep SUITE_DIR SPLIT -- for each config's latest run, what an
+# escalation threshold would do: missed must-catch answers, correct answers
+# escalated anyway, and the resulting score. Reads stored results; no calls.
+eval_sweep() {
+  local dir="$1" split="$2" suite hash must rows
+  suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
+  must=$(_eval_conf "$dir" MUST_CATCH)
+  [ -n "$must" ] || die "suite $suite: sweep needs MUST_CATCH"
+  rows=$(db_query "SELECT r.adapter || ':' || r.model || ':' || r.effort AS cfg, e.expected,
+      COALESCE(e.raw_got, e.got) AS raw, e.confidence AS conf
+    FROM eval_results e JOIN eval_runs r ON r.id = e.run_id
+    WHERE r.id IN (SELECT max(id) FROM eval_runs WHERE suite=$(db_quote "$suite")
+      AND prompt_hash=$(db_quote "$hash") AND split=$(db_quote "$split") AND finished_at IS NOT NULL
+      GROUP BY adapter, model, effort)")
+  jq -r --arg m "$must" '
+    group_by(.cfg)[] | .[0].cfg as $cfg | . as $rs
+    | "\($cfg)\n  THRESH   MISSED  ESCALATED   SCORE",
+      ([range(0; 20)] | map(. * 0.05)[] as $t
+       | ($rs | map(select(.raw != "" and .raw != null))) as $a
+       | ($a | map(select(.raw != $m and .conf != null and .conf >= $t))) as $kept
+       | ($a | map(if .raw != $m and (.conf == null or .conf < $t) then .got = $m else .got = .raw end)) as $d
+       | [ ($t * 100 | round / 100),
+           ($kept | map(select(.expected == $m)) | length),
+           ($a | map(select(.expected != $m and .raw == .expected and .raw != $m and (.conf == null or .conf < $t))) | length),
+           (if ($rs | length) > 0 then (($d | map(select(.got == .expected)) | length) / ($rs | length)) else 0 end) ]
+       | "  \(.[0] | tostring | (if test("\\.") then . else . + ".0" end))\t\(.[1])\t\(.[2])\t\(.[3])")' <<<"$rows" \
+  | awk -F'\t' 'NF == 4 { printf "  %6.2f %8d %10d %7.3f\n", $1, $2, $3, $4; next } { print }'
+}
+
 cmd_eval() {
   local sub="${1:-}"; shift || true
   case "$sub" in
@@ -244,6 +304,12 @@ cmd_eval() {
       db_migrate >/dev/null
       eval_report "$(eval_suite_dir "${1:?usage: igor eval report <suite>}")"
       ;;
+    sweep)
+      local name="${1:?usage: igor eval sweep <suite> [--split dev|test]}" split=dev
+      [ "${2:-}" = --split ] && split="${3:?split}"
+      db_migrate >/dev/null
+      eval_sweep "$(eval_suite_dir "$name")" "$split"
+      ;;
     misses)
       local name="${1:?usage: igor eval misses <suite> [--split dev|test]}" split=dev
       [ "${2:-}" = --split ] && split="${3:?split}"
@@ -258,6 +324,6 @@ cmd_eval() {
       db_migrate >/dev/null
       gate_status "$(eval_suite_dir "${1:?usage: igor eval status <suite>}")"
       ;;
-    *) die "usage: igor eval run|report|misses|signoff|status <suite>" ;;
+    *) die "usage: igor eval run|report|misses|sweep|signoff|status <suite>" ;;
   esac
 }
