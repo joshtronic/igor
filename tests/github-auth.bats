@@ -31,6 +31,7 @@ b64url_decode() {
 }
 
 @test "token is cached until near expiry" {
+  export FAKE_CURL_SEQ=200:installation.json,201:token.json,200:installation.json
   [ "$(github_token octo/repo)" = ghs_faketoken ]
   [ "$(github_token octo/repo)" = ghs_faketoken ]
   [ "$(grep -c -- '-X POST' "$FAKE_CURL_LOG")" -eq 1 ]
@@ -60,6 +61,7 @@ b64url_decode() {
 }
 
 @test "tokens and the key never appear on argv" {
+  export FAKE_CURL_SEQ=200:installation.json,201:token.json,200:installation.json,200:installation.json
   github_token octo/repo >/dev/null
   github_api GET /repos/octo/repo >/dev/null
   ! grep -q 'ghs_\|BEGIN\|eyJ' "$FAKE_CURL_LOG"
