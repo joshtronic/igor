@@ -291,6 +291,16 @@ Scheduling:
 - Issues are linked (GitHub sub-issues / blocked-by relations): Igor knows
   which issues are sub-tasks of which, and never starts an issue whose
   dependency is unfinished.
+- **Building concurrency is a per-repo, adaptive dial** (`MAX_BUILDING`,
+  default 1, M1b fixed at 1). Waiting-on-operator items never count against
+  it. Above 1, two items may build at once only when their **predicted
+  footprints** (the files each will touch, predicted from the ticket and the
+  repo map by the estimator or scout, and graded against the actual diff)
+  don't overlap. The dial adapts like congestion control: it rises slowly
+  after clean runs and drops sharply after a merge conflict, a
+  conflict-caused rework or a growing review queue. While review is the
+  bottleneck the dial stays low, because more parallel builds only lengthen
+  the queue (Little's Law). It earns its way up as categories earn autonomy.
 - **Global cap on concurrently active repos**, starting at 2 and tuned against
   subscription windows.
 - Event-driven: an item waiting on the operator or on CI is parked and is not
@@ -519,7 +529,9 @@ Igor owns context; this is a deliberate learning goal.
   into matrix entries (e.g. the lowest tier per provider).
 - **Candidates beyond Anthropic** get adapters as soon as the matrix can use
   them: Google Gemini (Neon is a serious contender as of Nov 2026), OpenAI
-  (Codex), xAI, and others. Each is admitted on eval results alone.
+  (Codex), xAI, Perplexity (its own models, OpenAI-compatible API), Cloudflare
+  (Workers AI hosts open-weights models; also an OpenRouter host), and others.
+  Each is admitted on eval results alone.
 - **Decision roles use a trio**: Jev, one open-weights model, and one
   frontier-lab model at its lowest tier. Different families make different
   mistakes, so a weaker member still earns its seat if its errors are
