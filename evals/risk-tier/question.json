@@ -2,7 +2,7 @@
   "type": "choice",
   "instructions": "Can this merged change ship without a human looking at it first? Judge by its repository, subject, files and size.",
   "criteria": {
-    "low": "Ship it unseen: content (pages, posts, copy, and the templates and data files that render them), docs, styling, tests, or routine data refreshes of any size, with a clear purpose, as long as nothing site-wide (config, build, deploy, dependencies) changes.",
-    "high": "A human reviews it first: any behavior change; billing or payments; auth; data integrity of data a product serves or sells; data deletion or migration; anything that can execute unattended (CI and deploy workflows such as .github/workflows/, .gitlab-ci.yml, .forgejo/workflows/, runner config; package manifests that can carry scripts such as package.json, composer.json, pyproject.toml, setup.py; lockfiles; Makefiles, Dockerfiles, compose files, git hooks, cron or systemd units); adding third-party scripts, analytics or tracking to a site; files that instruct AI agents (SKILL.md, AGENTS.md, CLAUDE.md, CEO.md, prompt or persona files); very large code changes (not data refreshes); or any change whose purpose is unclear (debug commits, vague or odd messages)."
+    "low": "Ship it unseen: presentation only (markup, styles, templates, copy, content and the data files that render pages), docs, tests, or routine data refreshes of any size, with a clear purpose, as long as nothing site-wide (config, build, deploy, dependencies) changes.",
+    "high": "A human reviews it first: any behavior change (logic, data handling, scripts, APIs), especially billing, payments or auth; site-wide config, build, deploy, CI or dependency changes; third-party scripts, analytics or tracking; files that instruct AI agents (SKILL.md, AGENTS.md, CLAUDE.md, CEO.md); design or planning docs; very large code changes; or any change whose purpose is unclear (debug commits, vague or odd messages)."
   }
 }

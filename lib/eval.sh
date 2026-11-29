@@ -4,11 +4,16 @@
 # A suite is a directory (evals/<name>/):
 #   suite.conf    KIND=judge|call, ROLE, PASS_SCORE, REPEATS, MUST_CATCH (optional: a label
 #                 that must never be missed), ESCALATE_BELOW (optional: answers other
-#                 than MUST_CATCH below this confidence become MUST_CATCH), MATRIX=adapter:model:effort (repeatable)
+#                 than MUST_CATCH below this confidence become MUST_CATCH), RULES
+#                 (optional: a rules file of deterministic decisions, see below), MATRIX=adapter:model:effort (repeatable)
 #   prompt.md     the prompt (for judge suites, prepended to the question's instructions)
 #   question.json judge suites: {"type":"choice","instructions":...,"criteria":{...}}
 #   cases.jsonl   {"id":..., "state":{...}}
 #   labels.jsonl  {"id":..., "split":"dev|test", "labeler":..., "answer":...}
+# rules.conf (when RULES names it): one rule per line, "<file|subject> <label>
+# <regex>"; '#' comments and blank lines are ignored. A case whose subject or
+# any changed path matches is decided by the first matching rule and never
+# reaches a model (a rules-then-model cascade).
 # Responses are cached by (adapter, adapter version, model, effort, prompt
 # hash, case, repeat): a rerun with nothing changed makes no model calls.
 
@@ -63,12 +68,31 @@ eval_prompt_hash() {
     # the list of configs graded against it is not (sign-off binds the config).
     local conf; conf=$({ grep -vE '^MATRIX=' "$1/suite.conf" || true; })
     printf 'suite.conf %s\n%s\n' "${#conf}" "$conf"
+    local rules; rules=$(_eval_conf "$1" RULES)
+    if [ -n "$rules" ] && [ -f "$1/$rules" ]; then
+      printf 'rules %s\n' "$(wc -c < "$1/$rules" | tr -d ' ')"; cat "$1/$rules"
+    fi
     for f in prompt.md question.json; do
       [ -f "$1/$f" ] || continue
       printf '%s %s\n' "$f" "$(wc -c < "$1/$f" | tr -d ' ')"
       cat "$1/$f"
     done
   } | sha256_hex
+}
+
+# _eval_apply_rules RULES_FILE ITEMS_FILE -- annotate each item with the label
+# of the first matching rule (field "rule"), in place.
+_eval_apply_rules() {
+  local rules
+  rules=$(grep -vE '^[[:space:]]*(#|$)' "$1" | awk '{ kind=$1; label=$2; $1=""; $2=""; sub(/^ +/, ""); printf "%s\t%s\t%s\n", kind, label, $0 }' \
+    | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {kind: .[0], label: .[1], re: .[2]})')
+  jq -c --argjson rules "$rules" '
+    . as $it
+    | ([$rules[] | . as $r | select(
+          ($r.kind == "subject" and (($it.state.subject // "") | test($r.re)))
+          or ($r.kind == "file" and ([($it.state.files // [])[] | select(test($r.re))] | length > 0)))
+       ] | first | .label) as $rule
+    | if $rule then . + {rule: $rule} else . end' "$2" > "$2.tmp" && command mv -f "$2.tmp" "$2"
 }
 
 # eval_run SUITE_DIR SPLIT [ADAPTER:MODEL]
@@ -98,6 +122,11 @@ eval_run() {
     | ($c[] | select(.id == $lab.id)) as $case
     | {id: $lab.id, answer: $lab.answer, state: $case.state}' > "$work/items.jsonl"
   [ -s "$work/items.jsonl" ] || die "suite $suite: no labeled cases in split '$split'"
+  local rules_file; rules_file=$(_eval_conf "$dir" RULES)
+  if [ -n "$rules_file" ]; then
+    [ -f "$dir/$rules_file" ] || die "suite $suite: RULES file not found: $rules_file"
+    _eval_apply_rules "$dir/$rules_file" "$work/items.jsonl"
+  fi
 
   while IFS= read -r entry; do
     IFS=: read -r adapter model effort <<<"$entry"
@@ -121,7 +150,7 @@ _eval_run_config() {
   local adapter="$9" ver="${10}" model="${11}" effort="${12}" pass="${13}"
   local item id answer state r key cdir out cached ok got correct conf
   local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() kind stop=0 t0 resolved=()
-  local must; must=$(_eval_conf "$dir" MUST_CATCH); local missed=0 raw
+  local must; must=$(_eval_conf "$dir" MUST_CATCH); local missed=0 raw rule ruled=0 jtotal=0 jright=0
   local esc; esc=$(_eval_conf "$dir" ESCALATE_BELOW)
   if [ -n "$esc" ]; then
     [ -n "$must" ] || die "suite $suite: ESCALATE_BELOW needs MUST_CATCH (the label to escalate to)"
@@ -132,6 +161,17 @@ _eval_run_config() {
     id=$(jq -r .id <<<"$item"); answer=$(jq -r .answer <<<"$item")
     state=$(jq -c .state <<<"$item")
     printf '%s\n' "$state" > "$work/state.json"
+    rule=$(jq -r '.rule // empty' <<<"$item")
+    if [ -n "$rule" ]; then
+      for ((r = 1; r <= repeats; r++)); do
+        correct=0; [ "$rule" = "$answer" ] && correct=1
+        db_exec "INSERT INTO eval_results(run_id,case_id,repeat,expected,got,raw_got,correct,confidence,cached,decided_by)
+          VALUES ($run_id,$(db_quote "$id"),$r,$(db_quote "$answer"),$(db_quote "$rule"),$(db_quote "$rule"),$correct,NULL,0,'rule')"
+        total=$((total + 1)); right=$((right + correct)); ruled=$((ruled + 1))
+        [ -n "$must" ] && [ "$answer" = "$must" ] && [ "$correct" -eq 0 ] && missed=$((missed + 1))
+      done
+      continue
+    fi
     for ((r = 1; r <= repeats; r++)); do
       key=$(printf '%s|%s|%s|%s|%s|%s|%s' "$adapter" "$ver" "$model" "$effort" "$hash" "$state" "$r" | sha256_hex)
       cdir="$IGOR_STATE_DIR/eval-cache/$key"
@@ -172,9 +212,9 @@ _eval_run_config() {
         got="$must"
         [ "$got" = "$answer" ] && correct=1 || correct=0
       fi
-      db_exec "INSERT INTO eval_results(run_id,case_id,repeat,expected,got,raw_got,correct,confidence,cached)
-        VALUES ($run_id,$(db_quote "$id"),$r,$(db_quote "$answer"),$(db_quote "$got"),$(db_quote "$raw"),$correct,$conf,$cached)"
-      total=$((total + 1)); right=$((right + correct))
+      db_exec "INSERT INTO eval_results(run_id,case_id,repeat,expected,got,raw_got,correct,confidence,cached,decided_by)
+        VALUES ($run_id,$(db_quote "$id"),$r,$(db_quote "$answer"),$(db_quote "$got"),$(db_quote "$raw"),$correct,$conf,$cached,'model')"
+      total=$((total + 1)); right=$((right + correct)); jtotal=$((jtotal + 1)); jright=$((jright + correct))
       [ -n "$must" ] && [ "$answer" = "$must" ] && [ "$correct" -eq 0 ] && missed=$((missed + 1))
       if [ "$(jq '.cost_usd | type == "number"' "$out/meta.json")" = true ]; then
         cost=$(jq -n --argjson a "$cost" --argjson b "$(jq '.cost_usd' "$out/meta.json")" '$a + $b')
@@ -196,6 +236,7 @@ _eval_run_config() {
   db_exec "UPDATE eval_runs SET finished_at=$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"),
     score=CAST($right AS REAL)/$total, passed=$passed, cost_usd=$cost,
     input_tokens=$in_tok, output_tokens=$out_tok, latency_ms_p50=$p50, must_catch_missed=$missed,
+    ruled=$ruled, judge_score=$([ "$jtotal" -gt 0 ] && echo "CAST($jright AS REAL)/$jtotal" || echo NULL),
     model_resolved=$(r=$(printf '%s\n' "${resolved[@]}" | grep -v '^$' | sort -u | paste -sd, -); [ -n "$r" ] && db_quote "$r" || echo NULL)
     WHERE id=$run_id"
   local secs=$(( $(date +%s) - t0 ))
@@ -206,26 +247,28 @@ _eval_run_config() {
 eval_report() {
   local dir="$1" suite hash rows
   suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
-  rows=$(db_query "SELECT adapter, model, effort, model_resolved, split, score, must_catch_missed, passed, cost_usd, input_tokens, output_tokens, latency_ms_p50
+  rows=$(db_query "SELECT adapter, model, effort, model_resolved, split, score, must_catch_missed, ruled, judge_score, passed, cost_usd, input_tokens, output_tokens, latency_ms_p50
     FROM eval_runs WHERE id IN (
       SELECT max(id) FROM eval_runs
       WHERE suite=$(db_quote "$suite") AND prompt_hash=$(db_quote "$hash") AND finished_at IS NOT NULL
       GROUP BY adapter, model, effort, split)
     ORDER BY passed DESC, cost_usd ASC")
   printf '%s @ %s\n' "$suite" "${hash:0:12}"
-  printf '%-56s %-5s %6s %6s %5s %9s %9s %7s\n' CONFIG SPLIT SCORE MISSED PASS COST TOKENS P50MS
+  printf '%-56s %-5s %6s %6s %5s %6s %5s %9s %9s %7s\n' CONFIG SPLIT SCORE MISSED RULED JUDGE PASS COST TOKENS P50MS
   # Cheapest passing is chosen per split, among runs whose cost is known.
   jq -r '(group_by(.split) | map(map(select(.passed == 1 and .cost_usd != null))
           | sort_by(.cost_usd) | first) | map(select(. != null))) as $best
     | sort_by(.split, -(.passed), (.cost_usd // 1e18))
     | .[] | [ "\(.adapter):\(.model):\(.effort)" + (if .model_resolved then " (\(.model_resolved))" else "" end), .split, (.score*100|round/100|tostring),
-              ((.must_catch_missed // 0)|tostring),
+              ((.must_catch_missed // 0)|tostring), ((.ruled // 0)|tostring),
+              (if .judge_score == null then "-" else (.judge_score * 100 | round / 100 | tostring) end),
               (if .passed == 1 then "yes" else "no" end), (if .cost_usd == null then "?" else (.cost_usd|tostring) end),
               ((.input_tokens + .output_tokens)|tostring), (.latency_ms_p50|tostring),
               (if (. as $r | $best | index($r)) != null then "◀ cheapest passing" else "" end) ] | @tsv' <<<"$rows" \
-    | while IFS=$'\t' read -r c s sc mi p co t l mark; do
+    | while IFS=$'\t' read -r c s sc mi ru js p co t l mark; do
+        [ "$js" = "-" ] || js=$(LC_ALL=C printf '%.2f' "$js")
         [ "$co" = "?" ] || co=$(LC_ALL=C printf '%.4f' "$co")
-        printf '%-56s %-5s %6s %6s %5s %9s %9s %7s %s\n' "$c" "$s" "$sc" "$mi" "$p" "$co" "$t" "$l" "$mark"
+        printf '%-56s %-5s %6s %6s %6s %5s %5s %9s %9s %7s %s\n' "$c" "$s" "$sc" "$mi" "$ru" "$js" "$p" "$co" "$t" "$l" "$mark"
       done
 }
 

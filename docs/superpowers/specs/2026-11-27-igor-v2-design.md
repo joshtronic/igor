@@ -397,6 +397,18 @@ Igor owns context; this is a deliberate learning goal.
   - `.igor/`: machine-read, line-oriented, shell-parseable: the risk map
     (path globs → low/medium/high), commands (test, lint, coverage, e2e,
     build, deploy), deploy-verification checks, sandbox needs.
+- **The class of change decides the evidence it must carry.** Presentation-
+  only changes (markup, styles, templates, copy) are low tier and must ship
+  with screenshots; behavior changes are high tier and must ship with e2e
+  tests covering them. A repo's risk map can mark paths *critical* (billing,
+  payments, auth): never autonomous, always a full walkthrough and the
+  comprehension check.
+- **Rules before models.** A default deterministic rule set (manifests and
+  lockfiles, build/container/runtime config, CI and deploy, agent instruction
+  files, design docs, unclear-purpose subjects) decides those changes without
+  a model call; each repo's `.igor/` risk map adds its own. The judge only
+  sees what the rules leave, and evals report both the pipeline's score and
+  the judge's own.
 - **Two tiers by default: ship unseen (low) or a human reviews it (high).**
   Medium/one-vs-two approvers only matters for larger teams and is optional
   per instance; how deeply a human reviews is the comprehension check's job.

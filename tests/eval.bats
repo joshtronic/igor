@@ -245,3 +245,41 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   [[ "$(grep -E '^ *0\.00 ' <<<"$output")" =~ \ 3\  ]]
   [[ "$(grep -E '^ *0\.95 ' <<<"$output")" =~ \ 0\  ]]
 }
+
+@test "RULES: a subject rule decides the case without calling a model" {
+  printf 'subject high ^change 4$\n' > "$SUITE/rules.conf"
+  echo "RULES=rules.conf" >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(ledger_rows)" -eq 9 ]
+  [ "$(run_field score 1)" = 1.0 ] || [ "$(run_field score 1)" = 1 ]
+  [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE decided_by='rule'" | jq '.[0].n')" -eq 3 ]
+}
+
+@test "RULES: a file rule matches any changed path" {
+  jq -c 'if .id=="c1" then .state.files=["web/package.json"] else . end' "$SUITE/cases.jsonl" > "$SUITE/c" && mv "$SUITE/c" "$SUITE/cases.jsonl"
+  printf '# comments and blank lines are fine\n\nfile high (^|/)package\\.json$\n' > "$SUITE/rules.conf"
+  echo "RULES=rules.conf" >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(db_query "SELECT got FROM eval_results WHERE case_id='c1' LIMIT 1" | jq -r '.[0].got')" = high ]
+  [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE decided_by='rule'" | jq '.[0].n')" -eq 3 ]
+}
+
+@test "RULES: the report shows rule coverage and the judge's own score" {
+  printf 'subject high ^change 4$\n' > "$SUITE/rules.conf"
+  echo "RULES=rules.conf" >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  run eval_report "$SUITE"
+  [[ "$output" == *RULED* ]]
+  [[ "$output" == *JUDGE* ]]
+  # judge alone: c1-c3 all right -> 1.00 on the 9 it saw
+  [[ "$(grep 'fake:a-1' <<<"$output")" == *" 3 "*"1.00"* ]]
+}
+
+@test "RULES: editing rules.conf changes the suite hash but not the input hash" {
+  printf 'subject high ^change 4$\n' > "$SUITE/rules.conf"
+  echo "RULES=rules.conf" >> "$SUITE/suite.conf"
+  h=$(eval_prompt_hash "$SUITE"); i=$(eval_input_hash "$SUITE")
+  printf 'subject high ^change 3$\n' >> "$SUITE/rules.conf"
+  [ "$(eval_prompt_hash "$SUITE")" != "$h" ]
+  [ "$(eval_input_hash "$SUITE")" = "$i" ]
+}
