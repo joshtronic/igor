@@ -118,6 +118,7 @@ Security, §7 Milestones)
     - `items` also gets `origin` (`started` or `adopted`)
     - `handoffs(id PK, item_id, at, stage, status, summary, body)`
     - `shadow_decisions(id PK, repo, pr INT, head_sha, suite, member, choice, confidence, ledger_id, at)`
+    - `approvals(id PK, item_id, sha, channel, at)`
   - Functions:
     - `item_claim REPO ISSUE` → echoes the item id (idempotent)
     - `item_get ID` → JSON row
@@ -186,6 +187,7 @@ Security, §7 Milestones)
     - `feedback`: the review bodies and inline comments from the operator only.
   - `forge_pr_merge REPO PR SHA`: `PUT .../merge` with `{sha, merge_method:"merge"}`. Returns 1 if GitHub reports a SHA mismatch.
   - `forge_issue_close REPO ISSUE`.
+  - `forge_check REPO SHA NAME STATE SUMMARY`: posts a commit status (`igor/approval`, `igor/tests`, ...) on the exact SHA, so it goes stale when new commits land.
   - `forge_bot_login`: the App's `<slug>[bot]` login, from `GET /app` with the JWT, cached.
 
 - [ ] **Step 1: Failing contract tests** in `tests/contract/forge.bats`:
@@ -379,8 +381,9 @@ Security, §7 Milestones)
       1. Push.
       2. `forge_pr_open`, with the body = ticket link, summary, handoff, diff stat, test evidence and shadow risk-tier (Task 10).
       3. Record `head_sha`.
+    - **Approval is an Igor decision, bound to a SHA** (`approvals(item_id, sha, channel, at)` in Task 1's migration; channels `harness` and `github`). `igor approve REPO#PR` records a `harness` approval for the current head, after showing the summary and the PR link. An operator APPROVED review on the head SHA records a `github` approval. Either one makes Igor set `forge_check SHA igor/approval success` and post a PR comment naming the channel and SHA. A new head SHA invalidates earlier approvals.
     - **pr_open/you:** read `forge_pr_state`.
-      - `approved` on `head_sha` → `forge_pr_merge REPO PR head_sha` → `merged`.
+      - an approval (either channel) for `head_sha` → `forge_pr_merge REPO PR head_sha` → `merged`.
       - `changes_requested` with new feedback → back to shaped with the feedback in the packet (rounds+1).
       - Else stay; event-driven, so no re-evaluation until `head_sha`, reviews or comments change (store an etag-like fingerprint in `item_events`).
     - **merged → deployed:** run `DEPLOY_CMD`; `LIVE_SHA_CMD` must equal the merge commit SHA.
@@ -395,6 +398,8 @@ Security, §7 Milestones)
   - `an unsigned engineer prompt parks the item with a status comment` (no turn made).
   - `a happy path reaches pr_open with one PR and one status comment, and a re-run tick creates no duplicates`.
   - `approval on an older head does not merge`.
+  - `igor approve records a harness approval for the head SHA, posts the igor/approval status and comment, and the next tick merges`.
+  - `a push after a harness approval invalidates it`.
   - `changes requested sends the operator's feedback into the next packet`.
   - `failing TEST_CMD reworks up to 3 rounds, then parks`.
   - `deployed requires LIVE_SHA == merge sha`.
