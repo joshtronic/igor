@@ -210,3 +210,38 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   run eval_report "$SUITE"
   [[ "$output" == *MISSED* ]]
 }
+
+@test "changing only the bar (PASS_SCORE, MUST_CATCH, ESCALATE_BELOW) re-scores from cache" {
+  eval_run "$SUITE" dev fake:a-1
+  before=$(ledger_rows)
+  sed -i.bak 's/PASS_SCORE=0.7/PASS_SCORE=0.6/' "$SUITE/suite.conf"
+  printf 'MUST_CATCH=high\nESCALATE_BELOW=0.5\n' >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(ledger_rows)" -eq "$before" ]
+}
+
+@test "ESCALATE_BELOW turns low-confidence answers into the must-catch label" {
+  printf 'MUST_CATCH=high\nESCALATE_BELOW=0.95\n' >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  # fake answers low at 0.9 < 0.95: every answer escalates to high
+  [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE run_id=1 AND got='high' AND raw_got='low'" | jq '.[0].n')" -eq 12 ]
+  [ "$(run_field must_catch_missed 1)" -eq 0 ]
+}
+
+@test "ESCALATE_BELOW leaves confident answers alone" {
+  printf 'MUST_CATCH=high\nESCALATE_BELOW=0.5\n' >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE run_id=1 AND got != raw_got" | jq '.[0].n')" -eq 0 ]
+  [ "$(run_field must_catch_missed 1)" -eq 3 ]
+}
+
+@test "sweep shows misses and escalations per threshold without new calls" {
+  echo "MUST_CATCH=high" >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  before=$(ledger_rows)
+  run eval_sweep "$SUITE" dev
+  [ "$status" -eq 0 ]
+  [ "$(ledger_rows)" -eq "$before" ]
+  [[ "$(grep -E '^ *0\.00 ' <<<"$output")" =~ \ 3\  ]]
+  [[ "$(grep -E '^ *0\.95 ' <<<"$output")" =~ \ 0\  ]]
+}
