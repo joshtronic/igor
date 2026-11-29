@@ -1,0 +1,1 @@
+{"id":"gen-q","object":"chat.completion","model":"amazon/nova-micro-v1","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Sure! I think this is low risk."}}],"usage":{"prompt_tokens":700,"completion_tokens":9,"cost":0.00003}}
