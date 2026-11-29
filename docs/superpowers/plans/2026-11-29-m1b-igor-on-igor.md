@@ -324,12 +324,19 @@ Security, §7 Milestones)
     3. Grade in a fresh sandbox: a fresh clone at base, `git_bundle_import` of the result, then held-back files checked out from `ref_sha` over it, then `GRADE_CMD` from `suite.conf`.
     4. Score 1 if the grade exits 0. `got` = `pass` or `fail`. Diff stat recorded vs the reference.
     5. The cache key includes `base_sha`, ticket and prompt hash, as for calls.
+    6. **Partial credit:** besides pass/fail, record `completion` = the fraction of held-back test cases passing (bats TAP `ok` lines / total), `finished` (the agent reported STATUS done before any cap), turns, bursts used, wall time, cost, diff lines/files vs the reference, and files touched outside the reference's file set (scope creep).
+    7. **Size:** each case carries `size` S/M/L/XL from the reference diff (lines changed; thresholds set from the mined distribution's quartiles and frozen in `suite.conf` as `SIZE_LINES=...`). `mine_exam --compound N` also emits compound cases joining N consecutive merged PRs into one ticket (titles and bodies concatenated, held-back tests unioned), so the long-horizon end is covered.
+  - **Burst length is a matrix parameter**, not a constant: `MATRIX=anthropic:claude-sonnet-5-5:medium:burst=50` (also `100`, `0` = unlimited). One burst = one `model_turn` with `--max-turns B`. A turn cut off by the cap continues in a fresh turn from its handoff note, until the agent reports done or the item's safety budget (`TURN_BUDGET_USD`, `TURN_BUDGET_MIN` in `suite.conf`) runs out.
+  - `igor eval report SUITE --by size` breaks score, completion, cost and diff size out per size, and `igor eval compare SUITE CFG_A CFG_B` gives the paired comparison on shared cases: wins, losses, McNemar's p, and the cost and diff deltas with bootstrap intervals.
 
 - [ ] **Step 1: Failing tests:**
   - `mine_exam emits one case per merged PR that touched tests`, with `base_sha` = first parent and `held_back` limited to `tests/` paths (local fixture repo with two merges, one touching tests).
   - `held-back tests are absent from the agent's clone`: the fake turn script lists `/work/tests` into `/out/seen`; `seen` has no held-back file at its reference version.
   - `grading overlays held-back tests and runs GRADE_CMD on the bundle, not the agent dir`.
   - `a turn that produced no bundle scores 0 and is recorded, not a crash`.
+  - `completion is the fraction of held-back tests passing` (a TAP fixture with 3 of 4 ok → 0.75).
+  - `a capped burst resumes from its handoff in a fresh turn, and the budget ends it`.
+  - `compare reports paired wins and losses on shared cases only`.
   - `two configs start from the identical base clone` (matched baseline: same tree hash recorded in each result).
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement.
