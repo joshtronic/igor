@@ -431,3 +431,16 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE case_id='c4' AND got=''" | jq '.[0].n')" -eq 3 ]
   [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE case_id!='c4' AND got='low'" | jq '.[0].n')" -eq 9 ]
 }
+
+@test "case ids with slashes (owner/repo@sha) run, concurrent and serial" {
+  for f in cases labels; do
+    jq -c '.id = "org/repo-" + .id + "@abc123"' "$SUITE/$f.jsonl" > "$SUITE/x" && command mv "$SUITE/x" "$SUITE/$f.jsonl"
+  done
+  IGOR_EVAL_CONCURRENCY=4 run eval_run "$SUITE" dev fake:a-1
+  [ "$status" -eq 0 ]; [[ "$output" != *"No such file"* ]]
+  [ "$(run_field passed 1)" = 1 ]
+  [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE run_id=1 AND case_id LIKE 'org/%'" | jq '.[0].n')" -gt 0 ]
+  IGOR_EVAL_CONCURRENCY=1 run eval_run "$SUITE" dev fake:b-1
+  [ "$status" -eq 0 ]; [[ "$output" != *"No such file"* ]]
+  [ "$(run_field passed 2)" = 1 ]
+}
