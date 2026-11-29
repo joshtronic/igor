@@ -486,6 +486,12 @@ Igor owns context; this is a deliberate learning goal.
   **Turn evals / "the exam"**: replay a historical ticket from its starting
   commit in a sandbox; grade with real tests plus held-back tests from the
   merged solution; also score diff size against the reference (frugality).
+- **OpenRouter is the research channel.** Eval suites (risk-tier today,
+  skills suites later) fan out across many models through the `openrouter`
+  adapter: one key, one OpenAI-compatible API, data-collecting providers
+  refused. Production roles use direct adapters, added only for models the
+  evals select. A planned `igor models openrouter` turns the live model list
+  into matrix entries (e.g. the lowest tier per provider).
 - **Candidates beyond Anthropic** get adapters as soon as the matrix can use
   them: Google Gemini (Neon is a serious contender as of Nov 2026), OpenAI
   (Codex), xAI, and others. Each is admitted on eval results alone.
