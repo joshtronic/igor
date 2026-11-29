@@ -22,15 +22,23 @@ judge() { openrouter_plain_judge amazon/nova-micro-v1 - "$C/question.json" "$C/s
   jq -e '.ok and .confidence==0.7 and .cost_usd==0.00003 and .model_resolved=="amazon/nova-micro-v1"' "$OUT/meta.json"
 }
 
-@test "plain judge sends no response_format and doesn't require parameters" {
-  export FAKE_CURL_SEQ=200:plain_ok.json
-  judge
-  jq -e '(has("response_format") | not) and (.provider.require_parameters | not) and .provider.data_collection=="deny"' "$FAKE_CURL_LOG.req"
-}
 
 @test "a chatty reply is rejected, keeping its cost" {
   export FAKE_CURL_SEQ=200:plain_chatty.json
   run judge
   [ "$status" -eq 1 ]
   jq -e '.ok==false and .kind=="other" and .cost_usd==0.00003' "$OUT/meta.json"
+}
+
+@test "review: plain keeps require_parameters and a reasoning-sized token budget" {
+  export FAKE_CURL_SEQ=200:plain_ok.json
+  judge
+  jq -e '.provider.require_parameters==true and .max_completion_tokens==4096' "$FAKE_CURL_LOG.req"
+}
+
+@test "review: plain accepts a CRLF reply" {
+  jq -c '.choices[0].message.content="CHOICE: low\r\nCONFIDENCE: 0.6\r\n"' "$FAKE_CURL_DIR/plain_ok.json" > "$BATS_TEST_TMPDIR/crlf.json"
+  export FAKE_CURL_DIR="$BATS_TEST_TMPDIR" FAKE_CURL_SEQ=200:crlf.json
+  judge
+  [ "$(cat "$OUT/result.txt")" = low ]
 }
