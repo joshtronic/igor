@@ -91,3 +91,54 @@ b64url_decode() {
   run github_api GET /repos/octo/repo/nope
   [ "$status" -eq 1 ]
 }
+
+@test "app-level paths use the JWT as bearer and skip installation lookup" {
+  export FAKE_CURL_SEQ=200:installation.json
+  github_api GET /app >/dev/null
+  [ "$(grep -c . "$FAKE_CURL_LOG")" -eq 1 ]
+  grep -q 'api.github.com/app$' "$FAKE_CURL_LOG"
+  tok=$(grep -o 'Bearer [^"]*' "$FAKE_CURL_LOG.stdin" | head -1 | cut -d' ' -f2)
+  [ "$(awk -F. '{print NF}' <<<"$tok")" -eq 3 ]
+  b64url_decode "$(cut -d. -f2 <<<"$tok")" | jq -e '.iss=="123"'
+}
+
+@test "a POST that gets a 502 is attempted exactly once" {
+  export IGOR_GITHUB_RETRY_WAIT_S=0 FAKE_CURL_SEQ=200:installation.json,201:token.json,502:404.json
+  printf '{}' > "$BATS_TEST_TMPDIR/b.json"
+  run github_api POST /repos/octo/repo/issues "$BATS_TEST_TMPDIR/b.json"
+  [ "$status" -eq 1 ]
+  [ "$(grep -c 'POST.*repos/octo/repo/issues' "$FAKE_CURL_LOG")" -eq 1 ]
+}
+
+@test "a GET that gets a 502 then 200 succeeds" {
+  export IGOR_GITHUB_RETRY_WAIT_S=0 FAKE_CURL_SEQ=200:installation.json,201:token.json,502:404.json,200:installation.json
+  run github_api GET /repos/octo/repo/issues
+  [ "$status" -eq 0 ]
+}
+
+@test "github_api_to leaves GITHUB_STATUS set in the caller and returns 1 on 404" {
+  export FAKE_CURL_SEQ=200:installation.json,201:token.json,404:404.json
+  f="$BATS_TEST_TMPDIR/out"
+  run_in_shell() { github_api_to "$f" GET /repos/octo/repo/x; }
+  rc=0; run_in_shell || rc=$?
+  [ "$rc" -eq 1 ]
+  [ "$GITHUB_STATUS" = 404 ]
+  grep -q 'Not Found' "$f"
+}
+
+@test "a non-repo path without GITHUB_REPO fails naming GITHUB_REPO" {
+  unset GITHUB_REPO
+  run github_api GET /installation/repositories
+  [ "$status" -ne 0 ]
+  [[ "$output" == *GITHUB_REPO* ]]
+  GITHUB_REPO=bad run github_api GET /installation/repositories
+  [ "$status" -ne 0 ]
+  [[ "$output" == *GITHUB_REPO* ]]
+}
+
+@test "a non-repo path uses GITHUB_REPO for the token" {
+  export FAKE_CURL_SEQ=200:installation.json,201:token.json,200:installation.json
+  GITHUB_REPO=octo/repo run github_api GET /installation/repositories
+  [ "$status" -eq 0 ]
+  grep -q 'repos/octo/repo/installation' "$FAKE_CURL_LOG"
+}
