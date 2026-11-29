@@ -114,7 +114,8 @@ Security, §7 Milestones)
   - Tables:
     - `projects(repo TEXT PK, onboarded_at, default_branch)`
     - `items(id PK, repo, issue INT, stage TEXT, branch, pr INT, head_sha, rounds INT DEFAULT 0, spend_usd REAL DEFAULT 0, updated_at, UNIQUE(repo, issue))`
-    - `item_events(id PK, item_id, at, kind, detail)`: append-only; a trigger blocks UPDATE and DELETE
+    - `item_events(id PK, item_id, at, kind, detail, source)`: `source` is `igor` or `github` (imported from the issue timeline). Append-only; a trigger blocks UPDATE and DELETE
+    - `items` also gets `origin` (`started` or `adopted`)
     - `handoffs(id PK, item_id, at, stage, status, summary, body)`
     - `shadow_decisions(id PK, repo, pr INT, head_sha, suite, member, choice, confidence, ledger_id, at)`
   - Functions:
@@ -128,6 +129,7 @@ Security, §7 Milestones)
 - Stages, in order: `shaped tests_built pr_open you merged deployed verified done`, plus `parked`.
 
 - [ ] **Step 1: Write the failing tests** in `tests/items.bats`:
+  - `an adopted item records origin adopted and github-sourced events`.
   - `item_claim is idempotent`: two claims of (o/r, 5) return the same id; `items` has 1 row with stage `shaped`.
   - `item_events is append-only`: an UPDATE or DELETE on `item_events` fails (`run db_exec ...; [ "$status" -ne 0 ]`).
   - `item_active ignores done and parked`.
@@ -363,6 +365,7 @@ Security, §7 Milestones)
   - DEPLOY and LIVE_SHA run harness-side. TEST and VERIFY run in a sandbox on a fresh clone.
 - Produces:
   - `igor project add REPO`: requires the repo to be in the installation (`GET /installation/repositories`) and to have `.igor/config` on its default branch.
+  - **Reconciliation** (`igor project add`, and `igor project reconcile REPO` any time): Igor rebuilds or adopts state from GitHub. The status comment carries a hidden marker `<!-- igor:state {"stage":..,"branch":..,"head_sha":..} -->` that Igor trusts only when the comment is authored by the App. Without a marker, the stage is inferred: an open PR linking the issue → `you`; merged with no verify event → `deployed`; neither → `shaped`. The list is shown and adoption needs confirmation (`--yes` for scripts). A human-authored PR is adopted, but its commits are never rewritten. Timeline events are imported as `source=github`.
   - `igor tick`: `flock -n $IGOR_STATE_DIR/tick.lock`; exits 0 at once if locked. For each project, advance its active item one stage, or claim the next ready issue. One stage per item per tick. Stages:
     - **shaped → tests_built:**
       1. `gate_require evals/engineer anthropic:claude-sonnet-5-5:medium` (fails closed and parks the item with a status comment if unsigned).
@@ -393,6 +396,8 @@ Security, §7 Milestones)
   - `changes requested sends the operator's feedback into the next packet`.
   - `failing TEST_CMD reworks up to 3 rounds, then parks`.
   - `deployed requires LIVE_SHA == merge sha`.
+  - `reconcile adopts an open PR at you, a merged-unverified one at deployed, and a bare issue at shaped`.
+  - `a state marker in a comment not authored by the App is ignored`.
   - `the You stage is never skipped` (no earned rules exist in M1b; assert a merge only follows an approval).
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement.
