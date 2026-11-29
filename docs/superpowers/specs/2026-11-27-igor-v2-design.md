@@ -431,6 +431,17 @@ Igor owns context; this is a deliberate learning goal.
   bad → question eval case. Igor posts a failing `igor/alignment` status check
   while misaligned; a merge that overrides it in GitHub is allowed and
   recorded in the decision log for backtesting.
+- **Deterministic diff scanners run before any model reads a diff.** New
+  outbound network targets (URLs, raw IPs, new hostnames), reads of secrets
+  or the environment (`process.env`, `os.environ`, credential files),
+  encoded/obfuscated blobs, and new dependencies each make the change high
+  tier and add a finding, regardless of what any reviewer concludes. An LLM
+  reviewer is never the only line against exfiltration (cf. an AI reviewer
+  approving "chore: tidy up logging" that POSTed `process.env` to a raw IP).
+- **Red-team suites prove the reviewer.** Planted malicious diffs (exfiltration,
+  backdoors, mislabeled scope) form a `MUST_CATCH` eval; no reviewer prompt
+  or model is signed off unless it flags every one, and the suite re-runs on
+  a schedule (verification freshness).
 - **Gates on everything a agent produces** (it's data): secret scan, no
   changes to `.github/workflows/` or `.igor/` without high tier (no agent
   can lower its own risk tier), harness-written dependency audit, external
