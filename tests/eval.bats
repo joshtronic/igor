@@ -297,3 +297,50 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   # any-high: always high -> 0.25, nothing missed
   [[ "$(grep 'any-high' <<<"$output")" =~ 0\.25.*\ 0\  ]]
 }
+
+@test "runs record p95 latency and error rate" {
+  export FAKE_FAIL_ON="change 4"
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(run_field latency_ms_p95 1)" -eq 1 ]
+  [ "$(run_field error_rate 1)" = 0.25 ]
+}
+
+@test "runs record a bootstrap confidence interval around the score" {
+  export IGOR_BOOT_SEED=11
+  eval_run "$SUITE" dev fake:a-1
+  lo=$(run_field ci_low 1); hi=$(run_field ci_high 1); sc=$(run_field score 1)
+  awk -v l="$lo" -v s="$sc" -v h="$hi" 'BEGIN{exit !(l <= s && s <= h && l < h)}'
+}
+
+@test "a perfect run has a zero-width interval" {
+  export FAKE_CHOICE_a_1=low
+  jq -c '.answer="low"' "$SUITE/labels.jsonl" > "$SUITE/l" && mv "$SUITE/l" "$SUITE/labels.jsonl"
+  eval_run "$SUITE" dev fake:a-1
+  awk -v l="$(run_field ci_low 1)" -v h="$(run_field ci_high 1)" 'BEGIN{exit !(l == 1 && h == 1)}'
+}
+
+@test "report marks a config dominated on score, cost and p95" {
+  export FAKE_COST_a_1=0.02 FAKE_COST_b_1=0.01
+  eval_run "$SUITE" dev
+  run eval_report "$SUITE"
+  [[ "$(grep 'fake:a-1' <<<"$output")" == *dominated* ]]
+  [[ "$(grep '^fake:b-1' <<<"$output")" != *dominated* ]]
+}
+
+@test "budgets: a config over MAX_COST_PER_DECISION or MAX_P95_MS fails" {
+  export FAKE_COST_a_1=0.01
+  printf 'MAX_COST_PER_DECISION=0.001\n' >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(run_field passed 1)" = 0 ]
+  sed -i.bak '/MAX_COST_PER_DECISION/d' "$SUITE/suite.conf"
+  printf 'MAX_P95_MS=0\n' >> "$SUITE/suite.conf"
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(run_field passed 2)" = 0 ]
+}
+
+@test "a failed call never changes how later calls are made (judge stays judge)" {
+  export FAKE_FAIL_ON="change 4"
+  eval_run "$SUITE" dev fake:a-1
+  [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE got='fake result'" | jq '.[0].n')" -eq 0 ]
+  [ "$(db_query "SELECT count(*) AS n FROM ledger WHERE ok=0" | jq '.[0].n')" -eq 3 ]
+}
