@@ -51,3 +51,36 @@ answers() { jq -r '"\(.id)=\(.answer)"' "$SUITE/labels.jsonl" | paste -sd' ' -; 
   [ "$status" -ne 0 ]
   [[ "$output" == *med* ]]
 }
+
+@test "labels carry provenance: when, how long to decide, and the rubric in force" {
+  export IGOR_LABEL_RUBRIC=abc123
+  printf '1\n' | lab
+  jq -e 'select(.id=="a") | (.labeled_at | test("^20[0-9]{2}-")) and (.decide_ms | type) == "number" and .rubric == "abc123"' "$SUITE/labels.jsonl"
+}
+
+@test "recheck relabels N past cases blind into a separate file, originals untouched" {
+  printf '1\n3\n1\n' | lab
+  before=$(cat "$SUITE/labels.jsonl")
+  export IGOR_RECHECK_SEED=7
+  run bash -c "source '$IGOR_ROOT/lib/core.sh'; source '$IGOR_ROOT/lib/label.sh'; printf '1\n1\n' | label_recheck '$SUITE' s 2 low medium high"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$SUITE/labels.jsonl")" = "$before" ]
+  [ "$(wc -l < "$SUITE/labels.recheck.jsonl")" -eq 2 ]
+  jq -e '.labeler=="s" and (.labeled_at|length) > 0 and has("answer")' "$SUITE/labels.recheck.jsonl"
+  [[ "$output" != *"low)"* ]]  # the earlier answer is never shown
+}
+
+@test "agreement reports percent, Cohen's kappa, flips, and days since the last recheck" {
+  printf '%s\n' '{"id":"a","split":"dev","labeler":"s","answer":"low"}' '{"id":"b","split":"dev","labeler":"s","answer":"low"}' \
+    '{"id":"c","split":"dev","labeler":"s","answer":"high"}' '{"id":"d","split":"dev","labeler":"s","answer":"high"}' > "$SUITE/labels.jsonl"
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  for x in a:low b:high c:high d:high; do
+    jq -nc --arg id "${x%%:*}" --arg a "${x##*:}" --arg t "$now" '{id:$id, labeler:"s", answer:$a, labeled_at:$t}'
+  done > "$SUITE/labels.recheck.jsonl"
+  run label_agreement "$SUITE"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"75%"* ]]
+  [[ "$output" == *"kappa 0.50"* ]]
+  [[ "$output" == *"b: low -> high"* ]]
+  [[ "$output" == *"0 days since the last recheck"* ]]
+}
