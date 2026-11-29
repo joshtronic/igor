@@ -155,6 +155,10 @@ _eval_call_one() {
   fi
 }
 
+# _eval_fid CASE_ID -- a filename-safe stand-in for a case id. Real ids are
+# owner/repo@sha, and a slash in a scratch filename is a directory.
+_eval_fid() { printf '%s' "$1" | sha256_hex | cut -c1-16; }
+
 # _eval_prefetch KIND ROLE SUITE DIR WORK RUN_ID REPEATS HASH ADAPTER VER MODEL EFFORT CONC
 # Phase one of a concurrent run (IGOR_EVAL_CONCURRENCY, default 4): make every
 # uncached, non-rule model call with up to CONC in flight. Grading (phase two)
@@ -163,11 +167,12 @@ _eval_call_one() {
 _eval_prefetch() {
   local kind="$1" role="$2" suite="$3" dir="$4" work="$5" run_id="$6" repeats="$7"
   local hash="$8" adapter="$9" ver="${10}" model="${11}" effort="${12}" conc="${13}"
-  local item id state r key out
+  local item id fid state r key out
   while IFS= read -r item <&3; do
     [ -n "$(jq -r '.rule // empty' <<<"$item")" ] && continue
     id=$(jq -r .id <<<"$item"); state=$(jq -c .state <<<"$item")
-    printf '%s\n' "$state" > "$work/state-$run_id-$id.json"
+    fid=$(_eval_fid "$id")
+    printf '%s\n' "$state" > "$work/state-$run_id-$fid.json"
     for ((r = 1; r <= repeats; r++)); do
       key=$(printf '%s|%s|%s|%s|%s|%s|%s' "$adapter" "$ver" "$model" "$effort" "$hash" "$state" "$r" | sha256_hex)
       if [ -s "$IGOR_STATE_DIR/eval-cache/$key/meta.json" ] \
@@ -177,14 +182,14 @@ _eval_prefetch() {
       [ -f "$work/stop-$run_id" ] && break 2
       while [ "$(jobs -rp | wc -l)" -ge "$conc" ]; do wait -n || true; done
       [ -f "$work/stop-$run_id" ] && break 2
-      out="$work/out-$run_id-$id-$r"
+      out="$work/out-$run_id-$fid-$r"
       mkdir -p "$out"; : > "$out/.started"
       (
         # .done marks a call that finished normally (success or adapter
         # failure); a die inside the call leaves .started without .done, and
         # phase two then abandons the run instead of trusting its results.
         _eval_call_one "$kind" "$role" "$suite" "$dir" "$work" "$id" "$r" "$adapter" "$model" "$effort" \
-          "$work/state-$run_id-$id.json" "$out"
+          "$work/state-$run_id-$fid.json" "$out"
         : > "$out/.done"
         k=$(jq -r '.kind // "other"' "$out/meta.json" 2>/dev/null || echo other)
         if [ "$k" = limit ] || [ "$k" = auth ]; then : > "$work/stop-$run_id"; fi
@@ -220,8 +225,9 @@ _eval_run_config() {
   t0=$(date +%s)
   while IFS= read -r item <&3; do
     id=$(jq -r .id <<<"$item"); answer=$(jq -r .answer <<<"$item")
+    local fid; fid=$(_eval_fid "$id")
     state=$(jq -c .state <<<"$item")
-    printf '%s\n' "$state" > "$work/state-$run_id-$id.json"
+    printf '%s\n' "$state" > "$work/state-$run_id-$fid.json"
     rule=$(jq -r '.rule // empty' <<<"$item")
     if [ -n "$rule" ]; then
       for ((r = 1; r <= repeats; r++)); do
@@ -240,7 +246,7 @@ _eval_run_config() {
       if [ -s "$cdir/meta.json" ] && jq -e '.ok' "$cdir/meta.json" >/dev/null; then
         out="$cdir"; cached=1
       else
-        out="$work/out-$run_id-$id-$r"; cached=0
+        out="$work/out-$run_id-$fid-$r"; cached=0
         if [ -e "$out/.started" ] && [ ! -e "$out/.done" ]; then
           die "eval $suite $adapter:$model: a parallel call for $id#$r failed fatally; the run is abandoned (fail closed)"
         fi
@@ -248,7 +254,7 @@ _eval_run_config() {
           # Not prefetched: serial mode, or a limit/auth stop happened.
           if [ -f "$work/stop-$run_id" ]; then stop=1; break; fi
           _eval_call_one "$kind" "$role" "$suite" "$dir" "$work" "$id" "$r" "$adapter" "$model" "$effort" \
-            "$work/state-$run_id-$id.json" "$out"
+            "$work/state-$run_id-$fid.json" "$out"
         fi
         if jq -e '.ok' "$out/meta.json" >/dev/null 2>&1; then
           mkdir -p "$cdir" && command cp -f "$out/result.txt" "$out/meta.json" "$cdir/"
