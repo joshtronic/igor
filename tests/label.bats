@@ -84,3 +84,11 @@ answers() { jq -r '"\(.id)=\(.answer)"' "$SUITE/labels.jsonl" | paste -sd' ' -; 
   [[ "$output" == *"b: low -> high"* ]]
   [[ "$output" == *"0 days since the last recheck"* ]]
 }
+
+@test "recheck can be limited to one split" {
+  printf '1\n3\n1\n' | lab
+  want=$(jq -r 'select(.split=="test") | .id' "$SUITE/labels.jsonl" | sort | paste -sd' ' -)
+  export IGOR_RECHECK_SEED=3 IGOR_RECHECK_SPLIT=test
+  bash -c "source '$IGOR_ROOT/lib/core.sh'; source '$IGOR_ROOT/lib/label.sh'; printf '1\n1\n1\n' | label_recheck '$SUITE' s 10 low medium high" 2>/dev/null
+  [ "$(jq -r .id "$SUITE/labels.recheck.jsonl" | sort | paste -sd' ' -)" = "$want" ]
+}
