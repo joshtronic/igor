@@ -1,0 +1,1 @@
+{"id":"gen-2","object":"chat.completion","model":"openai/gpt-oss-120b","provider":"DeepInfra","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"{\"choice\":\"high\",\"confidence\":0.6}","refusal":null}}],"usage":{"prompt_tokens":800,"completion_tokens":30,"total_tokens":830,"cost":0.00004}}
