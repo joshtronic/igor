@@ -519,7 +519,9 @@ Igor owns context; this is a deliberate learning goal.
   into matrix entries (e.g. the lowest tier per provider).
 - **Candidates beyond Anthropic** get adapters as soon as the matrix can use
   them: Google Gemini (Neon is a serious contender as of Nov 2026), OpenAI
-  (Codex), xAI, and others. Each is admitted on eval results alone.
+  (Codex), xAI, Perplexity (its own models, OpenAI-compatible API), Cloudflare
+  (Workers AI hosts open-weights models; also an OpenRouter host), and others.
+  Each is admitted on eval results alone.
 - **Decision roles use a trio**: Jev, one open-weights model, and one
   frontier-lab model at its lowest tier. Different families make different
   mistakes, so a weaker member still earns its seat if its errors are
