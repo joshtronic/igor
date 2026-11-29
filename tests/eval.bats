@@ -136,7 +136,7 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
 }
 
 @test "a usage-limit failure stops the config instead of grinding" {
-  export FAKE_FAIL=limit
+  export FAKE_FAIL=limit IGOR_EVAL_CONCURRENCY=1   # serial: exactly one call (concurrency overshoots by at most its limit)
   eval_run "$SUITE" dev fake:a-1
   [ "$(ledger_rows)" -eq 1 ]
   [ "$(run_field passed 1)" = 0 ]
