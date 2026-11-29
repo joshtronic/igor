@@ -344,3 +344,28 @@ run_field() { db_query "SELECT $1 FROM eval_runs WHERE id=$2" | jq -r ".[0].$1";
   [ "$(db_query "SELECT count(*) AS n FROM eval_results WHERE got='fake result'" | jq '.[0].n')" -eq 0 ]
   [ "$(db_query "SELECT count(*) AS n FROM ledger WHERE ok=0" | jq '.[0].n')" -eq 3 ]
 }
+
+@test "concurrency gives identical results to a serial run" {
+  IGOR_EVAL_CONCURRENCY=1 eval_run "$SUITE" dev fake:a-1
+  s1=$(db_query "SELECT case_id, repeat, got, correct FROM eval_results WHERE run_id=1 ORDER BY case_id, repeat" | jq -c .)
+  command rm -rf "$IGOR_STATE_DIR/eval-cache"
+  IGOR_EVAL_CONCURRENCY=4 eval_run "$SUITE" dev fake:a-1
+  s2=$(db_query "SELECT case_id, repeat, got, correct FROM eval_results WHERE run_id=2 ORDER BY case_id, repeat" | jq -c .)
+  [ "$s1" = "$s2" ]
+  [ "$(run_field score 2)" = "$(run_field score 1)" ]
+  [ "$(ledger_rows)" -eq 24 ]
+}
+
+@test "concurrency actually overlaps calls" {
+  export FAKE_SLEEP=1
+  start=$(date +%s)
+  IGOR_EVAL_CONCURRENCY=6 eval_run "$SUITE" dev fake:a-1
+  [ $(( $(date +%s) - start )) -lt 8 ]
+}
+
+@test "a limit failure under concurrency still stops launching new calls" {
+  export FAKE_FAIL=limit
+  IGOR_EVAL_CONCURRENCY=2 eval_run "$SUITE" dev fake:a-1
+  [ "$(ledger_rows)" -le 3 ]
+  [ "$(run_field passed 1)" = 0 ]
+}
