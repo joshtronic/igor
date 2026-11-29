@@ -1,0 +1,18 @@
+[
+  {
+    "user": {
+      "login": "josh"
+    },
+    "state": "APPROVED",
+    "commit_id": "abc123",
+    "body": "lgtm"
+  },
+  {
+    "user": {
+      "login": "josh"
+    },
+    "state": "CHANGES_REQUESTED",
+    "commit_id": "abc123",
+    "body": "wait, fix x"
+  }
+]

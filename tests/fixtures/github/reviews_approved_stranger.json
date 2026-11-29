@@ -1,0 +1,10 @@
+[
+  {
+    "user": {
+      "login": "mallory"
+    },
+    "state": "APPROVED",
+    "commit_id": "abc123",
+    "body": "hi"
+  }
+]

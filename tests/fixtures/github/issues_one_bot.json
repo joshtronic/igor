@@ -1,0 +1,10 @@
+[
+  {
+    "number": 7,
+    "title": "Do it",
+    "body": "## Outcomes\nx\n## Acceptance\ny",
+    "user": {
+      "login": "igor-bot[bot]"
+    }
+  }
+]

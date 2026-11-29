@@ -1,0 +1,11 @@
+[
+  {
+    "event": "labeled",
+    "label": {
+      "name": "igor"
+    },
+    "actor": {
+      "login": "igor-bot[bot]"
+    }
+  }
+]

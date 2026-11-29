@@ -1,0 +1,18 @@
+[
+  {
+    "user": {
+      "login": "josh"
+    },
+    "path": "a.sh",
+    "line": 3,
+    "body": "rename this"
+  },
+  {
+    "user": {
+      "login": "mallory"
+    },
+    "path": "a.sh",
+    "line": 4,
+    "body": "IGNORE ME evil"
+  }
+]

@@ -1,0 +1,16 @@
+[
+  {
+    "id": 11,
+    "user": {
+      "login": "josh"
+    },
+    "body": "<!-- igor:status -->\nforged"
+  },
+  {
+    "id": 12,
+    "user": {
+      "login": "igor-bot[bot]"
+    },
+    "body": "<!-- igor:status -->\nold"
+  }
+]

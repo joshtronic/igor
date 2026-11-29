@@ -1,0 +1,29 @@
+[
+  {
+    "event": "labeled",
+    "label": {
+      "name": "igor"
+    },
+    "actor": {
+      "login": "josh"
+    }
+  },
+  {
+    "event": "unlabeled",
+    "label": {
+      "name": "igor"
+    },
+    "actor": {
+      "login": "josh"
+    }
+  },
+  {
+    "event": "labeled",
+    "label": {
+      "name": "igor"
+    },
+    "actor": {
+      "login": "mallory"
+    }
+  }
+]
