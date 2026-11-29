@@ -146,6 +146,48 @@ eval_run() {
   command rm -rf "$work"
 }
 
+# _eval_call_one KIND ROLE SUITE DIR WORK ID REPEAT ADAPTER MODEL EFFORT STATE OUT
+_eval_call_one() {
+  if [ "$1" = judge ]; then
+    model_judge "eval:$2" "eval:$3:$6#$7" "$8" "$9" "${10}" "$5/question.json" "${11}" "${12}" || true
+  else
+    model_call "eval:$2" "eval:$3:$6#$7" "$8" "$9" "${10}" "$4/prompt.md" "${11}" "${12}" || true
+  fi
+}
+
+# _eval_prefetch KIND ROLE SUITE DIR WORK RUN_ID REPEATS HASH ADAPTER VER MODEL EFFORT CONC
+# Phase one of a concurrent run (IGOR_EVAL_CONCURRENCY, default 4): make every
+# uncached, non-rule model call with up to CONC in flight. Grading (phase two)
+# stays serial, so results match a serial run. A limit/auth failure drops a
+# stop file and no new calls start.
+_eval_prefetch() {
+  local kind="$1" role="$2" suite="$3" dir="$4" work="$5" run_id="$6" repeats="$7"
+  local hash="$8" adapter="$9" ver="${10}" model="${11}" effort="${12}" conc="${13}"
+  local item id state r key out
+  while IFS= read -r item <&3; do
+    [ -n "$(jq -r '.rule // empty' <<<"$item")" ] && continue
+    id=$(jq -r .id <<<"$item"); state=$(jq -c .state <<<"$item")
+    printf '%s\n' "$state" > "$work/state-$run_id-$id.json"
+    for ((r = 1; r <= repeats; r++)); do
+      key=$(printf '%s|%s|%s|%s|%s|%s|%s' "$adapter" "$ver" "$model" "$effort" "$hash" "$state" "$r" | sha256_hex)
+      if [ -s "$IGOR_STATE_DIR/eval-cache/$key/meta.json" ] \
+         && jq -e '.ok' "$IGOR_STATE_DIR/eval-cache/$key/meta.json" >/dev/null; then
+        continue
+      fi
+      [ -f "$work/stop-$run_id" ] && break 2
+      while [ "$(jobs -rp | wc -l)" -ge "$conc" ]; do wait -n || true; done
+      out="$work/out-$run_id-$id-$r"
+      (
+        _eval_call_one "$kind" "$role" "$suite" "$dir" "$work" "$id" "$r" "$adapter" "$model" "$effort" \
+          "$work/state-$run_id-$id.json" "$out"
+        k=$(jq -r '.kind // "other"' "$out/meta.json" 2>/dev/null || echo other)
+        if [ "$k" = limit ] || [ "$k" = auth ]; then : > "$work/stop-$run_id"; fi
+      ) &
+    done
+  done 3< "$work/items.jsonl"
+  wait || true
+}
+
 # _eval_run_config ... -- one matrix entry over every item × repeat.
 _eval_run_config() {
   local dir="$1" suite="$2" kind="$3" role="$4" repeats="$5" hash="$6" work="$7" run_id="$8"
@@ -154,6 +196,12 @@ _eval_run_config() {
   local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() stop=0 t0 resolved=()
   local must; must=$(_eval_conf "$dir" MUST_CATCH); local missed=0 raw rule ruled=0 jtotal=0 jright=0
   local -A case_right=() case_total=()
+  local conc="${IGOR_EVAL_CONCURRENCY:-4}"
+  [[ "$conc" =~ ^[1-9][0-9]*$ ]] || die "IGOR_EVAL_CONCURRENCY must be a positive integer"
+  if [ "$conc" -gt 1 ]; then
+    _eval_prefetch "$kind" "$role" "$suite" "$dir" "$work" "$run_id" "$repeats" \
+      "$hash" "$adapter" "$ver" "$model" "$effort" "$conc"
+  fi
   local esc; esc=$(_eval_conf "$dir" ESCALATE_BELOW)
   if [ -n "$esc" ]; then
     [ -n "$must" ] || die "suite $suite: ESCALATE_BELOW needs MUST_CATCH (the label to escalate to)"
@@ -163,7 +211,7 @@ _eval_run_config() {
   while IFS= read -r item <&3; do
     id=$(jq -r .id <<<"$item"); answer=$(jq -r .answer <<<"$item")
     state=$(jq -c .state <<<"$item")
-    printf '%s\n' "$state" > "$work/state.json"
+    printf '%s\n' "$state" > "$work/state-$run_id-$id.json"
     rule=$(jq -r '.rule // empty' <<<"$item")
     if [ -n "$rule" ]; then
       for ((r = 1; r <= repeats; r++)); do
@@ -183,12 +231,11 @@ _eval_run_config() {
         out="$cdir"; cached=1
       else
         out="$work/out-$run_id-$id-$r"; cached=0
-        if [ "$kind" = judge ]; then
-          model_judge "eval:$role" "eval:$suite:$id#$r" "$adapter" "$model" "$effort" \
-            "$work/question.json" "$work/state.json" "$out" || true
-        else
-          model_call "eval:$role" "eval:$suite:$id#$r" "$adapter" "$model" "$effort" \
-            "$dir/prompt.md" "$work/state.json" "$out" || true
+        if [ ! -s "$out/meta.json" ]; then
+          # Not prefetched: serial mode, or a limit/auth stop happened.
+          if [ -f "$work/stop-$run_id" ]; then stop=1; break; fi
+          _eval_call_one "$kind" "$role" "$suite" "$dir" "$work" "$id" "$r" "$adapter" "$model" "$effort" \
+            "$work/state-$run_id-$id.json" "$out"
         fi
         if jq -e '.ok' "$out/meta.json" >/dev/null 2>&1; then
           mkdir -p "$cdir" && command cp -f "$out/result.txt" "$out/meta.json" "$cdir/"
