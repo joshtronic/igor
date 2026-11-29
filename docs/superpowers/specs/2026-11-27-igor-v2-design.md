@@ -249,13 +249,33 @@ the comprehension check and the decision, and it is the unit of revert.
 Whether a human gates the merge is decided by risk tier and track record
 (below), never by the PR's existence; Igor merges its own PRs when allowed.
 
-**Autonomy ramp.** Full autonomy is the goal; the operator as PR gate is a
-starting position, not a fixture. Modeled on Anthropic's risk-scaled review,
-plus the circuit breaker they say they lack:
-- Low-tier changes can skip the You stage once that repo has earned it
-  (track record of clean merges, no escaped bugs, rapport predictions
-  accurate). Medium tier earns it later; high-tier paths and CI/workflow and
-  `.igor/` changes always need the operator.
+**Autonomy ramp: strict by default, rules earned back.** Full autonomy is the
+goal; the operator as PR gate is a starting position, not a fixture. Modeled
+on Anthropic's risk-scaled review, plus the circuit breaker they say they lack.
+The hard part is not the review, it's deciding what evidence is enough to skip
+it, so the gate is a **policy engine of earned rules**, not a model:
+- **Everything starts reviewed.** The list of change classes that may skip the
+  You stage starts empty in every repo.
+- **Rules are earned one change class at a time** (docs only, tests only,
+  content pages, additive migrations, config paths, ...), each by a track
+  record: N clean merges of that class with no reverts, escaped bugs or failed
+  Verifies. A rule names its class deterministically (paths, diff shape), is
+  stored in the repo's `.igor/` policy with the evidence that earned it, and
+  says which repo it applies to.
+- **Approve and merge are separate bets.** Approval is about trust (is this
+  code right?); merge is about blast radius (what breaks if it's wrong, and
+  how fast can we revert?). A class can earn auto-approve (the review agent's
+  sign-off stands in for the operator's) before it earns auto-merge.
+- **Missing runtime evidence keeps a change reviewed.** What the operator
+  still reads should be the code without production evidence yet, not merely
+  the scary-looking code.
+- **The risk-tier judge runs in shadow** while rules are earned: it records
+  its call on every PR (low/high, with the deciding models' votes), never
+  gates, and is graded against what the operator's review actually found.
+  Its default lineup is the decision trio (§6.8). It may later *propose*
+  rules ("these 20 docs PRs were all clean"), never grant them.
+- High-tier paths (billing, auth, the repo's risk map), CI/workflow and
+  `.igor/` changes always need the operator; no rule can cover them.
 - An approval covers one specific commit; a robot approval never fills a
   slot that requires the operator.
 - **Circuit breaker:** if a repo's reverts, escaped bugs or failed Verifies
@@ -500,6 +520,19 @@ Igor owns context; this is a deliberate learning goal.
 - **Candidates beyond Anthropic** get adapters as soon as the matrix can use
   them: Google Gemini (Neon is a serious contender as of Nov 2026), OpenAI
   (Codex), xAI, and others. Each is admitted on eval results alone.
+- **Decision roles use a trio**: Jev, one open-weights model, and one
+  frontier-lab model at its lowest tier. Different families make different
+  mistakes, so a weaker member still earns its seat if its errors are
+  uncorrelated with the others' (measured by `igor eval ensemble`). For
+  risk-tier (Nov 2026): Jev, Gemma 4 26B and Haiku 5.5, majority vote, 0.85
+  dev / 0.83 test with no missed highs, about Jev alone's score. That's
+  expected: the operator's self-agreement (74%) puts the **noise ceiling**
+  near these scores, so further model shopping can't show a gain. Better
+  labels (the daily quiz, §6.9) are the lever now.
+- **Open-weights entries pin their serving host** (`model@endpoint` on
+  OpenRouter): the same weights are served by many hosts at different
+  quantizations, and scores can differ by host. Every OpenRouter call records
+  the host that answered. Open weights are also the path to local inference.
 - **Model matrix**: every suite runs against any (adapter, model, effort);
   record score, cost, tokens, latency. Each role uses the **cheapest config
   that clears its bar**. Claude is the baseline. When the matrix finds a
@@ -532,6 +565,20 @@ Igor owns context; this is a deliberate learning goal.
 - **Every completed task is graded twice**: by the robot (outcome met,
   evidence complete, frugality) and by the operator (one-tap score + reason tag).
   Disagreements are the highest-value eval data.
+- **The daily quiz is the labelling loop.** Once a day (and on demand,
+  `igor quiz`), the operator grades yesterday's ungraded material: robot
+  decisions (risk tier, triage, escalations), completed tasks, review findings.
+  Every answer is a gold label with provenance and feeds that suite's
+  dataset. The queue is ordered by value and capped (default 20 a day; label
+  fatigue lowers label quality):
+  1. **Disagreements first:** the trio split, robot vs operator, or low
+     confidence (active learning: label where the models are unsure).
+  2. **A random slice** of everything else, so the dataset stays
+     representative; picking only the hard cases would bias every score.
+  3. **Rechecks:** a few already-labelled items, re-asked blind weeks later,
+     so the operator's own consistency (and the noise ceiling) stays measured.
+  Ungraded items roll over; the oldest are dropped from the queue (never from
+  the record) once they're past usefulness.
 
 ### 6.10 The cockpit
 
@@ -727,8 +774,15 @@ GitHub/Pages; create the new Unix user; register the GitHub App.
 scout → MCP → SRE (Igor's logs first) → dependency lane → web dashboard and
 push → remote server logs → chat (Discord) → pixel office.
 
-**Judge bootstrap**: M1 ships both Jev and Haiku (via `claude -p`) behind the
-Judge contract; the first call evals decide which handles which decision type.
+**Judge bootstrap** (done in M1a): the eval foundation, adapters (Jev,
+Messages API, OpenRouter) and the first suite (risk-tier) shipped. `claude -p`
+never judges; decisions use one-shot APIs. Risk-tier is **frozen** at the
+decision trio, running in shadow (§6.4), because it sits at the noise ceiling.
+
+**Next: M1b**, items 4-6 above, strict by default: every igor.bot PR is
+reviewed by the operator, the earned-rules list starts empty, the risk-tier
+trio records shadow calls, and the daily quiz (§6.9) turns each review and
+each robot decision into graded data.
 
 ## 8. Left to the builder
 
