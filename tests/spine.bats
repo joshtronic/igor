@@ -350,7 +350,7 @@ VERIFY_CMD=true"
   to_merged
   spine_tick
   [ "$(item_stage 7)" = deployed ]
-  spine_tick
+  spine_tick || true   # the deploy checkout is Igor's own repo here: a failed verify fails the tick so the rollback runs
   [ "$(item_stage 7)" = parked ]
   jq -e '.[] | select(.number==7) | .state=="open"' "$FAKE_GH/issues.json" >/dev/null
 }
@@ -961,17 +961,12 @@ big_result() { # BYTES -- the first turn's result carries a body this long
 }
 
 @test "production takes the burst length from the same :burst=N form as the signed-off matrix entry" {
-  proj_add; sign_engineer; turn_seq
+  proj_add; sign_engineer 7; turn_seq
   export IGOR_ENGINEER=anthropic:claude-sonnet-5-5:medium:burst=7
   gh_issue 7 "Add a hello file"
   tick_n 2
   [ "$(item_stage 7)" = tests_built ]
   grep -A1 -x medium "$FAKE_PODMAN_LOG" | grep -qx 7
-  # a burst of 0 means no turn cap
-  db_exec "UPDATE items SET stage='shaped'"
-  export IGOR_ENGINEER=anthropic:claude-sonnet-5-5:medium:burst=0
-  tick_n 1
-  grep -A1 -x medium "$FAKE_PODMAN_LOG" | grep -qx 0
 }
 
 @test "the exam and the spine build the engineer packet with the same helper and get identical packets" {

@@ -124,27 +124,44 @@ _sp_locked() {
 # --- secrets, limits, self repo --------------------------------------------------------
 
 # _sp_token_file -- a temp file holding the OAuth token (mode 600) for grep -f, so
-# the value never rides argv; empty output when no token is configured.
+# the value never rides argv. Returns 1 when no token is configured, 2 when one is
+# configured but unreadable or empty (callers that gate must fail closed on 2).
 _sp_token_file() {
   local src="${IGOR_CLAUDE_TOKEN_FILE:-}" tf
-  [ -n "$src" ] && [ -r "$src" ] || return 1
-  tf=$(mktemp) || return 1
+  [ -n "$src" ] || return 1
+  [ -r "$src" ] || return 2
+  tf=$(mktemp) || return 2
   head -n1 "$src" | tr -d '\r\n' > "$tf"
-  if [ ! -s "$tf" ]; then command rm -f "$tf"; return 1; fi
+  if [ ! -s "$tf" ]; then command rm -f "$tf"; return 2; fi
   printf '\n' >> "$tf"
   printf '%s\n' "$tf"
 }
 
 # _sp_secret_hit FILE... -- 0 when any FILE contains the sandbox's OAuth token
-# (fixed-string match; the value is never echoed or put on argv). Fail-closed
-# gate before anything is pushed or posted.
+# (fixed-string match; the value is never echoed or put on argv), 1 when clean.
+# Fail-closed gate before anything is pushed or posted: a configured token that
+# cannot be read, or a grep error (exit 2), counts as a hit.
 _sp_secret_hit() {
-  local tf rc=1
+  local tf rc=0 g=0
   [ "$#" -gt 0 ] || return 1
-  tf=$(_sp_token_file) || return 1
-  if grep -qF -f "$tf" -- "$@" 2>/dev/null; then rc=0; fi
+  tf=$(_sp_token_file) || rc=$?
+  if [ "$rc" -eq 1 ]; then return 1; fi
+  if [ "$rc" -ne 0 ]; then return 0; fi
+  grep -qF -f "$tf" -- "$@" 2>/dev/null || g=$?
   command rm -f "$tf"
-  return "$rc"
+  [ "$g" -ne 1 ]
+}
+
+# _sp_range_leaks MIRROR A B TMPFILE -- 0 when the credential appears (or the scan
+# cannot be made) in what a push of A..B would publish: the diff read as text
+# (a NUL byte must not hide a file) and every commit message, author and committer.
+_sp_range_leaks() {
+  local m="$1" a="$2" b="$3" f="$4"
+  if ! { _git -C "$m" diff --text "$a" "$b"
+         _git -C "$m" log --format='%an%n%ae%n%cn%n%ce%n%B' "$a..$b"; } > "$f" 2>/dev/null; then
+    return 0
+  fi
+  _sp_secret_hit "$f"
 }
 
 # _sp_redact -- stdin with the OAuth token (if configured) replaced by [redacted].
@@ -174,14 +191,25 @@ _sp_post_comment() {
   esac
 }
 
-# _sp_derive_self_repo URL -- OWNER/NAME from a git remote URL (https, scp-style or ssh).
-_sp_derive_self_repo() {
+# _sp_repo_key TEXT -- the last two path components of a remote URL or path,
+# lowercased (GitHub names are case-insensitive); loose, for comparing only.
+_sp_repo_key() {
   local u="${1%/}" r
+  u="${u%.git}"; r="${u##*/}"; u="${u%/*}"
+  printf '%s/%s\n' "${u##*[:/]}" "$r" | tr '[:upper:]' '[:lower:]'
+}
+
+# _sp_derive_self_repo URL -- OWNER/NAME from a remote URL (https, ssh:// or
+# scp-style user@host:owner/name). A local path or file:// URL names no GitHub
+# repo and is refused.
+_sp_derive_self_repo() {
+  local u="${1%/}" path
   u="${u%.git}"
-  r="${u##*/}"; u="${u%/*}"
-  r="${u##*[:/]}/$r"
-  _sp_repo_ok "$r" || return 1
-  printf '%s\n' "$r"
+  if [[ "$u" =~ ^(https?|ssh|git)://[^/]+/(.+)$ ]]; then path="${BASH_REMATCH[2]}"
+  elif [[ "$u" =~ ^[A-Za-z0-9._-]+@[^:/]+:(.+)$ ]]; then path="${BASH_REMATCH[1]}"
+  else return 1; fi
+  _sp_repo_ok "$path" || return 1
+  printf '%s\n' "$path"
 }
 
 # _sp_self_repo_name -- Igor's own repo: IGOR_SELF_REPO, else the origin of the
@@ -192,6 +220,18 @@ _sp_self_repo_name() {
   [ -n "${IGOR_ROOT:-}" ] || return 1
   url=$(_git -C "$IGOR_ROOT" remote get-url origin 2>/dev/null) || return 1
   _sp_derive_self_repo "$url"
+}
+
+# _sp_touches_checkout REPO -- 0 when this project's DEPLOY_CMD (SP_DEPLOY_CMD) acts on
+# the deploy checkout: it names IGOR_DEPLOY_CHECKOUT or its path, or the project is the
+# one that checkout was cloned from (then any DEPLOY_CMD, even ./deploy.sh, is assumed to).
+_sp_touches_checkout() {
+  local repo="$1" co="${IGOR_DEPLOY_CHECKOUT:-$HOME/igor}" url
+  [ -n "$SP_DEPLOY_CMD" ] || return 1
+  [[ "$SP_DEPLOY_CMD" == *IGOR_DEPLOY_CHECKOUT* || "$SP_DEPLOY_CMD" == *"$co"* ]] && return 0
+  if [ -d "$co" ] && url=$(_git -C "$co" remote get-url origin 2>/dev/null) \
+     && [ "$(_sp_repo_key "$url")" = "$(tr '[:upper:]' '[:lower:]' <<<"$repo")" ]; then return 0; fi
+  return 1
 }
 
 # --- the status comment ------------------------------------------------------------
@@ -432,17 +472,22 @@ _sp_packet() {
 }
 
 # _sp_engineer_cfg -- split IGOR_ENGINEER (adapter:model:effort[:burst=N], the
-# exam's matrix form) into SP_ENG_ADAPTER/MODEL/EFFORT, SP_ENG_GATE (what the
-# sign-off keys on) and SP_ENG_BURST (empty: the adapter's default turn cap).
+# exam's matrix form) into SP_ENG_ADAPTER/MODEL/EFFORT/BURST and SP_ENG_GATE (what
+# the sign-off is matched on, burst included). With no :burst, the burst is the
+# signed-off run's, so production runs what the exam graded; empty means the
+# adapter's default turn cap.
 _sp_engineer_cfg() {
   local cfg="${IGOR_ENGINEER:-$SP_ENGINEER_DEFAULT}" bpart
   SP_ENG_BURST=""
   IFS=: read -r SP_ENG_ADAPTER SP_ENG_MODEL SP_ENG_EFFORT bpart <<<"$cfg"
-  SP_ENG_GATE="$SP_ENG_ADAPTER:$SP_ENG_MODEL:$SP_ENG_EFFORT"
   if [ -n "$bpart" ]; then
     [[ "$bpart" =~ ^burst=([0-9]+)$ ]] || return 1
     SP_ENG_BURST="${BASH_REMATCH[1]}"
+  else
+    SP_ENG_BURST=$(gate_signed_burst "$IGOR_ROOT/evals/engineer" "$SP_ENG_ADAPTER" "$SP_ENG_MODEL" "$SP_ENG_EFFORT")
   fi
+  SP_ENG_GATE="$SP_ENG_ADAPTER:$SP_ENG_MODEL:$SP_ENG_EFFORT"
+  [ -z "$SP_ENG_BURST" ] || SP_ENG_GATE="$SP_ENG_GATE:burst=$SP_ENG_BURST"
 }
 
 # _sp_round_fail ITEM REASON [BODYFILE] -- a failed round: count it, keep the
@@ -553,10 +598,9 @@ _sp_build() {
     fi
     command rm -rf "$w"; return 0
   fi
-  _git -C "$m" diff "$tbase" "$head" > "$w/agent.diff" 2>/dev/null || true
-  if _sp_secret_hit "$w/agent.diff"; then
+  if _sp_range_leaks "$m" "$tbase" "$head" "$w/agent.diff"; then
     if [ -n "$prev" ]; then _git -C "$m" update-ref "refs/heads/$branch" "$prev"; else _git -C "$m" update-ref -d "refs/heads/$branch"; fi
-    _sp_park_secret "$id" "the engineer's diff"; command rm -rf "$w"; return 0
+    _sp_park_secret "$id" "the engineer's commits"; command rm -rf "$w"; return 0
   fi
   if [ -n "${IGOR_OPERATOR_COAUTHOR:-}" ]; then head=$(git_coauthor "$m" "$branch" "$tbase") || return 1; fi
   if [ "$kind" = turn_cap ]; then
@@ -625,8 +669,7 @@ _sp_open_pr() {
   f=$(mktemp) || return 1
   _sp_pr_body "$id" "$m" "$base" "$head" > "$f"
   # Fail closed before anything leaves the machine: the diff and the body must not hold the credential.
-  _git -C "$m" diff "$base" "$head" > "$f.diff" 2>/dev/null || true
-  if _sp_secret_hit "$f" "$f.diff"; then
+  if _sp_range_leaks "$m" "$base" "$head" "$f.diff" || _sp_secret_hit "$f"; then
     command rm -f "$f" "$f.diff"; _sp_park_secret "$id" "the branch or the pull request text"; return 0
   fi
   command rm -f "$f.diff"
@@ -811,8 +854,7 @@ _sp_resolve() {
   if ! _sp_sandbox_cmd "$m" "refs/heads/$branch" "$w/t" "$SP_TEST_CMD" "$tf"; then
     _sp_conflict_fail "$id" "TEST_CMD failed after merging $def" "$branch" "$tip" "$m"; command rm -rf "$w"; return 0
   fi
-  _git -C "$m" diff "$tip" "$head" > "$w/resolution.diff" 2>/dev/null || true
-  if _sp_secret_hit "$w/resolution.diff"; then
+  if _sp_range_leaks "$m" "$tip" "$head" "$w/resolution.diff"; then
     _git -C "$m" update-ref "refs/heads/$branch" "$tip"; command rm -rf "$w"
     _sp_park_secret "$id" "the conflict resolution"; return 0
   fi
@@ -1040,20 +1082,26 @@ _sp_rollback_report() {
 # _sp_self_repo ITEM -- 0 when the item belongs to Igor's own repo.
 _sp_self_repo() {
   local self; self=$(_sp_self_repo_name) || return 1
-  [ "$(item_get "$1" | jq -r .repo)" = "$self" ]
+  [ "$(item_get "$1" | jq -r .repo | tr '[:upper:]' '[:lower:]')" = "$(tr '[:upper:]' '[:lower:]' <<<"$self")" ]
 }
 
 # _sp_deploy ITEM -- merged -> deployed: DEPLOY_CMD (pinned to the merge sha, and
 # only a fast-forward of what is live), then LIVE_SHA_CMD must equal the merge commit.
 _sp_deploy() {
-  local id="$1" o live good r=0 sd
+  local id="$1" o live good r=0 sd self
   _sp_merged_cfg "$id" || { r=$?; [ "$r" -eq 3 ] && return 0; return "$r"; }
   sd=$(_sp_sd_file)
-  # A DEPLOY_CMD that touches the deploy checkout is a self-deploy; with no known
-  # self repo the rollback would silently be off, so refuse rather than deploy blind.
-  if [[ "$SP_DEPLOY_CMD" == *IGOR_DEPLOY_CHECKOUT* ]] && ! _sp_self_repo_name >/dev/null; then
-    _sp_park "$id" "DEPLOY_CMD targets IGOR_DEPLOY_CHECKOUT but Igor's own repo is unknown (set IGOR_SELF_REPO, or give the checkout an origin), so the rollback cannot be armed; refusing to deploy"
-    return 0
+  # A DEPLOY_CMD that acts on the deploy checkout is a self-deploy. Never deploy unarmed:
+  # Igor's own repo must resolve and match this project (case-insensitively), else park.
+  if _sp_touches_checkout "$(item_get "$id" | jq -r .repo)"; then
+    if ! self=$(_sp_self_repo_name); then
+      _sp_park "$id" "DEPLOY_CMD acts on IGOR_DEPLOY_CHECKOUT but Igor's own repo is unknown (set IGOR_SELF_REPO, or give the checkout an https or ssh origin), so the rollback cannot be armed; refusing to deploy"
+      return 0
+    fi
+    if ! _sp_self_repo "$id"; then
+      _sp_park "$id" "DEPLOY_CMD acts on IGOR_DEPLOY_CHECKOUT but Igor's own repo is $self, not this project; the rollback cannot be armed for it, so refusing to deploy"
+      return 0
+    fi
   fi
   if _sp_self_repo "$id" && [ -f "$sd" ] && [ "$(jq -r '.rolled_back // false' "$sd")" = true ]; then
     _sp_note "$id" "Not deploying: a self-deploy rollback is unacknowledged (the bad merge is still on main and needs a revert, then \`igor rollback-ack\`)."

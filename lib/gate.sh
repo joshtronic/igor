@@ -46,22 +46,37 @@ gate_signoff() {
   log "$suite @ ${hash:0:12} is now an apprentice with $adapter:$model:$effort"
 }
 
-# gate_require SUITE_DIR [ADAPTER:MODEL:EFFORT] -- 0 when signed off (for that
-# exact config, when given), else 3 with the reason.
+# gate_require SUITE_DIR [ADAPTER:MODEL:EFFORT[:burst=N]] -- 0 when signed off
+# (for that exact config, when given), else 3 with the reason. A config with
+# :burst=N matches only a sign-off whose run had burst N; without it any burst matches.
 gate_require() {
-  local dir="$1" cfg="${2:-}" suite hash state a m e
+  local dir="$1" cfg="${2:-}" suite hash state a m e bp bw=""
   suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir"); state=$(gate_status "$dir")
   case "$state" in
     apprentice|trusted) ;;
     *) log "prompt $suite @ ${hash:0:12} is $state: run evals and sign off"; return 3 ;;
   esac
   [ -z "$cfg" ] && return 0
-  IFS=: read -r a m e <<<"$cfg"
+  IFS=: read -r a m e bp <<<"$cfg"
+  if [ -n "$bp" ]; then
+    [[ "$bp" =~ ^burst=([0-9]+)$ ]] || { log "prompt $suite: bad config field '$bp'"; return 3; }
+    bw=" AND COALESCE((SELECT burst FROM eval_runs WHERE id=prompt_signoffs.run_id), -1) = ${BASH_REMATCH[1]}"
+  fi
   if [ "$(db_query "SELECT count(*) AS n FROM prompt_signoffs WHERE $(_gate_where "$suite" "$hash")
-      AND adapter=$(db_quote "$a") AND model=$(db_quote "$m") AND effort=$(db_quote "${e:--}")" | jq '.[0].n')" -eq 0 ]; then
+      AND adapter=$(db_quote "$a") AND model=$(db_quote "$m") AND effort=$(db_quote "${e:--}")$bw" | jq '.[0].n')" -eq 0 ]; then
     log "prompt $suite @ ${hash:0:12} was not signed off for $cfg"
     return 3
   fi
+}
+
+# gate_signed_burst SUITE_DIR ADAPTER MODEL EFFORT -- the burst of the newest sign-off
+# for that config (empty when it had none).
+gate_signed_burst() {
+  local suite hash
+  suite=$(basename "$1"); hash=$(eval_prompt_hash "$1")
+  db_query "SELECT r.burst AS b FROM prompt_signoffs s JOIN eval_runs r ON r.id = s.run_id
+    WHERE s.suite=$(db_quote "$suite") AND s.hash=$(db_quote "$hash") AND s.adapter=$(db_quote "$2")
+      AND s.model=$(db_quote "$3") AND s.effort=$(db_quote "${4:--}") ORDER BY s.rowid DESC LIMIT 1" | jq -r '.[0].b // empty'
 }
 
 # gate_record_graded SUITE_DIR -- count a graded real task; promote at IGOR_TRUST_AFTER.
