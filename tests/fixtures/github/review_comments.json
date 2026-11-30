@@ -1,7 +1,7 @@
 [
   {
     "user": {
-      "login": "josh"
+      "login": "operator"
     },
     "path": "a.sh",
     "line": 3,

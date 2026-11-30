@@ -1,7 +1,7 @@
 [
   {
     "user": {
-      "login": "josh"
+      "login": "operator"
     },
     "state": "APPROVED",
     "commit_id": "abc123",
@@ -9,7 +9,7 @@
   },
   {
     "user": {
-      "login": "josh"
+      "login": "operator"
     },
     "state": "CHANGES_REQUESTED",
     "commit_id": "abc123",

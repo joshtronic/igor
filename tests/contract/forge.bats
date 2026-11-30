@@ -15,7 +15,7 @@ setup() {
   mkdir -p "$IGOR_STATE_DIR"
   openssl genrsa -out "$BATS_TEST_TMPDIR/key.pem" 2048 2>/dev/null
   export IGOR_GITHUB_APP_ID=123 IGOR_GITHUB_APP_KEY_FILE="$BATS_TEST_TMPDIR/key.pem" IGOR_GITHUB_OWNERS="octo"
-  export IGOR_OPERATOR_LOGIN=josh
+  export IGOR_OPERATOR_LOGIN=operator
   export FAKE_CURL_DIR="$IGOR_ROOT/tests/fixtures/github" FAKE_CURL_LOG="$BATS_TEST_TMPDIR/curl.log"
   jq -n --arg e "$(jq -nr 'now + 3000 | todate')" '{token:"ghs_cached", expires_at:$e}' > "$IGOR_STATE_DIR/github-token-42"
   printf 'text\n' > "$BATS_TEST_TMPDIR/body.md"
@@ -38,21 +38,21 @@ calls() {
 }
 
 @test "issue authored by a non-collaborator is ignored" {
-  calls app:200:app.json 200:issues_one_stranger.json 200:timeline_josh.json
+  calls app:200:app.json 200:issues_one_stranger.json 200:timeline_operator.json
   run forge_issues_ready octo/repo igor
   [ "$status" -eq 0 ]
   [ "$output" = "[]" ]
 }
 
 @test "issue without the template headings is ignored" {
-  calls app:200:app.json 200:issues_one_noheadings.json 200:timeline_josh.json
+  calls app:200:app.json 200:issues_one_noheadings.json 200:timeline_operator.json
   run forge_issues_ready octo/repo igor
   [ "$status" -eq 0 ]
   [ "$output" = "[]" ]
 }
 
 @test "an authorized issue is returned as number/title/body (pull requests skipped)" {
-  calls app:200:app.json 200:issues_one_ok.json 200:timeline_josh.json
+  calls app:200:app.json 200:issues_one_ok.json 200:timeline_operator.json
   run forge_issues_ready octo/repo igor
   [ "$status" -eq 0 ]
   jq -e 'length==1 and .[0].number==7 and .[0].title=="Do it" and (.[0].body|contains("## Outcomes")) and (.[0]|keys==["body","number","title"])' <<<"$output"
@@ -184,8 +184,8 @@ calls() {
   cp -R "$FAKE_CURL_DIR" "$BATS_TEST_TMPDIR/fx"; export FAKE_CURL_DIR="$BATS_TEST_TMPDIR/fx"
   head -c 220000 /dev/zero | tr '\0' 'x' > "$BATS_TEST_TMPDIR/pad"
   jq -n --rawfile pad "$BATS_TEST_TMPDIR/pad" \
-    '[{number:7,title:"Big",body:("## Outcomes\n" + $pad + "\n## Acceptance\ny"),user:{login:"josh"}}]' > "$FAKE_CURL_DIR/issues_big.json"
-  calls app:200:app.json 200:issues_big.json 200:timeline_josh.json
+    '[{number:7,title:"Big",body:("## Outcomes\n" + $pad + "\n## Acceptance\ny"),user:{login:"operator"}}]' > "$FAKE_CURL_DIR/issues_big.json"
+  calls app:200:app.json 200:issues_big.json 200:timeline_operator.json
   run forge_issues_ready octo/repo igor
   [ "$status" -eq 0 ]
   [ "$(jq -r '.[0].number' <<<"$output")" = 7 ]
@@ -196,7 +196,7 @@ calls() {
   cp -R "$FAKE_CURL_DIR" "$BATS_TEST_TMPDIR/fx"; export FAKE_CURL_DIR="$BATS_TEST_TMPDIR/fx"
   head -c 220000 /dev/zero | tr '\0' 'x' > "$BATS_TEST_TMPDIR/pad"
   jq -n --rawfile pad "$BATS_TEST_TMPDIR/pad" \
-    '[{user:{login:"josh"},path:"a",line:1,body:$pad}]' > "$FAKE_CURL_DIR/inline_big.json"
+    '[{user:{login:"operator"},path:"a",line:1,body:$pad}]' > "$FAKE_CURL_DIR/inline_big.json"
   calls 200:pull_5.json 200:reviews_approved_head.json 200:inline_big.json
   run forge_pr_state octo/repo 5
   [ "$status" -eq 0 ]
@@ -205,8 +205,8 @@ calls() {
 
 @test "a jq failure in forge_issues_ready fails closed instead of returning empty" {
   cp -R "$FAKE_CURL_DIR" "$BATS_TEST_TMPDIR/fx"; export FAKE_CURL_DIR="$BATS_TEST_TMPDIR/fx"
-  echo '[{"number":7,"title":"t","body":5,"user":{"login":"josh"}}]' > "$FAKE_CURL_DIR/issues_badbody.json"
-  calls app:200:app.json 200:issues_badbody.json 200:timeline_josh.json
+  echo '[{"number":7,"title":"t","body":5,"user":{"login":"operator"}}]' > "$FAKE_CURL_DIR/issues_badbody.json"
+  calls app:200:app.json 200:issues_badbody.json 200:timeline_operator.json
   run forge_issues_ready octo/repo igor
   [ "$status" -ne 0 ]
 }
