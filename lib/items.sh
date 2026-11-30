@@ -36,7 +36,7 @@ item_set() {
 # item_event ID KIND DETAIL [SOURCE] -- append to the log (source igor|github).
 item_event() {
   _item_id "$1"
-  db_exec "INSERT INTO item_events(item_id,kind,detail,source) VALUES ($1,$(db_quote "$2"),$(db_quote "${3:-}"),$(db_quote "${4:-igor}"))"
+  printf '%s' "INSERT INTO item_events(item_id,kind,detail,source) VALUES ($1,$(db_quote "$2"),$(db_quote "${3:-}"),$(db_quote "${4:-igor}"));" | db_exec_stdin
 }
 
 # item_active REPO -- id of the repo's item not done/parked, or empty.
@@ -49,7 +49,7 @@ handoff_save() {
   local body=
   _item_id "$1"
   [ -z "${5:-}" ] || body=$(cat "$5") || die "handoff_save: cannot read $5"
-  db_exec "INSERT INTO handoffs(item_id,stage,status,summary,body) VALUES ($1,$(db_quote "$2"),$(db_quote "$3"),$(db_quote "$4"),$(db_quote "$body"))"
+  printf '%s' "INSERT INTO handoffs(item_id,stage,status,summary,body) VALUES ($1,$(db_quote "$2"),$(db_quote "$3"),$(db_quote "$4"),$(db_quote "$body"));" | db_exec_stdin
 }
 
 # handoff_last ID -- the newest handoff as JSON ({} when none).

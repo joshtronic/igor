@@ -19,6 +19,13 @@ db_quote() { printf "'%s'" "${1//\'/\'\'}"; }
 # db_exec SQL -- run statements; die on error.
 db_exec() { _db "$1" || die "db_exec failed: ${1:0:120}"; }
 
+# db_exec_stdin -- run the SQL on stdin (statements of any size: nothing goes on
+# argv, which is bounded). Use it for writes that carry untrusted long text.
+db_exec_stdin() {
+  mkdir -p "$IGOR_STATE_DIR"
+  { printf 'PRAGMA foreign_keys=ON;\n'; cat; } | sqlite3 -bail -cmd '.timeout 5000' "$(db_path)" || die "db_exec_stdin failed"
+}
+
 # db_query SQL -- results as a JSON array ([] when empty); die on error.
 db_query() {
   local out

@@ -14,6 +14,14 @@ state_dir="${IGOR_STATE_DIR:-$HOME/.local/state/igor}"
 state="$state_dir/self-deploy.json"
 window="${IGOR_ROLLBACK_WINDOW:-3}"
 
+# Never race a tick (or an operator command) for the deploy checkout.
+if command -v flock >/dev/null 2>&1; then
+  mkdir -p "$state_dir"
+  exec 9>"$state_dir/tick.lock"
+  flock -w 120 9 || { echo "igor-rollback: could not take the tick lock" >&2; exit 1; }
+fi
+export IGOR_LOCK_HELD=1
+
 [ -f "$state" ] || { echo "igor-rollback: no self-deploy on record; nothing to do" >&2; exit 0; }
 if [ "$(jq -r '.rolled_back // false' "$state")" = true ]; then
   echo "igor-rollback: already rolled back; nothing to do" >&2; exit 0

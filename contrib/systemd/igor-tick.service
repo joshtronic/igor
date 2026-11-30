@@ -5,4 +5,9 @@ OnFailure=igor-rollback.service
 [Service]
 Type=oneshot
 EnvironmentFile=-%h/.config/igor/igor.env
+# A tick can run an engineer turn (1800s) and TEST_CMD (1500s) in one pass, plus
+# deploy and verify; past this a hung tick fails, which fires OnFailure.
+TimeoutStartSec=5400
+# A forge or network error (exit 69) is not a bad deploy: no rollback for it.
+SuccessExitStatus=69
 ExecStart=%h/igor/bin/igor tick

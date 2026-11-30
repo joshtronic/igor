@@ -33,7 +33,7 @@ _sandbox_podman() {
     for v in $(compgen -e); do
       [[ "$allow" == *" $v "* || "$v" == FAKE_PODMAN_* ]] || unset "$v" 2>/dev/null || true
     done
-    exec podman "$@" 3>&-
+    exec podman "$@" 3>&- 9>&-
   )
 }
 
@@ -220,7 +220,7 @@ sandbox_run() {
     for v in $(compgen -e); do
       [[ "$allow" == *" $v "* || "$v" == FAKE_PODMAN_* ]] || unset "$v" 2>/dev/null || true
     done
-    exec timeout --kill-after="$kill_after" "$tmo" podman "${a[@]}" 3>&-
+    exec timeout --kill-after="$kill_after" "$tmo" podman "${a[@]}" 3>&- 9>&-
   ) &
   cpid=$!
   _SANDBOX_CPID=$cpid
