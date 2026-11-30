@@ -11,7 +11,9 @@
 # FAKE_PODMAN_PS (names printed by `ps`), FAKE_PODMAN_PLANT (a file path:
 # `run` replaces <out mount>/.exit with a symlink to it, like a hostile agent),
 # FAKE_PODMAN_TURN_SCRIPT (a script `run` executes with FAKE_OUT/FAKE_WORK set to
-# the /out and /work mounts; see tests/fakes/turn-script.sh).
+# the /out and /work mounts; see tests/fakes/turn-script.sh),
+# FAKE_PODMAN_GRADE_EXEC (a `run` whose command is `bash -c CMD igor-grade ARGS...`
+# really executes CMD on the host, in the /work mount, instead of the turn script).
 log="${FAKE_PODMAN_LOG:-/dev/null}"
 {
   echo "--- podman"
@@ -23,6 +25,18 @@ case "$*" in
 esac
 case "${1:-}" in
   run)
+    if [ -n "${FAKE_PODMAN_GRADE_EXEC:-}" ]; then
+      gi=0; i=0; gw=""
+      for a in "$@"; do
+        i=$((i + 1))
+        [ "$a" = igor-grade ] && gi=$i
+        case "$a" in *:/work:Z) gw="${a%%:/work:Z}" ;; esac
+      done
+      if [ "$gi" -gt 0 ]; then
+        gcmd="${*:$((gi - 1)):1}"
+        cd "$gw" && exec bash -c "$gcmd" igor-grade "${@:$((gi + 1))}"
+      fi
+    fi
     if [ -n "${FAKE_PODMAN_PLANT:-}" ]; then
       for a in "$@"; do
         case "$a" in *:/out:Z) d="${a%%:/out:Z}"; rm -f "$d/.exit"; ln -s "$FAKE_PODMAN_PLANT" "$d/.exit" ;; esac

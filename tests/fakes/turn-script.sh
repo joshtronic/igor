@@ -10,6 +10,12 @@
 #                 written if every write succeeded (no SIGPIPE from a capped reader)
 #   TURN_PLANT    a path: events.jsonl and result.bundle become symlinks to it (hostile agent)
 #   TURN_BASEFAKE 1: write a bogus /out/.base
+#   TURN_SEQ      a dir of 1.jsonl, 2.jsonl...: the Nth turn emits N.jsonl (the last one repeats)
+#   TURN_SEEN_TO  a dir: seen.N (listing of /work/tests, REACHABLE if TURN_PROBE is an object
+#                 there), packet.N (the prompt) and log.N (commit subjects) per turn
+#   TURN_JUNK     1: leave an untracked junk.txt in /work
+#   TURN_SYMLINK  a path: commit a symlink tests/fixtures pointing at it (hostile agent)
+#   (with TURN_COMMIT, hello.txt says "hi", or "hi N" under TURN_SEQ so every turn commits)
 set -e
 [ -n "${FAKE_OUT:-}" ] || exit 0
 base=$(git -C "$FAKE_WORK" rev-parse HEAD)
@@ -19,14 +25,35 @@ if [ -n "${FAKE_PODMAN_TURN_PLANT:-}" ]; then
   exit 0
 fi
 [ -z "${FAKE_PODMAN_TURN_FORGE:-}" ] || cp "$FAKE_PODMAN_TURN_FORGE" "$FAKE_OUT/events.jsonl"
+[ -z "${FAKE_PODMAN_TURN_JUNK:-}" ] || echo junk > "$FAKE_WORK/junk.txt"
 [ -z "${FAKE_PODMAN_TURN_ERRFILE:-}" ] || cp "$FAKE_PODMAN_TURN_ERRFILE" "$FAKE_OUT/stderr.txt"
 [ "${FAKE_PODMAN_TURN_BIGERR:-}" != 1 ] || head -c 300000 /dev/zero | tr '\0' x >&2
-[ -z "${FAKE_PODMAN_TURN_EVENTS:-}" ] || cat "$FAKE_PODMAN_TURN_EVENTS"
+n=0; events="${FAKE_PODMAN_TURN_EVENTS:-}"
+if [ -n "${FAKE_PODMAN_TURN_SEQ:-}" ]; then
+  n=$(( $(cat "$FAKE_PODMAN_TURN_SEQ/.n" 2>/dev/null || echo 0) + 1 ))
+  echo "$n" > "$FAKE_PODMAN_TURN_SEQ/.n"
+  events="$FAKE_PODMAN_TURN_SEQ/$n.jsonl"
+  [ -f "$events" ] || events=$(ls "$FAKE_PODMAN_TURN_SEQ"/*.jsonl | sort -V | tail -n1)
+fi
+if [ -n "${FAKE_PODMAN_TURN_SEEN_TO:-}" ]; then
+  d="$FAKE_PODMAN_TURN_SEEN_TO"; mkdir -p "$d"
+  ls -R "$FAKE_WORK/tests" > "$d/seen.$n" 2>&1 || true
+  if [ -n "${FAKE_PODMAN_TURN_PROBE:-}" ] && git -C "$FAKE_WORK" cat-file -e "$FAKE_PODMAN_TURN_PROBE^{commit}" 2>/dev/null; then
+    echo REACHABLE >> "$d/seen.$n"
+  fi
+  cp "$FAKE_OUT/packet.txt" "$d/packet.$n"
+  git -C "$FAKE_WORK" log --format=%s > "$d/log.$n" 2>/dev/null || true
+fi
+[ -z "$events" ] || cat "$events"
 echo ok > "$FAKE_OUT/.fullwrite"
 [ -z "${FAKE_PODMAN_TURN_BASEFAKE:-}" ] || echo 0000000000000000000000000000000000000000 > "$FAKE_OUT/.base"
 if [ "${FAKE_PODMAN_TURN_COMMIT:-}" = 1 ]; then
-  echo hi > "$FAKE_WORK/hello.txt"
+  if [ "$n" -gt 0 ]; then echo "hi $n" > "$FAKE_WORK/hello.txt"; else echo hi > "$FAKE_WORK/hello.txt"; fi
   git -C "$FAKE_WORK" add hello.txt
+  if [ -n "${FAKE_PODMAN_TURN_SYMLINK:-}" ]; then
+    ln -s "$FAKE_PODMAN_TURN_SYMLINK" "$FAKE_WORK/tests/fixtures"
+    git -C "$FAKE_WORK" add tests/fixtures
+  fi
   git -C "$FAKE_WORK" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "feat: hello"
   git -C "$FAKE_WORK" bundle create "$FAKE_OUT/result.bundle" "$base..HEAD" >/dev/null 2>&1
 fi

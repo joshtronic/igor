@@ -300,3 +300,191 @@ seed_tickets() {
   [ "$status" -ne 0 ]
   [[ "$output" == *usage* ]]
 }
+
+# --- the runner (KIND=turn) -------------------------------------------------
+
+# turn_env -- fake podman + fake claude, a mined octo/app#2 dev case with an
+# unreviewed ticket (usable in dev), and a turn suite named engineer.
+turn_env() {
+  X="$IGOR_ROOT/tests/fixtures/claude"
+  export FAKE_PODMAN_LOG="$BATS_TEST_TMPDIR/podman.log"
+  export FAKE_PODMAN_TURN_SCRIPT="$IGOR_ROOT/tests/fakes/turn-script.sh"
+  export FAKE_PODMAN_GRADE_EXEC=1
+  export IGOR_CLAUDE_VERSION=2.1.326 FAKE_CLAUDE_VERSION=2.1.326
+  export IGOR_CLAUDE_BIN="$IGOR_ROOT/tests/fakes/claude"
+  mkdir -p "$HOME/.local/share/claude/versions"
+  printf 'bin' > "$HOME/.local/share/claude/versions/2.1.326"
+  printf 'sk-oauth-SECRETVALUE\n' > "$BATS_TEST_TMPDIR/tok"
+  export IGOR_CLAUDE_TOKEN_FILE="$BATS_TEST_TMPDIR/tok"
+  export FAKE_PODMAN_TURN_EVENTS="$X/turn-ok.jsonl"
+  mine_exam octo/app "$OUT"
+  jq -c '.split = "dev"' "$OUT/labels.jsonl" > "$OUT/l.new" && mv "$OUT/l.new" "$OUT/labels.jsonl"
+  jq -nc '{id: "octo/app#2", rewritten: "## Outcomes\nWidgets can be frobnicated.", status: "unreviewed", gold: null, leak: []}' > "$OUT/tickets.jsonl"
+  SUITE="$BATS_TEST_TMPDIR/suites/engineer"
+  mkdir -p "$SUITE"
+  printf 'You are a careful engineer working in /work.\n' > "$SUITE/prompt.md"
+  suite_conf "MATRIX=anthropic:claude-haiku-5-5:low"
+}
+
+# suite_conf MATRIX_LINE... -- write a turn suite.conf (GRADE_CMD overridable)
+suite_conf() {
+  {
+    printf 'KIND=turn\nROLE=eval:engineer\nPASS_SCORE=0.5\nREPEATS=1\nSIZE_LINES=2,5,10\n'
+    printf 'TURN_BUDGET_USD=%s\nTURN_BUDGET_MIN=60\n' "${BUDGET_USD:-5}"
+    printf 'GRADE_CMD=%s\n' "${GRADE:-test -f hello.txt \&\& test -f tests/frob.bats \&\& test -f tests/fixtures/widget.txt \&\& test ! -e junk.txt}"
+    printf '%s\n' "$@"
+  } | sed 's/\\&/\&/g' > "$SUITE/suite.conf"
+}
+
+rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat"; }
+
+@test "held-back tests are absent from the agent's clone, and so is the future" {
+  turn_env
+  export FAKE_PODMAN_TURN_SEEN_TO="$BATS_TEST_TMPDIR/seen" FAKE_PODMAN_TURN_PROBE="$REF2" FAKE_PODMAN_TURN_COMMIT=1
+  mkdir -p "$FAKE_PODMAN_TURN_SEEN_TO"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  grep -q 'base.bats' "$FAKE_PODMAN_TURN_SEEN_TO/seen.1"
+  ! grep -q 'frob.bats' "$FAKE_PODMAN_TURN_SEEN_TO/seen.1"
+  ! grep -q 'fixtures' "$FAKE_PODMAN_TURN_SEEN_TO/seen.1"
+  # the reference commit is not even an object in the agent's clone
+  ! grep -q REACHABLE "$FAKE_PODMAN_TURN_SEEN_TO/seen.1"
+  # only the one usable case ran (the others have no ticket)
+  [ "$(rows | jq length)" -eq 1 ]
+}
+
+@test "grading overlays held-back tests and runs GRADE_CMD on the bundle, not the agent dir" {
+  turn_env
+  # junk.txt is left untracked in the agent's /work; the grade clone must not have it
+  export FAKE_PODMAN_TURN_COMMIT=1 FAKE_PODMAN_TURN_JUNK=1
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[0] | .got == "pass" and .correct == 1 and .expected == "pass" and .completion == 1 and .finished == 1 and .bursts == 1'
+  # a grade that needs something the agent never produced fails, recorded
+  GRADE='test -f nothing-of-the-sort' suite_conf "MATRIX=anthropic:claude-haiku-5-5:low"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[1] | .got == "fail" and .correct == 0 and .completion == 1'
+}
+
+@test "the overlay never writes through a symlink the agent planted in its tree" {
+  turn_env
+  outside="$BATS_TEST_TMPDIR/outside"; mkdir -p "$outside"
+  export FAKE_PODMAN_TURN_COMMIT=1 FAKE_PODMAN_TURN_SYMLINK="$outside"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  [ -z "$(ls -A "$outside")" ]
+  rows | jq -e '.[0] | .got == "pass"'
+}
+
+@test "a turn that produced no bundle scores 0 and is recorded, not a crash" {
+  turn_env
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[0] | .got == "fail" and .correct == 0 and .completion == 0 and .finished == 0 and .outcome == "ok" and .cost_usd == 0.0421'
+  db_query "SELECT score, passed, error_rate FROM eval_runs" | jq -e '.[0] | .score == 0 and .passed == 0 and .error_rate == 0'
+  # a failed outcome (no result event) is also just a zero
+  export FAKE_PODMAN_TURN_EVENTS="$BATS_TEST_TMPDIR/empty.jsonl"; : > "$FAKE_PODMAN_TURN_EVENTS"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[1] | .got == "fail" and .outcome == "other"'
+}
+
+@test "completion is the fraction of held-back tests passing" {
+  printf '1..4\nok 1 a\nok 2 b\nnot ok 3 c\n# diag\nok 4 d\n' > "$BATS_TEST_TMPDIR/t.tap"
+  [ "$(exam_tap_completion "$BATS_TEST_TMPDIR/t.tap")" = 0.75 ]
+  printf 'ok 1 a # skip later\nok 2 b\n' > "$BATS_TEST_TMPDIR/s.tap"
+  [ "$(exam_tap_completion "$BATS_TEST_TMPDIR/s.tap")" = 0.5 ]
+  printf 'garbage\n' > "$BATS_TEST_TMPDIR/g.tap"
+  [ -z "$(exam_tap_completion "$BATS_TEST_TMPDIR/g.tap")" ]
+}
+
+@test "a capped burst resumes from its handoff in a fresh turn" {
+  turn_env
+  seq="$BATS_TEST_TMPDIR/seq"; mkdir -p "$seq" "$BATS_TEST_TMPDIR/seen"
+  cp "$X/turn-maxturns.jsonl" "$seq/1.jsonl"; cp "$X/turn-ok.jsonl" "$seq/2.jsonl"
+  export FAKE_PODMAN_TURN_SEQ="$seq" FAKE_PODMAN_TURN_COMMIT=1 FAKE_PODMAN_TURN_SEEN_TO="$BATS_TEST_TMPDIR/seen"
+  suite_conf "MATRIX=anthropic:claude-haiku-5-5:low:burst=7"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  # burst 2's packet is the ticket plus burst 1's handoff body; its clone holds burst 1's commit
+  grep -q 'Widgets can be frobnicated' "$BATS_TEST_TMPDIR/seen/packet.2"
+  grep -q 'Got as far as the parser' "$BATS_TEST_TMPDIR/seen/packet.2"
+  ! grep -q 'Got as far' "$BATS_TEST_TMPDIR/seen/packet.1"
+  grep -q 'feat: hello' "$BATS_TEST_TMPDIR/seen/log.2"
+  rows | jq -e '.[0] | .bursts == 2 and .finished == 1 and .got == "pass" and .turns == 83'
+  # the matrix's burst length reached the turn as --max-turns 7
+  grep -A1 -x low "$FAKE_PODMAN_LOG" | grep -qx 7
+  db_query "SELECT burst FROM eval_runs" | jq -e '.[0].burst == 7'
+}
+
+@test "the budget ends a burst chain that never finishes" {
+  turn_env
+  seq="$BATS_TEST_TMPDIR/seq"; mkdir -p "$seq"
+  cp "$X/turn-maxturns.jsonl" "$seq/1.jsonl"      # always capped, $1.5 each
+  export FAKE_PODMAN_TURN_SEQ="$seq" FAKE_PODMAN_TURN_COMMIT=1
+  BUDGET_USD=2 suite_conf "MATRIX=anthropic:claude-haiku-5-5:low:burst=5"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[0] | .bursts == 2 and .finished == 0 and .cost_usd == 3 and .outcome == "turn_cap"'
+  # burst=0 means unlimited: no --max-turns cap reaches the turn
+  suite_conf "MATRIX=anthropic:claude-haiku-5-5:low:burst=0"
+  : > "$FAKE_PODMAN_LOG"
+  run eval_run "$SUITE" dev
+  grep -A1 -x low "$FAKE_PODMAN_LOG" | grep -qx 0
+}
+
+@test "a turn suite refuses to run with no budget at all" {
+  turn_env
+  sed -i.bak '/^TURN_BUDGET/d' "$SUITE/suite.conf"
+  run eval_run "$SUITE" dev
+  [ "$status" -ne 0 ]
+  [[ "$output" == *TURN_BUDGET* ]]
+}
+
+@test "two configs start from the identical base clone" {
+  turn_env
+  export FAKE_PODMAN_TURN_COMMIT=1
+  suite_conf "MATRIX=anthropic:claude-haiku-5-5:low:burst=10" "MATRIX=anthropic:claude-haiku-5-5:high:burst=20"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  tree=$(git -C "$W" rev-parse "$BASE2^{tree}")
+  [ "$(rows | jq length)" -eq 2 ]
+  rows | jq -e --arg t "$tree" 'all(.[]; .base_tree == $t)'
+}
+
+@test "size comes from the frozen SIZE_LINES; exam sizes prints the quartiles" {
+  turn_env
+  export FAKE_PODMAN_TURN_COMMIT=1
+  run eval_run "$SUITE" dev
+  rows | jq -e '.[0] | .size == "L" and .diff_files == 1 and .diff_lines == 1 and .scope_creep_files == 1'
+  run exam_sizes "$OUT"
+  [ "$status" -eq 0 ]
+  [ "$output" = "SIZE_LINES=1,1,3" ]
+  run cmd_exam sizes
+  [ "$output" = "SIZE_LINES=1,1,3" ]
+  [ "$(_exam_size 1 1,1,3)" = S ]; [ "$(_exam_size 2 1,1,3)" = L ]; [ "$(_exam_size 4 1,1,3)" = XL ]
+  [ "$(_exam_size 2 1,4,9)" = M ]
+}
+
+@test "a rerun with nothing changed is served from the cache, and the report breaks out sizes" {
+  turn_env
+  export FAKE_PODMAN_TURN_COMMIT=1
+  run eval_run "$SUITE" dev
+  n1=$(grep -c '^--- podman' "$FAKE_PODMAN_LOG")
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^--- podman' "$FAKE_PODMAN_LOG")" -eq "$n1" ]
+  rows | jq -e '.[1].cached == 1 and .[1].got == "pass"'
+  run eval_report_by_size "$SUITE"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"anthropic:claude-haiku-5-5:low"* ]]
+  [[ "$output" =~ L[[:space:]]+1[[:space:]] ]]
+  run eval_report "$SUITE"
+  [ "$status" -eq 0 ]
+}
+
+@test "real claude: a one-case exam on a tiny repo, graded by a held-back test" {
+  [ "${IGOR_TEST_PODMAN:-}" = 1 ] && [ "${IGOR_TEST_CLAUDE:-}" = 1 ] || skip "set IGOR_TEST_PODMAN=1 IGOR_TEST_CLAUDE=1 (real podman + subscription)"
+  skip "filled in below"
+}
