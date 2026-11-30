@@ -36,7 +36,7 @@ sign_engineer() {
 
 proj_add() { cmd_project add octo/app --yes >/dev/null 2>&1; }
 item_stage() { db_query "SELECT stage FROM items WHERE issue=$1" | jq -r '.[0].stage // empty'; }
-turns_run() { { grep -c '^igor-turn$' "$FAKE_PODMAN_LOG" 2>/dev/null || true; } | head -1; }
+turns_run() { [ -f "$FAKE_PODMAN_LOG" ] || { echo 0; return; }; grep -c "^igor-turn$" "$FAKE_PODMAN_LOG" || true; }
 
 # --- slice 1: the loop, the lock, project add, claim, the gate ---------------
 
@@ -106,4 +106,85 @@ turns_run() { { grep -c '^igor-turn$' "$FAKE_PODMAN_LOG" 2>/dev/null || true; } 
   gh_comments 7 | grep -qi 'not signed off'
   [ "$(turns_run)" -eq 0 ]
   [ "$(db_query "SELECT count(*) AS n FROM item_events WHERE kind='parked'" | jq '.[0].n')" -eq 1 ]
+}
+
+# --- slice 2: the build stage -------------------------------------------------
+
+tick_n() { local i; for ((i = 0; i < $1; i++)); do spine_tick || return 1; done; }
+turn_seq() { # N -- every turn commits something new; per-turn packets land in $SEEN
+  SEQ="$BATS_TEST_TMPDIR/seq"; SEEN="$BATS_TEST_TMPDIR/seen"; mkdir -p "$SEQ" "$SEEN"
+  cp "$IGOR_ROOT/tests/fixtures/claude/turn-ok.jsonl" "$SEQ/1.jsonl"
+  export FAKE_PODMAN_TURN_SEQ="$SEQ" FAKE_PODMAN_TURN_SEEN_TO="$SEEN"
+}
+
+@test "the build turn imports a bundle to an igor/ branch, tests it in the sandbox and reaches tests_built" {
+  proj_add; sign_engineer; turn_seq
+  gh_issue 7 "Add a hello file"
+  tick_n 2
+  [ "$(item_stage 7)" = tests_built ]
+  branch=$(db_query "SELECT branch FROM items WHERE issue=7" | jq -r '.[0].branch')
+  [ "$branch" = "igor/7-add-a-hello-file" ]
+  m="$IGOR_STATE_DIR/mirrors/octo__app.git"
+  git -C "$m" cat-file -e "refs/heads/$branch^{commit}"
+  [ "$(git -C "$m" show "refs/heads/$branch:hello.txt")" = "hi 1" ]
+  [ "$(turns_run)" -eq 1 ]
+  # the ledger carries the turn against this item, and the spend is summed from it
+  db_query "SELECT spend_usd FROM items WHERE issue=7" | jq -e '.[0].spend_usd > 0.04'
+  [ "$(handoff_last "$(db_query 'SELECT id FROM items' | jq -r '.[0].id')" | jq -r .summary)" = "added hello.txt" ]
+}
+
+@test "the packet is stable-first: repo guidance, then the ticket, then handoff and feedback" {
+  proj_add; sign_engineer; turn_seq
+  gh_remote_commit main AGENTS.md "Use tabs. House style rules." "docs: agents"
+  gh_issue 7 "Add a hello file"
+  tick_n 2
+  p="$SEEN/packet.1"
+  grep -q 'House style rules' "$p"
+  grep -q 'Add a hello file' "$p"
+  a=$(grep -n 'House style rules' "$p" | head -1 | cut -d: -f1)
+  t=$(grep -n 'Add a hello file' "$p" | head -1 | cut -d: -f1)
+  [ "$a" -lt "$t" ]
+}
+
+@test "the sandbox egress list comes from .igor/config on the default branch" {
+  gh_init octo/app "TEST_CMD=true
+EGRESS_HOSTS=registry.example.org"
+  proj_add; sign_engineer; turn_seq
+  gh_issue 7 "Add a hello file"
+  tick_n 2
+  grep -qF 'registry\.example\.org' "$IGOR_STATE_DIR/egress/filter"
+}
+
+@test "failing TEST_CMD reworks up to 3 rounds with the failure in the packet, then parks" {
+  gh_init octo/app "TEST_CMD=echo BOOM-MARKER-123; false"
+  proj_add; sign_engineer; turn_seq
+  gh_issue 7 "Add a hello file"
+  tick_n 6
+  [ "$(item_stage 7)" = parked ]
+  [ "$(turns_run)" -eq 3 ]
+  grep -q 'BOOM-MARKER-123' "$SEEN/packet.2"
+  grep -q 'BOOM-MARKER-123' "$SEEN/packet.3"
+  gh_comments 7 | grep -qi 'reconsider the approach'
+  [ "$(db_query 'SELECT rounds FROM items' | jq '.[0].rounds')" -eq 3 ]
+}
+
+@test "an item over its budget is parked before another turn" {
+  gh_init octo/app "TEST_CMD=false"
+  proj_add; sign_engineer; turn_seq
+  export IGOR_ITEM_MAX_USD=0.01
+  gh_issue 7 "Add a hello file"
+  tick_n 4
+  [ "$(item_stage 7)" = parked ]
+  [ "$(turns_run)" -eq 1 ]
+  gh_comments 7 | grep -qi 'budget'
+}
+
+@test "an engineer that reports blocked parks the item with its summary" {
+  proj_add; sign_engineer; turn_seq
+  jq -c 'if .type=="result" then .result="STATUS: blocked\nSUMMARY: needs a decision\n===BODY===\nstuck" else . end' \
+    "$IGOR_ROOT/tests/fixtures/claude/turn-ok.jsonl" > "$SEQ/1.jsonl"
+  gh_issue 7 "Add a hello file"
+  tick_n 2
+  [ "$(item_stage 7)" = parked ]
+  gh_comments 7 | grep -q 'needs a decision'
 }
