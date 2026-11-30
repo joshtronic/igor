@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# lib/adapters/sandbox/podman.sh -- run agent commands in a rootless Podman
+# container that can touch nothing on the host except /work and /out, and
+# can reach the network only through the default-deny igor-egress proxy.
+#
+# The agent may be prompt-injected, so: no home, ssh agent, DB or sockets;
+# all capabilities dropped; read-only root fs; the one credential
+# (CLAUDE_CODE_OAUTH_TOKEN, --claude only) arrives as a Podman secret, never
+# argv or -e. ANTHROPIC_API_KEY is never forwarded: podman gets an
+# allowlisted environment and no -e carries a value from the caller.
+#
+# Config: IGOR_CLAUDE_VERSION (pinned CLI under ~/.local/share/claude/versions),
+# IGOR_CLAUDE_TOKEN_FILE, IGOR_STATE_DIR, IGOR_SANDBOX_KILL_AFTER_S (default 10).
+
+_SANDBOX_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/containers"
+_SANDBOX_NET=igor-agents
+_SANDBOX_PROXY=igor-egress
+_SANDBOX_ENV_ALLOW="PATH HOME USER LOGNAME LANG LC_ALL TMPDIR XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS XDG_DATA_HOME XDG_CONFIG_HOME CONTAINERS_CONF CONTAINERS_STORAGE_CONF FAKE_PODMAN_LOG FAKE_PODMAN_EXIT FAKE_PODMAN_SLEEP FAKE_PODMAN_OUT FAKE_PODMAN_IMAGE_EXISTS FAKE_PODMAN_EXISTS"
+
+# _sandbox_podman ARGS... -- podman with only allowlisted variables (no API keys).
+_sandbox_podman() {
+  (
+    local allow=" $_SANDBOX_ENV_ALLOW " v
+    for v in $(compgen -e); do
+      [[ "$allow" == *" $v "* ]] || unset "$v" 2>/dev/null || true
+    done
+    exec podman "$@"
+  )
+}
+
+# _sandbox_build FILE NAME -- build the image if missing; print its tag.
+_sandbox_build() {
+  local file="$1" name="$2" tag
+  tag="localhost/$name:$(sha256_hex < "$file" | cut -c1-12)"
+  if ! _sandbox_podman image exists "$tag" >/dev/null 2>&1; then
+    _sandbox_podman build -q -t "$tag" -f "$file" "$_SANDBOX_DIR" >&2 || return 1
+  fi
+  printf '%s\n' "$tag"
+}
+
+sandbox_image() { _sandbox_build "$_SANDBOX_DIR/agent.Containerfile" igor-agent; }
+
+# sandbox_secret_sync -- (re)create the token secret from the token file, via stdin.
+sandbox_secret_sync() {
+  local f="${IGOR_CLAUDE_TOKEN_FILE:-}"
+  [ -r "$f" ] || { log "sandbox: token file unreadable: ${f:-unset}"; return 1; }
+  head -n1 "$f" | _sandbox_podman secret create --replace igor-claude-token - >/dev/null
+}
+
+# sandbox_egress_up [HOSTS...] -- ensure the internal network and the proxy
+# container; the filter always allows api.anthropic.com. Idempotent: the
+# proxy is recreated only when the filter or image changed.
+sandbox_egress_up() {
+  local dir="${IGOR_STATE_DIR:?}/egress" h hosts want have tag
+  [[ "$dir" = /* ]] || dir="$PWD/$dir"
+  mkdir -p "$dir"
+  hosts=$(printf '%s\n' api.anthropic.com "$@" | LC_ALL=C sort -u)
+  while IFS= read -r h; do
+    [ -n "$h" ] || continue
+    [[ "$h" =~ ^[A-Za-z0-9.-]+$ ]] || { log "sandbox: bad egress host: $h"; return 1; }
+    printf '^%s$\n' "${h//./\\.}"
+  done <<<"$hosts" > "$dir/filter.new"
+  mv "$dir/filter.new" "$dir/filter"
+  chmod 644 "$dir/filter"
+  tag=$(_sandbox_build "$_SANDBOX_DIR/egress.Containerfile" igor-egress) || return 1
+  want="$(sha256_hex < "$dir/filter" | cut -c1-12)-${tag##*:}"
+  if ! _sandbox_podman network exists "$_SANDBOX_NET" >/dev/null 2>&1; then
+    _sandbox_podman network create --internal "$_SANDBOX_NET" >/dev/null || return 1
+  fi
+  have=""
+  if _sandbox_podman container exists "$_SANDBOX_PROXY" >/dev/null 2>&1; then
+    have=$(_sandbox_podman inspect --format '{{index .Config.Labels "igor.egress"}}' "$_SANDBOX_PROXY" 2>/dev/null || true)
+    [ "$have" = "$want" ] || { _sandbox_podman rm -f "$_SANDBOX_PROXY" >/dev/null 2>&1 || true; }
+  fi
+  if [ "$have" != "$want" ]; then
+    _sandbox_podman run -d --name "$_SANDBOX_PROXY" --restart=unless-stopped \
+      --label "igor.egress=$want" \
+      --network "$_SANDBOX_NET" --network podman \
+      --cap-drop=all --security-opt=no-new-privileges --read-only \
+      --tmpfs /run/tinyproxy -v "$dir:/etc/tinyproxy/igor:ro" "$tag" >/dev/null || return 1
+  elif [ "$(_sandbox_podman inspect --format '{{.State.Running}}' "$_SANDBOX_PROXY" 2>/dev/null)" != true ]; then
+    _sandbox_podman start "$_SANDBOX_PROXY" >/dev/null || return 1
+  fi
+}
+
+# sandbox_egress_denied [SINCE] -- hosts the proxy refused (one per line, unique).
+sandbox_egress_denied() {
+  local -a a=()
+  [ -n "${1:-}" ] && a=(--since "$1")
+  _sandbox_podman logs "${a[@]}" "$_SANDBOX_PROXY" 2>&1 \
+    | sed -n 's/.*[Pp]roxying refused on filtered domain "\([^"]*\)".*/\1/p' | sort -u
+}
+
+# sandbox_run WORKDIR TIMEOUT_S OUT_DIR [--claude] -- CMD...
+# Exit status of CMD (124 on timeout) is returned and written to OUT_DIR/.exit.
+sandbox_run() {
+  local work="$1" tmo="$2" out="$3"; shift 3
+  local claude=0
+  if [ "${1:-}" = --claude ]; then claude=1; shift; fi
+  [ "${1:-}" = -- ] && shift
+  [[ "$work" = /* ]] || work="$PWD/$work"
+  [[ "$out" = /* ]] || out="$PWD/$out"
+  mkdir -p "$out"
+  local image name rc=0 home_tmpfs=/home/agent:rw,mode=1777 secret=igor-claude-token,type=env,target=CLAUDE_CODE_OAUTH_TOKEN
+  image=$(sandbox_image) || return 1
+  name="igor-run-$$-$RANDOM"
+  local -a a=(run --rm --name "$name"
+    --cap-drop=all --security-opt=no-new-privileges --pids-limit=512 --memory=4g
+    --read-only --tmpfs /tmp --tmpfs "$home_tmpfs"
+    -v "$work:/work:Z" -v "$out:/out:Z" -w /work
+    --network="$_SANDBOX_NET" --userns=keep-id
+    -e HOME=/home/agent
+    -e "HTTPS_PROXY=http://$_SANDBOX_PROXY:8888" -e "https_proxy=http://$_SANDBOX_PROXY:8888"
+    -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1)
+  if [ "$claude" = 1 ]; then
+    local bin="$HOME/.local/share/claude/versions/${IGOR_CLAUDE_VERSION:?IGOR_CLAUDE_VERSION unset}"
+    [ -f "$bin" ] || { log "sandbox: pinned claude missing: $bin"; return 1; }
+    a+=(-v "$bin:/usr/local/bin/claude:ro"
+        --secret "$secret"
+        -e CLAUDE_CONFIG_DIR=/home/agent/.claude -e DISABLE_AUTOUPDATER=1)
+  fi
+  a+=("$image" "$@")
+  local kill_after="${IGOR_SANDBOX_KILL_AFTER_S:-10}"
+  (
+    local allow=" $_SANDBOX_ENV_ALLOW " v
+    for v in $(compgen -e); do
+      [[ "$allow" == *" $v "* ]] || unset "$v" 2>/dev/null || true
+    done
+    exec timeout --kill-after="$kill_after" "$tmo" podman "${a[@]}"
+  ) || rc=$?
+  if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then
+    _sandbox_podman rm -f "$name" >/dev/null 2>&1 || true
+    rc=124
+  fi
+  printf '%s\n' "$rc" > "$out/.exit"
+  return "$rc"
+}
