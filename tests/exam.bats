@@ -27,6 +27,7 @@ setup() {
   mkdir -p "$W/src" "$W/tests"
   echo 'echo hi' > "$W/src/base.sh"
   echo '@test "base" { true; }' > "$W/tests/base.bats"
+  echo '@test "old" { true; }' > "$W/tests/old.bats"
   tg -C "$W" add -A; tg -C "$W" commit -qm "chore: init"
   # PR 1: source only
   tg -C "$W" checkout -q -b pr1
@@ -49,30 +50,51 @@ setup() {
   tg -C "$W" add -A; tg -C "$W" commit -qm "test: more"
   tg -C "$W" checkout -q main
   tg -C "$W" merge -q --no-ff pr3 -m "test: more coverage (#3)" -m "Adds a case."
+  # PR 5 branches now (stale), PR 4 merges first and adds tests/x.bats
+  tg -C "$W" checkout -q -b pr5
+  printf 'five() { :; }\n' > "$W/src/five.sh"
+  echo '@test "fifth" { true; }' > "$W/tests/five.bats"
+  git -C "$W" rm -q tests/old.bats
+  tg -C "$W" add -A; tg -C "$W" commit -qm "feat: five"
+  tg -C "$W" checkout -q main
+  tg -C "$W" checkout -q -b pr4
+  echo '@test "xx" { true; }' > "$W/tests/x.bats"
+  tg -C "$W" add -A; tg -C "$W" commit -qm "test: x"
+  tg -C "$W" checkout -q main
+  tg -C "$W" merge -q --no-ff pr4 -m "Merge pull request #4 from x/pr4"
+  tg -C "$W" merge -q --no-ff pr5 -m "Merge pull request #5 from x/pr5" -m "Five things"
   git -C "$W" push -q "$REMOTE" main
 }
+
+# mk_idents ID IDENTS... -- append an idents record
+mk_idents() { local id="$1"; shift; printf '%s\n' "$@" | jq -Rsc --arg id "$id" '{id:$id, idents:(split("\n")|map(select(length>0)))}' >> "$OUT/idents.jsonl"; }
 
 @test "mine_exam emits one case per merged PR that touched tests" {
   run mine_exam octo/app "$OUT"
   [ "$status" -eq 0 ]
-  [ "$(wc -l < "$OUT/cases.jsonl")" -eq 2 ]
+  [ "$(wc -l < "$OUT/cases.jsonl")" -eq 4 ]
   jq -e --arg b "$BASE2" --arg r "$REF2" 'select(.id=="octo/app#2")
     | .repo=="octo/app" and .base_sha==$b and .ref_sha==$r
       and (.held_back|sort)==["tests/fixtures/widget.txt","tests/frob.bats"]
       and .ref_files==3 and .ref_lines==7 and .size==null
-      and .ticket=="# Widgets get frobnicated\n\nUsers want widgets frobnicated on demand."' "$OUT/cases.jsonl"
+      and .pr_text=="# Widgets get frobnicated\n\nUsers want widgets frobnicated on demand."' "$OUT/cases.jsonl"
   # API failure: falls back to the merge commit message
-  jq -e 'select(.id=="octo/app#3") | .held_back==["tests/base.bats"] and (.ticket|startswith("# test: more coverage"))
-         and (.ticket|contains("Adds a case."))' "$OUT/cases.jsonl"
+  jq -e 'select(.id=="octo/app#3") | .held_back==["tests/base.bats"] and (.pr_text|startswith("# test: more coverage"))
+         and (.pr_text|contains("Adds a case."))' "$OUT/cases.jsonl"
   ! grep -q 'octo/app#1"' "$OUT/cases.jsonl"
+  # stale branch: #5's change excludes sibling #4's tests/x.bats; deletions are kept apart
+  jq -e 'select(.id=="octo/app#5") | .held_back==["tests/five.bats"] and .deleted_tests==["tests/old.bats"]
+         and .ref_files==3' "$OUT/cases.jsonl"
+  jq -e 'select(.id=="octo/app#4") | .held_back==["tests/x.bats"] and .deleted_tests==[]' "$OUT/cases.jsonl"
+  jq -e 'select(.id=="octo/app#5") | .idents | (index("five")|.!=null) and (index("x")==null) and (index("xx")==null)' "$OUT/idents.jsonl"
   jq -e --arg s "$(label_split 'octo/app#2')" 'select(.id=="octo/app#2") | .split==$s and .labeler=="mined" and .answer=="pass"' "$OUT/labels.jsonl"
 }
 
 @test "mine_exam is idempotent and needs the private data dir" {
   mine_exam octo/app "$OUT"
   mine_exam octo/app "$OUT"
-  [ "$(wc -l < "$OUT/cases.jsonl")" -eq 2 ]
-  [ "$(wc -l < "$OUT/labels.jsonl")" -eq 2 ]
+  [ "$(wc -l < "$OUT/cases.jsonl")" -eq 4 ]
+  [ "$(wc -l < "$OUT/labels.jsonl")" -eq 4 ]
   unset IGOR_EVAL_DATA_DIR
   run mine_exam octo/app "$OUT"
   [ "$status" -ne 0 ]
@@ -103,14 +125,14 @@ setup() {
   mine_exam octo/app "$OUT"
   export FAKE_RESULT=$'OK: yes\n===BODY===\n## Outcomes\nWidgets can be adjusted.\n\n## Acceptance\nIt works.'
   IGOR_TICKET_ADAPTER=fake IGOR_TICKET_MODEL=m exam_tickets_rewrite "$OUT" 2>/dev/null
-  [ "$(wc -l < "$OUT/tickets.jsonl")" -eq 2 ]
+  [ "$(wc -l < "$OUT/tickets.jsonl")" -eq 4 ]
   jq -e 'select(.id=="octo/app#2") | .status=="unreviewed" and .gold==null and .leak==[]
          and (.rewritten|contains("## Acceptance")) and .model_resolved=="fake-m-resolved" and .reviewer==null' "$OUT/tickets.jsonl"
   export FAKE_RESULT=$'OK: yes\n===BODY===\nUse compute_frobnicate please'
   IGOR_TICKET_ADAPTER=fake IGOR_TICKET_MODEL=m exam_tickets_rewrite "$OUT" 2>/dev/null
   [ "$(jq -r 'select(.id=="octo/app#2") | .status' "$OUT/tickets.jsonl")" = unreviewed ]   # skipped, not redone
   IGOR_TICKET_ADAPTER=fake IGOR_TICKET_MODEL=m exam_tickets_rewrite "$OUT" --force 2>/dev/null
-  [ "$(wc -l < "$OUT/tickets.jsonl")" -eq 2 ]
+  [ "$(wc -l < "$OUT/tickets.jsonl")" -eq 4 ]
   jq -e 'select(.id=="octo/app#2") | .status=="rejected_leak" and .leak==["compute_frobnicate"]' "$OUT/tickets.jsonl"
 }
 
@@ -142,8 +164,11 @@ seed_tickets() {
     '{"id":"c#2","rewritten":"## Outcomes\ntwo","status":"unreviewed","gold":null,"leak":[]}' \
     '{"id":"c#3","rewritten":"leaky","status":"rejected_leak","gold":null,"leak":["x"]}' \
     '{"id":"c#4","rewritten":"## Outcomes\nfour","status":"unreviewed","gold":null,"leak":[]}' > "$OUT/tickets.jsonl"
-  printf '%s\n' '{"id":"c#1","ticket":"# Title one\n\nbody"}' '{"id":"c#2","ticket":"# Title two\n\nbody"}' \
-    '{"id":"c#4","ticket":"# Title four\n\nbody"}' > "$OUT/cases.jsonl"
+  printf '%s\n' '{"id":"c#1","pr_text":"# Title one\n\nbody"}' '{"id":"c#2","pr_text":"# Title two\n\nbody"}' \
+    '{"id":"c#4","pr_text":"# Title four\n\nbody"}' > "$OUT/cases.jsonl"
+  for i in 1 2 3 4; do mk_idents "c#$i" secretname; done
+  printf '%s\n' '{"id":"c#1","split":"dev"}' '{"id":"c#2","split":"test"}' '{"id":"c#3","split":"dev"}' \
+    '{"id":"c#4","split":"test"}' > "$OUT/labels.jsonl"
 }
 
 @test "review: accept, edit, reject, skip and quit record reviewer and time" {
@@ -172,19 +197,85 @@ seed_tickets() {
 
 @test "an unreviewed ticket never enters the test split" {
   seed_tickets
-  export IGOR_EVAL_DATA_DIR="$BATS_TEST_TMPDIR/private"
-  # unreviewed: dev yes, test no
-  exam_case_usable 'c#1' dev
-  ! exam_case_usable 'c#1' test
-  # rejected (leak): neither
-  ! exam_case_usable 'c#3' dev
-  ! exam_case_usable 'c#3' test
-  # no ticket at all: neither
-  ! exam_case_usable 'c#9' dev
-  exam_review "$OUT" 1 a <<<$'a'
-  exam_case_usable 'c#1' test
+  # c#1 dev, unreviewed: usable; c#2 test, unreviewed: not, whatever the caller claims
+  exam_case_usable 'c#1'
+  ! exam_case_usable 'c#2'
+  ! exam_case_usable 'c#2' test
+  run exam_case_usable 'c#2' dev
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"split"* ]]
+  # rejected (leak): neither; no ticket: neither
+  ! exam_case_usable 'c#3'
+  ! exam_case_usable 'c#9'
+  exam_review "$OUT" 2 a <<<$'s\na'
+  exam_case_usable 'c#2'
   exam_review "$OUT" 1 a <<<$'r'
-  ! exam_case_usable 'c#2' dev
+  ! exam_case_usable 'c#1'
+}
+
+@test "a ticket whose case has no idents record is unusable" {
+  seed_tickets
+  grep -v 'c#1' "$OUT/idents.jsonl" > "$OUT/i2"; mv "$OUT/i2" "$OUT/idents.jsonl"
+  ! exam_case_usable 'c#1'
+}
+
+@test "exam_ticket prints only a usable ticket: gold if edited, else rewritten" {
+  seed_tickets
+  run exam_ticket 'c#1'
+  [ "$status" -ne 0 ]
+  [ -z "$output" ]
+  run exam_ticket 'c#2'      # test split, unreviewed
+  [ "$status" -ne 0 ]
+  exam_review "$OUT" 2 a <<<$'a\na'
+  run exam_ticket 'c#1'
+  [ "$status" -eq 0 ]
+  [ "$output" = $'## Outcomes\none' ]
+  ed="$BATS_TEST_TMPDIR/ed.sh"; printf '#!/bin/sh\nprintf "gold two\\n" > "$1"\n' > "$ed"; chmod +x "$ed"
+  EDITOR="$ed" exam_review "$OUT" 1 a <<<$'e'
+  run exam_ticket 'c#4'
+  [ "$output" = "gold two" ]
+}
+
+@test "mine_exam writes idents before the case and backfills a missing record" {
+  mine_exam octo/app "$OUT"
+  grep -v 'octo/app#2"' "$OUT/idents.jsonl" > "$OUT/i2"; mv "$OUT/i2" "$OUT/idents.jsonl"
+  export FAKE_RESULT=$'OK: yes\n===BODY===\nSomething.'
+  IGOR_TICKET_ADAPTER=fake IGOR_TICKET_MODEL=m exam_tickets_rewrite "$OUT" 2>/dev/null
+  # no idents: skipped, never scanned against nothing
+  [ "$(jq -r 'select(.id=="octo/app#2") | .id' "$OUT/tickets.jsonl")" = "" ]
+  [ "$(wc -l < "$OUT/tickets.jsonl")" -eq 3 ]
+  mine_exam octo/app "$OUT"
+  [ "$(wc -l < "$OUT/cases.jsonl")" -eq 4 ]
+  jq -e 'select(.id=="octo/app#2") | .idents | index("compute_frobnicate") != null' "$OUT/idents.jsonl"
+  [ "$(jq -r .id "$OUT/idents.jsonl" | sort | uniq -d | wc -l)" -eq 0 ]
+}
+
+@test "force never erases a reviewed ticket and keeps history on regeneration" {
+  mine_exam octo/app "$OUT"
+  export FAKE_RESULT=$'OK: yes\n===BODY===\nFirst version.'
+  IGOR_TICKET_ADAPTER=fake IGOR_TICKET_MODEL=m exam_tickets_rewrite "$OUT" 2>/dev/null
+  exam_review "$OUT" 1 alice <<<$'a'
+  first=$(jq -r 'select(.status=="accepted") | .id' "$OUT/tickets.jsonl")
+  export FAKE_RESULT=$'OK: yes\n===BODY===\nSecond version.'
+  IGOR_TICKET_ADAPTER=fake IGOR_TICKET_MODEL=m exam_tickets_rewrite "$OUT" --force 2>/dev/null
+  jq -e --arg id "$first" 'select(.id==$id) | .status=="accepted" and .reviewer=="alice" and .rewritten=="First version."' "$OUT/tickets.jsonl"
+  [ "$(wc -l < "$OUT/tickets.jsonl")" -eq 4 ]
+  jq -e --arg id "$first" 'select(.id!=$id) | .rewritten=="Second version." and (.history|length)==1
+         and .history[0].rewritten=="First version." and .history[0].status=="unreviewed"' <(jq -c 'select(.status=="unreviewed")' "$OUT/tickets.jsonl")
+}
+
+@test "an operator edit is leak-scanned: hits need a second confirm" {
+  seed_tickets
+  ed="$BATS_TEST_TMPDIR/ed.sh"
+  printf '#!/bin/sh\nprintf "uses secretname here\\n" > "$1"\n' > "$ed"; chmod +x "$ed"
+  export EDITOR="$ed"
+  # n: discard the edit, back to the menu, then reject
+  run --separate-stderr exam_review "$OUT" 1 a <<<$'e\nn\nr'
+  [[ "$stderr" == *secretname* ]]
+  jq -e 'select(.id=="c#1") | .status=="rejected" and .gold==null' "$OUT/tickets.jsonl"
+  # y: keep it anyway
+  run exam_review "$OUT" 1 a <<<$'e\ny'
+  jq -e 'select(.id=="c#2") | .status=="edited" and (.gold|test("secretname"))' "$OUT/tickets.jsonl"
 }
 
 @test "trust reports acceptance-without-edit over the last 30 reviewed" {
