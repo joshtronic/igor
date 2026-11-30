@@ -141,18 +141,51 @@ sandbox_egress_denied() {
     | sed -n 's/.*[Pp]roxying refused on filtered domain "\([^"]*\)".*/\1/p' | sort -u
 }
 
-# sandbox_run WORKDIR TIMEOUT_S OUT_DIR [--claude] -- CMD...
+# _sandbox_ro_ok WORK HOST:CONTAINER -- validate one --ro mount.
+_sandbox_ro_ok() {
+  local work="${1%/}" spec="$2" h c cur rel comp
+  local -a comps
+  h="${spec%%:*}"; c="${spec#*:}"
+  [[ "$spec" == *:* && "$h" = /* && "$c" = /work/* ]] || { log "sandbox: bad --ro '$spec'"; return 1; }
+  [[ "/$h/" != *"/../"* && "/$c/" != *"/../"* && "$h" != *:* && "$c" != *:* ]] || { log "sandbox: bad --ro '$spec'"; return 1; }
+  [[ "$h" == "$work"/* ]] || { log "sandbox: --ro host path is outside the work dir: $h"; return 1; }
+  rel="${h#"$work"/}"
+  cur="$work"
+  IFS=/ read -ra comps <<<"$rel"
+  for comp in "${comps[@]}"; do
+    cur="$cur/$comp"
+    [ ! -L "$cur" ] || { log "sandbox: --ro path goes through a symlink: $cur"; return 1; }
+  done
+  [ -e "$h" ] || { log "sandbox: --ro host path missing: $h"; return 1; }
+}
+
+# sandbox_run WORKDIR TIMEOUT_S OUT_DIR [--claude] [--ro HOST:CONTAINER]... -- CMD...
+# --ro bind-mounts a path under WORKDIR read-only over the same place under /work
+# (HOST absolute, inside WORKDIR, no .., no symlink on the way; CONTAINER under
+# /work, no ..), so the agent's code cannot rewrite it while it runs.
 # Returns CMD's exit status (124 on timeout, 137 if killed early, e.g. OOM) and
 # records it in the harness-owned sibling file OUT_DIR.exit (never inside /out).
 sandbox_run() {
   local work="$1" tmo="$2" out="$3"; shift 3
-  local claude=0
-  if [ "${1:-}" = --claude ]; then claude=1; shift; fi
+  local claude=0 rospec
+  local -a romounts=()
+  while :; do
+    case "${1:-}" in
+      --claude) claude=1; shift ;;
+      --ro) [ $# -ge 2 ] || { log "sandbox: --ro needs HOST:CONTAINER"; return 1; }; romounts+=("$2"); shift 2 ;;
+      *) break ;;
+    esac
+  done
   [ "${1:-}" = -- ] && shift
   [[ "$work" = /* ]] || work="$PWD/$work"
   [[ "$out" = /* ]] || out="$PWD/$out"
   while [ "${out%/}" != "$out" ] && [ "$out" != / ]; do out="${out%/}"; done
   mkdir -p "$out"
+  local -a roargs=()
+  for rospec in ${romounts[@]+"${romounts[@]}"}; do
+    _sandbox_ro_ok "$work" "$rospec" || return 1
+    roargs+=(-v "${rospec}:ro,Z")
+  done
   local image name rc=0 home_tmpfs=/home/agent:rw,mode=1777 secret=igor-claude-token,type=env,target=CLAUDE_CODE_OAUTH_TOKEN
   _sandbox_net_ok || { log "sandbox: refusing to run: $_SANDBOX_NET is missing or not internal/no-DNS (run sandbox_egress_up)"; return 1; }
   [ "$(_sandbox_podman inspect --format '{{.State.Running}}' "$_SANDBOX_PROXY" 2>/dev/null)" = true ] \
@@ -162,7 +195,7 @@ sandbox_run() {
   local -a a=(run --rm --name "$name"
     --cap-drop=all --security-opt=no-new-privileges --pids-limit=512 --memory=4g --memory-swap=4g
     --read-only --tmpfs /tmp --tmpfs "$home_tmpfs"
-    -v "$work:/work:Z" -v "$out:/out:Z" -w /work
+    -v "$work:/work:Z" ${roargs[@]+"${roargs[@]}"} -v "$out:/out:Z" -w /work
     --network="$_SANDBOX_NET" --userns=keep-id
     --add-host "$_SANDBOX_PROXY:$_SANDBOX_PROXY_IP" -e HOME=/home/agent
     -e "HTTPS_PROXY=http://$_SANDBOX_PROXY:8888" -e "https_proxy=http://$_SANDBOX_PROXY:8888"

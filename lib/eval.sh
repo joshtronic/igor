@@ -423,6 +423,7 @@ eval_report() {
         [ "$js" = "-" ] || js=$(LC_ALL=C printf '%.2f' "$js")
         printf '%-56s %-5s %5s %-11s %6s %5s %5s %5s %4s %8s %6s %6s %s\n' "$c" "$s" "$sc" "$ci" "$mi" "$ru" "$js" "$er" "$p" "$co" "$p50" "$p95" "$mark"
       done
+  if declare -F _exam_report_suspects >/dev/null; then _exam_report_suspects "$suite" "$hash"; fi
 }
 
 # eval_misses SUITE_DIR SPLIT -- cases any config got wrong on the latest

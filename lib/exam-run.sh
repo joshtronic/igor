@@ -36,9 +36,19 @@
 # (no-follow) against the reference and any mismatch or missing file scores 0
 # (outcome tampered). What the grader prints is read from the sandbox's
 # host-captured output, capped. No credentials reach a grading run.
+# The pinned paths are also mounted read-only inside the grading container
+# (sandbox_run --ro), and each pinned file's inode and ctime are compared
+# after the run, so rewrite-and-restore cannot hide behind the hash check.
 # Completion's denominator is the @test count of the held-back files at the
 # reference, each test number counts once, and a `not ok N` beats an `ok N`
 # (code under test can write to bats' fd 3).
+#
+# Residual, accepted and flagged: the agent's own code runs inside the graded
+# tests, so it can still redefine bats builtins (`[`, run, skip), `set +e`,
+# `trap - ERR`, write to fd 3, or kill $PPID / -1 and fake a pass or a TAP
+# line. Pinning cannot stop that. A host-side scan of the agent's diff (data
+# only, from the imported bundle) records suspect=1 on a hit; the result is
+# still scored normally and the reports count suspects for the operator.
 #
 # Result columns (migration 011): completion = TAP ok lines / total lines from
 # running bats over the held-back test files; finished = the agent reported
@@ -270,6 +280,45 @@ _exam_capture() {
   return "$rc"
 }
 
+# _exam_stat FILE -- "INODE CTIME" (GNU stat or BSD stat).
+_exam_stat() {
+  if stat -c '%i %Z' "$1" 2>/dev/null; then return 0; fi
+  stat -f '%i %c' "$1"
+}
+
+# _exam_sigs DIR LISTFILE -- one "path inode ctime" line per listed file.
+_exam_sigs() {
+  local p
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    printf '%s %s\n' "$p" "$(_exam_stat "$1/$p" 2>/dev/null || echo gone)"
+  done < "$2"
+}
+
+# _exam_suspect_scan -- a diff on stdin: succeeds when an added line redefines a
+# bats builtin or tampers with the test runner (the documented residual).
+# shellcheck disable=SC2016  # the patterns are regexes, not expansions
+_exam_suspect_scan() {
+  grep -E '^\+' | grep -qE \
+    -e '^\+[[:space:]]*(function[[:space:]]+)?(run|skip)[[:space:]]*(\(\))?[[:space:]]*\{' \
+    -e '^\+[[:space:]]*(function[[:space:]]+)?\[\[?[[:space:]]*\(\)' \
+    -e 'set[[:space:]]+\+e' \
+    -e "trap[[:space:]]+(-|''|\"\")[[:space:]]+(ERR|EXIT)" \
+    -e '>&3' \
+    -e 'kill[^#]*(\$PPID|\$\{PPID\}|[[:space:]]-1([[:space:]]|$))'
+}
+
+# _exam_ro_args GDIR -- _EXAM_RO = `--ro GDIR/P:/work/P` for each GRADE_PIN path
+# that exists in the prepared clone.
+_exam_ro_args() {
+  local p
+  _EXAM_RO=()
+  while IFS= read -r p; do
+    p="${p%/}"
+    if [ -e "$1/$p" ] && [ ! -L "$1/$p" ]; then _EXAM_RO+=(--ro "$1/$p:/work/$p"); fi
+  done < <(_exam_pins "$dir")
+}
+
 # _exam_grade MIRROR BRANCH REF DIR IW LISTFILE -- two sandbox runs, each on its
 # own fresh pinned clone: GRADE_CMD (pass/fail) and bats --tap over the
 # held-back .bats files (completion). Sets _EXAM_GRADE_RC, _EXAM_COMPLETION
@@ -283,18 +332,24 @@ _exam_grade() {
   mkdir -p "$iw/grade-sb" "$iw/tap-sb"
   if ! _exam_prepare_grade "$m" "$branch" "$ref" "$iw/g1" "$list" "$dir"; then _EXAM_TAMPER=1; return 0; fi
   _EXAM_GRADE_RC=0
-  _exam_capture "$iw/grade.out" 1000000 sandbox_run "$iw/g1" "$tmo" "$iw/grade-sb" -- \
+  _exam_ro_args "$iw/g1"
+  _exam_sigs "$iw/g1" "$list" > "$iw/sig1.before"
+  _exam_capture "$iw/grade.out" 1000000 sandbox_run "$iw/g1" "$tmo" "$iw/grade-sb" "${_EXAM_RO[@]}" -- \
     bash -c "$(_eval_conf "$dir" GRADE_CMD)" igor-grade || _EXAM_GRADE_RC=$?
   _exam_verify "$m" "$ref" "$iw/g1" "$list" || _EXAM_TAMPER=1
+  _exam_sigs "$iw/g1" "$list" | cmp -s - "$iw/sig1.before" || { log "exam: a pinned file was replaced during the grade run"; _EXAM_TAMPER=1; }
   command rm -rf "$iw/g1"
   for f in "${_EXAM_HELD[@]}"; do
     case "$f" in *.bats) bats+=("$f") ;; esac
   done
   if [ "${#bats[@]}" -gt 0 ]; then
     if ! _exam_prepare_grade "$m" "$branch" "$ref" "$iw/g2" "$list" "$dir"; then _EXAM_TAMPER=1; return 0; fi
-    _exam_capture "$iw/tap.out" 1000000 sandbox_run "$iw/g2" "$tmo" "$iw/tap-sb" -- \
+    _exam_ro_args "$iw/g2"
+    _exam_sigs "$iw/g2" "$list" > "$iw/sig2.before"
+    _exam_capture "$iw/tap.out" 1000000 sandbox_run "$iw/g2" "$tmo" "$iw/tap-sb" "${_EXAM_RO[@]}" -- \
       bash -c 'exec bats --tap "$@"' igor-grade "${bats[@]}" || true
     _exam_verify "$m" "$ref" "$iw/g2" "$list" || _EXAM_TAMPER=1
+    _exam_sigs "$iw/g2" "$list" | cmp -s - "$iw/sig2.before" || { log "exam: a pinned file was replaced during the TAP run"; _EXAM_TAMPER=1; }
     command rm -rf "$iw/g2"
     total=$(_exam_held_tests "$m" "$ref" "${bats[@]}")
     f=$(exam_tap_completion "$iw/tap.out" "$total")
@@ -309,7 +364,7 @@ _exam_item() {
   local item="$1" r="$2" outf="$3"
   local id repo base ref lines size iw fid mirror base_tree branch head="" n=0 kind=other status="" finished=0
   local spent=0 cost_known=1 turns=0 in_tok=0 out_tok=0 resolved="" budget_hit=0 failed=0 outcome=""
-  local dfiles=null dlines=null scope=null correct=0 completion=0 got=fail start_s=$SECONDS t0 cdir pkt out meta c
+  local suspect=0 dfiles=null dlines=null scope=null correct=0 completion=0 got=fail start_s=$SECONDS t0 cdir pkt out meta c
   local budget_usd budget_min mt tt left bu prev_body="" max_bursts="${IGOR_EXAM_MAX_BURSTS:-100}" bundle
   local -a held=()
   id=$(jq -r .id <<<"$item"); fid=$(_eval_fid "$id")
@@ -392,6 +447,7 @@ _exam_item() {
     read -r dfiles dlines < <(git_diff_stat "$mirror" "$base" "$head")
     files_a=$(_git -C "$mirror" diff --name-only "$base" "$head" | sort -u)
     files_r=$(_git -C "$mirror" diff --name-only "$base...$ref" | sort -u)
+    if _git -C "$mirror" diff "$base" "$head" | _exam_suspect_scan; then suspect=1; log "exam: $id: the agent's diff touches test-runner machinery; flagged suspect"; fi
     scope=$(comm -23 <(printf '%s\n' "$files_a") <(printf '%s\n' "$files_r") | grep -c . || true)
     _exam_pin_list "$mirror" "$ref" "$iw/pinned.list" "$dir" "${held[@]}" || log "exam: $id: could not list the pinned files"
     if [ -s "$iw/pinned.list" ]; then
@@ -413,13 +469,13 @@ _exam_item() {
     --argjson wall "$(( $(now_ms) - t0 ))" --argjson cost "$([ "$cost_known" -eq 1 ] && echo "$spent" || echo null)" \
     --argjson dlines "$dlines" --argjson dfiles "$dfiles" --argjson scope "$scope" \
     --arg size "$size" --arg tree "${base_tree:-}" --arg outcome "$outcome" --argjson failed "$failed" \
-    --argjson in_tok "$in_tok" --argjson out_tok "$out_tok" --arg resolved "$resolved" --argjson budget_hit "$budget_hit" '
+    --argjson in_tok "$in_tok" --argjson out_tok "$out_tok" --arg resolved "$resolved" --argjson budget_hit "$budget_hit" --argjson suspect "$suspect" '
     {id: $id, repeat: $r, got: $got, correct: $correct, completion: $completion, finished: $finished,
      turns: $turns, bursts: $bursts, wall_ms: $wall, cost_usd: $cost, diff_lines: $dlines, diff_files: $dfiles,
      scope_creep_files: $scope, size: (if $size == "" then null else $size end),
      base_tree: (if $tree == "" then null else $tree end), outcome: $outcome, failed: ($failed == 1),
      input_tokens: $in_tok, output_tokens: $out_tok, model_resolved: (if $resolved == "" then null else $resolved end),
-     budget_hit: ($budget_hit == 1)}' > "$outf"
+     budget_hit: ($budget_hit == 1), suspect: $suspect}' > "$outf"
 }
 
 # _exam_row_insert RUN_ID ROW_JSON_FILE CACHED
@@ -430,9 +486,9 @@ _exam_row_insert() {
     def n: if . == null then "NULL" else tostring end;
     "\($run),\(.id | q),\(.repeat),\("pass" | q),\(.got | q),\(.got | q),\(.correct),NULL,\($cached),\("model" | q),"
     + "\(.completion | n),\(.finished),\(.turns),\(.bursts),\(.wall_ms),\(.cost_usd | n),\(.diff_lines | n),"
-    + "\(.diff_files | n),\(.scope_creep_files | n),\(.size | q),\(.base_tree | q),\(.outcome | q)"' "$2")
+    + "\(.diff_files | n),\(.scope_creep_files | n),\(.size | q),\(.base_tree | q),\(.outcome | q),\(.suspect // 0)"' "$2")
   db_exec "INSERT INTO eval_results(run_id,case_id,repeat,expected,got,raw_got,correct,confidence,cached,decided_by,
-    completion,finished,turns,bursts,wall_ms,cost_usd,diff_lines,diff_files,scope_creep_files,size,base_tree,outcome)
+    completion,finished,turns,bursts,wall_ms,cost_usd,diff_lines,diff_files,scope_creep_files,size,base_tree,outcome,suspect)
     VALUES ($vals)"
 }
 
@@ -509,7 +565,7 @@ eval_report_by_size() {
   suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
   rows=$(db_query "SELECT r.adapter, r.model, r.effort, r.burst, r.split, COALESCE(e.size, '-') AS size, COUNT(*) AS n,
       AVG(e.correct) AS score, AVG(e.completion) AS completion, SUM(e.cost_usd) AS cost, AVG(e.cost_usd) AS avg_cost,
-      SUM(e.cost_usd IS NULL) AS cost_unknown, AVG(e.diff_lines) AS diff_lines
+      SUM(e.cost_usd IS NULL) AS cost_unknown, AVG(e.diff_lines) AS diff_lines, SUM(COALESCE(e.suspect, 0)) AS suspect
     FROM eval_results e JOIN eval_runs r ON r.id = e.run_id
     WHERE r.id IN (
       SELECT max(id) FROM eval_runs
@@ -517,7 +573,7 @@ eval_report_by_size() {
       GROUP BY adapter, model, effort, split, burst)
     GROUP BY r.adapter, r.model, r.effort, r.burst, r.split, e.size")
   printf '%s @ %s, by size\n' "$suite" "${hash:0:12}"
-  printf '%-48s %-5s %-4s %3s %6s %6s %9s %9s %8s\n' CONFIG SPLIT SIZE N SCORE COMPL AVG_COST COST DIFF_LN
+  printf '%-48s %-5s %-4s %3s %6s %6s %9s %9s %8s %7s\n' CONFIG SPLIT SIZE N SCORE COMPL AVG_COST COST DIFF_LN SUSPECT
   jq -r '
     def cfg: "\(.adapter):\(.model):\(.effort)" + (if .burst != null then ":burst=\(.burst)" else "" end);
     def ord: {"S": 1, "M": 2, "L": 3, "XL": 4}[.] // 5;
@@ -527,10 +583,21 @@ eval_report_by_size() {
         (if .completion == null then "-" else ((.completion * 100 | round) / 100 | tostring) end),
         (if .cost_unknown > 0 then "?" else (.avg_cost | tostring) end),
         (if .cost_unknown > 0 then "?" else (.cost | tostring) end),
-        (if .diff_lines == null then "-" else (.diff_lines * 10 | round / 10 | tostring) end)] | @tsv' <<<"${rows:-[]}" \
-    | while IFS=$'\t' read -r c s z n sc co ac tc dl; do
+        (if .diff_lines == null then "-" else (.diff_lines * 10 | round / 10 | tostring) end),
+        (.suspect | tostring)] | @tsv' <<<"${rows:-[]}" \
+    | while IFS=$'\t' read -r c s z n sc co ac tc dl su; do
         [ "$ac" = "?" ] || ac=$(LC_ALL=C printf '%.4f' "$ac")
         [ "$tc" = "?" ] || tc=$(LC_ALL=C printf '%.4f' "$tc")
-        printf '%-48s %-5s %-4s %3s %6s %6s %9s %9s %8s\n' "$c" "$s" "$z" "$n" "$sc" "$co" "$ac" "$tc" "$dl"
+        printf '%-48s %-5s %-4s %3s %6s %6s %9s %9s %8s %7s\n' "$c" "$s" "$z" "$n" "$sc" "$co" "$ac" "$tc" "$dl" "$su"
       done
+}
+
+# _exam_report_suspects SUITE HASH -- a line for the operator when any result in
+# the latest runs carries suspect=1 (the diff touched test-runner machinery).
+_exam_report_suspects() {
+  local n
+  n=$(db_query "SELECT COALESCE(SUM(e.suspect), 0) AS n FROM eval_results e JOIN eval_runs r ON r.id = e.run_id
+    WHERE r.id IN (SELECT max(id) FROM eval_runs WHERE suite=$(db_quote "$1") AND prompt_hash=$(db_quote "$2")
+      AND finished_at IS NOT NULL GROUP BY adapter, model, effort, split, burst)" | jq -r '.[0].n // 0')
+  if [ "${n:-0}" -gt 0 ]; then printf 'suspect: %s result(s) whose diff touches test-runner machinery (scored normally; review them)\n' "$n"; fi
 }
