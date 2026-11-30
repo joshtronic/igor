@@ -564,7 +564,7 @@ _sp_finish() {
   local id="$1" it
   it=$(item_get "$id")
   forge_issue_close "$(jq -r .repo <<<"$it")" "$(jq -r .issue <<<"$it")" || return 1
-  _sp_to "$id" done done "closed" "Done: merged, deployed and verified."
+  _sp_to "$id" "done" "done" "closed" "Done: merged, deployed and verified."
 }
 
 # _sp_item_step ITEM -- advance one item by one stage.
