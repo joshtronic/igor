@@ -126,8 +126,9 @@ git_bundle_import() {
 
 _git_bundle_import_copy() {
   local m="$1" bundle="$2" branch="$3" base="$4" tmp head cur prefix="${IGOR_BRANCH_PREFIX:-igor/}"
-  [[ "$branch" == "$prefix"* ]] && [[ "$branch" =~ ^[A-Za-z0-9._/-]+$ ]] && [[ "$branch" != *..* ]] \
-    || { echo "branch must be under $prefix: $branch" >&2; return 1; }
+  if ! { [[ "$branch" == "$prefix"* ]] && [[ "$branch" =~ ^[A-Za-z0-9._/-]+$ ]] && [[ "$branch" != *..* ]]; }; then
+    echo "branch must be under $prefix: $branch" >&2; return 1
+  fi
   [[ "$base" =~ ^[0-9a-f]{40,64}$ ]] || { echo "bad base sha" >&2; return 1; }
   _git -C "$m" cat-file -e "$base^{commit}" 2>/dev/null \
     || { echo "base $base not in mirror" >&2; return 1; }

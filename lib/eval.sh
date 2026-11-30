@@ -467,7 +467,7 @@ eval_ensemble() {
   local dir="$1" split="$2" k="${3:-3}" suite hash must pass rows
   suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
   must=$(_eval_conf "$dir" MUST_CATCH); pass=$(_eval_conf "$dir" PASS_SCORE)
-  [[ "$k" =~ ^[0-9]+$ ]] && [ "$k" -ge 2 ] || die "ensemble size must be 2 or more"
+  if ! { [[ "$k" =~ ^[0-9]+$ ]] && [ "$k" -ge 2 ]; }; then die "ensemble size must be 2 or more"; fi
   rows=$(db_query "SELECT r.adapter || ':' || r.model || (CASE WHEN r.effort = '-' THEN '' ELSE ':' || r.effort END) AS cfg,
       r.cost_usd AS cost, e.case_id AS id, e.repeat AS rep, e.expected, e.got
     FROM eval_results e JOIN eval_runs r ON r.id = e.run_id
