@@ -63,7 +63,7 @@ sandbox_egress_up() {
   mv "$dir/filter.new" "$dir/filter"
   chmod 644 "$dir/filter"
   tag=$(_sandbox_build "$_SANDBOX_DIR/egress.Containerfile" igor-egress) || return 1
-  want="$(sha256_hex < "$dir/filter" | cut -c1-12)-${tag##*:}"
+  want="v2-$(sha256_hex < "$dir/filter" | cut -c1-12)-${tag##*:}"
   if ! _sandbox_podman network exists "$_SANDBOX_NET" >/dev/null 2>&1; then
     _sandbox_podman network create --internal "$_SANDBOX_NET" >/dev/null || return 1
   fi
@@ -75,7 +75,7 @@ sandbox_egress_up() {
   if [ "$have" != "$want" ]; then
     _sandbox_podman run -d --name "$_SANDBOX_PROXY" --restart=unless-stopped \
       --label "igor.egress=$want" \
-      --network "$_SANDBOX_NET" --network podman \
+      --network podman --network "$_SANDBOX_NET" \
       --cap-drop=all --security-opt=no-new-privileges --read-only --user 65534:65534 \
       --tmpfs /run/tinyproxy -v "$dir:/etc/tinyproxy/igor:ro" "$tag" >/dev/null || return 1
   elif [ "$(_sandbox_podman inspect --format '{{.State.Running}}' "$_SANDBOX_PROXY" 2>/dev/null)" != true ]; then
