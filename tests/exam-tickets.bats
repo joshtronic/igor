@@ -132,3 +132,28 @@ DIFF
   IGOR_TICKET_ADAPTER=fake IGOR_TICKET_MODEL=m exam_tickets_rewrite "$OUT" 2>/dev/null
   [ ! -s "$OUT/tickets.jsonl" ]
 }
+
+@test "plain-word function names and file stems are not identifiers; cmd_models and models.sh are" {
+  cat > "$BATS_TEST_TMPDIR/d" <<'DIFF'
+diff --git a/lib/models.sh b/lib/models.sh
+new file mode 100644
+--- /dev/null
++++ b/lib/models.sh
+@@ -0,0 +1,3 @@
++judge() {
++call() {
++function providers {
++cmd_models() {
+DIFF
+  exam_idents_extract < "$BATS_TEST_TMPDIR/d" > "$BATS_TEST_TMPDIR/ids"
+  grep -qxF models.sh "$BATS_TEST_TMPDIR/ids"
+  grep -qxF cmd_models "$BATS_TEST_TMPDIR/ids"
+  for bad in judge call providers models; do ! grep -qxF "$bad" "$BATS_TEST_TMPDIR/ids"; done
+  printf 'The judge makes a call using models and providers.\n' > "$BATS_TEST_TMPDIR/t"
+  exam_leak_scan "$BATS_TEST_TMPDIR/t" "$BATS_TEST_TMPDIR/ids"
+  for named in models.sh cmd_models; do
+    printf 'edit %s\n' "$named" > "$BATS_TEST_TMPDIR/t"
+    run exam_leak_scan "$BATS_TEST_TMPDIR/t" "$BATS_TEST_TMPDIR/ids"
+    [ "$status" -eq 1 ]
+  done
+}
