@@ -198,7 +198,7 @@ igor-run-$$-2"
 # (HUP here: async subshells start with INT ignored, which cannot be trapped.)
 @test "a caller that ignores a signal is not killed by it mid-run" {
   export FAKE_PODMAN_SLEEP=5
-  ( trap '' HUP; sandbox_run "$WORK" 60 "$OUT" -- sleep 99; echo "survived rc=$?" > "$BATS_TEST_TMPDIR/alive" ) >/dev/null 2>&1 &
+  ( trap '' HUP; sandbox_run "$WORK" 60 "$OUT" -- sleep 99 || echo "survived rc=$?" > "$BATS_TEST_TMPDIR/alive" ) >/dev/null 2>&1 &
   pid=$!
   for _ in $(seq 1 50); do grep -qx run "$FAKE_PODMAN_LOG" 2>/dev/null && break; sleep 0.1; done
   kill -HUP "$pid"
