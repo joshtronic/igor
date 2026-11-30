@@ -124,16 +124,29 @@ anthropic_call() { _anthropic_run "$1" "$2" "$(cat "$3")" "$4" "$5"; }
 # the harness copies what it needs into OUT_DIR itself (refusing symlinks and
 # non-regular files, capping sizes) and never reads, runs or writes through
 # anything in /out or /work again:
-#   events.jsonl   stream-json events (last IGOR_TURN_EVENTS_CAP_BYTES, default 50MB)
+#   events.jsonl   stream-json events (first IGOR_TURN_EVENTS_CAP_BYTES, default 50MB; an overrun loses the result, so outcome other)
 #   result.txt     the result event's final message (capped at 1MB)
 #   handoff.{status,summary,body}   parsed label lines (STATUS: done|blocked|needs-operator)
 #   result.bundle  git bundle BASE..HEAD, if the agent made commits
 #   meta.json      outcome kind ok|limit|auth|refusal|turn_cap|other, cost, tokens,
 #                  latency, plus session_id, num_turns, base (host-recorded), bundle
+# Outcome and cost come only from claude's stdout, which the host captures
+# into OUT_DIR/events.jsonl (outside /out); nothing the agent can write to
+# /out is read for them. The stream must hold exactly one `result` event,
+# as the last non-empty line, with no NUL bytes, else the outcome is `other`
+# with no trusted cost. limit/auth are classified from the result event's text
+# or the host-captured stderr only.
+# Residual risk: the agent runs as the same uid as claude inside the container,
+# so in theory it could write claude's own stdout pipe via /proc/<pid>/fd/1;
+# the strict single-last-result check is the mitigation. Truly unforgeable
+# metering needs a uid split or proxy-side accounting (future).
 # Config: IGOR_TURN_TIMEOUT_S (1800), IGOR_TURN_MAX_TURNS (80),
 # IGOR_TURN_BUNDLE_CAP_BYTES (500MB). The model's text is never JSON.
 
 # The fixed script the container runs; all values arrive as positional args.
+# claude's stream goes to the container's stdout (captured by the host), never
+# to /out. As soon as claude returns, every other process is killed so a
+# detached agent writer cannot touch /out or .git while the bundle is made.
 # shellcheck disable=SC2016  # runs in the container; nothing here should expand on the host
 _ANTHROPIC_TURN_SCRIPT='
 export GIT_AUTHOR_NAME="$5" GIT_AUTHOR_EMAIL="$6" GIT_COMMITTER_NAME="$5" GIT_COMMITTER_EMAIL="$6"
@@ -142,9 +155,10 @@ args=(-p --model "$1" --output-format stream-json --verbose --max-turns "$3"
       --permission-mode bypassPermissions --allowedTools "Read Edit Write Bash Glob Grep"
       --system-prompt-file /out/system.txt)
 if [ "$2" != - ]; then args+=(--effort "$2"); fi
-claude "${args[@]}" < /out/packet.txt > /out/events.jsonl 2> /out/stderr.txt
+claude "${args[@]}" < /out/packet.txt
 crc=$?
-git bundle create /out/result.bundle "$4..HEAD" > /out/bundle.log 2>&1 || true
+kill -KILL -1 2>/dev/null || true
+git bundle create /out/result.bundle "$4..HEAD" > /dev/null 2>&1 || true
 exit "$crc"
 '
 
@@ -195,22 +209,35 @@ anthropic_turn() {
   fi
   printf '%s\n' "$base" > "$ag/.base"
 
+  local ev="$out/events.jsonl" errf="$out/stderr.txt" cap="${IGOR_TURN_EVENTS_CAP_BYTES:-52428800}"
+  command rm -f "$ev" "$ev.done" "$errf" "$errf.done"
   sandbox_run "$work" "$tmo" "$ag" --claude -- \
     bash -c "$_ANTHROPIC_TURN_SCRIPT" igor-turn "$model" "$effort" "$maxturns" "$base" \
-      "${IGOR_GIT_NAME:-igor}" "${IGOR_GIT_EMAIL:-igor@localhost}" || rc=$?
+      "${IGOR_GIT_NAME:-igor}" "${IGOR_GIT_EMAIL:-igor@localhost}" \
+    > >(head -c "$cap" > "$ev"; : > "$ev.done") 2> >(head -c 100000 > "$errf"; : > "$errf.done") || rc=$?
+  for _ in $(seq 1 100); do
+    [ -e "$ev.done" ] && [ -e "$errf.done" ] && break
+    sleep 0.1
+  done
+  command rm -f "$ev.done" "$errf.done"
   lat=$(( $(now_ms) - start ))
 
   # Everything below treats $ag as hostile: copy out regular files only.
-  local ev="$out/events.jsonl" stderr_txt="" res="" bundle=false
-  _turn_copy "$ag/events.jsonl" "$ev" tail "${IGOR_TURN_EVENTS_CAP_BYTES:-52428800}" || command rm -f "$ev"
-  if [ -f "$ag/stderr.txt" ] && [ ! -L "$ag/stderr.txt" ]; then stderr_txt=$(head -c 2000 "$ag/stderr.txt" | tr -d '\0'); fi
+  local stderr_txt="" res="" bundle=false valid=false
+  stderr_txt=$(head -c 2000 "$errf" 2>/dev/null | tr -d '\0')
   if _turn_copy "$ag/result.bundle" "$out/result.bundle" whole "${IGOR_TURN_BUNDLE_CAP_BYTES:-524288000}"; then
     bundle=true
   else
     command rm -f "$out/result.bundle"
   fi
-  if [ -s "$ev" ]; then
-    res=$(jq -cR 'fromjson? | select(type=="object" and .type=="result")' "$ev" 2>/dev/null | tail -n1)
+  # Strict: no NUL, exactly one result event, and it is the last non-empty line.
+  if [ -s "$ev" ] && [ "$(tr -d '\0' < "$ev" | wc -c)" = "$(wc -c < "$ev")" ]; then
+    local nres lastl
+    nres=$(jq -cR 'fromjson? | select(type=="object" and .type=="result")' "$ev" 2>/dev/null | wc -l)
+    lastl=$(grep -v '^[[:space:]]*$' "$ev" | tail -n1)
+    if [ "$nres" -eq 1 ] && jq -e 'type=="object" and .type=="result"' <<<"$lastl" >/dev/null 2>&1; then
+      res="$lastl"; valid=true
+    fi
   fi
 
   local kind=other ok=false detail="" cost=null tin=null tout=null final="" refused=false
@@ -223,7 +250,7 @@ anthropic_turn() {
     final=$(jq -r '(.result // "") | if type=="string" then .[0:1048576] else "" end' <<<"$res")
     printf '%s\n' "$final" > "$out/result.txt"
   fi
-  if [ -s "$ev" ] && jq -Rr 'fromjson? | select(type=="object")
+  if [ "$valid" = true ] && jq -Rr 'fromjson? | select(type=="object")
         | (.stop_reason // .message.stop_reason // "")' "$ev" 2>/dev/null | grep -qx refusal; then
     refused=true
   fi
@@ -237,7 +264,7 @@ anthropic_turn() {
     kind=refusal; detail="model refused"
   elif [ -z "$res" ]; then
     kind=$(_anthropic_classify "$stderr_txt")
-    detail="no result event (rc=$rc): ${stderr_txt:0:300}"
+    detail="no single trailing result event (rc=$rc): ${stderr_txt:0:300}"
   elif [ "$sub" = error_max_turns ]; then
     kind=turn_cap; detail="hit --max-turns $maxturns"
   elif [ "$is_err" = true ]; then
@@ -252,8 +279,15 @@ anthropic_turn() {
   # The handoff is parsed from the final message for ok and turn_cap turns.
   local hand status="" summary="" body=""
   if [ "$kind" = ok ] || [ "$kind" = turn_cap ]; then
-    # Models add chatter before the labels; the handoff starts at the last STATUS line.
-    awk '/^STATUS: /{n=NR} {l[NR]=$0} END{if(n) for(i=n;i<=NR;i++) print l[i]}' "$out/result.txt" > "$out/handoff.raw"
+    # Models add chatter before the labels. The label block is the last STATUS
+    # line before the first ===BODY=== (a quoted block in the body never
+    # counts); CRLF and bold/space decoration are normalised on label lines only.
+    tr -d '\r' < "$out/result.txt" | awk '
+      !inbody && /^===BODY===$/ { inbody=1 }
+      { if (!inbody && $0 ~ /^[ \t*]*[A-Z][A-Z0-9_]*\**[ \t]*:/) { sub(/^[ \t*]+/, ""); gsub(/\*\*/, "") }
+        l[NR]=$0 }
+      !inbody && /^STATUS:/ { n=NR }
+      END { if (n) for (i=n; i<=NR; i++) print l[i] }' > "$out/handoff.raw"
     if hand=$(labels_parse "$out/handoff.raw" STATUS SUMMARY 2>/dev/null) \
        && status=$(jq -r .STATUS <<<"$hand") && [[ "$status" =~ ^(done|blocked|needs-operator)$ ]]; then
       summary=$(jq -r .SUMMARY <<<"$hand"); body=$(jq -r .body <<<"$hand")
