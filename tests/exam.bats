@@ -646,6 +646,21 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
   ! printf '+echo hello\n+x=$((1+2))\n+ line with run command\n' | _exam_suspect_scan
 }
 
+@test "real podman: a --ro pinned path cannot be written inside the grading container" {
+  [ "${IGOR_TEST_PODMAN:-}" = 1 ] || skip "set IGOR_TEST_PODMAN=1 (real podman)"
+  PATH="${PATH//$IGOR_ROOT\/tests\/fakes:/}"
+  export HOME="$REAL_HOME" IGOR_STATE_DIR="$BATS_TEST_TMPDIR/rstate"
+  mkdir -p "$IGOR_STATE_DIR"
+  source "$IGOR_ROOT/lib/adapters/sandbox/podman.sh"
+  sandbox_egress_up
+  w="$BATS_TEST_TMPDIR/rw"; mkdir -p "$w/tests"; echo pinned > "$w/tests/a"; echo mk > "$w/Makefile"
+  run sandbox_run "$w" 60 "$BATS_TEST_TMPDIR/ro-out" --ro "$w/tests:/work/tests" --ro "$w/Makefile:/work/Makefile" -- \
+    bash -c 'touch /work/tests/x; echo $? > /work/rc1; (echo hacked > /work/Makefile); echo $? > /work/rc2; echo ok > /work/free'
+  [ "$status" -eq 0 ]
+  [ "$(cat "$w/rc1")" != 0 ] && [ "$(cat "$w/rc2")" != 0 ]
+  [ -f "$w/free" ] && [ ! -e "$w/tests/x" ] && [ "$(cat "$w/Makefile")" = mk ]
+}
+
 @test "real claude: a one-case exam on a tiny repo, graded by a held-back test" {
   [ "${IGOR_TEST_PODMAN:-}" = 1 ] && [ "${IGOR_TEST_CLAUDE:-}" = 1 ] || skip "set IGOR_TEST_PODMAN=1 IGOR_TEST_CLAUDE=1 (real podman + subscription)"
   PATH="${PATH//$IGOR_ROOT\/tests\/fakes:/}"
