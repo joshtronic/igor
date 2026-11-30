@@ -253,7 +253,7 @@ HOOK
   echo '* filter=evil' > "$w/.gitattributes"; echo hi > "$w/f.txt"
   tg -C "$w" add -A; tg -C "$w" commit -qm "feat: attrs"; git -C "$w" push -q origin igor/f
   git_mirror octo/app >/dev/null
-  printf '[filter "evil"]\n\tsmudge = sh -c '"'"'touch %s; cat'"'"'\n' "$marker" > "$HOME/.gitconfig"
+  printf '[filter "evil"]\n\tsmudge = "touch %s; cat"\n' "$marker" > "$HOME/.gitconfig"
   # Control: plain git with this HOME would run the filter.
   git clone -q -b igor/f "$REMOTE" "$BATS_TEST_TMPDIR/ctl"
   [ -e "$marker" ]
