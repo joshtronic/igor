@@ -151,6 +151,7 @@ sandbox_run() {
   [ "${1:-}" = -- ] && shift
   [[ "$work" = /* ]] || work="$PWD/$work"
   [[ "$out" = /* ]] || out="$PWD/$out"
+  while [ "${out%/}" != "$out" ] && [ "$out" != / ]; do out="${out%/}"; done
   mkdir -p "$out"
   local image name rc=0 home_tmpfs=/home/agent:rw,mode=1777 secret=igor-claude-token,type=env,target=CLAUDE_CODE_OAUTH_TOKEN
   _sandbox_net_ok || { log "sandbox: refusing to run: $_SANDBOX_NET is missing or not internal/no-DNS (run sandbox_egress_up)"; return 1; }
@@ -177,6 +178,7 @@ sandbox_run() {
   local kill_after="${IGOR_SANDBOX_KILL_AFTER_S:-10}" old_traps start=$SECONDS cpid
   old_traps=$(trap -p INT TERM HUP)
   _SANDBOX_NAME=$name
+  _SANDBOX_OLD_TRAPS=$old_traps
   trap '_sandbox_abort INT' INT
   trap '_sandbox_abort TERM' TERM
   trap '_sandbox_abort HUP' HUP
@@ -210,5 +212,8 @@ _sandbox_abort() {
   trap - INT TERM HUP
   [ -z "${_SANDBOX_CPID:-}" ] || kill -TERM "$_SANDBOX_CPID" 2>/dev/null || true
   _sandbox_podman rm -f --time 0 "$_SANDBOX_NAME" >/dev/null 2>&1 || true
+  # Hand the signal back to the caller's own disposition: its handler runs,
+  # or, if it ignored the signal, it survives (the run is still aborted).
+  [ -z "${_SANDBOX_OLD_TRAPS:-}" ] || eval "$_SANDBOX_OLD_TRAPS"
   kill -"$1" "$BASHPID"
 }

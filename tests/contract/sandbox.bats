@@ -194,7 +194,7 @@ igor-run-$$-2"
 }
 
 # A caller that ignores a signal keeps ignoring it: the run is aborted (client
-# stopped, container removed, sandbox_run returns non-zero) but the caller lives.
+# stopped, container removed, sandbox_run returns 128+signal) but the caller lives.
 # (HUP here: async subshells start with INT ignored, which cannot be trapped.)
 @test "a caller that ignores a signal is not killed by it mid-run" {
   export FAKE_PODMAN_SLEEP=5
@@ -202,9 +202,8 @@ igor-run-$$-2"
   pid=$!
   for _ in $(seq 1 50); do grep -qx run "$FAKE_PODMAN_LOG" 2>/dev/null && break; sleep 0.1; done
   kill -HUP "$pid"
-  rc=0; wait "$pid" || rc=$?
-  [ "$rc" -ne 129 ]
-  grep -q survived "$BATS_TEST_TMPDIR/alive"
+  wait "$pid"   # the subshell itself exits 0: it survived the signal
+  grep -q "survived rc=129"  "$BATS_TEST_TMPDIR/alive"
   awk 'BEGIN{RS="--- podman\n"} /^rm\n/{print}' "$FAKE_PODMAN_LOG" | grep -q 'igor-run-'
 }
 
