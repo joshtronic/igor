@@ -140,7 +140,7 @@ anthropic_call() { _anthropic_run "$1" "$2" "$(cat "$3")" "$4" "$5"; }
 # so in theory it could write claude's own stdout pipe via /proc/<pid>/fd/1;
 # the strict single-last-result check is the mitigation. Truly unforgeable
 # metering needs a uid split or proxy-side accounting (future).
-# Config: IGOR_TURN_TIMEOUT_S (1800), IGOR_TURN_MAX_TURNS (80),
+# Config: IGOR_TURN_TIMEOUT_S (1800), IGOR_TURN_MAX_TURNS (80; 0 = no cap),
 # IGOR_TURN_BUNDLE_CAP_BYTES (500MB). The model's text is never JSON.
 
 # The fixed script the container runs; all values arrive as positional args.
@@ -151,9 +151,10 @@ anthropic_call() { _anthropic_run "$1" "$2" "$(cat "$3")" "$4" "$5"; }
 _ANTHROPIC_TURN_SCRIPT='
 export GIT_AUTHOR_NAME="$5" GIT_AUTHOR_EMAIL="$6" GIT_COMMITTER_NAME="$5" GIT_COMMITTER_EMAIL="$6"
 git config --global --add safe.directory /work
-args=(-p --model "$1" --output-format stream-json --verbose --max-turns "$3"
+args=(-p --model "$1" --output-format stream-json --verbose
       --permission-mode bypassPermissions --allowedTools "Read Edit Write Bash Glob Grep"
       --system-prompt-file /out/system.txt)
+if [ "$3" != 0 ]; then args+=(--max-turns "$3"); fi
 if [ "$2" != - ]; then args+=(--effort "$2"); fi
 claude "${args[@]}" < /out/packet.txt
 crc=$?

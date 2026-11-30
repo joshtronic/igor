@@ -34,7 +34,10 @@ case "${1:-}" in
       done
       if [ "$gi" -gt 0 ]; then
         gcmd="${*:$((gi - 1)):1}"
-        cd "$gw" && exec bash -c "$gcmd" igor-grade "${@:$((gi + 1))}"
+        # a clean environment, and not bats' own libexec dir (its inner `bats` is not runnable)
+        gp=$(printf '%s' "$PATH" | tr ':' '\n' | grep -v 'bats-core$' | paste -sd: -)
+        cd "$gw" || exit 99
+        exec env -i PATH="$gp" HOME="${HOME:-/tmp}" bash -c "$gcmd" igor-grade "${@:$((gi + 1))}"
       fi
     fi
     if [ -n "${FAKE_PODMAN_PLANT:-}" ]; then

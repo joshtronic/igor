@@ -1,0 +1,398 @@
+#!/usr/bin/env bash
+# lib/exam-run.sh -- the exam runner: KIND=turn eval suites. Each case replays
+# a merged PR: an agent works the (solution-free) ticket in the sandbox from a
+# clone at base_sha, and the result is graded by tests held back from it.
+#
+# A turn suite's suite.conf adds to the usual keys:
+#   GRADE_CMD       the shell command that grades a tree (exit 0 = pass), run in
+#                   the sandbox on a fresh clone of the agent's branch with the
+#                   held-back files overlaid from the reference commit
+#   TURN_BUDGET_USD / TURN_BUDGET_MIN   the per-item safety budget that ends a
+#                   chain of capped bursts (at least one is required)
+#   SIZE_LINES=a,b,c    S/M/L/XL cut points on the reference's lines changed
+#   GRADE_TIMEOUT_S     (default 600)
+# and its MATRIX entries may end in :burst=N, the --max-turns of one burst
+# (0 = unlimited). A burst cut off by the cap continues in a fresh turn whose
+# packet is the ticket plus the previous handoff, from a fresh clone holding
+# the work so far, until the agent reports done or the budget runs out.
+#
+# Trust: the agent's /work and /out are hostile after every run. The host never
+# runs git in them. The agent's commits come back only as a bundle imported
+# into the harness's mirror; the agent's clone is built from just the history
+# up to base_sha (the future is not an object in it); grading uses a new clone
+# of the imported branch, and what the grader prints is read from the sandbox's
+# host-captured output, capped. No credentials reach a grading run.
+#
+# Result columns (migration 011): completion = TAP ok lines / total lines from
+# running bats over the held-back test files; finished = the agent reported
+# STATUS done before any cap or budget; scope_creep_files = files the agent
+# changed outside the reference's file set; base_tree = the tree every config
+# of a case starts from (matched baseline).
+
+# exam_tap_completion FILE -- ok / (ok + not ok) over TAP lines; a "# skip" ok
+# does not count as passing. Prints nothing when there are no test lines.
+exam_tap_completion() {
+  awk '/^ok [0-9]+/ { t++; if ($0 !~ /# [Ss][Kk][Ii][Pp]/) o++ }
+       /^not ok [0-9]+/ { t++ }
+       END { if (t) printf "%.4g\n", o / t }' "$1"
+}
+
+# exam_sizes DATA_DIR -- the SIZE_LINES line from the mined cases' quartiles
+# (nearest rank) of lines changed. The operator freezes it in suite.conf.
+exam_sizes() {
+  [ -s "$1/cases.jsonl" ] || die "no cases in $1; run igor mine exam first"
+  jq -r '.ref_lines' "$1/cases.jsonl" | sort -n | awk '
+    { a[NR] = $1 }
+    END { for (i = 1; i <= 3; i++) { k = int(NR * i / 4); if (k < NR * i / 4) k++; if (k < 1) k = 1; q[i] = a[k] }
+          printf "SIZE_LINES=%d,%d,%d\n", q[1], q[2], q[3] }'
+}
+
+# _exam_size LINES A,B,C -- S, M, L or XL (at or below each cut point); empty
+# when there are no usable thresholds.
+_exam_size() {
+  local lines="$1" a b c
+  IFS=, read -r a b c <<<"$2"
+  [[ "$lines" =~ ^[0-9]+$ && "$a" =~ ^[0-9]+$ && "$b" =~ ^[0-9]+$ && "$c" =~ ^[0-9]+$ ]] || return 0
+  if [ "$lines" -le "$a" ]; then echo S
+  elif [ "$lines" -le "$b" ]; then echo M
+  elif [ "$lines" -le "$c" ]; then echo L
+  else echo XL; fi
+}
+
+# exam_turn_items DIR DATA SPLIT OUT -- the split's cases that may run (a usable
+# ticket), as {id, answer, case} lines.
+exam_turn_items() {
+  local dir="$1" data="$2" split="$3" out="$4" item id
+  : > "$out"
+  while IFS= read -r item; do
+    id=$(jq -r .id <<<"$item")
+    if exam_case_usable "$id" "$split" "$data"; then printf '%s\n' "$item" >> "$out"
+    else log "exam $(basename "$dir"): skipping $id (no usable ticket in $split)"; fi
+  done < <(jq -cn --slurpfile c "$data/cases.jsonl" --slurpfile l "$data/labels.jsonl" --arg s "$split" '
+    $l[] | select(.split == $s) as $lab
+    | ($c[] | select(.id == $lab.id)) as $case
+    | {id: $lab.id, answer: $lab.answer, case: $case}')
+}
+
+# exam_turn_prepare DIR -- check the suite's turn settings, bring the sandbox up.
+exam_turn_prepare() {
+  local dir="$1" b
+  [ -n "$(_eval_conf "$dir" GRADE_CMD)" ] || die "suite $(basename "$dir"): GRADE_CMD is required"
+  if [ -z "$(_eval_conf "$dir" TURN_BUDGET_USD)" ] && [ -z "$(_eval_conf "$dir" TURN_BUDGET_MIN)" ]; then
+    die "suite $(basename "$dir"): set TURN_BUDGET_USD or TURN_BUDGET_MIN (a capped burst chain needs an end)"
+  fi
+  b=$(_eval_conf "$dir" TURN_BUDGET_USD)
+  [ -z "$b" ] || [[ "$b" =~ ^[0-9]*\.?[0-9]+$ ]] || die "TURN_BUDGET_USD must be a number, got '$b'"
+  b=$(_eval_conf "$dir" TURN_BUDGET_MIN)
+  [ -z "$b" ] || [[ "$b" =~ ^[0-9]+$ ]] || die "TURN_BUDGET_MIN must be whole minutes, got '$b'"
+  b=$(_eval_conf "$dir" SIZE_LINES)
+  [ -z "$b" ] || [[ "$b" =~ ^[0-9]+,[0-9]+,[0-9]+$ ]] || die "SIZE_LINES must be three numbers a,b,c, got '$b'"
+  declare -F sandbox_run >/dev/null || source "${IGOR_ROOT:-$(igor_root)}/lib/adapters/sandbox/podman.sh"
+  sandbox_egress_up api.anthropic.com || die "exam: the sandbox network is not up"
+  sandbox_secret_sync || die "exam: cannot sync the sandbox credential"
+}
+
+# _exam_clone MIRROR REV DIR -- a new clone of the mirror holding only the
+# history reachable from REV (a branch or sha), detached at it, bot identity,
+# no remotes. The case's future (the reference commits) is not in it.
+_exam_clone() {
+  local m="$1" rev="$2" dir="$3" sha tmpref rc=0
+  sha=$(_git -C "$m" rev-parse -q --verify "$rev^{commit}") || { log "exam: unknown rev $rev"; return 1; }
+  tmpref="refs/igor/exam/clone-$$-$RANDOM"
+  _git -C "$m" update-ref "$tmpref" "$sha" || return 1
+  if _git init -q "$dir"; then
+    _git -C "$dir" fetch -q --no-tags "$m" "+$tmpref:refs/exam/rev" || rc=1
+  else rc=1; fi
+  _git -C "$m" update-ref -d "$tmpref"
+  [ "$rc" -eq 0 ] || return 1
+  _git -C "$dir" checkout -q --detach "$sha" || return 1
+  _git -C "$dir" config user.name "${IGOR_GIT_NAME:-igor}"
+  _git -C "$dir" config user.email "${IGOR_GIT_EMAIL:-igor@localhost}"
+}
+
+# _exam_overlay MIRROR REF CLONE PATH... -- write each PATH's blob at REF into
+# CLONE. The clone holds the agent's tree, so nothing is written through
+# anything it planted: a symlink or file where a directory is needed is
+# removed first, and the target itself is unlinked before it is written.
+_exam_overlay() {
+  local m="$1" ref="$2" dir="$3" p mode d cur comp target
+  local -a comps
+  shift 3
+  for p in "$@"; do
+    case "$p" in
+      ""|/*|..|../*|*/..|*/../*) log "exam: refusing held-back path '$p'"; return 1 ;;
+    esac
+    mode=$(_git -C "$m" ls-tree -z "$ref" -- "$p" | head -c 6)
+    if [ "$mode" != 100644 ] && [ "$mode" != 100755 ]; then
+      log "exam: held-back path $p is not a regular file at the reference; skipped"; continue
+    fi
+    cur="$dir"
+    d="${p%/*}"
+    if [ "$d" != "$p" ]; then
+      IFS=/ read -ra comps <<<"$d"
+      for comp in "${comps[@]}"; do
+        cur="$cur/$comp"
+        if [ -L "$cur" ] || { [ -e "$cur" ] && [ ! -d "$cur" ]; }; then command rm -f -- "$cur"; fi
+        [ -d "$cur" ] || mkdir -- "$cur" || return 1
+      done
+    fi
+    target="$dir/$p"
+    if [ -d "$target" ] && [ ! -L "$target" ]; then command rm -rf -- "$target"; else command rm -f -- "$target"; fi
+    _git -C "$m" cat-file blob "$ref:$p" > "$target" || return 1
+    if [ "$mode" = 100755 ]; then chmod 755 "$target"; fi
+  done
+}
+
+# _exam_capture FILE CAP CMD... -- run CMD with stdout+stderr into FILE (first
+# CAP bytes), draining the rest so a chatty grader is never SIGPIPEd; returns
+# CMD's status.
+_exam_capture() {
+  local f="$1" cap="$2" rc
+  shift 2
+  command rm -f "$f.rc"
+  { rc=0; "$@" 2>&1 || rc=$?; echo "$rc" > "$f.rc"; } | { head -c "$cap" > "$f"; cat > /dev/null; }
+  rc=$(cat "$f.rc" 2>/dev/null) || rc=1
+  [[ "$rc" =~ ^[0-9]+$ ]] || rc=1
+  return "$rc"
+}
+
+# _exam_grade WORK_CLONE DIR IW -- run GRADE_CMD (rc) and the held-back bats
+# files under --tap (completion) in the sandbox; sets _EXAM_GRADE_RC and
+# _EXAM_COMPLETION ("null" when there is no TAP).
+_exam_grade() {
+  local gdir="$1" dir="$2" iw="$3" tmo f
+  local -a bats=()
+  tmo=$(_eval_conf "$dir" GRADE_TIMEOUT_S); tmo=${tmo:-600}
+  _EXAM_GRADE_RC=1; _EXAM_COMPLETION=null
+  mkdir -p "$iw/grade-sb" "$iw/tap-sb"
+  _EXAM_GRADE_RC=0
+  _exam_capture "$iw/grade.out" 1000000 sandbox_run "$gdir" "$tmo" "$iw/grade-sb" -- \
+    bash -c "$(_eval_conf "$dir" GRADE_CMD)" igor-grade || _EXAM_GRADE_RC=$?
+  for f in "${_EXAM_HELD[@]}"; do
+    case "$f" in *.bats) bats+=("$f") ;; esac
+  done
+  if [ "${#bats[@]}" -gt 0 ]; then
+    _exam_capture "$iw/tap.out" 1000000 sandbox_run "$gdir" "$tmo" "$iw/tap-sb" -- \
+      bash -c 'exec bats --tap "$@"' igor-grade "${bats[@]}" || true
+    f=$(exam_tap_completion "$iw/tap.out")
+    [ -z "$f" ] || _EXAM_COMPLETION="$f"
+  fi
+}
+
+# _exam_item ITEM REPEAT OUTFILE -- one case, one repeat: run the bursts, grade,
+# and write the result row as JSON to OUTFILE. Reads the caller's (_exam_run_config)
+# variables by dynamic scope: dir data work run_id adapter model effort burst role.
+_exam_item() {
+  local item="$1" r="$2" outf="$3"
+  local id repo base ref lines size iw fid mirror base_tree branch head="" n=0 kind=other status="" finished=0
+  local spent=0 cost_known=1 turns=0 in_tok=0 out_tok=0 resolved="" budget_hit=0 failed=0 outcome=""
+  local dfiles=null dlines=null scope=null correct=0 completion=0 got=fail start_s=$SECONDS t0 cdir pkt out meta c
+  local budget_usd budget_min prev_body="" max_bursts="${IGOR_EXAM_MAX_BURSTS:-100}" bundle
+  local -a held=()
+  id=$(jq -r .id <<<"$item"); fid=$(_eval_fid "$id")
+  repo=$(jq -r .case.repo <<<"$item"); base=$(jq -r .case.base_sha <<<"$item"); ref=$(jq -r .case.ref_sha <<<"$item")
+  lines=$(jq -r '.case.ref_lines // empty' <<<"$item")
+  mapfile -t held < <(jq -r '.case.held_back[]' <<<"$item")
+  _EXAM_HELD=("${held[@]}")
+  size=$(_exam_size "$lines" "$(_eval_conf "$dir" SIZE_LINES)")
+  budget_usd=$(_eval_conf "$dir" TURN_BUDGET_USD); budget_min=$(_eval_conf "$dir" TURN_BUDGET_MIN)
+  iw="$work/item-$run_id-$fid-$r"; mkdir -p "$iw"
+  t0=$(now_ms)
+  branch="${IGOR_BRANCH_PREFIX:-igor/}exam/run$run_id/$fid/$r"
+  if ! mirror=$(git_mirror "$repo") || ! base_tree=$(_git -C "$mirror" rev-parse "$base^{tree}") \
+     || ! exam_ticket "$id" "$data" > "$iw/ticket.md"; then
+    log "exam: cannot prepare $id (mirror, base or ticket)"
+    failed=1; outcome=setup
+  fi
+  local sys="$dir/prompt.md"
+  while [ "$failed" -eq 0 ]; do
+    n=$((n + 1))
+    out="$iw/burst-$n"; cdir="$iw/clone-$n"; pkt="$iw/packet-$n.txt"; mkdir -p "$out"
+    if [ "$n" -eq 1 ]; then _exam_clone "$mirror" "$base" "$cdir" || { failed=1; outcome=setup; break; }
+    else _exam_clone "$mirror" "$branch" "$cdir" || { failed=1; outcome=setup; break; }; fi
+    {
+      cat "$iw/ticket.md"
+      if [ "$n" -gt 1 ]; then
+        printf '\n\n## Handoff from your previous burst\n\nYour earlier work is committed in /work; continue from it.\n\n'
+        cat "$prev_body"
+      fi
+    } > "$pkt"
+    if [ "$burst" != NULL ]; then
+      IGOR_TURN_MAX_TURNS="$burst" model_turn "eval:$role" "eval:$suite:$id#$r:b$n" "$adapter" "$model" "$effort" "$sys" "$pkt" "$cdir" "$out" || true
+    else
+      model_turn "eval:$role" "eval:$suite:$id#$r:b$n" "$adapter" "$model" "$effort" "$sys" "$pkt" "$cdir" "$out" || true
+    fi
+    command rm -rf "$cdir"
+    meta="$out/meta.json"
+    kind=$(jq -r '.kind // "other"' "$meta" 2>/dev/null || echo other)
+    c=$(jq '.cost_usd | if type == "number" then . else null end' "$meta" 2>/dev/null || echo null)
+    if [ "$c" = null ]; then cost_known=0; else spent=$(awk -v a="$spent" -v b="$c" 'BEGIN{printf "%.8f", a + b}'); fi
+    turns=$((turns + $(jq '.num_turns | if type == "number" then floor else 0 end' "$meta" 2>/dev/null || echo 0)))
+    in_tok=$((in_tok + $(jq '.input_tokens | if type == "number" then floor else 0 end' "$meta" 2>/dev/null || echo 0)))
+    out_tok=$((out_tok + $(jq '.output_tokens | if type == "number" then floor else 0 end' "$meta" 2>/dev/null || echo 0)))
+    resolved=$(jq -r '.model_resolved // empty' "$meta" 2>/dev/null || true)
+    bundle=$(jq -r '.bundle // false' "$meta" 2>/dev/null || echo false)
+    if [ "$bundle" = true ] && [ -f "$out/result.bundle" ]; then
+      if c=$(git_bundle_import "$mirror" "$out/result.bundle" "$branch" "$base"); then head="$c"
+      else log "exam: $id burst $n: the bundle did not import; grading what came before"; kind=bad_bundle; fi
+    fi
+    status=""
+    [ ! -f "$out/handoff.status" ] || status=$(head -c 40 "$out/handoff.status" | tr -d '\r\n')
+    outcome="$kind"
+    case "$kind" in
+      ok) [ "$status" != "done" ] || finished=1; break ;;
+      turn_cap)
+        if [ "$n" -ge "$max_bursts" ]; then budget_hit=1; break; fi
+        if [ -n "$budget_usd" ] && { [ "$cost_known" -eq 0 ] || awk -v s="$spent" -v b="$budget_usd" 'BEGIN{exit !(s >= b)}'; }; then budget_hit=1; break; fi
+        if [ -n "$budget_min" ] && [ $(( (SECONDS - start_s) / 60 )) -ge "$budget_min" ]; then budget_hit=1; break; fi
+        prev_body="$out/handoff.body"
+        if [ ! -s "$prev_body" ]; then printf '(the previous burst left no handoff note)\n' > "$iw/nohandoff"; prev_body="$iw/nohandoff"; fi
+        ;;
+      limit|auth|other) failed=1; break ;;
+      *) break ;;
+    esac
+  done
+  case "$outcome" in limit|auth|other) failed=1 ;; esac
+  if [ -n "$head" ]; then
+    local files_a files_r
+    read -r dfiles dlines < <(git_diff_stat "$mirror" "$base" "$head")
+    files_a=$(_git -C "$mirror" diff --name-only "$base" "$head" | sort -u)
+    files_r=$(_git -C "$mirror" diff --name-only "$base...$ref" | sort -u)
+    scope=$(comm -23 <(printf '%s\n' "$files_a") <(printf '%s\n' "$files_r") | grep -c . || true)
+    if _exam_clone "$mirror" "$branch" "$iw/grade" && _exam_overlay "$mirror" "$ref" "$iw/grade" "${held[@]}"; then
+      _exam_grade "$iw/grade" "$dir" "$iw"
+      if [ "$_EXAM_GRADE_RC" -eq 0 ]; then correct=1; got=pass; fi
+      completion="$_EXAM_COMPLETION"
+    else
+      log "exam: $id: could not build the grading clone; scored 0"
+    fi
+    command rm -rf "$iw/grade"
+    _git -C "$mirror" update-ref -d "refs/heads/$branch" 2>/dev/null || true
+  fi
+  [ -n "$head" ] || completion=0
+  jq -n --arg id "$id" --argjson r "$r" --arg got "$got" --argjson correct "$correct" --argjson completion "$completion" \
+    --argjson finished "$finished" --argjson turns "$turns" --argjson bursts "$n" \
+    --argjson wall "$(( $(now_ms) - t0 ))" --argjson cost "$([ "$cost_known" -eq 1 ] && echo "$spent" || echo null)" \
+    --argjson dlines "$dlines" --argjson dfiles "$dfiles" --argjson scope "$scope" \
+    --arg size "$size" --arg tree "${base_tree:-}" --arg outcome "$outcome" --argjson failed "$failed" \
+    --argjson in_tok "$in_tok" --argjson out_tok "$out_tok" --arg resolved "$resolved" --argjson budget_hit "$budget_hit" '
+    {id: $id, repeat: $r, got: $got, correct: $correct, completion: $completion, finished: $finished,
+     turns: $turns, bursts: $bursts, wall_ms: $wall, cost_usd: $cost, diff_lines: $dlines, diff_files: $dfiles,
+     scope_creep_files: $scope, size: (if $size == "" then null else $size end),
+     base_tree: (if $tree == "" then null else $tree end), outcome: $outcome, failed: ($failed == 1),
+     input_tokens: $in_tok, output_tokens: $out_tok, model_resolved: (if $resolved == "" then null else $resolved end),
+     budget_hit: ($budget_hit == 1)}' > "$outf"
+}
+
+# _exam_row_insert RUN_ID ROW_JSON_FILE CACHED
+_exam_row_insert() {
+  local vals
+  vals=$(jq -r --argjson run "$1" --argjson cached "$3" --arg sq "'" '
+    def q: if . == null then "NULL" else $sq + (tostring | gsub($sq; $sq + $sq)) + $sq end;
+    def n: if . == null then "NULL" else tostring end;
+    "\($run),\(.id | q),\(.repeat),\("pass" | q),\(.got | q),\(.got | q),\(.correct),NULL,\($cached),\("model" | q),"
+    + "\(.completion | n),\(.finished),\(.turns),\(.bursts),\(.wall_ms),\(.cost_usd | n),\(.diff_lines | n),"
+    + "\(.diff_files | n),\(.scope_creep_files | n),\(.size | q),\(.base_tree | q),\(.outcome | q)"' "$2")
+  db_exec "INSERT INTO eval_results(run_id,case_id,repeat,expected,got,raw_got,correct,confidence,cached,decided_by,
+    completion,finished,turns,bursts,wall_ms,cost_usd,diff_lines,diff_files,scope_creep_files,size,base_tree,outcome)
+    VALUES ($vals)"
+}
+
+# _exam_run_config DIR SUITE REPEATS HASH WORK RUN_ID ADAPTER VER MODEL EFFORT PASS BURST
+# One matrix entry over every case x repeat, serially (the shared sandbox network
+# assumes one run at a time). Fills eval_results and finishes the eval_runs row.
+_exam_run_config() {
+  local dir="$1" suite="$2" repeats="$3" hash="$4" work="$5" run_id="$6"
+  local adapter="$7" ver="$8" model="$9" effort="${10}" pass="${11}" burst="${12}"
+  local role; role=$(_eval_conf "$dir" ROLE)
+  local data; data=$(eval_data_dir "$dir")
+  local item id r key cdir row cached stop=0 t0 c
+  local total=0 right=0 failed=0 cost=0 cost_known=1 in_tok=0 out_tok=0 lats=() resolved=()
+  local -A case_right=() case_total=()
+  t0=$(date +%s)
+  while IFS= read -r item <&3; do
+    id=$(jq -r .id <<<"$item")
+    for ((r = 1; r <= repeats; r++)); do
+      key=$({
+        printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$adapter" "$ver" "$model" "$effort" "$burst" "$hash" \
+          "$(jq -r .case.base_sha <<<"$item")" "$(jq -r .case.ref_sha <<<"$item")" "$r" "$id"
+        exam_ticket "$id" "$data"
+      } | sha256_hex)
+      cdir="$IGOR_STATE_DIR/eval-cache/$key"
+      row="$work/row-$run_id-$(_eval_fid "$id")-$r.json"
+      if [ -s "$cdir/turn.json" ] && jq -e '.id' "$cdir/turn.json" >/dev/null 2>&1; then
+        command cp -f "$cdir/turn.json" "$row"; cached=1
+      else
+        cached=0
+        _exam_item "$item" "$r" "$row"
+        if [ "$(jq -r .failed "$row")" = false ]; then mkdir -p "$cdir" && command cp -f "$row" "$cdir/turn.json"; fi
+      fi
+      _exam_row_insert "$run_id" "$row" "$cached"
+      total=$((total + 1)); c=$(jq -r .correct "$row"); right=$((right + c))
+      case_right[$id]=$(( ${case_right[$id]:-0} + c )); case_total[$id]=$(( ${case_total[$id]:-0} + 1 ))
+      if [ "$(jq -r .failed "$row")" = true ]; then
+        failed=$((failed + 1))
+        case "$(jq -r .outcome "$row")" in
+          limit|auth) log "exam $suite $adapter:$model: $(jq -r .outcome "$row") failure; stopping this config"; stop=1 ;;
+        esac
+      fi
+      if [ "$(jq '.cost_usd | type == "number"' "$row")" = true ]; then
+        cost=$(jq -n --argjson a "$cost" --argjson b "$(jq '.cost_usd' "$row")" '$a + $b')
+      else cost_known=0; fi
+      in_tok=$((in_tok + $(jq '.input_tokens' "$row"))); out_tok=$((out_tok + $(jq '.output_tokens' "$row")))
+      lats+=("$(jq '.wall_ms' "$row")")
+      resolved+=("$(jq -r '.model_resolved // empty' "$row")")
+      [ "$stop" -eq 0 ] || break
+    done
+    [ "$stop" -eq 0 ] || break
+  done 3< "$work/items.jsonl"
+  local p50 p95 ci passed
+  read -r p50 p95 < <(printf '%s\n' "${lats[@]}" | _eval_pcts)
+  ci=$(for c in "${!case_total[@]}"; do printf '%s %s\n' "${case_right[$c]}" "${case_total[$c]}"; done | _eval_ci)
+  passed=$(awk -v r="$right" -v t="$total" -v p="$pass" -v f="$failed" -v s="$stop" 'BEGIN{print (t > 0 && r/t >= p && f == 0 && s == 0) ? 1 : 0}')
+  [ "$cost_known" -eq 1 ] || cost=NULL
+  db_exec "UPDATE eval_runs SET finished_at=$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"),
+    score=CASE WHEN $total > 0 THEN CAST($right AS REAL)/$total END, passed=$passed, cost_usd=$cost,
+    input_tokens=$in_tok, output_tokens=$out_tok, latency_ms_p50=$p50, latency_ms_p95=$p95,
+    answers=$total, concurrency=1,
+    error_rate=$(awk -v f="$failed" -v t="$total" 'BEGIN{printf "%.4f", (t ? f / t : 0)}'),
+    ci_low=${ci% *}, ci_high=${ci#* }, must_catch_missed=0, ruled=0, judge_score=NULL,
+    model_resolved=$(c=$(printf '%s\n' "${resolved[@]}" | grep -v '^$' | sort -u | paste -sd, -); [ -n "$c" ] && db_quote "$c" || echo NULL)
+    WHERE id=$run_id"
+  local secs=$(( $(date +%s) - t0 ))
+  log "exam $suite $adapter:$model:$effort$([ "$burst" = NULL ] || echo ":burst=$burst") -> $right/$total in $((secs / 60))m$(printf '%02d' $((secs % 60)))s$([ "$failed" -gt 0 ] && echo " ($failed failed)")"
+}
+
+# eval_report_by_size SUITE_DIR -- the latest finished run per config and split
+# (current hash), broken out per case size: score, mean completion, mean and
+# total cost, mean diff lines. "?" where a cost is unknown.
+eval_report_by_size() {
+  local dir="$1" suite hash rows
+  suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
+  rows=$(db_query "SELECT r.adapter, r.model, r.effort, r.burst, r.split, COALESCE(e.size, '-') AS size, COUNT(*) AS n,
+      AVG(e.correct) AS score, AVG(e.completion) AS completion, SUM(e.cost_usd) AS cost, AVG(e.cost_usd) AS avg_cost,
+      SUM(e.cost_usd IS NULL) AS cost_unknown, AVG(e.diff_lines) AS diff_lines
+    FROM eval_results e JOIN eval_runs r ON r.id = e.run_id
+    WHERE r.id IN (
+      SELECT max(id) FROM eval_runs
+      WHERE suite=$(db_quote "$suite") AND prompt_hash=$(db_quote "$hash") AND finished_at IS NOT NULL
+      GROUP BY adapter, model, effort, split, burst)
+    GROUP BY r.adapter, r.model, r.effort, r.burst, r.split, e.size")
+  printf '%s @ %s, by size\n' "$suite" "${hash:0:12}"
+  printf '%-48s %-5s %-4s %3s %6s %6s %9s %9s %8s\n' CONFIG SPLIT SIZE N SCORE COMPL AVG_COST COST DIFF_LN
+  jq -r '
+    def cfg: "\(.adapter):\(.model):\(.effort)" + (if .burst != null then ":burst=\(.burst)" else "" end);
+    def ord: {"S": 1, "M": 2, "L": 3, "XL": 4}[.] // 5;
+    sort_by(cfg, .split, (.size | ord))
+    | .[] | [cfg, .split, .size, (.n | tostring),
+        ((.score * 100 | round) / 100 | tostring),
+        (if .completion == null then "-" else ((.completion * 100 | round) / 100 | tostring) end),
+        (if .cost_unknown > 0 then "?" else (.avg_cost | tostring) end),
+        (if .cost_unknown > 0 then "?" else (.cost | tostring) end),
+        (if .diff_lines == null then "-" else (.diff_lines * 10 | round / 10 | tostring) end)] | @tsv' <<<"${rows:-[]}" \
+    | while IFS=$'\t' read -r c s z n sc co ac tc dl; do
+        [ "$ac" = "?" ] || ac=$(LC_ALL=C printf '%.4f' "$ac")
+        [ "$tc" = "?" ] || tc=$(LC_ALL=C printf '%.4f' "$tc")
+        printf '%-48s %-5s %-4s %3s %6s %6s %9s %9s %8s\n' "$c" "$s" "$z" "$n" "$sc" "$co" "$ac" "$tc" "$dl"
+      done
+}

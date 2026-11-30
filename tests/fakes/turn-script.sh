@@ -33,7 +33,7 @@ if [ -n "${FAKE_PODMAN_TURN_SEQ:-}" ]; then
   n=$(( $(cat "$FAKE_PODMAN_TURN_SEQ/.n" 2>/dev/null || echo 0) + 1 ))
   echo "$n" > "$FAKE_PODMAN_TURN_SEQ/.n"
   events="$FAKE_PODMAN_TURN_SEQ/$n.jsonl"
-  [ -f "$events" ] || events=$(ls "$FAKE_PODMAN_TURN_SEQ"/*.jsonl | sort -V | tail -n1)
+  [ -f "$events" ] || events=$(printf '%s\n' "$FAKE_PODMAN_TURN_SEQ"/*.jsonl | sort -V | tail -n1)
 fi
 if [ -n "${FAKE_PODMAN_TURN_SEEN_TO:-}" ]; then
   d="$FAKE_PODMAN_TURN_SEEN_TO"; mkdir -p "$d"

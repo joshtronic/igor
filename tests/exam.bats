@@ -4,8 +4,10 @@ load helpers
 tg() { git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@"; }
 
 setup() {
+  REAL_HOME="$HOME"; REAL_CLAUDE_BIN="${IGOR_CLAUDE_BIN:-}"; REAL_TOKEN_FILE="${IGOR_CLAUDE_TOKEN_FILE:-}"
+  REAL_CLAUDE_VERSION="${IGOR_CLAUDE_VERSION:-}"
   setup_igor
-  for f in core db ledger labels model eval label git mine exam; do source "$IGOR_ROOT/lib/$f.sh"; done
+  for f in core db ledger labels model eval label git mine exam exam-run; do source "$IGOR_ROOT/lib/$f.sh"; done
   igor_load_config
   db_migrate 2>/dev/null
   github_token() { echo "SEKRET-TOKEN"; }
@@ -344,11 +346,11 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
   mkdir -p "$FAKE_PODMAN_TURN_SEEN_TO"
   run eval_run "$SUITE" dev
   [ "$status" -eq 0 ]
-  grep -q 'base.bats' "$FAKE_PODMAN_TURN_SEEN_TO/seen.1"
-  ! grep -q 'frob.bats' "$FAKE_PODMAN_TURN_SEEN_TO/seen.1"
-  ! grep -q 'fixtures' "$FAKE_PODMAN_TURN_SEEN_TO/seen.1"
+  grep -q 'base.bats' "$FAKE_PODMAN_TURN_SEEN_TO/seen.0"
+  ! grep -q 'frob.bats' "$FAKE_PODMAN_TURN_SEEN_TO/seen.0"
+  ! grep -q 'fixtures' "$FAKE_PODMAN_TURN_SEEN_TO/seen.0"
   # the reference commit is not even an object in the agent's clone
-  ! grep -q REACHABLE "$FAKE_PODMAN_TURN_SEEN_TO/seen.1"
+  ! grep -q REACHABLE "$FAKE_PODMAN_TURN_SEEN_TO/seen.0"
   # only the one usable case ran (the others have no ticket)
   [ "$(rows | jq length)" -eq 1 ]
 }
@@ -381,10 +383,11 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
   turn_env
   run eval_run "$SUITE" dev
   [ "$status" -eq 0 ]
-  rows | jq -e '.[0] | .got == "fail" and .correct == 0 and .completion == 0 and .finished == 0 and .outcome == "ok" and .cost_usd == 0.0421'
+  rows | jq -e '.[0] | .got == "fail" and .correct == 0 and .completion == 0 and .finished == 1 and .outcome == "ok" and .cost_usd == 0.0421'
   db_query "SELECT score, passed, error_rate FROM eval_runs" | jq -e '.[0] | .score == 0 and .passed == 0 and .error_rate == 0'
   # a failed outcome (no result event) is also just a zero
   export FAKE_PODMAN_TURN_EVENTS="$BATS_TEST_TMPDIR/empty.jsonl"; : > "$FAKE_PODMAN_TURN_EVENTS"
+  command rm -rf "$IGOR_STATE_DIR/eval-cache"
   run eval_run "$SUITE" dev
   [ "$status" -eq 0 ]
   rows | jq -e '.[1] | .got == "fail" and .outcome == "other"'
@@ -471,10 +474,10 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
   turn_env
   export FAKE_PODMAN_TURN_COMMIT=1
   run eval_run "$SUITE" dev
-  n1=$(grep -c '^--- podman' "$FAKE_PODMAN_LOG")
+  n1=$(grep -c "^igor-run-" "$FAKE_PODMAN_LOG")
   run eval_run "$SUITE" dev
   [ "$status" -eq 0 ]
-  [ "$(grep -c '^--- podman' "$FAKE_PODMAN_LOG")" -eq "$n1" ]
+  [ "$(grep -c "^igor-run-" "$FAKE_PODMAN_LOG")" -eq "$n1" ]
   rows | jq -e '.[1].cached == 1 and .[1].got == "pass"'
   run eval_report_by_size "$SUITE"
   [ "$status" -eq 0 ]
@@ -486,5 +489,35 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
 
 @test "real claude: a one-case exam on a tiny repo, graded by a held-back test" {
   [ "${IGOR_TEST_PODMAN:-}" = 1 ] && [ "${IGOR_TEST_CLAUDE:-}" = 1 ] || skip "set IGOR_TEST_PODMAN=1 IGOR_TEST_CLAUDE=1 (real podman + subscription)"
-  skip "filled in below"
+  PATH="${PATH//$IGOR_ROOT\/tests\/fakes:/}"
+  export HOME="$REAL_HOME" IGOR_STATE_DIR="$BATS_TEST_TMPDIR/rstate"
+  mkdir -p "$IGOR_STATE_DIR"
+  export IGOR_CLAUDE_BIN="$REAL_CLAUDE_BIN" IGOR_CLAUDE_TOKEN_FILE="$REAL_TOKEN_FILE" IGOR_CLAUDE_VERSION="$REAL_CLAUDE_VERSION"
+  unset FAKE_PODMAN_TURN_SCRIPT FAKE_PODMAN_GRADE_EXEC
+  db_migrate 2>/dev/null
+  # a tiny repo: PR 1 adds greet.sh and its bats test
+  local R="$BATS_TEST_TMPDIR/remote/octo/tiny" T="$BATS_TEST_TMPDIR/tiny"
+  git init -q --bare -b main "$R"
+  git init -q -b main "$T"
+  mkdir -p "$T/tests"
+  echo '# tiny' > "$T/README.md"; echo '# tests live here' > "$T/tests/README.md"
+  tg -C "$T" add -A; tg -C "$T" commit -qm "chore: init"
+  tg -C "$T" checkout -q -b pr1
+  printf '#!/bin/sh\necho "hello $1"\n' > "$T/greet.sh"; chmod +x "$T/greet.sh"
+  printf '@test "greets by name" {\n  run ./greet.sh Bob\n  [ "$output" = "hello Bob" ]\n}\n' > "$T/tests/greet.bats"
+  tg -C "$T" add -A; tg -C "$T" commit -qm "feat: greet"
+  tg -C "$T" checkout -q main
+  tg -C "$T" merge -q --no-ff pr1 -m "Merge pull request #1 from x/pr1"
+  git -C "$T" push -q "$R" main
+  mine_exam octo/tiny "$OUT"
+  jq -c '.split = "dev"' "$OUT/labels.jsonl" > "$OUT/l.new" && mv "$OUT/l.new" "$OUT/labels.jsonl"
+  jq -nc '{id: "octo/tiny#1", rewritten: "## Outcomes\nRunning `./greet.sh NAME` from the repository root prints `hello NAME`.\n\n## Acceptance\n`./greet.sh Bob` prints `hello Bob`.", status: "unreviewed", gold: null, leak: []}' > "$OUT/tickets.jsonl"
+  SUITE="$BATS_TEST_TMPDIR/suites/engineer"; mkdir -p "$SUITE"
+  cp "$IGOR_ROOT/evals/engineer/prompt.md" "$SUITE/prompt.md"
+  printf 'KIND=turn\nROLE=engineer\nPASS_SCORE=0.5\nREPEATS=1\nSIZE_LINES=2,5,10\nTURN_BUDGET_USD=1\nTURN_BUDGET_MIN=10\nGRADE_CMD=bats tests/greet.bats\nMATRIX=anthropic:claude-haiku-5-5:low:burst=15\n' > "$SUITE/suite.conf"
+  IGOR_TURN_TIMEOUT_S=300 run eval_run "$SUITE" dev
+  echo "$output"
+  [ "$status" -eq 0 ]
+  rows | jq -c .
+  rows | jq -e '.[0] | .got == "pass" and .correct == 1 and .completion == 1 and .finished == 1 and .cost_usd != null and .size == "S"'
 }

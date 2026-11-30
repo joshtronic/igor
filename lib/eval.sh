@@ -2,7 +2,7 @@
 # lib/eval.sh -- eval suites, the model matrix runner, and its report.
 #
 # A suite is a directory (evals/<name>/):
-#   suite.conf    KIND=judge|call, ROLE, PASS_SCORE, REPEATS, MUST_CATCH (optional: a label
+#   suite.conf    KIND=judge|call|turn (turn suites: lib/exam-run.sh), ROLE, PASS_SCORE, REPEATS, MUST_CATCH (optional: a label
 #                 that must never be missed), ESCALATE_BELOW (optional: answers other
 #                 than MUST_CATCH below this confidence become MUST_CATCH), RULES
 #                 (optional: a rules file of deterministic decisions, see below),
@@ -100,13 +100,13 @@ _eval_apply_rules() {
 # eval_run SUITE_DIR SPLIT [ADAPTER:MODEL]
 eval_run() {
   local dir="$1" split="$2" filter="${3:-}"
-  local suite kind role pass repeats hash labelers work entry adapter model effort cap ver run_id
+  local suite kind role pass repeats hash labelers work entry adapter model effort cap ver run_id burst bpart
   suite=$(basename "$dir")
   kind=$(_eval_conf "$dir" KIND); role=$(_eval_conf "$dir" ROLE)
   pass=$(_eval_conf "$dir" PASS_SCORE); repeats=$(_eval_conf "$dir" REPEATS)
-  repeats=${repeats:-3}
+  if [ "$kind" = turn ]; then repeats=${repeats:-1}; else repeats=${repeats:-3}; fi
   if ! { [ -n "$kind" ] && [ -n "$role" ] && [ -n "$pass" ]; }; then die "suite $suite: KIND, ROLE and PASS_SCORE are required"; fi
-  case "$kind" in judge) cap=judge ;; call) cap=call ;; *) die "suite $suite: unknown KIND $kind" ;; esac
+  case "$kind" in judge) cap=judge ;; call) cap=call ;; turn) cap=turn ;; *) die "suite $suite: unknown KIND $kind" ;; esac
   local data; data=$(eval_data_dir "$dir")
   if ! { [ -f "$data/cases.jsonl" ] && [ -f "$data/labels.jsonl" ]; }; then die "suite $suite: no cases/labels in $data"; fi
   labelers=$(jq -rs '[.[].labeler] | unique | join(" ")' "$data/labels.jsonl")
@@ -114,15 +114,20 @@ eval_run() {
   hash=$(eval_prompt_hash "$dir")
   local ihash; ihash=$(eval_input_hash "$dir")
   work=$(mktemp -d)
+  [ "$kind" != turn ] || exam_turn_prepare "$dir"
   if [ "$kind" = judge ]; then
     jq --rawfile p "$dir/prompt.md" \
       '.instructions = (if ($p | test("\\S")) then $p + "\n\n" + .instructions else .instructions end)' \
       "$dir/question.json" > "$work/question.json"
   fi
-  jq -cn --slurpfile c "$data/cases.jsonl" --slurpfile l "$data/labels.jsonl" --arg s "$split" '
-    $l[] | select(.split == $s) as $lab
-    | ($c[] | select(.id == $lab.id)) as $case
-    | {id: $lab.id, answer: $lab.answer, state: $case.state}' > "$work/items.jsonl"
+  if [ "$kind" = turn ]; then
+    exam_turn_items "$dir" "$data" "$split" "$work/items.jsonl"
+  else
+    jq -cn --slurpfile c "$data/cases.jsonl" --slurpfile l "$data/labels.jsonl" --arg s "$split" '
+      $l[] | select(.split == $s) as $lab
+      | ($c[] | select(.id == $lab.id)) as $case
+      | {id: $lab.id, answer: $lab.answer, state: $case.state}' > "$work/items.jsonl"
+  fi
   [ -s "$work/items.jsonl" ] || die "suite $suite: no labeled cases in split '$split'"
   local rules_file; rules_file=$(_eval_conf "$dir" RULES)
   if [ -n "$rules_file" ]; then
@@ -131,16 +136,26 @@ eval_run() {
   fi
 
   while IFS= read -r entry; do
-    IFS=: read -r adapter model effort <<<"$entry"
+    IFS=: read -r adapter model effort bpart <<<"$entry"
     effort=${effort:--}
+    burst=NULL
+    if [ -n "$bpart" ]; then
+      [[ "$bpart" =~ ^burst=([0-9]+)$ ]] || die "suite $suite: bad matrix field '$bpart' (want burst=N)"
+      [ "$kind" = turn ] || die "suite $suite: burst= only applies to KIND=turn"
+      burst="${BASH_REMATCH[1]}"
+    fi
     [ -z "$filter" ] || [ "$filter" = "$adapter:$model" ] || continue
     model_id_pinned "$model" || die "suite $suite: model '$model' looks like an alias; pin a full versioned model id"
     _model_load "$adapter" "$model" "$cap" || die "suite $suite: $adapter can't $cap"
     ver=$("$(model_fn "$adapter" version)")
-    run_id=$(db_query "INSERT INTO eval_runs(suite,prompt_hash,adapter,model,effort,split,repeats,started_at)
+    run_id=$(db_query "INSERT INTO eval_runs(suite,prompt_hash,adapter,model,effort,split,repeats,started_at,burst)
       VALUES ($(db_quote "$suite"),$(db_quote "$hash"),$(db_quote "$adapter"),$(db_quote "$model"),
-              $(db_quote "$effort"),$(db_quote "$split"),$((repeats)),$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"));
+              $(db_quote "$effort"),$(db_quote "$split"),$((repeats)),$(db_quote "$(date -u +%Y-%m-%dT%H:%M:%SZ)"),$burst);
       SELECT last_insert_rowid() AS id;" | jq '.[0].id')
+    if [ "$kind" = turn ]; then
+      _exam_run_config "$dir" "$suite" "$repeats" "$hash" "$work" "$run_id" "$adapter" "$ver" "$model" "$effort" "$pass" "$burst"
+      continue
+    fi
     _eval_run_config "$dir" "$suite" "$kind" "$role" "$repeats" "$ihash" "$work" "$run_id" "$adapter" "$ver" "$model" "$effort" "$pass"
   done < <(_eval_matrix "$dir")
   command rm -rf "$work"
@@ -197,6 +212,31 @@ _eval_prefetch() {
     done
   done 3< "$work/items.jsonl"
   wait || true
+}
+
+# _eval_pcts -- latencies (ms) on stdin -> "P50 P95" (nearest rank; the p95
+# equals the max below 20 samples). "0 0" with no samples.
+_eval_pcts() {
+  { grep -E '^[0-9]+$' || true; } | sort -n | awk '{a[NR]=$1} END{
+    i=int(NR*0.95+0.999); if(i<1)i=1
+    printf "%d %d\n", (NR ? a[int((NR+1)/2)] : 0), (NR ? a[i] : 0)}'
+}
+
+# _eval_ci -- "RIGHT TOTAL" per case on stdin -> "LOW HIGH" 95% bootstrap
+# interval, or "NULL NULL". Cluster bootstrap: resample whole cases (their
+# repeats aren't independent), seeded so a run always reports the same interval.
+_eval_ci() {
+  awk -v seed="${IGOR_BOOT_SEED:-42}" -v B="${IGOR_BOOT_ITERS:-1000}" '
+        { r[NR]=$1; t[NR]=$2 } END {
+          if (NR == 0) exit
+          srand(seed)
+          for (b = 1; b <= B; b++) { R = 0; T = 0
+            for (i = 1; i <= NR; i++) { j = int(rand() * NR) + 1; R += r[j]; T += t[j] }
+            printf "%.6f\n", R / T } }' \
+    | sort -n | awk '{ s[NR] = $1 } END {
+        if (NR == 0) { print "NULL NULL"; exit }
+        lo = int(0.025 * NR) + 1; hi = int(0.975 * NR); if (hi < 1) hi = NR
+        printf "%.4f %.4f\n", s[lo], s[hi] }'
 }
 
 # _eval_run_config ... -- one matrix entry over every item × repeat.
@@ -301,26 +341,8 @@ _eval_run_config() {
     [ "$stop" -eq 1 ] && break
   done 3< "$work/items.jsonl"
   local p50 p95 passed ci budget_fail="" max_cost max_p95 c
-  p50=0; p95=0
-  if [ "${#lats[@]}" -gt 0 ]; then
-    p50=$(printf '%s\n' "${lats[@]}" | sort -n | awk '{a[NR]=$1} END{print (NR ? a[int((NR+1)/2)] : 0)}')
-    # nearest-rank p95 (equals the max below 20 samples)
-    p95=$(printf '%s\n' "${lats[@]}" | sort -n | awk '{a[NR]=$1} END{i=int(NR*0.95+0.999); if(i<1)i=1; print (NR ? a[i] : 0)}')
-  fi
-  # Cluster bootstrap: resample whole cases (their repeats aren't independent),
-  # seeded so a run always reports the same interval.
-  ci=$(for c in "${!case_total[@]}"; do printf '%s %s\n' "${case_right[$c]}" "${case_total[$c]}"; done \
-    | awk -v seed="${IGOR_BOOT_SEED:-42}" -v B="${IGOR_BOOT_ITERS:-1000}" '
-        { r[NR]=$1; t[NR]=$2 } END {
-          if (NR == 0) exit
-          srand(seed)
-          for (b = 1; b <= B; b++) { R = 0; T = 0
-            for (i = 1; i <= NR; i++) { j = int(rand() * NR) + 1; R += r[j]; T += t[j] }
-            printf "%.6f\n", R / T } }' \
-    | sort -n | awk '{ s[NR] = $1 } END {
-        if (NR == 0) { print "NULL NULL"; exit }
-        lo = int(0.025 * NR) + 1; hi = int(0.975 * NR); if (hi < 1) hi = NR
-        printf "%.4f %.4f\n", s[lo], s[hi] }')
+  read -r p50 p95 < <(printf '%s\n' "${lats[@]}" | _eval_pcts)
+  ci=$(for c in "${!case_total[@]}"; do printf '%s %s\n' "${case_right[$c]}" "${case_total[$c]}"; done | _eval_ci)
   max_cost=$(_eval_conf "$dir" MAX_COST_PER_DECISION); max_p95=$(_eval_conf "$dir" MAX_P95_MS)
   if [ -n "$max_cost" ] && [ "$jtotal" -gt 0 ]; then
     if [ "$cost_known" -ne 1 ]; then budget_fail="cost unknown under a cost budget"
@@ -357,17 +379,17 @@ eval_report() {
   local dir="$1" suite hash rows
   suite=$(basename "$dir"); hash=$(eval_prompt_hash "$dir")
   rows=$(db_query "SELECT adapter, model, effort, model_resolved, split, score, ci_low, ci_high, must_catch_missed,
-      ruled, judge_score, error_rate, passed, budget_fail, cost_usd, latency_ms_p50, latency_ms_p95, answers, concurrency
+      ruled, judge_score, error_rate, passed, budget_fail, cost_usd, latency_ms_p50, latency_ms_p95, answers, concurrency, burst
     FROM eval_runs WHERE id IN (
       SELECT max(id) FROM eval_runs
       WHERE suite=$(db_quote "$suite") AND prompt_hash=$(db_quote "$hash") AND finished_at IS NOT NULL
-      GROUP BY adapter, model, effort, split)
+      GROUP BY adapter, model, effort, split, burst)
     ORDER BY passed DESC, cost_usd ASC")
   printf '%s @ %s\n' "$suite" "${hash:0:12}"
   printf '%-56s %-5s %5s %-11s %6s %5s %5s %5s %4s %8s %6s %6s\n' \
     CONFIG SPLIT SCORE 95%CI MISSED RULED JUDGE ERR% PASS COST P50MS P95MS
   jq -r '
-    def cfg: "\(.adapter):\(.model):\(.effort)";
+    def cfg: "\(.adapter):\(.model):\(.effort)" + (if .burst != null then ":burst=\(.burst)" else "" end);
     # $a dominates $b only if $a is a complete, error-free run over the same
     # decisions, misses no more must-catch answers, is at least as good on
     # score, cost and p95, and strictly better on one. Unknown cost or p95
@@ -518,8 +540,17 @@ cmd_eval() {
       eval_run "$(eval_suite_dir "$name")" "$split" "$only"
       ;;
     report)
+      local name="${1:?usage: igor eval report <suite> [--by size]}" by=""
+      shift
+      while [ $# -gt 0 ]; do
+        case "$1" in --by) by="${2:?--by takes: size}"; shift 2 ;; *) die "unknown option: $1" ;; esac
+      done
       db_migrate >/dev/null
-      eval_report "$(eval_suite_dir "${1:?usage: igor eval report <suite>}")"
+      case "$by" in
+        "") eval_report "$(eval_suite_dir "$name")" ;;
+        size) eval_report_by_size "$(eval_suite_dir "$name")" ;;
+        *) die "igor eval report --by: only 'size' is supported" ;;
+      esac
       ;;
     ensemble)
       local name="${1:?usage: igor eval ensemble <suite> [--split dev|test] [--size K]}" split=dev size=3
