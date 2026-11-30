@@ -703,6 +703,46 @@ _sp_retry_or_park() {
   fi
 }
 
+# --- self-deploy safety --------------------------------------------------------------
+
+_sp_sd_file() { printf '%s/self-deploy.json\n' "${IGOR_STATE_DIR:?}"; }
+
+# _sp_self_deploy_record ITEM LAST_GOOD -- before Igor's own repo deploys, note the
+# checkout's current SHA where igor-rollback (outside the repo) can read it.
+_sp_self_deploy_record() {
+  local id="$1" good="$2" it repo f
+  it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it")
+  [ -n "${IGOR_SELF_REPO:-}" ] && [ "$repo" = "$IGOR_SELF_REPO" ] || return 0
+  f=$(_sp_sd_file)
+  jq -n --arg repo "$repo" --argjson item "$id" --argjson issue "$(jq .issue <<<"$it")" --argjson pr "$(jq '.pr // null' <<<"$it")" \
+    --arg good "$good" --arg co "${IGOR_DEPLOY_CHECKOUT:-$HOME/igor}" \
+    '{repo:$repo, item:$item, issue:$issue, pr:$pr, last_good_sha:$good, checkout:$co, ticks_since:0, rolled_back:false}' > "$f.tmp" \
+    && command mv -f "$f.tmp" "$f"
+}
+
+# _sp_self_deploy_age -- each tick after a self-deploy ages the record by one.
+_sp_self_deploy_age() {
+  local f; f=$(_sp_sd_file)
+  [ -f "$f" ] || return 0
+  jq '.ticks_since = ((.ticks_since // 0) + 1)' "$f" > "$f.tmp" && command mv -f "$f.tmp" "$f"
+}
+
+# cmd_rollback_report -- run (by igor-rollback, from the rolled-back checkout) to
+# record the rollback: event, a comment on the merged PR, the item parked, the issue open.
+cmd_rollback_report() {
+  local f id repo issue pr tmp
+  f=$(_sp_sd_file)
+  [ -f "$f" ] || die "no self-deploy record"
+  id=$(jq -r .item "$f"); repo=$(jq -r .repo "$f"); issue=$(jq -r .issue "$f"); pr=$(jq -r '.pr // empty' "$f")
+  item_event "$id" rollback "reset to $(jq -r .last_good_sha "$f")"
+  tmp=$(mktemp)
+  printf 'The tick failed shortly after this change was deployed, so Igor rolled the deploy checkout back to `%s`. The ticket is parked for the operator.\n' "$(jq -r .last_good_sha "$f")" > "$tmp"
+  [ -z "$pr" ] || forge_comment "$repo" "$pr" "$tmp" || log "rollback: could not comment on #$pr"
+  command rm -f "$tmp"
+  forge_issue_reopen "$repo" "$issue" || log "rollback: could not reopen $repo#$issue"
+  _sp_park "$id" "rolled back: the tick failed within the rollback window after this deploy"
+}
+
 # _sp_deploy ITEM -- merged -> deployed: DEPLOY_CMD, then LIVE_SHA_CMD must
 # equal the merge commit.
 _sp_deploy() {
@@ -711,7 +751,10 @@ _sp_deploy() {
   o=$(mktemp) || return 1
   if [ -n "$SP_LIVE_SHA_CMD" ]; then
     before=$(bash -c "$SP_LIVE_SHA_CMD" igor-deploy 2>/dev/null | head -n1 || true)
-    [ -z "$before" ] || item_event "$id" last_good "$before"
+    if [ -n "$before" ]; then
+      item_event "$id" last_good "$before"
+      _sp_self_deploy_record "$id" "$before"
+    fi
   fi
   if [ -n "$SP_DEPLOY_CMD" ] && ! _sp_hcmd "$SP_DEPLOY_CMD" "$o"; then
     _sp_retry_or_park "$id" deploy_failed "DEPLOY_CMD failed: $(tail -c 300 "$o" | tr -d '\0')"
@@ -813,6 +856,7 @@ _spine_tick_locked() {
   local repo rc=0
   # shellcheck source=lib/adapters/sandbox/podman.sh
   declare -F sandbox_run >/dev/null || source "$_SP_DIR/adapters/sandbox/podman.sh"
+  _sp_self_deploy_age
   while IFS= read -r repo; do
     [ -n "$repo" ] || continue
     _sp_project_tick "$repo" || { log "tick: $repo failed"; rc=1; }
@@ -828,9 +872,43 @@ spine_tick() {
   )
 }
 
+# _sp_ping [fail] -- tell healthchecks.io (URL from a file, handed to curl on stdin).
+_sp_ping() {
+  local f="${IGOR_HEALTHCHECK_URL_FILE:-}" url
+  [ -n "$f" ] && [ -r "$f" ] || return 0
+  url=$(head -n1 "$f" | tr -d '\r\n')
+  [ -n "$url" ] || return 0
+  [ "${1:-}" != fail ] || url="${url%/}/fail"
+  printf 'url = "%s"\n' "$url" | curl -fsS -m 10 --retry 2 --config - -o /dev/null >/dev/null 2>&1 \
+    || log "healthcheck ping failed"
+  return 0
+}
+
 cmd_tick() {
   local rc=0
   spine_tick || rc=$?
   [ "$rc" -ne 75 ] || return 0
+  if [ "$rc" -eq 0 ]; then _sp_ping; else _sp_ping fail; fi
   return "$rc"
+}
+
+# cmd_unpark REPO#ISSUE -- send a parked item back to shaped with fresh rounds.
+cmd_unpark() {
+  local id
+  [[ "${1:-}" =~ ^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([0-9]+)$ ]] || die "usage: igor unpark REPO#ISSUE"
+  id=$(db_query "SELECT id FROM items WHERE repo=$(db_quote "${BASH_REMATCH[1]}") AND issue=${BASH_REMATCH[2]} AND stage='parked'" | jq -r '.[0].id // empty')
+  [ -n "$id" ] || die "no parked item for $1"
+  item_set "$id" rounds 0
+  _sp_to "$id" shaped unparked "by the operator" "Unparked by the operator; Igor will pick it up again."
+}
+
+# cmd_setup -- install igor-rollback outside the repo and the systemd user units.
+cmd_setup() {
+  local root="${IGOR_ROOT:-$(igor_root)}" bin="$HOME/.local/bin" units="$HOME/.config/systemd/user" u
+  mkdir -p "$bin" "$units"
+  install -m 755 "$root/contrib/igor-rollback" "$bin/igor-rollback"
+  for u in igor-tick.service igor-tick.timer igor-rollback.service; do
+    install -m 644 "$root/contrib/systemd/$u" "$units/$u"
+  done
+  log "installed $bin/igor-rollback and the units in $units; then: systemctl --user daemon-reload && systemctl --user enable --now igor-tick.timer"
 }

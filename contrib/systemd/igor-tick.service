@@ -1,0 +1,8 @@
+[Unit]
+Description=Igor tick (the strict work loop)
+OnFailure=igor-rollback.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/igor/igor.env
+ExecStart=%h/igor/bin/igor tick

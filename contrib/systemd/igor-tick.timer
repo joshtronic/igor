@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Igor's tick every few minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=3min
+Unit=igor-tick.service
+
+[Install]
+WantedBy=timers.target

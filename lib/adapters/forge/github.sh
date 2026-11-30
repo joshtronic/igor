@@ -449,3 +449,13 @@ forge_issue_timeline() {
   command rm -f "$f"
   return "$rc"
 }
+
+# forge_issue_reopen REPO ISSUE
+forge_issue_reopen() {
+  local tmp rc=0
+  tmp=$(mktemp) || return 1
+  jq -n '{state: "open"}' > "$tmp"
+  github_api PATCH "/repos/$1/issues/$2" "$tmp" >/dev/null || rc=1
+  command rm -f "$tmp"
+  return "$rc"
+}

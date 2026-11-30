@@ -502,7 +502,7 @@ self_deploy() {
   [ "$(git -C "$LIVE" rev-parse HEAD)" = "$LAST_GOOD" ]
   [ "$(item_stage 7)" = parked ]
   [ "$(db_query "SELECT count(*) AS n FROM item_events WHERE kind='rollback'" | jq '.[0].n')" -eq 1 ]
-  gh_comments "$PR" | grep -qi 'rolled back'
+  gh_comments "$PR" | grep -qi 'rolled the deploy checkout back'
   # a second failure does not roll back again
   run "$IGOR_ROOT/contrib/igor-rollback"
   [ "$(db_query "SELECT count(*) AS n FROM item_events WHERE kind='rollback'" | jq '.[0].n')" -eq 1 ]
@@ -527,8 +527,6 @@ self_deploy() {
   printf 'https://hc.example.org/ping/abc-123\n' > "$BATS_TEST_TMPDIR/hc"
   export IGOR_HEALTHCHECK_URL_FILE="$BATS_TEST_TMPDIR/hc"
   export FAKE_CURL_LOG="$BATS_TEST_TMPDIR/curl.log" FAKE_CURL_DIR="$BATS_TEST_TMPDIR" FAKE_CURL_SEQ="200:hc"
-  echo ok > "$BATS_TEST_TMPDIR/hc.body"; : > "$BATS_TEST_TMPDIR/hc.body"
-  cp "$BATS_TEST_TMPDIR/hc.body" "$BATS_TEST_TMPDIR/hcbody"; FAKE_CURL_SEQ="200:hcbody"
   cmd_tick
   grep -q 'url = "https://hc.example.org/ping/abc-123"' "$FAKE_CURL_LOG.stdin"
   ! grep -q 'abc-123' "$FAKE_CURL_LOG"   # never on argv
@@ -542,7 +540,6 @@ self_deploy() {
 @test "a tick that finds the lock held pings nothing" {
   printf 'https://hc.example.org/ping/abc-123\n' > "$BATS_TEST_TMPDIR/hc"
   export IGOR_HEALTHCHECK_URL_FILE="$BATS_TEST_TMPDIR/hc" FAKE_CURL_LOG="$BATS_TEST_TMPDIR/curl.log" FAKE_CURL_DIR="$BATS_TEST_TMPDIR" FAKE_CURL_SEQ="200:hc"
-  : > "$BATS_TEST_TMPDIR/hc"
   ( spine_lock_try && sleep 4 ) 3>&- &
   holder=$!
   sleep 1

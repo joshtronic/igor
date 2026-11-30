@@ -1,0 +1,7 @@
+[Unit]
+Description=Roll Igor's deploy checkout back after a failed tick
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/igor/igor.env
+ExecStart=%h/.local/bin/igor-rollback

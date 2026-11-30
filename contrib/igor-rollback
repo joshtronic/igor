@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# igor-rollback -- run by systemd (OnFailure of igor-tick.service). `igor setup`
+# installs a copy to ~/.local/bin, OUTSIDE the repo, so a broken merge cannot
+# break it. When a tick fails within IGOR_ROLLBACK_WINDOW ticks (default 3) of
+# a self-deploy, reset the deploy checkout to the SHA recorded before the deploy
+# (the checkout is a deploy target, never edited by hand), then ask `igor` to
+# record the rollback, comment on the merged PR and park the item.
+set -euo pipefail
+
+cfg="${IGOR_CONFIG:-$HOME/.config/igor/igor.conf}"
+# shellcheck disable=SC1090
+[ ! -f "$cfg" ] || source "$cfg"
+state_dir="${IGOR_STATE_DIR:-$HOME/.local/state/igor}"
+state="$state_dir/self-deploy.json"
+window="${IGOR_ROLLBACK_WINDOW:-3}"
+
+[ -f "$state" ] || { echo "igor-rollback: no self-deploy on record; nothing to do" >&2; exit 0; }
+if [ "$(jq -r '.rolled_back // false' "$state")" = true ]; then
+  echo "igor-rollback: already rolled back; nothing to do" >&2; exit 0
+fi
+since=$(jq -r '.ticks_since // 0' "$state")
+if [ "$since" -gt "$window" ]; then
+  echo "igor-rollback: the last self-deploy is $since ticks old (window $window); failure is unrelated" >&2; exit 0
+fi
+checkout=$(jq -r '.checkout' "$state"); good=$(jq -r '.last_good_sha' "$state")
+[[ "$good" =~ ^[0-9a-f]{40,64}$ ]] || { echo "igor-rollback: bad last_good_sha in $state" >&2; exit 1; }
+git -C "$checkout" reset --hard "$good" >&2
+jq '.rolled_back = true' "$state" > "$state.tmp" && mv -f "$state.tmp" "$state"
+echo "igor-rollback: $checkout reset to $good" >&2
+bin="${IGOR_BIN:-$checkout/bin/igor}"
+"$bin" rollback-report || echo "igor-rollback: could not record the rollback (it is done; tell the operator)" >&2
