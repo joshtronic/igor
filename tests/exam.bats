@@ -5,7 +5,7 @@ tg() { git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$
 
 setup() {
   setup_igor
-  for f in core db ledger labels model label git mine exam; do source "$IGOR_ROOT/lib/$f.sh"; done
+  for f in core db ledger labels model eval label git mine exam; do source "$IGOR_ROOT/lib/$f.sh"; done
   igor_load_config
   db_migrate 2>/dev/null
   github_token() { echo "SEKRET-TOKEN"; }
@@ -59,7 +59,7 @@ setup() {
   jq -e --arg b "$BASE2" --arg r "$REF2" 'select(.id=="octo/app#2")
     | .repo=="octo/app" and .base_sha==$b and .ref_sha==$r
       and (.held_back|sort)==["tests/fixtures/widget.txt","tests/frob.bats"]
-      and .ref_files==4 and .ref_lines==9 and .size==null
+      and .ref_files==3 and .ref_lines==7 and .size==null
       and .ticket=="# Widgets get frobnicated\n\nUsers want widgets frobnicated on demand."' "$OUT/cases.jsonl"
   # API failure: falls back to the merge commit message
   jq -e 'select(.id=="octo/app#3") | .held_back==["tests/base.bats"] and (.ticket|startswith("# test: more coverage"))
@@ -155,7 +155,7 @@ seed_tickets() {
   [ "$status" -eq 0 ]
   [[ "$stderr" == *"Title one"* ]]
   jq -e 'select(.id=="c#1") | .status=="accepted" and .reviewer=="alice" and .reviewed_at!=null and .gold==.rewritten' "$OUT/tickets.jsonl"
-  jq -e 'select(.id=="c#2") | .status=="edited" and .gold=="edited gold\n" or .gold=="edited gold"' "$OUT/tickets.jsonl"
+  jq -e 'select(.id=="c#2") | .status=="edited" and (.gold|rtrimstr("\n"))=="edited gold"' "$OUT/tickets.jsonl"
   [ "$(jq -r 'select(.id=="c#4") | .status' "$OUT/tickets.jsonl")" = unreviewed ]
   [ "$(jq -r 'select(.id=="c#3") | .status' "$OUT/tickets.jsonl")" = rejected_leak ]
   run exam_review "$OUT" 5 alice <<<$'s'

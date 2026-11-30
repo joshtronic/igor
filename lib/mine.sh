@@ -136,11 +136,84 @@ mine_into() {
 
 cmd_mine() {
   local mode="${1:-}"
-  case "$mode" in prs|commits) ;; *) die "usage: igor mine prs|commits <git-dir> <name> [--into <suite>]" ;; esac
+  if [ "$mode" = exam ]; then mine_exam "${2:?usage: igor mine exam <owner/name>}"; return; fi
+  case "$mode" in prs|commits) ;; *) die "usage: igor mine prs|commits <git-dir> <name> [--into <suite>] | igor mine exam <owner/name>" ;; esac
   local dir="${2:?git dir}" name="${3:?name}"
   if [ "${4:-}" = --into ]; then
     mine_into "$mode" "$dir" "$name" "$(eval_data_dir "$(eval_suite_dir "${5:?suite}")")"
   else
     "mine_$mode" "$dir" "$name"
+  fi
+}
+
+# mine_exam REPO [OUT_DIR] -- cases from merged PRs that touched tests/, for
+# the engineer exam. REPO is owner/name; history comes from the git mirror,
+# title and body from the GitHub API (the merge commit message when it is
+# unreachable). Data is private: OUT_DIR defaults to
+# $IGOR_EVAL_DATA_DIR/engineer and an unset data dir fails closed. Writes
+# cases.jsonl, labels.jsonl and idents.jsonl (the identifiers each reference
+# diff introduced, for the leak scan); ids already present are skipped.
+mine_exam() {
+  local repo="$1" out dflt m def c parents subj n base ref
+  dflt=$(eval_data_dir engineer) || return 1
+  out="${2:-$dflt}"
+  m=$(git_mirror "$repo") || return 1
+  def=$(_mine_default_branch "$m")
+  mkdir -p "$out"; touch "$out/cases.jsonl" "$out/labels.jsonl" "$out/idents.jsonl"
+  declare -F github_api_to >/dev/null || source "${IGOR_ROOT:-$(igor_root)}/lib/adapters/forge/github.sh"
+  local tmp; tmp=$(mktemp -d) || return 1
+  local have; have=$(jq -sc '[.[].id]' "$out/cases.jsonl")
+  local -a p
+  while IFS=$'\t' read -r c parents subj; do
+    read -ra p <<<"$parents"
+    [ "${#p[@]}" -eq 2 ] || continue
+    if [[ "$subj" =~ \(#([0-9]+)\) ]]; then n="${BASH_REMATCH[1]}"
+    elif [[ "$subj" =~ ^Merge\ pull\ request\ \#([0-9]+) ]]; then n="${BASH_REMATCH[1]}"
+    else continue; fi
+    base="${p[0]}" ref="${p[1]}"
+    local id="$repo#$n"
+    jq -e --arg i "$id" 'index($i)' <<<"$have" >/dev/null && continue
+    local held files lines
+    held=$(_git -C "$m" diff --name-only -z "$base" "$ref" | jq -Rsc '
+      split("\u0000") | map(select(startswith("tests/")))')
+    [ "$held" != "[]" ] || continue
+    read -r files lines < <(_git -C "$m" diff --numstat "$base" "$ref" \
+      | awk '{ n++; if ($1 != "-") l += $1; if ($2 != "-") l += $2 } END { print n + 0, l + 0 }')
+    _mine_exam_ticket "$repo" "$n" "$m" "$c" "$tmp"
+    jq -nc --arg id "$id" --arg repo "$repo" --arg base "$base" --arg ref "$ref" \
+      --rawfile title "$tmp/title" --rawfile body "$tmp/body" --argjson held "$held" \
+      --argjson files "$files" --argjson lines "$lines" '
+      {id: $id, repo: $repo, base_sha: $base, ref_sha: $ref,
+       ticket: ("# " + ($title | rtrimstr("\n")) + "\n\n" + ($body | rtrimstr("\n"))),
+       held_back: $held, ref_files: $files, ref_lines: $lines, size: null}' >> "$out/cases.jsonl"
+    _git -C "$m" diff "$base" "$ref" | exam_idents_extract \
+      | jq -Rsc --arg id "$id" '{id: $id, idents: (split("\n") | map(select(length > 0)))}' >> "$out/idents.jsonl"
+    if ! jq -e --arg i "$id" 'select(.id == $i)' "$out/labels.jsonl" | grep -q .; then
+      jq -nc --arg id "$id" --arg split "$(label_split "$id")" \
+        '{id: $id, split: $split, labeler: "mined", answer: "pass"}' >> "$out/labels.jsonl"
+    fi
+  done < <(_git -C "$m" log --first-parent --merges --reverse --format=$'%H\t%P\t%s' "$def")
+  command rm -rf "$tmp"
+  log "mined $repo: $(wc -l < "$out/cases.jsonl" | tr -d ' ') exam cases"
+}
+
+# _mine_exam_ticket REPO N MIRROR MERGE TMP -- PR title and body into
+# TMP/title and TMP/body: from the forge, else the merge commit message.
+_mine_exam_ticket() {
+  local repo="$1" n="$2" m="$3" c="$4" tmp="$5" msg
+  if github_api_to "$tmp/pr.json" GET "/repos/$repo/pulls/$n" 2>/dev/null \
+     && jq -e '.title | strings | length > 0' "$tmp/pr.json" >/dev/null 2>&1; then
+    jq -r '.title' "$tmp/pr.json" > "$tmp/title"
+    jq -r '.body // ""' "$tmp/pr.json" > "$tmp/body"
+    return 0
+  fi
+  _git -C "$m" log -1 --format=%B "$c" > "$tmp/msg"
+  head -n1 "$tmp/msg" > "$tmp/title"
+  tail -n +2 "$tmp/msg" | sed '/./,$!d' > "$tmp/body"
+  # "Merge pull request #N from x/y" carries the real title as its body's first line.
+  if [[ "$(cat "$tmp/title")" == "Merge pull request"* ]] && [ -s "$tmp/body" ]; then
+    msg=$(head -n1 "$tmp/body")
+    printf '%s\n' "$msg" > "$tmp/title"
+    tail -n +2 "$tmp/body" | sed '/./,$!d' > "$tmp/body.2"; command mv "$tmp/body.2" "$tmp/body"
   fi
 }
