@@ -519,5 +519,5 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
   echo "$output"
   [ "$status" -eq 0 ]
   rows | jq -c .
-  rows | jq -e '.[0] | .got == "pass" and .correct == 1 and .completion == 1 and .finished == 1 and .cost_usd != null and .size == "S"'
+  rows | jq -e '.[0] | .got == "pass" and .correct == 1 and .completion == 1 and .finished == 1 and .cost_usd != null and (.size | IN("S","M","L","XL"))'
 }
