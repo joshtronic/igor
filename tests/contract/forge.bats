@@ -146,7 +146,7 @@ calls() {
 }
 
 @test "merge sends the pinned sha" {
-  calls 200:merge_ok.json
+  calls 200:pull_5.json 200:merge_ok.json
   run forge_pr_merge octo/repo 5 abc123
   [ "$status" -eq 0 ]
   grep -q -- '-X PUT.*repos/octo/repo/pulls/5/merge' "$FAKE_CURL_LOG"
@@ -154,9 +154,59 @@ calls() {
 }
 
 @test "merge returns 1 on 409 (sha mismatch)" {
-  calls 409:merge_409.json
+  calls 200:pull_5.json 409:merge_409.json 200:pull_5.json
   run forge_pr_merge octo/repo 5 abc123
   [ "$status" -eq 1 ]
+}
+
+@test "merge of an already-merged PR at that sha is success with no PUT" {
+  calls 200:pull_merged.json
+  run forge_pr_merge octo/repo 5 abc123
+  [ "$status" -eq 0 ]
+  ! grep -q -- '-X PUT' "$FAKE_CURL_LOG"
+}
+
+@test "merge when the head moved returns 1 with no PUT" {
+  calls 200:pull_moved.json
+  run forge_pr_merge octo/repo 5 abc123
+  [ "$status" -eq 1 ]
+  ! grep -q -- '-X PUT' "$FAKE_CURL_LOG"
+}
+
+@test "merge whose PUT fails but the PR is then merged at that sha is success" {
+  calls 200:pull_5.json 409:merge_409.json 200:pull_merged.json
+  run forge_pr_merge octo/repo 5 abc123
+  [ "$status" -eq 0 ]
+  [ "$(grep -c -- '-X PUT' "$FAKE_CURL_LOG")" -eq 1 ]
+}
+
+@test "an issue body over 200KB is processed (no argv limit)" {
+  cp -R "$FAKE_CURL_DIR" "$BATS_TEST_TMPDIR/fx"; export FAKE_CURL_DIR="$BATS_TEST_TMPDIR/fx"
+  jq -n --arg pad "$(head -c 220000 /dev/zero | tr '\0' 'x')" \
+    '[{number:7,title:"Big",body:("## Outcomes\n" + $pad + "\n## Acceptance\ny"),user:{login:"josh"}}]' > "$FAKE_CURL_DIR/issues_big.json"
+  calls app:200:app.json 200:issues_big.json 200:timeline_josh.json
+  run forge_issues_ready octo/repo igor
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.[0].number' <<<"$output")" = 7 ]
+  [ "${#output}" -gt 200000 ]
+}
+
+@test "many inline comments (over 200KB) are processed by pr_state" {
+  cp -R "$FAKE_CURL_DIR" "$BATS_TEST_TMPDIR/fx"; export FAKE_CURL_DIR="$BATS_TEST_TMPDIR/fx"
+  jq -n --arg pad "$(head -c 220000 /dev/zero | tr '\0' 'x')" \
+    '[{user:{login:"josh"},path:"a",line:1,body:$pad}]' > "$FAKE_CURL_DIR/inline_big.json"
+  calls 200:pull_5.json 200:reviews_approved_head.json 200:inline_big.json
+  run forge_pr_state octo/repo 5
+  [ "$status" -eq 0 ]
+  jq -e '.approved==true and (.feedback|length)==2' <<<"$output"
+}
+
+@test "a jq failure in forge_issues_ready fails closed instead of returning empty" {
+  cp -R "$FAKE_CURL_DIR" "$BATS_TEST_TMPDIR/fx"; export FAKE_CURL_DIR="$BATS_TEST_TMPDIR/fx"
+  echo '[{"number":7,"title":"t","body":5,"user":{"login":"josh"}}]' > "$FAKE_CURL_DIR/issues_badbody.json"
+  calls app:200:app.json 200:issues_badbody.json 200:timeline_josh.json
+  run forge_issues_ready octo/repo igor
+  [ "$status" -ne 0 ]
 }
 
 @test "issue_close closes the issue" {
