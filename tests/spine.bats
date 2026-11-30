@@ -301,12 +301,13 @@ pr_merged() { jq -r --argjson n "$PR" '.[] | select(.number==$n) | .merged' "$FA
 
 # deploy_cfg -- DEPLOY_CMD pulls the remote main into $LIVE; LIVE_SHA_CMD reads it.
 deploy_cfg() {
-  LIVE="$BATS_TEST_TMPDIR/live"
+  LIVE="$BATS_TEST_TMPDIR/live"; command rm -rf "$LIVE"
   gh_init octo/app "TEST_CMD=test -f hello.txt
-DEPLOY_CMD=git -C $LIVE fetch -q origin main && git -C $LIVE reset -q --hard FETCH_HEAD
-LIVE_SHA_CMD=git -C $LIVE rev-parse HEAD
+DEPLOY_CMD=git -C \"\$IGOR_DEPLOY_CHECKOUT\" fetch -q origin && git -C \"\$IGOR_DEPLOY_CHECKOUT\" merge -q --ff-only \"\$IGOR_MERGE_SHA\"
+LIVE_SHA_CMD=git -C \"\$IGOR_DEPLOY_CHECKOUT\" rev-parse HEAD
 VERIFY_CMD=${1:-test -f hello.txt}"
   git clone -q "$FAKE_GH_REMOTE" "$LIVE"
+  export IGOR_DEPLOY_CHECKOUT="$LIVE"
 }
 to_merged() { to_you; cmd_approve "octo/app#$PR" <<<y >/dev/null; spine_tick; }
 merge_sha() { db_query "SELECT detail FROM item_events WHERE kind='merge_sha'" | jq -r '.[0].detail'; }
@@ -331,8 +332,9 @@ merge_sha() { db_query "SELECT detail FROM item_events WHERE kind='merge_sha'" |
   deploy_cfg
   gh_init octo/app "TEST_CMD=test -f hello.txt
 DEPLOY_CMD=true
-LIVE_SHA_CMD=echo 0000000000000000000000000000000000000000
+LIVE_SHA_CMD=git -C $LIVE rev-parse HEAD
 VERIFY_CMD=true"
+  command rm -rf "$LIVE"; git clone -q "$FAKE_GH_REMOTE" "$LIVE"
   to_merged
   spine_tick
   [ "$(item_stage 7)" = merged ]
@@ -455,7 +457,7 @@ item_field() { db_query "SELECT $2 FROM items WHERE issue=$1" | jq -r ".[0].$2 /
   gh_issue 7 "Human work"
   p=$(gh_pr_add "feat/human" "Ticket #7" someone)
   head=$(gh_head feat/human)
-  cmd_project add octo/app --yes >/dev/null 2>&1
+  cmd_project add octo/app --yes --include-others >/dev/null 2>&1
   [ "$(item_stage 7)" = you ]
   gh_review "$p" CHANGES_REQUESTED "" "please tweak"
   tick_n 3
@@ -479,6 +481,8 @@ WRAP
   chmod +x "$BATS_TEST_TMPDIR/igor-wrap"
   export IGOR_BIN="$BATS_TEST_TMPDIR/igor-wrap"
 }
+# hard_fail -- a genuine internal failure (not a forge error): the sandbox token is gone while an item needs a turn.
+hard_fail() { gh_issue 8 "Second"; spine_tick; export IGOR_CLAUDE_TOKEN_FILE=/nonexistent; }
 bad_project() { db_exec "INSERT INTO projects(repo,onboarded_at,default_branch) VALUES ('octo/gone','now','main')"; }
 
 self_deploy() {
@@ -493,9 +497,9 @@ self_deploy() {
 
 @test "a failed tick after a self-deploy rolls the checkout back to last_good and parks the issue" {
   self_deploy
-  bad_project
+  hard_fail
   run spine_tick
-  [ "$status" -ne 0 ]
+  [ "$status" -eq 1 ]
   [ "$(git -C "$LIVE" rev-parse HEAD)" != "$LAST_GOOD" ]
   run "$IGOR_ROOT/contrib/igor-rollback"
   [ "$status" -eq 0 ]
@@ -503,6 +507,7 @@ self_deploy() {
   [ "$(item_stage 7)" = parked ]
   [ "$(db_query "SELECT count(*) AS n FROM item_events WHERE kind='rollback'" | jq '.[0].n')" -eq 1 ]
   gh_comments "$PR" | grep -qi 'rolled the deploy checkout back'
+  gh_comments "$PR" | grep -qi 'still on main'
   # a second failure does not roll back again
   run "$IGOR_ROOT/contrib/igor-rollback"
   [ "$(db_query "SELECT count(*) AS n FROM item_events WHERE kind='rollback'" | jq '.[0].n')" -eq 1 ]
@@ -559,4 +564,196 @@ self_deploy() {
   [ "$status" -eq 0 ]
   [ -x "$HOME/.local/bin/igor-rollback" ]
   [ -f "$HOME/.config/systemd/user/igor-tick.service" ]
+}
+
+
+# --- review fixes: deploy pinning, last_good, config trust ------------------------------------
+
+@test "a later unapproved merge on main is not deployed: the deploy is pinned to the merge sha" {
+  deploy_cfg
+  to_merged
+  m=$(merge_sha)
+  gh_remote_commit main sneaky.txt "unreviewed" "feat: not reviewed"
+  tick_n 2
+  [ "$(item_stage 7)" = verified ] || [ "$(item_stage 7)" = deployed ]
+  [ "$(git -C "$LIVE" rev-parse HEAD)" = "$m" ]
+  [ ! -e "$LIVE/sneaky.txt" ]
+}
+
+@test "a merge sha that is not a fast-forward of the live checkout is refused and parks the item" {
+  deploy_cfg
+  to_merged
+  git -C "$LIVE" -c user.name=t -c user.email=t@e.c commit -q --allow-empty -m "local drift"
+  spine_tick
+  [ "$(item_stage 7)" = parked ]
+  gh_comments 7 | grep -qi 'fast-forward'
+}
+
+@test "last_good is recorded once and never when the checkout is already past the pre-merge commit" {
+  deploy_cfg
+  export IGOR_SELF_REPO=octo/app
+  pre=$(git -C "$LIVE" rev-parse HEAD)
+  to_merged
+  spine_tick
+  [ "$(db_query "SELECT count(*) AS n FROM item_events WHERE kind='last_good'" | jq '.[0].n')" -eq 1 ]
+  [ "$(jq -r .last_good_sha "$IGOR_STATE_DIR/self-deploy.json")" = "$pre" ]
+  # a re-run of the merged stage (as after an early return) must not record the new head as good
+  db_exec "UPDATE items SET stage='merged'"
+  spine_tick
+  [ "$(db_query "SELECT count(*) AS n FROM item_events WHERE kind='last_good'" | jq '.[0].n')" -eq 1 ]
+  [ "$(jq -r .last_good_sha "$IGOR_STATE_DIR/self-deploy.json")" = "$pre" ]
+}
+
+@test "a PR that rewrites DEPLOY_CMD does not get its DEPLOY_CMD run, and the PR says it touches .igor/config" {
+  deploy_cfg
+  MARK="$BATS_TEST_TMPDIR/pwned"
+  evil="$BATS_TEST_TMPDIR/evil"; mkdir -p "$evil/.igor"
+  printf 'TEST_CMD=true\nDEPLOY_CMD=touch %s\nLIVE_SHA_CMD=true\nVERIFY_CMD=true\n' "$MARK" > "$evil/.igor/config"
+  export FAKE_PODMAN_TURN_ADD_DIR="$evil"
+  to_you
+  jq -r '.[0].body' "$FAKE_GH/pulls.json" | grep -q 'changes `.igor/config`'
+  cmd_approve "octo/app#$PR" <<<y >/dev/null
+  spine_tick
+  tick_n 2
+  [ ! -e "$MARK" ]
+  [ "$(git -C "$LIVE" rev-parse HEAD)" = "$(merge_sha)" ]
+}
+
+@test "config from one repo does not leak into the next load" {
+  proj_add
+  m="$IGOR_STATE_DIR/mirrors/octo__app.git"
+  a=$(git -C "$m" rev-parse refs/remotes/origin/main)
+  gh_remote_commit main .igor/config "TEST_CMD=true" "chore: slim config"
+  git_mirror octo/app >/dev/null
+  b=$(git -C "$m" rev-parse refs/remotes/origin/main)
+  _sp_cfg_load "$m" "$a"
+  [ -n "$SP_DEPLOY_CMD" ]
+  _sp_cfg_load "$m" "$b"
+  [ -z "$SP_DEPLOY_CMD" ] && [ -z "$SP_VERIFY_CMD" ] && [ "$SP_TEST_CMD" = true ]
+}
+
+@test "a merged item whose pre-merge config cannot load is parked, not run" {
+  deploy_cfg
+  to_merged
+  db_exec "INSERT INTO item_events(item_id,kind,detail) VALUES (1,'merge_sha','0123456789012345678901234567890123456789')"
+  spine_tick
+  [ "$(item_stage 7)" = parked ]
+}
+
+# --- review fixes: rollback recovery ---------------------------------------------------------
+
+@test "while a rollback is unacknowledged, no further self-deploy runs; rollback-ack lifts it" {
+  deploy_cfg
+  export IGOR_SELF_REPO=octo/app
+  to_merged
+  mkdir -p "$IGOR_STATE_DIR"
+  echo '{"repo":"octo/app","item":99,"issue":1,"pr":null,"last_good_sha":"x","checkout":"/x","ticks_since":9,"rolled_back":true}' > "$IGOR_STATE_DIR/self-deploy.json"
+  spine_tick
+  [ "$(item_stage 7)" = merged ]
+  gh_comments 7 | grep -qi 'rollback'
+  cmd_rollback_ack
+  spine_tick
+  [ "$(item_stage 7)" = deployed ]
+}
+
+@test "unpark resumes at the parked stage and refuses to send a merged item back to shaped" {
+  deploy_cfg
+  to_merged
+  id=$(db_query "SELECT id FROM items" | jq -r '.[0].id')
+  _sp_park "$id" "test park"
+  [ "$(item_stage 7)" = parked ]
+  cmd_unpark octo/app#7
+  [ "$(item_stage 7)" = merged ]
+  _sp_park "$id" "again"
+  db_exec "INSERT INTO item_events(item_id,kind,detail) VALUES ($id,'parked_from','shaped')"
+  run cmd_unpark octo/app#7
+  [ "$status" -ne 0 ]
+  [ "$(item_stage 7)" = parked ]
+}
+
+# --- review fixes: what trips the rollback ---------------------------------------------------
+
+@test "the self-deploy record is written only after DEPLOY_CMD succeeds" {
+  deploy_cfg
+  gh_init octo/app "TEST_CMD=test -f hello.txt
+DEPLOY_CMD=false
+LIVE_SHA_CMD=git -C $LIVE rev-parse HEAD
+VERIFY_CMD=true"
+  command rm -rf "$LIVE"; git clone -q "$FAKE_GH_REMOTE" "$LIVE"
+  export IGOR_SELF_REPO=octo/app
+  to_merged
+  spine_tick
+  [ ! -e "$IGOR_STATE_DIR/self-deploy.json" ]
+}
+
+@test "a forge failure exits the tick with 69, which the unit treats as success" {
+  bad_project
+  run spine_tick
+  [ "$status" -eq 69 ]
+  grep -q '^SuccessExitStatus=69' "$IGOR_ROOT/contrib/systemd/igor-tick.service"
+}
+
+@test "a failing VERIFY_CMD on the self repo fails the tick so the rollback runs" {
+  deploy_cfg "test -f nope.txt"
+  export IGOR_SELF_REPO=octo/app
+  to_merged
+  spine_tick
+  run spine_tick
+  [ "$status" -eq 1 ]
+  [ "$(item_stage 7)" = parked ]
+}
+
+# --- review fixes: locks, timeouts, big bodies, adoption ---------------------------------------
+
+@test "approve refuses while a tick holds the lock" {
+  to_you
+  ( spine_lock_try && sleep 6 ) 3>&- &
+  holder=$!
+  sleep 1
+  IGOR_LOCK_WAIT_S=1 run cmd_approve "octo/app#$PR" <<<y
+  [ "$status" -ne 0 ]
+  [ "$(db_query 'SELECT count(*) AS n FROM approvals' | jq '.[0].n')" -eq 0 ]
+  kill "$holder" 2>/dev/null || true
+  wait "$holder" 2>/dev/null || true
+  run cmd_approve "octo/app#$PR" <<<y
+  [ "$status" -eq 0 ]
+}
+
+@test "a child started during a tick does not keep the lock after the tick exits" {
+  command -v flock >/dev/null || skip "needs flock (Linux)"
+  deploy_cfg
+  gh_init octo/app "TEST_CMD=test -f hello.txt
+DEPLOY_CMD=nohup sleep 30 >/dev/null 2>&1 &
+LIVE_SHA_CMD=git -C $LIVE rev-parse HEAD
+VERIFY_CMD=true"
+  command rm -rf "$LIVE"; git clone -q "$FAKE_GH_REMOTE" "$LIVE"
+  to_merged
+  spine_tick || true
+  flock -n "$IGOR_STATE_DIR/tick.lock" true
+}
+
+@test "the rollback script and the tick unit give a hung tick a timeout" {
+  grep -q '^TimeoutStartSec=' "$IGOR_ROOT/contrib/systemd/igor-tick.service"
+  grep -q 'IGOR_LOCK_HELD' "$IGOR_ROOT/contrib/igor-rollback"
+}
+
+@test "a 200KB issue body is claimed without error and stored capped" {
+  proj_add; sign_engineer
+  gh_issue 7 "Huge"
+  jq --arg b "$(head -c 200000 /dev/zero | tr '\0' x)" 'map(.body = "## Outcomes\n- x\n\n## Acceptance\n- y\n" + $b)' "$FAKE_GH/issues.json" > "$BATS_TEST_TMPDIR/i.json"
+  mv "$BATS_TEST_TMPDIR/i.json" "$FAKE_GH/issues.json"
+  spine_tick
+  [ "$(item_stage 7)" = shaped ]
+  [ "$(_sp_ev_last 1 ticket | jq -r .body | wc -c)" -lt 40000 ]
+  _sp_ev_last 1 ticket | jq -r .body | grep -q truncated
+}
+
+@test "reconcile skips PRs from authors other than the operator and the App unless asked, and lists number and author" {
+  gh_issue 7 "Someone else's"
+  p=$(gh_pr_add "feat/theirs" "Ticket #7" mallory)
+  run cmd_project add octo/app --yes
+  [[ "$output" == *"#$p"* && "$output" == *mallory* && "$output" == *skip* ]]
+  [ "$(db_query 'SELECT count(*) AS n FROM items' | jq '.[0].n')" -eq 0 ]
+  run cmd_project reconcile octo/app --yes --include-others
+  [ "$(item_stage 7)" = you ]
 }
