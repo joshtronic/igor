@@ -14,17 +14,23 @@
 _EXAM_STOP=" main test name file path data tmp result status line args true false local list help init usage setup teardown "
 
 # exam_idents_extract -- a unified diff on stdin -> identifiers it introduces,
-# one per line: new function names, new shell variable names, new file
-# basenames (with and without extension) and new bats test names. Names under
-# 4 characters and a few ubiquitous ones are dropped.
+# one per line: new function names, new file basenames, new shell variable
+# names and whole bats test names. Only distinctive tokens survive: a variable
+# or an extensionless basename must contain _ - or a digit, be mixed case, or
+# be ALL CAPS; plain lowercase words (cost, model, suite) are dropped, since a
+# ticket legitimately says them. Test names are kept only as the whole phrase.
+# Names under 4 characters and a few ubiquitous ones are dropped too.
 exam_idents_extract() {
   awk '
+    function distinctive(n) {
+      return (n ~ /[_0-9-]/ || (n ~ /[a-z]/ && n ~ /[A-Z]/) || n ~ /^[A-Z]+$/)
+    }
     /^--- \/dev\/null/ { isnew = 1; next }
     /^--- / { isnew = 0; next }
     /^\+\+\+ / {
       if (isnew) {
         p = substr($0, 7); n = split(p, a, "/"); b = a[n]; print b
-        sub(/\.[^.]*$/, "", b); print b
+        sub(/\.[^.]*$/, "", b); if (distinctive(b)) print b
       }
       isnew = 0; next
     }
@@ -38,9 +44,26 @@ exam_idents_extract() {
         match(l, /^[A-Za-z_][A-Za-z0-9_]*/); print substr(l, 1, RLENGTH)
       } else {
         sub(/^(export|local|readonly|declare)([ \t]+-[A-Za-z]+)*[ \t]+/, "", l)
-        if (match(l, /^[A-Za-z_][A-Za-z0-9_]*=/)) print substr(l, 1, RLENGTH - 1)
+        if (match(l, /^[A-Za-z_][A-Za-z0-9_]*=/)) {
+          v = substr(l, 1, RLENGTH - 1); if (distinctive(v)) print v
+        }
       }
     }' | awk -v stop="$_EXAM_STOP" 'length($0) >= 4 && index(stop, " " $0 " ") == 0 && !seen[$0]++'
+}
+
+# _exam_parse_rewrite RESULT_FILE BODY_FILE -- tolerant of chatter before the
+# label, CRLF and bold/bulleted label lines: the last "OK:" line before the
+# first ===BODY=== sentinel must say yes; the text after it is the body.
+_exam_parse_rewrite() {
+  awk -v body="$2" '
+    { line = $0; gsub(/\r/, "", line) }
+    !found && line ~ /^[ \t*]*===BODY===[ \t*]*$/ { found = 1; next }
+    !found { l = line; sub(/^[ \t*]+/, "", l); if (toupper(substr(l, 1, 3)) == "OK:") ok = l; next }
+    { print line > body }
+    END {
+      v = ok; sub(/^[Oo][Kk]:[ \t*]*/, "", v); sub(/[ \t*]+$/, "", v)
+      if (!found || tolower(v) != "yes") exit 1
+    }' "$1" && [ -s "$2" ]
 }
 
 # exam_leak_scan TICKET_FILE IDENTS_FILE -- print each identifier the ticket
@@ -98,13 +121,11 @@ exam_tickets_rewrite() {
     fi
     jq -r .pr_text <<<"$case" > "$user"
     rc=0; model_call ticket-rewrite "$id" "$adapter" "$model" - "$sys" "$user" "$out" || rc=$?
-    if [ "$rc" -ne 0 ] || [ "$(head -n1 "$out/result.txt" 2>/dev/null)" != "OK: yes" ] \
-       || ! grep -qx '===BODY===' "$out/result.txt"; then
+    : > "$work/body"
+    if [ "$rc" -ne 0 ] || ! _exam_parse_rewrite "$out/result.txt" "$work/body"; then
       log "rewrite of $id failed or malformed (rc=$rc); will retry on the next run"
       continue
     fi
-    sed '1,/^===BODY===$/d' "$out/result.txt" > "$work/body"
-    [ -s "$work/body" ] || { log "rewrite of $id is empty"; continue; }
     leak=$(exam_leak_scan "$work/body" "$idf" | jq -Rsc 'split("\n") | map(select(length > 0))') || true
     now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     local rec

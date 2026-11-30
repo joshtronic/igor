@@ -78,8 +78,13 @@ new file mode 100644
 +++ b/lib/mine.sh
 @@ -0,0 +1,9 @@
 +_eval_fid() {
-+  local cost=1 model=x suite=y case=z
-+  local result_dir="d" Mixed=1 arg2=3
++  local cost=1
++  model=x
++  suite=y
++  case=z
++  local result_dir="d"
++  Mixed=1
++  arg2=3
 +  IGOR_EVAL_CONCURRENCY=4
 +  export FAKE=1
 +}
