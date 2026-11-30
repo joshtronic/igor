@@ -145,6 +145,34 @@ exam_tickets_rewrite() {
   command rm -rf "$work"
 }
 
+# _exam_review_context DATA_DIR ID -- what the reviewer needs to judge a ticket:
+# the reference's size, and the held-back test names it will be graded by,
+# read from the local mirror at ref_sha (no network). Stderr.
+_exam_review_context() {
+  local dir="$1" id="$2" c repo ref lines files m p t n=0
+  c=$(jq -c --arg i "$id" 'select(.id == $i)' "$dir/cases.jsonl" 2>/dev/null | head -n1)
+  [ -n "$c" ] || return 0
+  repo=$(jq -r '.repo // empty' <<<"$c"); ref=$(jq -r '.ref_sha // empty' <<<"$c")
+  lines=$(jq -r '.ref_lines // "?"' <<<"$c"); files=$(jq -r '.ref_files // "?"' <<<"$c")
+  printf '  size: %s lines changed in %s files\n' "$lines" "$files"
+  if [[ "$lines" =~ ^[0-9]+$ ]] && [ "$lines" -gt "${IGOR_EXAM_REVIEW_LARGE:-1000}" ]; then
+    printf '  !! too large to be one ticket? (reject if it is not work Igor would be handed)\n'
+  fi
+  printf '  graded by (held-back tests; the ticket must ask for what these check):\n'
+  m="${IGOR_STATE_DIR:?}/mirrors/${repo%%/*}__${repo#*/}.git"
+  if [ -z "$repo" ] || [ -z "$ref" ] || [ ! -d "$m" ]; then
+    printf '    (unavailable: no local mirror)\n'; return 0
+  fi
+  while IFS= read -r p; do
+    case "$p" in *.bats) ;; *) continue ;; esac
+    printf '    %s\n' "$p"
+    while IFS= read -r t; do
+      n=$((n + 1)); [ "$n" -le 60 ] && printf '      - %s\n' "$t"
+    done < <(_git -C "$m" show "$ref:$p" 2>/dev/null | sed -n 's/^@test[[:space:]]*"\(.*\)"[[:space:]]*{.*$/\1/p')
+  done < <(jq -r '.held_back[]?' <<<"$c")
+  [ "$n" -le 60 ] || printf '    ... and %d more tests\n' $((n - 60))
+}
+
 # exam_review DATA_DIR BATCH REVIEWER -- show unreviewed tickets one at a
 # time: a accept, e edit (opens $EDITOR; the saved text becomes the gold
 # ticket), r reject, s skip, q quit.
@@ -160,6 +188,7 @@ exam_review() {
     {
       printf '\n[%d/%d] %s\n  original PR: ' "$i" "$total" "$id"
       jq -r --arg i "$id" 'select(.id == $i) | .pr_text | split("\n")[0] | ltrimstr("# ")' "$dir/cases.jsonl" 2>/dev/null | head -n1
+      _exam_review_context "$dir" "$id"
       printf -- '--- rewritten ticket ---\n'
       jq -r --arg i "$id" 'select(.id == $i) | .rewritten' "$dir/tickets.jsonl"
       printf -- '---\n  a) accept   e) edit   r) reject   s) skip   q) quit\n> '
