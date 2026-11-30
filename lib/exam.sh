@@ -39,9 +39,9 @@ exam_idents_extract() {
       if (l ~ /^@test "/) {
         s = substr(l, 8); sub(/"[ \t]*\{[ \t]*$/, "", s); print s
       } else if (l ~ /^function[ \t]+[A-Za-z_]/) {
-        sub(/^function[ \t]+/, "", l); match(l, /^[A-Za-z_][A-Za-z0-9_]*/); print substr(l, 1, RLENGTH)
+        sub(/^function[ \t]+/, "", l); match(l, /^[A-Za-z_][A-Za-z0-9_]*/); f = substr(l, 1, RLENGTH); if (distinctive(f)) print f
       } else if (l ~ /^[A-Za-z_][A-Za-z0-9_]*[ \t]*\(\)/) {
-        match(l, /^[A-Za-z_][A-Za-z0-9_]*/); print substr(l, 1, RLENGTH)
+        match(l, /^[A-Za-z_][A-Za-z0-9_]*/); f = substr(l, 1, RLENGTH); if (distinctive(f)) print f
       } else {
         sub(/^(export|local|readonly|declare)([ \t]+-[A-Za-z]+)*[ \t]+/, "", l)
         if (match(l, /^[A-Za-z_][A-Za-z0-9_]*=/)) {
@@ -263,7 +263,7 @@ exam_ticket() {
 
 cmd_exam() {
   local sub="${1:-}" dir batch=5 reviewer="${USER:-unknown}" force=""
-  case "$sub" in rewrite|review|trust) shift ;; *) die "usage: igor exam rewrite [--force] | review [--batch N] [--reviewer NAME] | trust" ;; esac
+  case "$sub" in rewrite|review|trust|sizes) shift ;; *) die "usage: igor exam rewrite [--force] | review [--batch N] [--reviewer NAME] | trust | sizes" ;; esac
   while [ $# -gt 0 ]; do
     case "$1" in
       --force) force=--force; shift ;;
@@ -278,5 +278,6 @@ cmd_exam() {
     rewrite) exam_tickets_rewrite "$dir" $force ;;
     review) exam_review "$dir" "$batch" "$reviewer" ;;
     trust) exam_trust "$dir" ;;
+    sizes) exam_sizes "$dir" ;;
   esac
 }

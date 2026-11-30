@@ -86,7 +86,7 @@ mk_idents() { local id="$1"; shift; printf '%s\n' "$@" | jq -Rsc --arg id "$id" 
   jq -e 'select(.id=="octo/app#5") | .held_back==["tests/five.bats"] and .deleted_tests==["tests/old.bats"]
          and .ref_files==3' "$OUT/cases.jsonl"
   jq -e 'select(.id=="octo/app#4") | .held_back==["tests/x.bats"] and .deleted_tests==[]' "$OUT/cases.jsonl"
-  jq -e 'select(.id=="octo/app#5") | .idents | (index("five")|.!=null) and (index("x")==null) and (index("xx")==null)' "$OUT/idents.jsonl"
+  jq -e 'select(.id=="octo/app#5") | .idents | (index("five.sh")!=null) and (index("x")==null) and (index("xx")==null)' "$OUT/idents.jsonl"
   jq -e --arg s "$(label_split 'octo/app#2')" 'select(.id=="octo/app#2") | .split==$s and .labeler=="mined" and .answer=="pass"' "$OUT/labels.jsonl"
 }
 
