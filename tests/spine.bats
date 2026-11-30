@@ -296,3 +296,57 @@ pr_merged() { jq -r --argjson n "$PR" '.[] | select(.number==$n) | .merged' "$FA
   [ "$(turns_run)" -eq 2 ]
   [ "$(item_stage 7)" = you ]
 }
+
+# --- slice 4: deployed, verified, done -----------------------------------------------
+
+# deploy_cfg -- DEPLOY_CMD pulls the remote main into $LIVE; LIVE_SHA_CMD reads it.
+deploy_cfg() {
+  LIVE="$BATS_TEST_TMPDIR/live"
+  gh_init octo/app "TEST_CMD=test -f hello.txt
+DEPLOY_CMD=git -C $LIVE fetch -q origin main && git -C $LIVE reset -q --hard FETCH_HEAD
+LIVE_SHA_CMD=git -C $LIVE rev-parse HEAD
+VERIFY_CMD=${1:-test -f hello.txt}"
+  git clone -q "$FAKE_GH_REMOTE" "$LIVE"
+}
+to_merged() { to_you; cmd_approve "octo/app#$PR" <<<y >/dev/null; spine_tick; }
+merge_sha() { db_query "SELECT detail FROM item_events WHERE kind='merge_sha'" | jq -r '.[0].detail'; }
+
+@test "merged deploys, verifies in a sandbox at the merge sha, and closes the issue" {
+  deploy_cfg
+  to_merged
+  [ "$(item_stage 7)" = merged ]
+  spine_tick
+  [ "$(item_stage 7)" = deployed ]
+  [ "$(git -C "$LIVE" rev-parse HEAD)" = "$(merge_sha)" ]
+  spine_tick
+  [ "$(item_stage 7)" = verified ]
+  spine_tick
+  [ "$(item_stage 7)" = done ]
+  jq -e '.[] | select(.number==7) | .state=="closed"' "$FAKE_GH/issues.json" >/dev/null
+  gh_comments 7 | grep -q '"stage":"done"'
+  [ "$(gh_comment_count 7)" -eq 1 ]
+}
+
+@test "deployed requires LIVE_SHA to equal the merge sha" {
+  deploy_cfg
+  gh_init octo/app "TEST_CMD=test -f hello.txt
+DEPLOY_CMD=true
+LIVE_SHA_CMD=echo 0000000000000000000000000000000000000000
+VERIFY_CMD=true"
+  to_merged
+  spine_tick
+  [ "$(item_stage 7)" = merged ]
+  [ "$(db_query "SELECT count(*) AS n FROM item_events WHERE kind='deploy_mismatch'" | jq '.[0].n')" -eq 1 ]
+  tick_n 2
+  [ "$(item_stage 7)" = parked ]
+}
+
+@test "a failing VERIFY_CMD parks the item and leaves the issue open" {
+  deploy_cfg "test -f nope.txt"
+  to_merged
+  tick_n 2
+  [ "$(item_stage 7)" = deployed ]
+  spine_tick
+  [ "$(item_stage 7)" = parked ]
+  jq -e '.[] | select(.number==7) | .state=="open"' "$FAKE_GH/issues.json" >/dev/null
+}
