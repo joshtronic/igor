@@ -17,6 +17,7 @@
 #   TURN_SYMLINK  a path: commit a symlink tests/fixtures pointing at it (hostile agent)
 #   TURN_ADD_DIR  a dir copied over /work and committed with the turn's commit (hostile files)
 #   TURN_COMMIT_FROM N: with TURN_COMMIT, only turns numbered N and later commit (needs TURN_SEQ)
+#   TURN_MSG      the commit message (default "feat: hello")
 #   (with TURN_COMMIT, hello.txt says "hi", or "hi N" under TURN_SEQ so every turn commits)
 set -e
 [ -n "${FAKE_OUT:-}" ] || exit 0
@@ -61,6 +62,6 @@ if [ "${FAKE_PODMAN_TURN_COMMIT:-}" = 1 ] && [ "$n" -ge "${FAKE_PODMAN_TURN_COMM
     ln -s "$FAKE_PODMAN_TURN_SYMLINK" "$FAKE_WORK/tests/fixtures"
     git -C "$FAKE_WORK" add tests/fixtures
   fi
-  git -C "$FAKE_WORK" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "feat: hello"
+  git -C "$FAKE_WORK" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "${FAKE_PODMAN_TURN_MSG:-feat: hello}"
   git -C "$FAKE_WORK" bundle create "$FAKE_OUT/result.bundle" "$base..HEAD" >/dev/null 2>&1
 fi

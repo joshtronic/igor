@@ -24,15 +24,15 @@ setup() {
   gh_init octo/app
 }
 
-sign_engineer() {
-  local dir="$IGOR_ROOT/evals/engineer" h
+sign_engineer() { # [BURST] -- sign off the engineer config (the run's burst, when given)
+  local dir="$IGOR_ROOT/evals/engineer" h b="${1:-NULL}"
   h=$(eval_prompt_hash "$dir")
-  db_exec "INSERT INTO eval_runs(suite,prompt_hash,adapter,model,effort,split,repeats,started_at)
-      VALUES ('engineer','$h','anthropic','claude-sonnet-5-5','medium','test',1,'now');
+  db_exec "INSERT INTO eval_runs(suite,prompt_hash,adapter,model,effort,split,repeats,started_at,burst)
+      VALUES ('engineer','$h','anthropic','claude-sonnet-5-5','medium','test',1,'now',$b);
     INSERT INTO prompt_versions(suite,hash,path,state,signed_off_at,created_at)
       VALUES ('engineer','$h','$dir','apprentice','now','now');
     INSERT INTO prompt_signoffs(suite,hash,adapter,model,effort,run_id,signed_off_at)
-      VALUES ('engineer','$h','anthropic','claude-sonnet-5-5','medium',last_insert_rowid(),'now')"
+      VALUES ('engineer','$h','anthropic','claude-sonnet-5-5','medium',(SELECT max(id) FROM eval_runs),'now')"
 }
 
 proj_add() { cmd_project add octo/app --yes >/dev/null 2>&1; }
@@ -302,6 +302,7 @@ pr_merged() { jq -r --argjson n "$PR" '.[] | select(.number==$n) | .merged' "$FA
 
 # deploy_cfg -- DEPLOY_CMD pulls the remote main into $LIVE; LIVE_SHA_CMD reads it.
 deploy_cfg() {
+  export IGOR_SELF_REPO=octo/app   # the deploy checkout is this project's own checkout
   LIVE="$BATS_TEST_TMPDIR/live"; command rm -rf "$LIVE"
   gh_init octo/app "TEST_CMD=test -f hello.txt
 DEPLOY_CMD=git -C \"\$IGOR_DEPLOY_CHECKOUT\" fetch -q origin && git -C \"\$IGOR_DEPLOY_CHECKOUT\" merge -q --ff-only \"\$IGOR_MERGE_SHA\"
@@ -1081,4 +1082,117 @@ big_result() { # BYTES -- the first turn's result carries a body this long
   [ "$(item_stage 7)" = parked ]
   [ -z "$(git -C "$FAKE_GH_REMOTE" for-each-ref refs/heads/igor)" ]
   [ -z "$(grep -rl 'SECRETVALUE' "$FAKE_GH" || true)" ]
+}
+
+
+# --- follow-up round: credential scan coverage, fail-closed, burst sign-off, rollback arming ----------
+
+@test "the OAuth token in a commit message parks the item before any push" {
+  proj_add; sign_engineer; turn_seq
+  export FAKE_PODMAN_TURN_MSG="feat: hello sk-oauth-SECRETVALUE"
+  gh_issue 7 "Add a hello file"
+  tick_n 4
+  [ "$(item_stage 7)" = parked ]
+  [ -z "$(git -C "$FAKE_GH_REMOTE" for-each-ref refs/heads/igor)" ]
+  [ -z "$(grep -rl 'SECRETVALUE' "$FAKE_GH" || true)" ]
+}
+
+@test "the OAuth token in a file with a NUL byte is caught (a binary diff is scanned as text)" {
+  proj_add; sign_engineer; turn_seq
+  mkdir -p "$BATS_TEST_TMPDIR/leak"; printf 'key=sk-oauth-SECRETVALUE\0tail\n' > "$BATS_TEST_TMPDIR/leak/blob.bin"
+  export FAKE_PODMAN_TURN_ADD_DIR="$BATS_TEST_TMPDIR/leak"
+  gh_issue 7 "Add a hello file"
+  tick_n 4
+  [ "$(item_stage 7)" = parked ]
+  [ -z "$(git -C "$FAKE_GH_REMOTE" for-each-ref refs/heads/igor)" ]
+}
+
+@test "the credential scan fails closed: an unreadable token file or a grep error is a hit" {
+  echo clean > "$BATS_TEST_TMPDIR/clean.txt"
+  run _sp_secret_hit "$BATS_TEST_TMPDIR/clean.txt"
+  [ "$status" -eq 1 ]
+  IGOR_CLAUDE_TOKEN_FILE="$BATS_TEST_TMPDIR/no-such-token" run _sp_secret_hit "$BATS_TEST_TMPDIR/clean.txt"
+  [ "$status" -eq 0 ]
+  : > "$BATS_TEST_TMPDIR/empty-token"
+  IGOR_CLAUDE_TOKEN_FILE="$BATS_TEST_TMPDIR/empty-token" run _sp_secret_hit "$BATS_TEST_TMPDIR/clean.txt"
+  [ "$status" -eq 0 ]
+  run _sp_secret_hit "$BATS_TEST_TMPDIR/does-not-exist"   # grep exits 2
+  [ "$status" -eq 0 ]
+  unset IGOR_CLAUDE_TOKEN_FILE   # no token configured at all: nothing to leak
+  run _sp_secret_hit "$BATS_TEST_TMPDIR/clean.txt"
+  [ "$status" -eq 1 ]
+}
+
+@test "a sign-off for burst=0 refuses a production burst=80, and no :burst uses the signed-off burst" {
+  proj_add; sign_engineer 0; turn_seq
+  export IGOR_ENGINEER=anthropic:claude-sonnet-5-5:medium:burst=80
+  gh_issue 7 "Add a hello file"
+  tick_n 2
+  [ "$(item_stage 7)" = parked ]
+  [ "$(turns_run)" -eq 0 ]
+  gh_comments 7 | grep -qi 'not signed off'
+  # the same sign-off, no :burst in IGOR_ENGINEER: the turn runs with the signed-off 0, not the default 80
+  db_exec "UPDATE items SET stage='shaped'"
+  export IGOR_ENGINEER=anthropic:claude-sonnet-5-5:medium
+  tick_n 1
+  [ "$(turns_run)" -eq 1 ]
+  grep -A1 -x medium "$FAKE_PODMAN_LOG" | grep -qx 0
+}
+
+@test "a sign-off without a burst leaves the adapter's default turn cap" {
+  proj_add; sign_engineer; turn_seq
+  gh_issue 7 "Add a hello file"
+  tick_n 2
+  grep -A1 -x medium "$FAKE_PODMAN_LOG" | grep -qx 80
+}
+
+@test "a case-different origin still arms the rollback" {
+  deploy_cfg
+  unset IGOR_SELF_REPO
+  to_merged
+  root=$(self_origin_root "git@github.com:Octo/App.git")
+  IGOR_ROOT="$root" spine_tick
+  [ "$(item_stage 7)" = deployed ]
+  jq -e '.repo=="octo/app"' "$IGOR_STATE_DIR/self-deploy.json"
+}
+
+@test "an origin for a different repo parks a deploy that touches the checkout" {
+  deploy_cfg
+  unset IGOR_SELF_REPO
+  to_merged
+  before=$(git -C "$LIVE" rev-parse HEAD)
+  root=$(self_origin_root "git@github.com:octo/other.git")
+  IGOR_ROOT="$root" spine_tick
+  [ "$(item_stage 7)" = parked ]
+  [ "$(git -C "$LIVE" rev-parse HEAD)" = "$before" ]
+  gh_comments 7 | grep -qi 'other'
+}
+
+@test "a local-path origin cannot name the self repo, so a deploy that touches the checkout parks" {
+  run _sp_derive_self_repo "/srv/git/octo/app"
+  [ "$status" -ne 0 ]
+  run _sp_derive_self_repo "../octo/app.git"
+  [ "$status" -ne 0 ]
+  deploy_cfg
+  unset IGOR_SELF_REPO
+  to_merged
+  root=$(self_origin_root "$BATS_TEST_TMPDIR/somewhere/octo/app")
+  IGOR_ROOT="$root" spine_tick
+  [ "$(item_stage 7)" = parked ]
+}
+
+@test "an indirect DEPLOY_CMD on the project whose checkout is IGOR_DEPLOY_CHECKOUT parks when the rollback cannot arm" {
+  LIVE="$BATS_TEST_TMPDIR/live"
+  gh_init octo/app "TEST_CMD=test -f hello.txt
+DEPLOY_CMD=./deploy.sh
+LIVE_SHA_CMD=git -C $LIVE rev-parse HEAD
+VERIFY_CMD=true"
+  command rm -rf "$LIVE"; git clone -q "$FAKE_GH_REMOTE" "$LIVE"
+  export IGOR_DEPLOY_CHECKOUT="$LIVE"
+  unset IGOR_SELF_REPO
+  to_merged
+  root=$(self_origin_root "")
+  IGOR_ROOT="$root" spine_tick
+  [ "$(item_stage 7)" = parked ]
+  gh_comments 7 | grep -q 'IGOR_SELF_REPO'
 }
