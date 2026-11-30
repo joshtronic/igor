@@ -181,6 +181,39 @@ igor-run-$$-2"
   ! grep -qxF "igor-run-$$-2" "$FAKE_PODMAN_LOG"
 }
 
+@test "a caller's TERM trap still runs when TERM arrives mid-run, and the container is removed" {
+  export FAKE_PODMAN_SLEEP=5
+  marker="$BATS_TEST_TMPDIR/marker"
+  ( trap 'echo caller-term >> "$marker"' TERM; sandbox_run "$WORK" 60 "$OUT" -- sleep 99 ) >/dev/null 2>&1 &
+  pid=$!
+  for _ in $(seq 1 50); do grep -qx run "$FAKE_PODMAN_LOG" 2>/dev/null && break; sleep 0.1; done
+  kill -TERM "$pid"
+  wait "$pid" || true
+  grep -qx caller-term "$marker"
+  awk 'BEGIN{RS="--- podman\n"} /^rm\n/{print}' "$FAKE_PODMAN_LOG" | grep -q 'igor-run-'
+}
+
+# A caller that ignores a signal keeps ignoring it: the run is aborted (client
+# stopped, container removed, sandbox_run returns non-zero) but the caller lives.
+# (HUP here: async subshells start with INT ignored, which cannot be trapped.)
+@test "a caller that ignores a signal is not killed by it mid-run" {
+  export FAKE_PODMAN_SLEEP=5
+  ( trap '' HUP; sandbox_run "$WORK" 60 "$OUT" -- sleep 99; echo "survived rc=$?" > "$BATS_TEST_TMPDIR/alive" ) >/dev/null 2>&1 &
+  pid=$!
+  for _ in $(seq 1 50); do grep -qx run "$FAKE_PODMAN_LOG" 2>/dev/null && break; sleep 0.1; done
+  kill -HUP "$pid"
+  rc=0; wait "$pid" || rc=$?
+  [ "$rc" -ne 129 ]
+  grep -q survived "$BATS_TEST_TMPDIR/alive"
+  awk 'BEGIN{RS="--- podman\n"} /^rm\n/{print}' "$FAKE_PODMAN_LOG" | grep -q 'igor-run-'
+}
+
+@test "a trailing slash on OUT_DIR does not put the exit file inside /out" {
+  sandbox_run "$WORK" 30 "$OUT/" -- true
+  [ -e "$OUT.exit" ]
+  [ ! -e "$OUT/.exit" ]
+}
+
 # ---- real podman (box only) ----
 real() {
   [ "${IGOR_TEST_PODMAN:-}" = 1 ] || skip "set IGOR_TEST_PODMAN=1 (real podman)"
@@ -243,7 +276,11 @@ real() {
 @test "podman: the proxy refuses other ports, IP literals and look-alike names" {
   real
   for t in api.anthropic.com:22 1.1.1.1:443 api.anthropic.com.evil.com:443; do
-    run sandbox_run "$WORK" 60 "$OUT" -- bash -c "curl -sS -m 15 -p -x http://igor-egress:8888 -o /dev/null https://$t"
-    [ "$status" -ne 0 ] || { echo "allowed: $t"; false; }
+    run sandbox_run "$WORK" 60 "$OUT" -- bash -c "curl -sS -m 15 -x http://igor-egress:8888 -o /dev/null https://$t"
+    echo "$t -> $status $output"
+    [ "$status" -eq 56 ] || { echo "not refused by proxy: $t"; false; }
+    [[ "$output" == *"CONNECT tunnel failed, response 403"* ]] || { echo "no 403 for $t"; false; }
   done
+  run sandbox_egress_denied
+  [[ "$output" == *api.anthropic.com.evil.com* ]]
 }
