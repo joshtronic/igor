@@ -37,6 +37,14 @@ run_argv() { awk 'BEGIN{RS="--- podman\n"} /^run\n/{last=$0} END{printf "%s", la
   [ "$(grep -c '^-v$' <<<"$a")" = 2 ]
 }
 
+@test "any nonzero exit force-removes the container (e.g. 141 from a closed pipe)" {
+  export FAKE_PODMAN_EXIT=141
+  run sandbox_run "$WORK" 30 "$OUT" -- true
+  [ "$status" -eq 141 ]
+  grep -qx 'rm' "$FAKE_PODMAN_LOG"
+  grep -qx -- "-f" "$FAKE_PODMAN_LOG"
+}
+
 @test "no token, key or HOME path on argv or in -e" {
   export ANTHROPIC_API_KEY=sk-ant-APIKEY
   sandbox_run "$WORK" 30 "$OUT" --claude -- claude -p hi

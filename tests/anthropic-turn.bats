@@ -221,6 +221,31 @@ setup_sandbox() { sandbox_egress_up >/dev/null; }
   [ ! -e "$OUT/late" ]
 }
 
+@test "output past the stderr cap is drained: capture truncated, podman not SIGPIPEd, outcome intact" {
+  setup_sandbox
+  export FAKE_PODMAN_TURN_EVENTS="$X/turn-ok.jsonl" FAKE_PODMAN_TURN_BIGERR=1
+  turn
+  [ -e "$OUT/agent/.fullwrite" ]
+  [ "$(wc -c < "$OUT/stderr.txt" | tr -d ' ')" -eq 100000 ]
+  jq -e '.kind=="ok"' "$OUT/meta.json"
+}
+
+@test "a valid-looking result from a claude killed by a signal is untrusted" {
+  setup_sandbox
+  export FAKE_PODMAN_TURN_EVENTS="$X/turn-ok.jsonl" FAKE_PODMAN_EXIT=137
+  run turn
+  [ "$status" -ne 0 ]
+  jq -e '.ok==false and .kind=="other" and .cost_usd==null and .input_tokens==null and .output_tokens==null' "$OUT/meta.json"
+  [ ! -e "$OUT/handoff.status" ]
+}
+
+@test "a claude exit code outside 0/1 is untrusted even without a signal" {
+  setup_sandbox
+  export FAKE_PODMAN_TURN_EVENTS="$X/turn-ok.jsonl" FAKE_PODMAN_EXIT=2
+  run turn
+  jq -e '.kind=="other" and .cost_usd==null' "$OUT/meta.json"
+}
+
 @test "a usage-limit result is outcome limit" {
   setup_sandbox
   export FAKE_PODMAN_TURN_EVENTS="$X/turn-limit.jsonl"
