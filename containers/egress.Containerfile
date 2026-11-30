@@ -6,7 +6,6 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /etc/tinyproxy /run/tinyproxy
 RUN printf '%s\n' \
-  'User nobody' 'Group nogroup' \
   'Port 8888' 'Listen 0.0.0.0' 'Timeout 600' \
   'LogLevel Info' \
   'ConnectPort 443' \

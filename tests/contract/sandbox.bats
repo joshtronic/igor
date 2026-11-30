@@ -115,6 +115,7 @@ real() {
   export HOME="$REAL_HOME"
   export IGOR_STATE_DIR="$BATS_TEST_TMPDIR/rstate"
   mkdir -p "$IGOR_STATE_DIR"
+  sandbox_egress_up
 }
 
 @test "podman: container cannot read the host home" {
@@ -135,7 +136,6 @@ real() {
 
 @test "podman: egress allows api.anthropic.com and denies example.com" {
   real
-  sandbox_egress_up
   run sandbox_run "$WORK" 90 "$OUT" -- bash -c \
     'curl -sS -m 30 -o /dev/null -w "%{http_code}" https://api.anthropic.com/ && echo && ! curl -sS -m 30 -o /dev/null https://example.com/'
   echo "$output"
@@ -146,7 +146,6 @@ real() {
 
 @test "podman: a direct connection that bypasses the proxy fails" {
   real
-  sandbox_egress_up
   run sandbox_run "$WORK" 60 "$OUT" -- curl --noproxy '*' -sS -m 15 -o /dev/null https://api.anthropic.com
   [ "$status" -ne 0 ]
 }

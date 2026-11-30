@@ -76,7 +76,7 @@ sandbox_egress_up() {
     _sandbox_podman run -d --name "$_SANDBOX_PROXY" --restart=unless-stopped \
       --label "igor.egress=$want" \
       --network "$_SANDBOX_NET" --network podman \
-      --cap-drop=all --security-opt=no-new-privileges --read-only \
+      --cap-drop=all --security-opt=no-new-privileges --read-only --user 65534:65534 \
       --tmpfs /run/tinyproxy -v "$dir:/etc/tinyproxy/igor:ro" "$tag" >/dev/null || return 1
   elif [ "$(_sandbox_podman inspect --format '{{.State.Running}}' "$_SANDBOX_PROXY" 2>/dev/null)" != true ]; then
     _sandbox_podman start "$_SANDBOX_PROXY" >/dev/null || return 1
