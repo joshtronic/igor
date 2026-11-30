@@ -145,7 +145,7 @@ mk_idents() { local id="$1"; shift; printf '%s\n' "$@" | jq -Rsc --arg id "$id" 
   adapter_user() { :; }
   model_call() { cp "$7" "$BATS_TEST_TMPDIR/user-in"; command mkdir -p "$8"; printf 'OK: yes\n===BODY===\nx\n' > "$8/result.txt"; echo '{"model_resolved":"r"}' > "$8/meta.json"; }
   IGOR_TICKET_ADAPTER=fake IGOR_TICKET_MODEL=m exam_tickets_rewrite "$OUT" 2>/dev/null
-  grep -q 'Widgets get frobnicated' "$BATS_TEST_TMPDIR/user-in" || grep -q 'second\|coverage' "$BATS_TEST_TMPDIR/user-in"
+  grep -q 'Five things' "$BATS_TEST_TMPDIR/user-in"
   ! grep -q 'compute_frobnicate' "$BATS_TEST_TMPDIR/user-in"
 }
 
@@ -221,10 +221,10 @@ seed_tickets() {
 
 @test "exam_ticket prints only a usable ticket: gold if edited, else rewritten" {
   seed_tickets
-  run exam_ticket 'c#1'
+  run exam_ticket 'c#2'      # test split, unreviewed
   [ "$status" -ne 0 ]
   [ -z "$output" ]
-  run exam_ticket 'c#2'      # test split, unreviewed
+  run exam_ticket 'c#3'      # leak-rejected
   [ "$status" -ne 0 ]
   exam_review "$OUT" 2 a <<<$'a\na'
   run exam_ticket 'c#1'

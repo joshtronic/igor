@@ -151,8 +151,11 @@ cmd_mine() {
 # title and body from the GitHub API (the merge commit message when it is
 # unreachable). Data is private: OUT_DIR defaults to
 # $IGOR_EVAL_DATA_DIR/engineer and an unset data dir fails closed. Writes
-# cases.jsonl, labels.jsonl and idents.jsonl (the identifiers each reference
-# diff introduced, for the leak scan); ids already present are skipped.
+# idents.jsonl (identifiers the PR's own change introduced, for the leak
+# scan) BEFORE cases.jsonl, then labels.jsonl; anything missing for an
+# already-mined PR is backfilled. Each PR's change is the merge commit's own
+# (first parent -> merge), so a branch that went stale never drags sibling
+# PRs' changes in.
 mine_exam() {
   local repo="$1" out dflt m def c parents subj n base ref
   dflt=$(eval_data_dir engineer) || return 1
@@ -162,7 +165,9 @@ mine_exam() {
   mkdir -p "$out"; touch "$out/cases.jsonl" "$out/labels.jsonl" "$out/idents.jsonl"
   declare -F github_api_to >/dev/null || source "${IGOR_ROOT:-$(igor_root)}/lib/adapters/forge/github.sh"
   local tmp; tmp=$(mktemp -d) || return 1
-  local have; have=$(jq -sc '[.[].id]' "$out/cases.jsonl")
+  local hc hi hl
+  hc=$(jq -sc '[.[].id]' "$out/cases.jsonl"); hi=$(jq -sc '[.[].id]' "$out/idents.jsonl")
+  hl=$(jq -sc '[.[].id]' "$out/labels.jsonl")
   local -a p
   while IFS=$'\t' read -r c parents subj; do
     read -ra p <<<"$parents"
@@ -171,24 +176,33 @@ mine_exam() {
     elif [[ "$subj" =~ ^Merge\ pull\ request\ \#([0-9]+) ]]; then n="${BASH_REMATCH[1]}"
     else continue; fi
     base="${p[0]}" ref="${p[1]}"
-    local id="$repo#$n"
-    jq -e --arg i "$id" 'index($i)' <<<"$have" >/dev/null && continue
-    local held files lines
-    held=$(_git -C "$m" diff --name-only -z "$base" "$ref" | jq -Rsc '
+    local id="$repo#$n" has_c=0 has_i=0 has_l=0
+    jq -e --arg i "$id" 'index($i)' <<<"$hc" >/dev/null && has_c=1
+    jq -e --arg i "$id" 'index($i)' <<<"$hi" >/dev/null && has_i=1
+    jq -e --arg i "$id" 'index($i)' <<<"$hl" >/dev/null && has_l=1
+    [ $((has_c + has_i + has_l)) -eq 3 ] && continue
+    local held deleted files lines
+    held=$(_git -C "$m" diff --name-only -z --diff-filter=d "$base" "$c" | jq -Rsc '
       split("\u0000") | map(select(startswith("tests/")))')
     [ "$held" != "[]" ] || continue
-    read -r files lines < <(_git -C "$m" diff --numstat "$base" "$ref" \
-      | awk '{ n++; if ($1 != "-") l += $1; if ($2 != "-") l += $2 } END { print n + 0, l + 0 }')
-    _mine_exam_ticket "$repo" "$n" "$m" "$c" "$tmp"
-    jq -nc --arg id "$id" --arg repo "$repo" --arg base "$base" --arg ref "$ref" \
-      --rawfile title "$tmp/title" --rawfile body "$tmp/body" --argjson held "$held" \
-      --argjson files "$files" --argjson lines "$lines" '
-      {id: $id, repo: $repo, base_sha: $base, ref_sha: $ref,
-       ticket: ("# " + ($title | rtrimstr("\n")) + "\n\n" + ($body | rtrimstr("\n"))),
-       held_back: $held, ref_files: $files, ref_lines: $lines, size: null}' >> "$out/cases.jsonl"
-    _git -C "$m" diff "$base" "$ref" | exam_idents_extract \
-      | jq -Rsc --arg id "$id" '{id: $id, idents: (split("\n") | map(select(length > 0)))}' >> "$out/idents.jsonl"
-    if ! jq -e --arg i "$id" 'select(.id == $i)' "$out/labels.jsonl" | grep -q .; then
+    if [ "$has_i" -eq 0 ]; then
+      _git -C "$m" diff "$base" "$c" | exam_idents_extract \
+        | jq -Rsc --arg id "$id" '{id: $id, idents: (split("\n") | map(select(length > 0)))}' >> "$out/idents.jsonl"
+    fi
+    if [ "$has_c" -eq 0 ]; then
+      deleted=$(_git -C "$m" diff --name-only -z --diff-filter=D "$base" "$c" | jq -Rsc '
+        split("\u0000") | map(select(startswith("tests/")))')
+      read -r files lines < <(_git -C "$m" diff --numstat "$base" "$c" \
+        | awk '{ n++; if ($1 != "-") l += $1; if ($2 != "-") l += $2 } END { print n + 0, l + 0 }')
+      _mine_exam_ticket "$repo" "$n" "$m" "$c" "$tmp"
+      jq -nc --arg id "$id" --arg repo "$repo" --arg base "$base" --arg ref "$ref" \
+        --rawfile title "$tmp/title" --rawfile body "$tmp/body" --argjson held "$held" \
+        --argjson deleted "$deleted" --argjson files "$files" --argjson lines "$lines" '
+        {id: $id, repo: $repo, base_sha: $base, ref_sha: $ref,
+         pr_text: ("# " + ($title | rtrimstr("\n")) + "\n\n" + ($body | rtrimstr("\n"))),
+         held_back: $held, deleted_tests: $deleted, ref_files: $files, ref_lines: $lines, size: null}' >> "$out/cases.jsonl"
+    fi
+    if [ "$has_l" -eq 0 ]; then
       jq -nc --arg id "$id" --arg split "$(label_split "$id")" \
         '{id: $id, split: $split, labeler: "mined", answer: "pass"}' >> "$out/labels.jsonl"
     fi

@@ -56,6 +56,13 @@ exam_leak_scan() {
 
 _exam_dir() { eval_data_dir engineer; }
 
+# _exam_idents_to DIR ID FILE -- the case's introduced identifiers into FILE;
+# returns 1 when there is no record (a leak scan against nothing must never pass).
+_exam_idents_to() {
+  jq -e -r --arg i "$2" 'select(.id == $i) | .idents[]?' "$1/idents.jsonl" > "$3" 2>/dev/null \
+    || { jq -e --arg i "$2" 'select(.id == $i)' "$1/idents.jsonl" >/dev/null 2>&1 || return 1; }
+}
+
 # _exam_ticket_set DIR ID PATCH_JSON -- merge PATCH into the ticket for ID.
 _exam_ticket_set() {
   local f="$1/tickets.jsonl" tmp
@@ -68,7 +75,7 @@ _exam_ticket_set() {
 # title+body (never the diff) into a solution-free ticket; leak-scan it.
 # A call that fails or is malformed stores nothing, so the next run retries.
 exam_tickets_rewrite() {
-  local dir="$1" force="" sys user out idf case id model adapter now leak rc
+  local dir="$1" force="" sys user out idf case id model adapter now leak rc prior
   [ "${2:-}" = --force ] && force=1
   adapter="${IGOR_TICKET_ADAPTER:-anthropic-api}"; model="${IGOR_TICKET_MODEL:-claude-haiku-5-5}"
   sys="${IGOR_ROOT:-$(igor_root)}/evals/ticket-rewrite/prompt.md"
@@ -79,8 +86,17 @@ exam_tickets_rewrite() {
   user="$work/user.txt" out="$work/out" idf="$work/idents"
   while IFS= read -r case <&3; do
     id=$(jq -r .id <<<"$case")
-    if [ -z "$force" ] && jq -e --arg i "$id" 'select(.id == $i)' "$dir/tickets.jsonl" | grep -q .; then continue; fi
-    jq -r .ticket <<<"$case" > "$user"
+    prior=$(jq -c --arg i "$id" 'select(.id == $i)' "$dir/tickets.jsonl" | head -n1)
+    if [ -n "$prior" ]; then
+      # Never redo a reviewed ticket; --force only regenerates what no one has judged.
+      [ -n "$force" ] || continue
+      case "$(jq -r .status <<<"$prior")" in unreviewed|rejected_leak) ;; *) continue ;; esac
+    fi
+    if ! _exam_idents_to "$dir" "$id" "$idf"; then
+      log "no idents record for $id; run igor mine exam to backfill (not rewriting)"
+      continue
+    fi
+    jq -r .pr_text <<<"$case" > "$user"
     rc=0; model_call ticket-rewrite "$id" "$adapter" "$model" - "$sys" "$user" "$out" || rc=$?
     if [ "$rc" -ne 0 ] || [ "$(head -n1 "$out/result.txt" 2>/dev/null)" != "OK: yes" ] \
        || ! grep -qx '===BODY===' "$out/result.txt"; then
@@ -89,18 +105,21 @@ exam_tickets_rewrite() {
     fi
     sed '1,/^===BODY===$/d' "$out/result.txt" > "$work/body"
     [ -s "$work/body" ] || { log "rewrite of $id is empty"; continue; }
-    jq -r --arg i "$id" 'select(.id == $i) | .idents[]' "$dir/idents.jsonl" 2>/dev/null > "$idf" || : > "$idf"
     leak=$(exam_leak_scan "$work/body" "$idf" | jq -Rsc 'split("\n") | map(select(length > 0))') || true
     now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    if [ -n "$force" ]; then
-      jq -c --arg i "$id" 'select(.id != $i)' "$dir/tickets.jsonl" > "$work/t.new" && command mv "$work/t.new" "$dir/tickets.jsonl"
-    fi
-    jq -nc --arg id "$id" --rawfile body "$work/body" --argjson leak "$leak" --arg at "$now" \
+    local rec
+    rec=$(jq -nc --arg id "$id" --rawfile body "$work/body" --argjson leak "$leak" --arg at "$now" \
+      --argjson prior "${prior:-null}" \
       --arg model "$(jq -r '.model_resolved // ""' "$out/meta.json" 2>/dev/null)" '
       {id: $id, rewritten: ($body | rtrimstr("\n")),
        status: (if ($leak | length) > 0 then "rejected_leak" else "unreviewed" end),
        gold: null, leak: $leak, rewritten_at: $at, model_resolved: $model,
-       reviewed_at: null, reviewer: null}' >> "$dir/tickets.jsonl"
+       reviewed_at: null, reviewer: null}
+      + (if $prior == null then {} else {history: (($prior.history // []) + [$prior | del(.history)])} end)')
+    if [ -n "$prior" ]; then
+      jq -c --arg i "$id" 'select(.id != $i)' "$dir/tickets.jsonl" > "$work/t.new" && command mv "$work/t.new" "$dir/tickets.jsonl"
+    fi
+    printf '%s\n' "$rec" >> "$dir/tickets.jsonl"
   done 3< "$dir/cases.jsonl"
   command rm -rf "$work"
 }
@@ -119,7 +138,7 @@ exam_review() {
     i=$((i + 1))
     {
       printf '\n[%d/%d] %s\n  original PR: ' "$i" "$total" "$id"
-      jq -r --arg i "$id" 'select(.id == $i) | .ticket | split("\n")[0] | ltrimstr("# ")' "$dir/cases.jsonl" 2>/dev/null | head -n1
+      jq -r --arg i "$id" 'select(.id == $i) | .pr_text | split("\n")[0] | ltrimstr("# ")' "$dir/cases.jsonl" 2>/dev/null | head -n1
       printf -- '--- rewritten ticket ---\n'
       jq -r --arg i "$id" 'select(.id == $i) | .rewritten' "$dir/tickets.jsonl"
       printf -- '---\n  a) accept   e) edit   r) reject   s) skip   q) quit\n> '
@@ -144,6 +163,9 @@ exam_review() {
           jq -r --arg i "$id" 'select(.id == $i) | .rewritten' "$dir/tickets.jsonl" > "$tmp"
           read -ra ed <<<"${EDITOR:-vi}"
           if [ -t 0 ]; then "${ed[@]}" "$tmp"; else "${ed[@]}" "$tmp" </dev/null; fi
+          if [ -s "$tmp" ] && ! _exam_edit_clean "$dir" "$id" "$tmp"; then
+            command rm -f "$tmp"; continue
+          fi
           if [ -s "$tmp" ]; then
             _exam_ticket_set "$dir" "$id" "$(jq -nc --arg at "$now" --arg r "$reviewer" --rawfile g "$tmp" \
               '{status: "edited", gold: ($g | rtrimstr("\n")), reviewed_at: $at, reviewer: $r}')"
@@ -152,6 +174,25 @@ exam_review() {
           command rm -f "$tmp"; log "empty edit ignored" ;;
       esac
     done
+  done
+}
+
+# _exam_edit_clean DIR ID FILE -- leak-scan an operator's edit. Clean (or
+# confirmed with y) returns 0; n or EOF returns 1 and the edit is discarded.
+_exam_edit_clean() {
+  local dir="$1" id="$2" f="$3" idf hits key
+  idf=$(mktemp) || return 1
+  if ! _exam_idents_to "$dir" "$id" "$idf"; then
+    printf 'warning: no idents record for %s, the edit cannot be leak-scanned. Keep it anyway? y/n > ' "$id" >&2
+  elif hits=$(exam_leak_scan "$f" "$idf"); then
+    command rm -f "$idf"; return 0
+  else
+    printf 'warning: the edit names identifiers the reference change introduced:\n%s\nKeep it anyway? y/n > ' "$hits" >&2
+  fi
+  command rm -f "$idf"
+  while :; do
+    key=$(_label_key) || return 1
+    case "$key" in y) return 0 ;; n) return 1 ;; esac
   done
 }
 
@@ -168,18 +209,35 @@ exam_trust() {
          else "not met, keep reviewing everything" end) end' "$1/tickets.jsonl"
 }
 
-# exam_case_usable ID SPLIT [DATA_DIR] -- may this case run in SPLIT? Dev takes
-# any ticket not rejected (unreviewed included); test only accepted or edited.
+# exam_case_usable ID [SPLIT] [DATA_DIR] -- may this case run? The split comes
+# from labels.jsonl; a SPLIT argument is only an assertion and a mismatch fails.
+# Dev takes any ticket not rejected (unreviewed included), test only accepted or
+# edited. A case with no ticket, label or idents record is never usable.
 exam_case_usable() {
-  local id="$1" split="$2" dir="${3:-}" st
+  local id="$1" asserted="${2:-}" dir="${3:-}" split st
   [ -n "$dir" ] || dir=$(_exam_dir) || return 1
-  [ -s "$dir/tickets.jsonl" ] || return 1
+  [ -s "$dir/tickets.jsonl" ] && [ -s "$dir/labels.jsonl" ] || return 1
+  jq -e --arg i "$id" 'select(.id == $i)' "$dir/idents.jsonl" >/dev/null 2>&1 || return 1
+  split=$(jq -r --arg i "$id" 'select(.id == $i) | .split // empty' "$dir/labels.jsonl" | head -n1)
+  [ -n "$split" ] || return 1
+  if [ -n "$asserted" ] && [ "$asserted" != "$split" ]; then
+    log "exam_case_usable $id: split is $split, not $asserted"; return 1
+  fi
   st=$(jq -r --arg i "$id" 'select(.id == $i) | .status' "$dir/tickets.jsonl" | head -n1)
   case "$split:$st" in
     test:accepted|test:edited) return 0 ;;
     dev:unreviewed|dev:accepted|dev:edited) return 0 ;;
     *) return 1 ;;
   esac
+}
+
+# exam_ticket ID [DATA_DIR] -- the ticket text a runner may use: the operator's
+# gold when edited, else the rewrite, and only for a usable case.
+exam_ticket() {
+  local id="$1" dir="${2:-}"
+  [ -n "$dir" ] || dir=$(_exam_dir) || return 1
+  exam_case_usable "$id" "" "$dir" || return 1
+  jq -r --arg i "$id" 'select(.id == $i) | if .status == "edited" then .gold else .rewritten end' "$dir/tickets.jsonl" | head -c 1000000
 }
 
 cmd_exam() {
