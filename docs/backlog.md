@@ -54,3 +54,6 @@ are better than what Igor does today.
   holds the lock.
 - `make test-debian`: run the suite in a Debian container locally, to catch
   Linux-only issues (argv limits, shellcheck versions) before the box does.
+- The real-claude tests need `IGOR_CLAUDE_*` from the operator's config, but
+  bats doesn't load it, so they fail with "token file unreadable: unset".
+  Load the config when `IGOR_TEST_CLAUDE=1`, or skip with a clear message.
