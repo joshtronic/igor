@@ -156,6 +156,81 @@ _sp_project_add() {
   db_exec "INSERT INTO projects(repo,onboarded_at,default_branch) VALUES ($(db_quote "$repo"),strftime('%Y-%m-%dT%H:%M:%SZ','now'),$(db_quote "$def"))
     ON CONFLICT(repo) DO UPDATE SET default_branch=excluded.default_branch"
   log "project $repo added (default branch $def)"
+  _sp_reconcile "$repo" "$2"
+}
+
+# --- reconciliation ------------------------------------------------------------------
+
+# _sp_marker_json BODYFILE -- the hidden state JSON, when well formed with a known stage.
+_sp_marker_json() {
+  local line j
+  line=$(grep -o '<!-- igor:state {.*} -->' "$1" | head -n1) || true
+  [ -n "$line" ] || return 1
+  j="${line#'<!-- igor:state '}"; j="${j%' -->'}"
+  jq -ce --arg st " $ITEM_STAGES " '. as $m | select(type=="object" and (.stage|type=="string") and ($st | contains(" \($m.stage) ")))' <<<"$j" 2>/dev/null
+}
+
+# _sp_plan REPO ISSUE -- one JSON line: {stage, branch, head_sha, pr, merge_sha, source}.
+_sp_plan() {
+  local repo="$1" n="$2" f mk prs pr
+  f=$(mktemp) || return 1
+  forge_status_get "$repo" "$n" "$f" || { command rm -f "$f"; return 1; }
+  prs=$(forge_prs_for_issue "$repo" "$n" "${IGOR_BRANCH_PREFIX:-igor/}") || { command rm -f "$f"; return 1; }
+  if mk=$(_sp_marker_json "$f"); then
+    pr=$(jq -c '[.[] | select(.merged)] | first // null' <<<"$prs")
+    jq -nc --argjson m "$mk" --argjson p "$pr" \
+      '{stage:$m.stage, branch:($m.branch // ""), head_sha:($m.head_sha // ""), pr:($m.pr // null), merge_sha:($p.merge_commit_sha // null), source:"Igor status comment"}'
+  else
+    jq -nc --argjson prs "$prs" '
+      ([$prs[] | select(.state=="open")] | first) as $o | ([$prs[] | select(.merged)] | first) as $m
+      | if $o != null then {stage:"you", branch:$o.head_ref, head_sha:$o.head_sha, pr:$o.number, merge_sha:null, source:"open pull request"}
+        elif $m != null then {stage:"deployed", branch:$m.head_ref, head_sha:$m.head_sha, pr:$m.number, merge_sha:$m.merge_commit_sha, source:"merged pull request, not verified"}
+        else {stage:"shaped", branch:"", head_sha:"", pr:null, merge_sha:null, source:"bare issue"} end'
+  fi
+  command rm -f "$f"
+}
+
+# _sp_reconcile REPO YES -- adopt GitHub's state for ready issues Igor has no item for.
+_sp_reconcile() {
+  local repo="$1" yes="${2:-}" ready n plans="" plan answer id tl title body ticket
+  ready=$(forge_issues_ready "$repo" "${IGOR_LABEL:-igor}") || return 1
+  while IFS= read -r n; do
+    [ -n "$n" ] || continue
+    [ -z "$(db_query "SELECT id FROM items WHERE repo=$(db_quote "$repo") AND issue=$n" | jq -r '.[0].id // empty')" ] || continue
+    plan=$(_sp_plan "$repo" "$n") || return 1
+    plans+=$(jq -c --argjson n "$n" '. + {issue:$n}' <<<"$plan")$'\n'
+  done < <(jq -r 'sort_by(.number) | .[].number' <<<"$ready")
+  if [ -z "$plans" ]; then log "reconcile $repo: nothing to adopt"; return 0; fi
+  printf '%s' "$plans" | jq -r '"\(.issue)\t\(.stage)\t\(.source)"' | while IFS=$'\t' read -r n st src; do
+    printf 'adopt %s#%s at %s (%s)\n' "$repo" "$n" "$st" "$src" >&2
+  done
+  if [ "$yes" != --yes ]; then
+    printf 'Adopt these? [y/N] ' >&2
+    read -r answer || answer=""
+    [ "$answer" = y ] || [ "$answer" = Y ] || { log "nothing adopted"; return 0; }
+  fi
+  while IFS= read -r plan; do
+    [ -n "$plan" ] || continue
+    n=$(jq -r .issue <<<"$plan")
+    title=$(jq -r --argjson n "$n" '.[] | select(.number==$n) | .title' <<<"$ready")
+    body=$(jq -r --argjson n "$n" '.[] | select(.number==$n) | .body' <<<"$ready")
+    id=$(item_claim "$repo" "$n" adopted)
+    ticket=$(jq -nc --arg t "$title" --arg b "$body" '{title:$t, body:$b}')
+    item_event "$id" ticket "$ticket"
+    item_set "$id" stage "$(jq -r .stage <<<"$plan")"
+    [ -z "$(jq -r .branch <<<"$plan")" ] || item_set "$id" branch "$(jq -r .branch <<<"$plan")"
+    [ "$(jq -r .pr <<<"$plan")" = null ] || item_set "$id" pr "$(jq -r .pr <<<"$plan")"
+    [ -z "$(jq -r .head_sha <<<"$plan")" ] || item_set "$id" head_sha "$(jq -r .head_sha <<<"$plan")"
+    [ "$(jq -r .merge_sha <<<"$plan")" = null ] || item_event "$id" merge_sha "$(jq -r .merge_sha <<<"$plan")"
+    item_event "$id" adopted "$(jq -r '"\(.stage) (\(.source))"' <<<"$plan")"
+    tl=$(forge_issue_timeline "$repo" "$n") || tl='[]'
+    jq -r '.[] | [.event, .actor, .at] | @tsv' <<<"$tl" | while IFS=$'\t' read -r ev actor at; do
+      item_event "$id" "github:$ev" "$actor $at" github
+    done
+    _sp_note "$id" "Igor adopted this ticket at stage $(jq -r .stage <<<"$plan")."
+    _sp_status "$id" || return 1
+    log "adopted $repo#$n at $(jq -r .stage <<<"$plan")"
+  done <<<"$plans"
 }
 
 cmd_project() {
@@ -168,6 +243,10 @@ cmd_project() {
     list)
       db_query "SELECT repo, default_branch, onboarded_at FROM projects ORDER BY repo" \
         | jq -r '.[] | "\(.repo)\t\(.default_branch)\t\(.onboarded_at)"' ;;
+    reconcile)
+      [ -n "${1:-}" ] || die "usage: igor project reconcile REPO [--yes]"
+      db_query "SELECT repo FROM projects WHERE repo=$(db_quote "$1")" | jq -e 'length==1' >/dev/null || die "$1 is not a project; run: igor project add $1"
+      _sp_reconcile "$1" "${2:-}" ;;
     *) die "usage: igor project add|list|reconcile REPO" ;;
   esac
 }
@@ -556,6 +635,7 @@ _sp_review() {
   last=$(_sp_ev_last "$id" review_fp)
   [ "$fp" != "$last" ] || return 0
   item_event "$id" review_fp "$fp"
+  case "$(jq -r '.branch // empty' <<<"$it")" in "${IGOR_BRANCH_PREFIX:-igor/}"*) ;; *) return 0 ;; esac
   if [ "$(jq -r .changes_requested <<<"$st")" = true ]; then
     fbfp=$(jq -cS '.feedback' <<<"$st" | sha256_hex)
     if [ "$fbfp" != "$(_sp_ev_last "$id" feedback_fp)" ]; then

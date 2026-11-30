@@ -410,3 +410,42 @@ forge_pr_mergeable() {
   out=$(github_api GET "/repos/$1/pulls/$2") || return 1
   jq -r 'if .mergeable == true then "true" elif .mergeable == false then "false" else "unknown" end' <<<"$out"
 }
+
+# forge_status_get REPO ISSUE FILE -- the body of the App's own status comment
+# on ISSUE into FILE (empty when there is none). A marker in anyone else's
+# comment is never returned.
+forge_status_get() {
+  local repo="$1" issue="$2" file="$3" bot cf
+  bot=$(forge_bot_login) || return 1
+  cf=$(mktemp) || return 1
+  _forge_get_all "$cf" "/repos/$repo/issues/$issue/comments" || { command rm -f "$cf"; return 1; }
+  jq -r --arg bot "$bot" --arg m "$FORGE_STATUS_MARKER" \
+    '[.[] | select(.user.login==$bot and ((.body // "") | contains($m)))] | first | .body // ""' "$cf" > "$file" \
+    || { command rm -f "$cf"; return 1; }
+  command rm -f "$cf"
+}
+
+# forge_prs_for_issue REPO ISSUE PREFIX -- pull requests that link ISSUE (#N in
+# the body, or a head branch PREFIX<N>-...): JSON [{number, state, merged,
+# head_sha, head_ref, merge_commit_sha, author}].
+forge_prs_for_issue() {
+  local repo="$1" issue="$2" prefix="$3" f rc=0
+  f=$(mktemp) || return 1
+  _forge_get_all "$f" "/repos/$repo/pulls?state=all" newest || { command rm -f "$f"; return 1; }
+  jq -c --argjson n "$issue" --arg p "$prefix" '
+    [.[] | select(((.body // "") | test("(^|[^0-9A-Za-z])#\($n)([^0-9]|$)")) or (.head.ref | startswith("\($p)\($n)-")))
+         | {number, state, merged: ((.merged // false) or ((.merged_at // null) != null)),
+            head_sha: .head.sha, head_ref: .head.ref, merge_commit_sha: (.merge_commit_sha // null), author: .user.login}]' "$f" || rc=1
+  command rm -f "$f"
+  return "$rc"
+}
+
+# forge_issue_timeline REPO ISSUE -- [{event, actor, at}] (recent events).
+forge_issue_timeline() {
+  local f rc=0
+  f=$(mktemp) || return 1
+  _forge_get_all "$f" "/repos/$1/issues/$2/timeline" newest || { command rm -f "$f"; return 1; }
+  jq -c '[.[] | {event, actor: (.actor.login // ""), at: (.created_at // "")}]' "$f" || rc=1
+  command rm -f "$f"
+  return "$rc"
+}
