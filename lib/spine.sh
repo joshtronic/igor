@@ -337,6 +337,157 @@ _sp_build() {
   command rm -rf "$w"
 }
 
+# --- PR, approvals, merge ----------------------------------------------------------
+
+_sp_pr_body() { # ITEM MIRROR BASE HEAD -- the PR description
+  local id="$1" m="$2" base="$3" head="$4" repo issue t files lines h
+  repo=$(item_get "$id" | jq -r .repo); issue=$(item_get "$id" | jq -r .issue)
+  t=$(_sp_ev_last "$id" ticket)
+  read -r files lines < <(git_diff_stat "$m" "$base" "$head")
+  h=$(handoff_last "$id")
+  printf 'Ticket: [%s#%s](https://github.com/%s/issues/%s) -- %s\n\n' "$repo" "$issue" "$repo" "$issue" "$(jq -r .title <<<"$t")"
+  printf '## Summary\n\n%s\n\n## Handoff\n\n%s\n\n' "$(jq -r '.summary // ""' <<<"$h")" "$(jq -r '.body // ""' <<<"$h")"
+  printf '## Diff\n\n%s file(s) changed, %s line(s) added or removed.\n\n' "$files" "$lines"
+  printf '## Tests\n\n`%s` passed in the sandbox on this branch.\n\n' "${SP_TEST_CMD:-TEST_CMD}"
+  _sp_ev_last "$id" tests_output | sed 's/^/    /'
+  printf '\nThis pull request needs the operator'"'"'s approval before Igor merges it; a new push voids earlier approvals.\n'
+}
+
+# _sp_open_pr ITEM -- tests_built -> pr_open: push, open (or reuse) the PR.
+_sp_open_pr() {
+  local id="$1" it repo branch def m base head pr f first
+  it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it"); branch=$(jq -r .branch <<<"$it"); pr=$(jq -r '.pr // empty' <<<"$it")
+  def=$(db_query "SELECT default_branch FROM projects WHERE repo=$(db_quote "$repo")" | jq -r '.[0].default_branch')
+  m=$(git_mirror "$repo") || return 1
+  base=$(_git -C "$m" rev-parse "refs/remotes/origin/$def^{commit}") || return 1
+  _sp_cfg_load "$m" "$base" || true
+  head=$(_git -C "$m" rev-parse "refs/heads/$branch^{commit}") || return 1
+  git_push "$m" "$branch" || return 1
+  f=$(mktemp) || return 1
+  _sp_pr_body "$id" "$m" "$base" "$head" > "$f"
+  first=0; [ -n "$pr" ] || first=1
+  if [ "$first" -eq 1 ]; then
+    pr=$(forge_pr_open "$repo" "$branch" "$def" "$(_sp_ev_last "$id" ticket | jq -r .title)" "$f") || { command rm -f "$f"; return 1; }
+    item_set "$id" pr "$pr"
+  fi
+  command rm -f "$f"
+  item_set "$id" head_sha "$head"
+  if [ "$first" -eq 0 ]; then
+    f=$(mktemp); printf 'Igor pushed new work (head `%s`). Earlier approvals no longer apply; this head needs a fresh approval.\n' "$head" > "$f"
+    forge_comment "$repo" "$pr" "$f" || { command rm -f "$f"; return 1; }
+    command rm -f "$f"
+  fi
+  _sp_to "$id" pr_open pr_opened "$pr@$head" "Pull request #$pr is open; waiting for the operator."
+}
+
+_sp_has_approval() { # ITEM SHA [CHANNEL]
+  local c=""; [ -z "${3:-}" ] || c=" AND channel=$(db_quote "$3")"
+  [ "$(db_query "SELECT count(*) AS n FROM approvals WHERE item_id=$1 AND sha=$(db_quote "$2")$c" | jq -r '.[0].n')" -gt 0 ]
+}
+
+# _sp_publish_approval ITEM SHA -- set igor/approval and say so on the PR, once per SHA.
+_sp_publish_approval() {
+  local id="$1" sha="$2" it repo pr ch f
+  [ -z "$(db_query "SELECT id FROM item_events WHERE item_id=$id AND kind='approval_posted' AND detail=$(db_quote "$sha") LIMIT 1" | jq -r '.[0].id // empty')" ] || return 0
+  it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it"); pr=$(jq -r .pr <<<"$it")
+  ch=$(db_query "SELECT group_concat(channel) AS c FROM approvals WHERE item_id=$id AND sha=$(db_quote "$sha")" | jq -r '.[0].c')
+  forge_check "$repo" "$sha" igor/approval success "approved by the operator via $ch" || return 1
+  f=$(mktemp) || return 1
+  printf 'Igor recorded the operator'"'"'s approval of `%s` (channel: %s). Igor will merge exactly this commit.\n' "$sha" "$ch" > "$f"
+  forge_comment "$repo" "$pr" "$f" || { command rm -f "$f"; return 1; }
+  command rm -f "$f"
+  item_event "$id" approval_posted "$sha"
+}
+
+# _sp_record_approval ITEM SHA CHANNEL -- check-then-act.
+_sp_record_approval() {
+  local id="$1" sha="$2" ch="$3"
+  if ! _sp_has_approval "$id" "$sha" "$ch"; then
+    db_exec "INSERT INTO approvals(item_id,sha,channel) VALUES ($id,$(db_quote "$sha"),$(db_quote "$ch"))"
+    item_event "$id" approved "$ch:$sha"
+  fi
+  _sp_publish_approval "$id" "$sha"
+}
+
+# _sp_feedback_text STATE_JSON -- the operator's review text as plain lines.
+_sp_feedback_text() {
+  jq -r '.feedback[] | if .type=="inline" then "- inline on \(.path)\(if .line then ":\(.line)" else "" end): \(.body)" else "- review (\(.state)): \(.body)" end' <<<"$1"
+}
+
+# _sp_review ITEM -- pr_open / you: approvals, merge, feedback.
+_sp_review() {
+  local id="$1" it repo pr st stage head cur fp last fbfp fb msha
+  it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it"); pr=$(jq -r .pr <<<"$it"); stage=$(jq -r .stage <<<"$it")
+  st=$(forge_pr_state "$repo" "$pr") || return 1
+  head=$(jq -r .head_sha <<<"$st"); cur=$(jq -r '.head_sha // empty' <<<"$it")
+  if [ "$(jq -r .merged <<<"$st")" = true ]; then
+    msha=$(forge_pr_merge_sha "$repo" "$pr") || return 1
+    item_event "$id" merge_sha "$msha"
+    _sp_to "$id" merged merged "$msha" "Merged as \`$msha\`."; return 0
+  fi
+  if [ "$(jq -r .state <<<"$st")" != open ]; then
+    _sp_park "$id" "the pull request #$pr was closed without merging"; return 0
+  fi
+  if [ "$head" != "$cur" ]; then
+    item_set "$id" head_sha "$head"
+    item_event "$id" head_moved "$head"
+    _sp_note "$id" "The head moved to \`$head\`; earlier approvals no longer apply."
+  fi
+  if [ "$(jq -r .approved <<<"$st")" = true ]; then _sp_record_approval "$id" "$head" github; fi
+  if _sp_has_approval "$id" "$head"; then
+    _sp_publish_approval "$id" "$head" || return 1
+    if ! forge_pr_merge "$repo" "$pr" "$head"; then
+      log "item $id: merge of #$pr at $head refused; will retry"; return 0
+    fi
+    msha=$(forge_pr_merge_sha "$repo" "$pr") || return 1
+    item_event "$id" merge_sha "$msha"
+    _sp_to "$id" merged merged "$msha" "Merged as \`$msha\` (approved head \`$head\`)."; return 0
+  fi
+  if [ "$stage" = pr_open ]; then _sp_to "$id" you awaiting_you "$head" "Waiting for the operator's approval of \`$head\`."; else _sp_status "$id"; fi
+  # Event-driven: nothing more to do until the review state changes.
+  fp=$(jq -cS . <<<"$st" | sha256_hex)
+  last=$(_sp_ev_last "$id" review_fp)
+  [ "$fp" != "$last" ] || return 0
+  item_event "$id" review_fp "$fp"
+  if [ "$(jq -r .changes_requested <<<"$st")" = true ]; then
+    fbfp=$(jq -cS '.feedback' <<<"$st" | sha256_hex)
+    if [ "$fbfp" != "$(_sp_ev_last "$id" feedback_fp)" ]; then
+      fb=$(_sp_feedback_text "$st")
+      item_event "$id" feedback "$fb"
+      item_event "$id" feedback_fp "$fbfp"
+      item_set "$id" rounds "$(( $(jq -r .rounds <<<"$it") + 1 ))"
+      _sp_to "$id" shaped changes_requested "$head" "The operator requested changes; Igor is reworking."
+    fi
+  fi
+}
+
+# cmd_approve REPO#PR [--yes] -- the operator's approval through Igor itself.
+cmd_approve() {
+  local t="${1:-}" yes="${2:-}" repo pr id it st head h answer
+  [[ "$t" =~ ^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([0-9]+)$ ]] || die "usage: igor approve REPO#PR [--yes]"
+  repo="${BASH_REMATCH[1]}"; pr="${BASH_REMATCH[2]}"
+  id=$(db_query "SELECT id FROM items WHERE repo=$(db_quote "$repo") AND pr=$pr" | jq -r '.[0].id // empty')
+  [ -n "$id" ] || die "no Igor item has $repo#$pr"
+  it=$(item_get "$id")
+  case "$(jq -r .stage <<<"$it")" in pr_open|you) ;; *) die "$repo#$pr is at stage $(jq -r .stage <<<"$it"), not waiting for approval" ;; esac
+  st=$(forge_pr_state "$repo" "$pr") || die "cannot read $repo#$pr"
+  [ "$(jq -r .state <<<"$st")" = open ] || die "$repo#$pr is not open"
+  head=$(jq -r .head_sha <<<"$st"); h=$(handoff_last "$id")
+  {
+    printf 'Ticket:  %s#%s  %s\n' "$repo" "$(jq -r .issue <<<"$it")" "$(_sp_ev_last "$id" ticket | jq -r .title)"
+    printf 'Summary: %s\n' "$(jq -r '.summary // ""' <<<"$h")"
+    printf 'Head:    %s\n' "$head"
+    printf 'PR:      https://github.com/%s/pull/%s\n' "$repo" "$pr"
+  } >&2
+  if [ "$yes" != --yes ]; then
+    printf 'Approve %s#%s at %s? [y/N] ' "$repo" "$pr" "${head:0:12}" >&2
+    read -r answer || answer=""
+    [ "$answer" = y ] || [ "$answer" = Y ] || { log "not approved"; return 1; }
+  fi
+  _sp_record_approval "$id" "$head" harness
+  log "approved $repo#$pr at $head"
+}
+
 # _sp_item_step ITEM -- advance one item by one stage.
 _sp_item_step() {
   local id="$1" stage
@@ -344,6 +495,8 @@ _sp_item_step() {
   stage=$(item_get "$id" | jq -r .stage)
   case "$stage" in
     shaped) _sp_build "$id" ;;
+    tests_built) _sp_open_pr "$id" ;;
+    pr_open|you) _sp_review "$id" ;;
     *) ;;
   esac
 }

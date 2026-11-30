@@ -395,3 +395,11 @@ forge_default_branch() {
   [ -n "$b" ] || return 1
   printf '%s\n' "$b"
 }
+
+# forge_pr_merge_sha REPO PR -- the merge commit's SHA of a merged PR.
+forge_pr_merge_sha() {
+  local s
+  s=$(github_api GET "/repos/$1/pulls/$2" | jq -r 'if .merged == true then (.merge_commit_sha // empty) else empty end') || return 1
+  [ -n "$s" ] || return 1
+  printf '%s\n' "$s"
+}
