@@ -146,3 +146,196 @@ github_api_to() {
   GITHUB_STATUS=$(_github_curl "$bearer" "$method" "$path" "$body" "$file")
   [[ "$GITHUB_STATUS" == 2* ]]
 }
+
+# ---------------------------------------------------------------------------
+# Forge adapter. All REPO arguments are owner/name. Every function builds
+# JSON with jq (never string concatenation) and is check-then-act so a
+# crashed step can simply be run again.
+#
+# Config: IGOR_OPERATOR_LOGIN (the human whose label/approval counts).
+# The label (IGOR_LABEL, default "igor") is passed in by callers.
+
+FORGE_STATUS_MARKER='<!-- igor:status -->'
+
+# forge_bot_login -- the App's "<slug>[bot]" login, from GET /app, cached.
+forge_bot_login() {
+  local cache="${IGOR_STATE_DIR:?}/github-bot-login" slug tmp
+  if [ -s "$cache" ]; then cat "$cache"; return 0; fi
+  tmp=$(mktemp) || return 1
+  if ! github_api_to "$tmp" GET /app; then
+    echo "forge_bot_login: GET /app failed: HTTP $GITHUB_STATUS" >&2
+    command rm -f "$tmp"; return 1
+  fi
+  slug=$(jq -r '.slug // empty' "$tmp"); command rm -f "$tmp"
+  [ -n "$slug" ] || { echo "forge_bot_login: /app returned no slug" >&2; return 1; }
+  mkdir -p "$IGOR_STATE_DIR"
+  printf '%s[bot]\n' "$slug" > "$cache.tmp" && command mv -f "$cache.tmp" "$cache"
+  printf '%s[bot]\n' "$slug"
+}
+
+# _forge_get_all PATH [newest] -- GET every page (per_page=100, up to 10
+# pages) and print one flat JSON array. With "newest", keep reading past
+# page 10 (to 100) while pages are full, but retain only the last 10 pages:
+# for timelines and reviews the recent events are the ones that matter.
+_forge_get_all() {
+  local path="$1" mode="${2:-}" sep='?' dir page=1 max=10 n i
+  [[ "$path" == *\?* ]] && sep='&'
+  [ "$mode" = newest ] && max=100
+  dir=$(mktemp -d) || return 1
+  while [ "$page" -le "$max" ]; do
+    if ! github_api_to "$dir/p$page" GET "${path}${sep}per_page=100&page=$page"; then
+      echo "GET $path page $page failed: HTTP $GITHUB_STATUS" >&2
+      command rm -rf "$dir"; return 1
+    fi
+    n=$(jq 'if type=="array" then length else 0 end' "$dir/p$page") || { command rm -rf "$dir"; return 1; }
+    [ "$n" -ge 100 ] || break
+    if [ "$mode" = newest ] && [ "$page" -gt 10 ]; then command rm -f "$dir/p$(( page - 10 ))"; fi
+    page=$(( page + 1 ))
+  done
+  local files=()
+  for i in $(seq 1 "$page"); do [ -f "$dir/p$i" ] && files+=("$dir/p$i"); done
+  jq -s 'add // []' "${files[@]}"
+  command rm -rf "$dir"
+}
+
+# forge_issues_ready REPO LABEL -- open issues with LABEL that the operator
+# (or the App) authored, labeled (latest `labeled` event) and that carry the
+# template headings. JSON array of {number, title, body}.
+forge_issues_ready() {
+  local repo="$1" label="$2" op="${IGOR_OPERATOR_LOGIN:-}" bot issues tl n out='[]' ok
+  [ -n "$op" ] || { echo "IGOR_OPERATOR_LOGIN is not set" >&2; return 1; }
+  bot=$(forge_bot_login) || return 1
+  issues=$(_forge_get_all "/repos/$repo/issues?state=open&labels=$(jq -rn --arg l "$label" '$l|@uri')") || return 1
+  while IFS= read -r n; do
+    [ -n "$n" ] || continue
+    ok=$(jq --argjson n "$n" --arg op "$op" --arg bot "$bot" -r '
+      .[] | select(.number==$n)
+      | ((.user.login == $op or .user.login == $bot)
+         and ((.body // "") | test("(^|\n)## Outcomes[ \t]*(\r?\n|$)") and test("(^|\n)## Acceptance[ \t]*(\r?\n|$)")))' <<<"$issues")
+    [ "$ok" = true ] || continue
+    tl=$(_forge_get_all "/repos/$repo/issues/$n/timeline" newest) || return 1
+    ok=$(jq --arg l "$label" --arg op "$op" --arg bot "$bot" -r '
+      [.[] | select(.event=="labeled" and .label.name==$l)] | last
+      | ((.actor.login // "") as $a | $a == $op or $a == $bot)' <<<"$tl")
+    [ "$ok" = true ] || continue
+    out=$(jq --argjson n "$n" --argjson all "$issues" \
+      '. + [$all[] | select(.number==$n) | {number, title, body: (.body // "")}]' <<<"$out")
+  done < <(jq -r '.[] | select(has("pull_request") | not) | .number' <<<"$issues")
+  jq -c . <<<"$out"
+}
+
+# forge_status_upsert REPO ISSUE BODY_FILE -- one comment, marked and edited
+# in place. Only the App's own comment counts as the status comment.
+forge_status_upsert() {
+  local repo="$1" issue="$2" file="$3" bot comments id tmp rc=0
+  bot=$(forge_bot_login) || return 1
+  comments=$(_forge_get_all "/repos/$repo/issues/$issue/comments") || return 1
+  id=$(jq -r --arg bot "$bot" --arg m "$FORGE_STATUS_MARKER" \
+    '[.[] | select(.user.login==$bot and ((.body // "") | contains($m)))] | first | .id // empty' <<<"$comments")
+  tmp=$(mktemp) || return 1
+  jq -n --arg m "$FORGE_STATUS_MARKER" --rawfile b "$file" \
+    '{body: (if ($b | contains($m)) then $b else $m + "\n" + $b end)}' > "$tmp" \
+    || { command rm -f "$tmp"; return 1; }
+  if [ -n "$id" ]; then
+    github_api PATCH "/repos/$repo/issues/comments/$id" "$tmp" >/dev/null || rc=1
+  else
+    github_api POST "/repos/$repo/issues/$issue/comments" "$tmp" >/dev/null || rc=1
+  fi
+  command rm -f "$tmp"
+  return "$rc"
+}
+
+# forge_comment REPO NUMBER BODY_FILE
+forge_comment() {
+  local repo="$1" number="$2" file="$3" tmp rc=0
+  tmp=$(mktemp) || return 1
+  jq -n --rawfile b "$file" '{body: $b}' > "$tmp" || { command rm -f "$tmp"; return 1; }
+  github_api POST "/repos/$repo/issues/$number/comments" "$tmp" >/dev/null || rc=1
+  command rm -f "$tmp"
+  return "$rc"
+}
+
+# forge_pr_open REPO HEAD BASE TITLE BODY_FILE -- print the PR number,
+# reusing an open PR from the same head branch.
+forge_pr_open() {
+  local repo="$1" head="$2" base="$3" title="$4" file="$5" owner="${1%%/*}" q existing tmp out
+  q="$head"; [[ "$head" == *:* ]] || q="$owner:$head"
+  existing=$(github_api GET "/repos/$repo/pulls?state=open&per_page=100&head=$(jq -rn --arg q "$q" '$q|@uri')") || return 1
+  existing=$(jq -r --arg h "${head#*:}" '[.[] | select(.head.ref==$h)] | first | .number // empty' <<<"$existing")
+  if [ -n "$existing" ]; then printf '%s\n' "$existing"; return 0; fi
+  tmp=$(mktemp) || return 1
+  jq -n --arg t "$title" --arg h "$head" --arg b "$base" --rawfile body "$file" \
+    '{title: $t, head: $h, base: $b, body: $body}' > "$tmp" || { command rm -f "$tmp"; return 1; }
+  out=$(github_api POST "/repos/$repo/pulls" "$tmp") || { command rm -f "$tmp"; return 1; }
+  command rm -f "$tmp"
+  jq -r '.number' <<<"$out"
+}
+
+# forge_pr_state REPO PR -- {state, merged, head_sha, approved,
+# changes_requested, feedback}. approved: an APPROVED review by the operator
+# on the current head SHA with no later CHANGES_REQUESTED by the operator.
+# feedback: operator review bodies and inline comments only.
+forge_pr_state() {
+  local repo="$1" pr="$2" op="${IGOR_OPERATOR_LOGIN:-}" pull reviews inline
+  [ -n "$op" ] || { echo "IGOR_OPERATOR_LOGIN is not set" >&2; return 1; }
+  pull=$(github_api GET "/repos/$repo/pulls/$pr") || return 1
+  reviews=$(_forge_get_all "/repos/$repo/pulls/$pr/reviews" newest) || return 1
+  inline=$(_forge_get_all "/repos/$repo/pulls/$pr/comments" newest) || return 1
+  jq -n --arg op "$op" --argjson pull "$pull" --argjson reviews "$reviews" --argjson inline "$inline" '
+    ($pull.head.sha) as $sha
+    | [$reviews[] | select(.user.login==$op and (.state=="APPROVED" or .state=="CHANGES_REQUESTED"))] as $dec
+    | ([range(0; $dec | length) | select($dec[.].state=="APPROVED" and $dec[.].commit_id==$sha)] | last) as $ai
+    | {
+        state: $pull.state,
+        merged: ($pull.merged // false),
+        head_sha: $sha,
+        approved: ($ai != null and ([$dec[($ai + 1):][] | select(.state=="CHANGES_REQUESTED")] | length) == 0),
+        changes_requested: (($dec | last | .state // "") == "CHANGES_REQUESTED"),
+        feedback: (
+          [$reviews[] | select(.user.login==$op and ((.body // "") != ""))
+            | {type: "review", state, body}]
+          + [$inline[] | select(.user.login==$op and ((.body // "") != ""))
+            | {type: "inline", path, line, body}])
+      }'
+}
+
+# forge_pr_merge REPO PR SHA -- merge pinned to SHA; 1 on a SHA mismatch
+# (409) or any other refusal.
+forge_pr_merge() {
+  local repo="$1" pr="$2" sha="$3" tmp rc=0
+  tmp=$(mktemp) || return 1
+  jq -n --arg s "$sha" '{sha: $s, merge_method: "merge"}' > "$tmp" || { command rm -f "$tmp"; return 1; }
+  github_api_to /dev/null PUT "/repos/$repo/pulls/$pr/merge" "$tmp" || rc=1
+  [ "$rc" -eq 0 ] || echo "merge of $repo#$pr at $sha refused: HTTP $GITHUB_STATUS" >&2
+  command rm -f "$tmp"
+  return "$rc"
+}
+
+# forge_issue_close REPO ISSUE
+forge_issue_close() {
+  local repo="$1" issue="$2" tmp rc=0
+  tmp=$(mktemp) || return 1
+  jq -n '{state: "closed", state_reason: "completed"}' > "$tmp"
+  github_api PATCH "/repos/$repo/issues/$issue" "$tmp" >/dev/null || rc=1
+  command rm -f "$tmp"
+  return "$rc"
+}
+
+# forge_check REPO SHA NAME STATE SUMMARY -- commit status on the exact SHA
+# (stale when new commits land). Skipped if that SHA already shows it.
+forge_check() {
+  local repo="$1" sha="$2" name="$3" state="$4" summary="$5" cur tmp rc=0
+  case "$state" in success|failure|pending|error) ;; *)
+    echo "forge_check: bad state '$state'" >&2; return 1 ;; esac
+  summary="${summary:0:140}"
+  cur=$(github_api GET "/repos/$repo/commits/$sha/status?per_page=100") || return 1
+  if jq -e --arg n "$name" --arg s "$state" --arg d "$summary" \
+    '.statuses | any(.context==$n and .state==$s and (.description // "")==$d)' <<<"$cur" >/dev/null; then
+    return 0
+  fi
+  tmp=$(mktemp) || return 1
+  jq -n --arg s "$state" --arg n "$name" --arg d "$summary" '{state: $s, context: $n, description: $d}' > "$tmp"
+  github_api POST "/repos/$repo/statuses/$sha" "$tmp" >/dev/null || rc=1
+  command rm -f "$tmp"
+  return "$rc"
+}
