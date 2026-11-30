@@ -11,17 +11,34 @@
 #                   chain of capped bursts (at least one is required)
 #   SIZE_LINES=a,b,c    S/M/L/XL cut points on the reference's lines changed
 #   GRADE_TIMEOUT_S     (default 600)
+#   GRADE_PIN       paths restored from the reference before grading, default
+#                   "Makefile tests/" (a trailing / is a whole tree: the agent's
+#                   files under it are deleted, the reference's written back).
+#                   Only the agent's non-test code is graded.
 # and its MATRIX entries may end in :burst=N, the --max-turns of one burst
 # (0 = unlimited). A burst cut off by the cap continues in a fresh turn whose
 # packet is the ticket plus the previous handoff, from a fresh clone holding
 # the work so far, until the agent reports done or the budget runs out.
 #
+# Budgets: TURN_BUDGET_MIN bounds each burst's timeout (min of IGOR_TURN_TIMEOUT_S
+# and the minutes left), and the dollars left go to claude as --max-budget-usd
+# (IGOR_TURN_MAX_BUDGET_USD), so a burst cannot run far past either budget; a
+# burst that hits the dollar cap ends the chain (outcome budget). The cap is
+# claude's own metering, so it can overshoot by one in-flight request.
+#
 # Trust: the agent's /work and /out are hostile after every run. The host never
 # runs git in them. The agent's commits come back only as a bundle imported
 # into the harness's mirror; the agent's clone is built from just the history
-# up to base_sha (the future is not an object in it); grading uses a new clone
-# of the imported branch, and what the grader prints is read from the sandbox's
+# up to base_sha (the future is not an object in it); grading uses a FRESH clone
+# of the imported branch for each sandbox run (the GRADE_CMD run and the TAP
+# run share nothing), with the pinned paths and the held-back files restored
+# from the reference; after each run every pinned blob is re-hashed on the host
+# (no-follow) against the reference and any mismatch or missing file scores 0
+# (outcome tampered). What the grader prints is read from the sandbox's
 # host-captured output, capped. No credentials reach a grading run.
+# Completion's denominator is the @test count of the held-back files at the
+# reference, each test number counts once, and a `not ok N` beats an `ok N`
+# (code under test can write to bats' fd 3).
 #
 # Result columns (migration 011): completion = TAP ok lines / total lines from
 # running bats over the held-back test files; finished = the agent reported
@@ -29,19 +46,29 @@
 # changed outside the reference's file set; base_tree = the tree every config
 # of a case starts from (matched baseline).
 
-# exam_tap_completion FILE -- ok / (ok + not ok) over TAP lines; a "# skip" ok
-# does not count as passing. Prints nothing when there are no test lines.
+# exam_tap_completion FILE [TOTAL] -- passing tests / TOTAL from TAP lines. Each
+# test number 1..TOTAL counts at most once; a "# skip" ok does not pass, and any
+# `not ok N` fails N even if an `ok N` also appears. Without TOTAL the
+# denominator is the distinct numbers seen. Prints nothing when the denominator
+# is 0.
 exam_tap_completion() {
-  awk '/^ok [0-9]+/ { t++; if ($0 !~ /# [Ss][Kk][Ii][Pp]/) o++ }
-       /^not ok [0-9]+/ { t++ }
-       END { if (t) printf "%.4g\n", o / t }' "$1"
+  awk -v total="${2:-}" '
+    function num(s) { sub(/^(not )?ok +/, "", s); return s + 0 }
+    /^ok [0-9]+/ { n = num($0); seen[n] = 1; if ($0 !~ /# [Ss][Kk][Ii][Pp]/) good[n] = 1 }
+    /^not ok [0-9]+/ { n = num($0); seen[n] = 1; bad[n] = 1 }
+    END {
+      if (total == "") { for (k in seen) total++ }
+      if (total + 0 == 0) exit
+      for (k in good) if (!(k in bad) && k >= 1 && k <= total) o++
+      printf "%.4g\n", o / total
+    }' "$1"
 }
 
 # exam_sizes DATA_DIR -- the SIZE_LINES line from the mined cases' quartiles
 # (nearest rank) of lines changed. The operator freezes it in suite.conf.
 exam_sizes() {
   [ -s "$1/cases.jsonl" ] || die "no cases in $1; run igor mine exam first"
-  jq -r '.ref_lines' "$1/cases.jsonl" | sort -n | awk '
+  jq -r 'select(.ref_lines | type == "number") | .ref_lines' "$1/cases.jsonl" | sort -n | awk '
     { a[NR] = $1 }
     END { for (i = 1; i <= 3; i++) { k = int(NR * i / 4); if (k < NR * i / 4) k++; if (k < 1) k = 1; q[i] = a[k] }
           printf "SIZE_LINES=%d,%d,%d\n", q[1], q[2], q[3] }'
@@ -87,6 +114,7 @@ exam_turn_prepare() {
   [ -z "$b" ] || [[ "$b" =~ ^[0-9]+$ ]] || die "TURN_BUDGET_MIN must be whole minutes, got '$b'"
   b=$(_eval_conf "$dir" SIZE_LINES)
   [ -z "$b" ] || [[ "$b" =~ ^[0-9]+,[0-9]+,[0-9]+$ ]] || die "SIZE_LINES must be three numbers a,b,c, got '$b'"
+  _exam_pins "$dir" > /dev/null || die "suite $(basename "$dir"): GRADE_PIN has an unsafe path"
   declare -F sandbox_run >/dev/null || source "${IGOR_ROOT:-$(igor_root)}/lib/adapters/sandbox/podman.sh"
   sandbox_egress_up api.anthropic.com || die "exam: the sandbox network is not up"
   sandbox_secret_sync || die "exam: cannot sync the sandbox credential"
@@ -101,46 +129,132 @@ _exam_clone() {
   tmpref="refs/igor/exam/clone-$$-$RANDOM"
   _git -C "$m" update-ref "$tmpref" "$sha" || return 1
   if _git init -q "$dir"; then
-    _git -C "$dir" fetch -q --no-tags "$m" "+$tmpref:refs/exam/rev" || rc=1
+    _git -C "$dir" fetch -q --no-tags --no-write-fetch-head "$m" "+$tmpref:refs/exam/rev" || rc=1
   else rc=1; fi
   _git -C "$m" update-ref -d "$tmpref"
   [ "$rc" -eq 0 ] || return 1
   _git -C "$dir" checkout -q --detach "$sha" || return 1
+  command rm -f "$dir/.git/FETCH_HEAD"
   _git -C "$dir" config user.name "${IGOR_GIT_NAME:-igor}"
   _git -C "$dir" config user.email "${IGOR_GIT_EMAIL:-igor@localhost}"
 }
 
-# _exam_overlay MIRROR REF CLONE PATH... -- write each PATH's blob at REF into
-# CLONE. The clone holds the agent's tree, so nothing is written through
-# anything it planted: a symlink or file where a directory is needed is
-# removed first, and the target itself is unlinked before it is written.
-_exam_overlay() {
-  local m="$1" ref="$2" dir="$3" p mode d cur comp target
-  local -a comps
-  shift 3
+# _exam_pins DIR -- the suite's GRADE_PIN paths, one per line (default
+# "Makefile tests/"); fails on an absolute or ..-bearing path.
+_exam_pins() {
+  local pins p
+  pins=$(_eval_conf "$1" GRADE_PIN); pins=${pins:-Makefile tests/}
+  for p in $pins; do
+    case "$p" in
+      /*|..|../*|*/..|*/../*) return 1 ;;
+    esac
+    printf '%s\n' "$p"
+  done
+}
+
+# _exam_pin_list MIRROR REF OUT DIR HELD... -- OUT gets every regular file the
+# grader pins, one path per line: the blobs under each GRADE_PIN path at REF
+# plus the held-back files (sorted, unique).
+_exam_pin_list() {
+  local m="$1" ref="$2" out="$3" dir="$4" p mode
+  shift 4
+  : > "$out.raw"
+  while IFS= read -r p; do
+    _git -C "$m" -c core.quotePath=false ls-tree -r "$ref" -- "$p" \
+      | awk -F'\t' '{ split($1, a, " "); if ((a[1] == "100644" || a[1] == "100755") && substr($2, 1, 1) != "\"") print $2 }' >> "$out.raw"
+  done < <(_exam_pins "$dir")
   for p in "$@"; do
     case "$p" in
       ""|/*|..|../*|*/..|*/../*) log "exam: refusing held-back path '$p'"; return 1 ;;
     esac
     mode=$(_git -C "$m" ls-tree -z "$ref" -- "$p" | head -c 6)
-    if [ "$mode" != 100644 ] && [ "$mode" != 100755 ]; then
-      log "exam: held-back path $p is not a regular file at the reference; skipped"; continue
-    fi
-    cur="$dir"
-    d="${p%/*}"
-    if [ "$d" != "$p" ]; then
-      IFS=/ read -ra comps <<<"$d"
-      for comp in "${comps[@]}"; do
-        cur="$cur/$comp"
-        if [ -L "$cur" ] || { [ -e "$cur" ] && [ ! -d "$cur" ]; }; then command rm -f -- "$cur"; fi
-        [ -d "$cur" ] || mkdir -- "$cur" || return 1
-      done
-    fi
+    if [ "$mode" = 100644 ] || [ "$mode" = 100755 ]; then printf '%s\n' "$p" >> "$out.raw"
+    else log "exam: held-back path $p is not a regular file at the reference; skipped"; fi
+  done
+  LC_ALL=C sort -u "$out.raw" > "$out"
+  command rm -f "$out.raw"
+}
+
+# _exam_walk DIR PATH -- unlink anything on PATH's parent chain that is a
+# symlink or a non-directory, creating real directories where missing (so a
+# write lands strictly inside DIR).
+_exam_walk() {
+  local cur="$1" p="$2" d comp
+  local -a comps
+  d="${p%/*}"
+  [ "$d" != "$p" ] || return 0
+  IFS=/ read -ra comps <<<"$d"
+  for comp in "${comps[@]}"; do
+    cur="$cur/$comp"
+    if [ -L "$cur" ] || { [ -e "$cur" ] && [ ! -d "$cur" ]; }; then command rm -f -- "$cur"; fi
+    [ -d "$cur" ] || mkdir -- "$cur" || return 1
+  done
+}
+
+# _exam_overlay MIRROR REF CLONE LISTFILE -- write each listed path's blob at
+# REF into CLONE. The clone holds the agent's tree, so nothing is written
+# through anything it planted: _exam_walk clears the parent chain and the
+# target itself is unlinked before it is written.
+_exam_overlay() {
+  local m="$1" ref="$2" dir="$3" p mode target
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    mode=$(_git -C "$m" ls-tree -z "$ref" -- "$p" | head -c 6)
+    _exam_walk "$dir" "$p" || return 1
     target="$dir/$p"
     if [ -d "$target" ] && [ ! -L "$target" ]; then command rm -rf -- "$target"; else command rm -f -- "$target"; fi
     _git -C "$m" cat-file blob "$ref:$p" > "$target" || return 1
     if [ "$mode" = 100755 ]; then chmod 755 "$target"; fi
+  done < "$4"
+}
+
+# _exam_prepare_grade MIRROR REV REF DIR LISTFILE PINSDIR -- a fresh clone of REV
+# with each GRADE_PIN path removed and the listed blobs written back from REF.
+_exam_prepare_grade() {
+  local m="$1" rev="$2" ref="$3" gdir="$4" list="$5" suitedir="$6" p target
+  _exam_clone "$m" "$rev" "$gdir" || return 1
+  while IFS= read -r p; do
+    p="${p%/}"
+    _exam_walk "$gdir" "$p" || return 1
+    target="$gdir/$p"
+    if [ -d "$target" ] && [ ! -L "$target" ]; then command rm -rf -- "$target"; else command rm -f -- "$target"; fi
+  done < <(_exam_pins "$suitedir")
+  _exam_overlay "$m" "$ref" "$gdir" "$list"
+}
+
+# _exam_verify MIRROR REF DIR LISTFILE -- every listed file in DIR is a regular
+# file reached through real directories and hashes to its blob at REF.
+_exam_verify() {
+  local m="$1" ref="$2" gdir="$3" p cur comp want got
+  local -a comps
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    cur="$gdir"
+    if [ "$p" != "${p%/*}" ]; then
+      IFS=/ read -ra comps <<<"${p%/*}"
+      for comp in "${comps[@]}"; do
+        cur="$cur/$comp"
+        { [ -d "$cur" ] && [ ! -L "$cur" ]; } || { log "exam: pinned path $p is gone or redirected"; return 1; }
+      done
+    fi
+    { [ -f "$gdir/$p" ] && [ ! -L "$gdir/$p" ]; } || { log "exam: pinned file $p is missing or not a regular file"; return 1; }
+    want=$(_git -C "$m" rev-parse "$ref:$p") || return 1
+    got=$(_git -C "$m" hash-object --no-filters -- "$gdir/$p") || return 1
+    [ "$want" = "$got" ] || { log "exam: pinned file $p was modified during grading"; return 1; }
+  done < "$4"
+}
+
+# _exam_held_tests MIRROR REF PATH... -- the number of @test lines in the held-back
+# .bats files at REF (read as data from the reference, never from the agent).
+_exam_held_tests() {
+  local m="$1" ref="$2" p c total=0
+  shift 2
+  for p in "$@"; do
+    case "$p" in *.bats) ;; *) continue ;; esac
+    c=$(_git -C "$m" cat-file blob "$ref:$p" 2>/dev/null | grep -cE '^[[:space:]]*@test[[:space:]]' || true)
+    total=$((total + ${c:-0}))
   done
+  printf '%s\n' "$total"
 }
 
 # _exam_capture FILE CAP CMD... -- run CMD with stdout+stderr into FILE (first
@@ -156,25 +270,34 @@ _exam_capture() {
   return "$rc"
 }
 
-# _exam_grade WORK_CLONE DIR IW -- run GRADE_CMD (rc) and the held-back bats
-# files under --tap (completion) in the sandbox; sets _EXAM_GRADE_RC and
-# _EXAM_COMPLETION ("null" when there is no TAP).
+# _exam_grade MIRROR BRANCH REF DIR IW LISTFILE -- two sandbox runs, each on its
+# own fresh pinned clone: GRADE_CMD (pass/fail) and bats --tap over the
+# held-back .bats files (completion). Sets _EXAM_GRADE_RC, _EXAM_COMPLETION
+# ("null" with no held-back tests) and _EXAM_TAMPER (1 when a pinned file
+# changed during a run or a clone could not be built).
 _exam_grade() {
-  local gdir="$1" dir="$2" iw="$3" tmo f
+  local m="$1" branch="$2" ref="$3" dir="$4" iw="$5" list="$6" tmo f total
   local -a bats=()
   tmo=$(_eval_conf "$dir" GRADE_TIMEOUT_S); tmo=${tmo:-600}
-  _EXAM_GRADE_RC=1; _EXAM_COMPLETION=null
+  _EXAM_GRADE_RC=1; _EXAM_COMPLETION=null; _EXAM_TAMPER=0
   mkdir -p "$iw/grade-sb" "$iw/tap-sb"
+  if ! _exam_prepare_grade "$m" "$branch" "$ref" "$iw/g1" "$list" "$dir"; then _EXAM_TAMPER=1; return 0; fi
   _EXAM_GRADE_RC=0
-  _exam_capture "$iw/grade.out" 1000000 sandbox_run "$gdir" "$tmo" "$iw/grade-sb" -- \
+  _exam_capture "$iw/grade.out" 1000000 sandbox_run "$iw/g1" "$tmo" "$iw/grade-sb" -- \
     bash -c "$(_eval_conf "$dir" GRADE_CMD)" igor-grade || _EXAM_GRADE_RC=$?
+  _exam_verify "$m" "$ref" "$iw/g1" "$list" || _EXAM_TAMPER=1
+  command rm -rf "$iw/g1"
   for f in "${_EXAM_HELD[@]}"; do
     case "$f" in *.bats) bats+=("$f") ;; esac
   done
   if [ "${#bats[@]}" -gt 0 ]; then
-    _exam_capture "$iw/tap.out" 1000000 sandbox_run "$gdir" "$tmo" "$iw/tap-sb" -- \
+    if ! _exam_prepare_grade "$m" "$branch" "$ref" "$iw/g2" "$list" "$dir"; then _EXAM_TAMPER=1; return 0; fi
+    _exam_capture "$iw/tap.out" 1000000 sandbox_run "$iw/g2" "$tmo" "$iw/tap-sb" -- \
       bash -c 'exec bats --tap "$@"' igor-grade "${bats[@]}" || true
-    f=$(exam_tap_completion "$iw/tap.out")
+    _exam_verify "$m" "$ref" "$iw/g2" "$list" || _EXAM_TAMPER=1
+    command rm -rf "$iw/g2"
+    total=$(_exam_held_tests "$m" "$ref" "${bats[@]}")
+    f=$(exam_tap_completion "$iw/tap.out" "$total")
     [ -z "$f" ] || _EXAM_COMPLETION="$f"
   fi
 }
@@ -187,7 +310,7 @@ _exam_item() {
   local id repo base ref lines size iw fid mirror base_tree branch head="" n=0 kind=other status="" finished=0
   local spent=0 cost_known=1 turns=0 in_tok=0 out_tok=0 resolved="" budget_hit=0 failed=0 outcome=""
   local dfiles=null dlines=null scope=null correct=0 completion=0 got=fail start_s=$SECONDS t0 cdir pkt out meta c
-  local budget_usd budget_min prev_body="" max_bursts="${IGOR_EXAM_MAX_BURSTS:-100}" bundle
+  local budget_usd budget_min mt tt left bu prev_body="" max_bursts="${IGOR_EXAM_MAX_BURSTS:-100}" bundle
   local -a held=()
   id=$(jq -r .id <<<"$item"); fid=$(_eval_fid "$id")
   repo=$(jq -r .case.repo <<<"$item"); base=$(jq -r .case.base_sha <<<"$item"); ref=$(jq -r .case.ref_sha <<<"$item")
@@ -199,8 +322,7 @@ _exam_item() {
   iw="$work/item-$run_id-$fid-$r"; mkdir -p "$iw"
   t0=$(now_ms)
   branch="${IGOR_BRANCH_PREFIX:-igor/}exam/run$run_id/$fid/$r"
-  if ! mirror=$(git_mirror "$repo") || ! base_tree=$(_git -C "$mirror" rev-parse "$base^{tree}") \
-     || ! exam_ticket "$id" "$data" > "$iw/ticket.md"; then
+  if ! mirror=$(git_mirror "$repo") || ! exam_ticket "$id" "$data" > "$iw/ticket.md"; then
     log "exam: cannot prepare $id (mirror, base or ticket)"
     failed=1; outcome=setup
   fi
@@ -208,8 +330,14 @@ _exam_item() {
   while [ "$failed" -eq 0 ]; do
     n=$((n + 1))
     out="$iw/burst-$n"; cdir="$iw/clone-$n"; pkt="$iw/packet-$n.txt"; mkdir -p "$out"
-    if [ "$n" -eq 1 ]; then _exam_clone "$mirror" "$base" "$cdir" || { failed=1; outcome=setup; break; }
+    # Burst 1, and any burst while the chain has no commits yet, start at base.
+    if [ -z "$head" ]; then _exam_clone "$mirror" "$base" "$cdir" || { failed=1; outcome=setup; break; }
     else _exam_clone "$mirror" "$branch" "$cdir" || { failed=1; outcome=setup; break; }; fi
+    # The matched baseline is the tree the agent really starts from (read before
+    # the agent runs; the clone is hostile afterwards).
+    if [ "$n" -eq 1 ]; then
+      base_tree=$(_git -C "$cdir" rev-parse 'HEAD^{tree}') || { failed=1; outcome=setup; break; }
+    fi
     {
       cat "$iw/ticket.md"
       if [ "$n" -gt 1 ]; then
@@ -217,11 +345,16 @@ _exam_item() {
         cat "$prev_body"
       fi
     } > "$pkt"
-    if [ "$burst" != NULL ]; then
-      IGOR_TURN_MAX_TURNS="$burst" model_turn "eval:$role" "eval:$suite:$id#$r:b$n" "$adapter" "$model" "$effort" "$sys" "$pkt" "$cdir" "$out" || true
-    else
-      model_turn "eval:$role" "eval:$suite:$id#$r:b$n" "$adapter" "$model" "$effort" "$sys" "$pkt" "$cdir" "$out" || true
+    mt="${IGOR_TURN_MAX_TURNS:-80}"; [ "$burst" = NULL ] || mt="$burst"
+    tt="${IGOR_TURN_TIMEOUT_S:-1800}"
+    if [ -n "$budget_min" ]; then
+      left=$(( budget_min * 60 - (SECONDS - start_s) )); [ "$left" -ge 1 ] || left=1
+      [ "$left" -ge "$tt" ] || tt="$left"
     fi
+    bu=""
+    if [ -n "$budget_usd" ]; then bu=$(awk -v b="$budget_usd" -v s="$spent" 'BEGIN{r = b - s; if (r < 0.01) r = 0.01; printf "%.4f", r}'); fi
+    IGOR_TURN_MAX_TURNS="$mt" IGOR_TURN_TIMEOUT_S="$tt" IGOR_TURN_MAX_BUDGET_USD="$bu" \
+      model_turn "eval:$role" "eval:$suite:$id#$r:b$n" "$adapter" "$model" "$effort" "$sys" "$pkt" "$cdir" "$out" || true
     command rm -rf "$cdir"
     meta="$out/meta.json"
     kind=$(jq -r '.kind // "other"' "$meta" 2>/dev/null || echo other)
@@ -248,6 +381,7 @@ _exam_item() {
         prev_body="$out/handoff.body"
         if [ ! -s "$prev_body" ]; then printf '(the previous burst left no handoff note)\n' > "$iw/nohandoff"; prev_body="$iw/nohandoff"; fi
         ;;
+      budget) budget_hit=1; break ;;
       limit|auth|other) failed=1; break ;;
       *) break ;;
     esac
@@ -259,14 +393,18 @@ _exam_item() {
     files_a=$(_git -C "$mirror" diff --name-only "$base" "$head" | sort -u)
     files_r=$(_git -C "$mirror" diff --name-only "$base...$ref" | sort -u)
     scope=$(comm -23 <(printf '%s\n' "$files_a") <(printf '%s\n' "$files_r") | grep -c . || true)
-    if _exam_clone "$mirror" "$branch" "$iw/grade" && _exam_overlay "$mirror" "$ref" "$iw/grade" "${held[@]}"; then
-      _exam_grade "$iw/grade" "$dir" "$iw"
-      if [ "$_EXAM_GRADE_RC" -eq 0 ]; then correct=1; got=pass; fi
-      completion="$_EXAM_COMPLETION"
+    _exam_pin_list "$mirror" "$ref" "$iw/pinned.list" "$dir" "${held[@]}" || log "exam: $id: could not list the pinned files"
+    if [ -s "$iw/pinned.list" ]; then
+      _exam_grade "$mirror" "$branch" "$ref" "$dir" "$iw" "$iw/pinned.list"
+      if [ "$_EXAM_TAMPER" -eq 1 ]; then
+        outcome=tampered; completion=0
+      else
+        completion="$_EXAM_COMPLETION"
+        if [ "$_EXAM_GRADE_RC" -eq 0 ] && { [ "$completion" = null ] || [ "$completion" = 1 ]; }; then correct=1; got=pass; fi
+      fi
     else
-      log "exam: $id: could not build the grading clone; scored 0"
+      log "exam: $id: nothing to pin; scored 0"
     fi
-    command rm -rf "$iw/grade"
     _git -C "$mirror" update-ref -d "refs/heads/$branch" 2>/dev/null || true
   fi
   [ -n "$head" ] || completion=0

@@ -141,7 +141,8 @@ anthropic_call() { _anthropic_run "$1" "$2" "$(cat "$3")" "$4" "$5"; }
 # the strict single-last-result check is the mitigation. Truly unforgeable
 # metering needs a uid split or proxy-side accounting (future).
 # Config: IGOR_TURN_TIMEOUT_S (1800), IGOR_TURN_MAX_TURNS (80; 0 = no cap),
-# IGOR_TURN_BUNDLE_CAP_BYTES (500MB). The model's text is never JSON.
+# IGOR_TURN_BUNDLE_CAP_BYTES (500MB),
+# IGOR_TURN_MAX_BUDGET_USD (optional claude --max-budget-usd; outcome budget). The model's text is never JSON.
 
 # The fixed script the container runs; all values arrive as positional args.
 # claude's stream goes to the container's stdout (captured by the host), never
@@ -155,6 +156,7 @@ args=(-p --model "$1" --output-format stream-json --verbose
       --permission-mode bypassPermissions --allowedTools "Read Edit Write Bash Glob Grep"
       --system-prompt-file /out/system.txt)
 if [ "$3" != 0 ]; then args+=(--max-turns "$3"); fi
+if [ -n "$7" ]; then args+=(--max-budget-usd "$7"); fi
 if [ "$2" != - ]; then args+=(--effort "$2"); fi
 claude "${args[@]}" < /out/packet.txt
 crc=$?
@@ -216,7 +218,7 @@ anthropic_turn() {
   command rm -f "$ev" "$ev.done" "$errf" "$errf.done"
   sandbox_run "$work" "$tmo" "$ag" --claude -- \
     bash -c "$_ANTHROPIC_TURN_SCRIPT" igor-turn "$model" "$effort" "$maxturns" "$base" \
-      "${IGOR_GIT_NAME:-igor}" "${IGOR_GIT_EMAIL:-igor@localhost}" \
+      "${IGOR_GIT_NAME:-igor}" "${IGOR_GIT_EMAIL:-igor@localhost}" "${IGOR_TURN_MAX_BUDGET_USD:-}" \
     > >({ head -c "$cap" > "$ev"; cat > /dev/null; }; : > "$ev.done") \
     2> >({ head -c 100000 > "$errf"; cat > /dev/null; }; : > "$errf.done") || rc=$?
   for _ in $(seq 1 100); do
@@ -278,6 +280,8 @@ anthropic_turn() {
     detail="no single trailing result event (rc=$rc): ${stderr_txt:0:300}"
   elif [ "$sub" = error_max_turns ]; then
     kind=turn_cap; detail="hit --max-turns $maxturns"
+  elif [ "$sub" = error_max_budget_usd ]; then
+    kind=budget; detail="hit --max-budget-usd ${IGOR_TURN_MAX_BUDGET_USD:-}"
   elif [ "$is_err" = true ]; then
     kind=$(_anthropic_classify "$final $stderr_txt")
     detail="error result (rc=$rc): ${final:0:300}"
