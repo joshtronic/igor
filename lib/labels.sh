@@ -43,7 +43,14 @@ labels_parse() {
     jq -e --arg k "$key" 'has($k)' <<<"$obj" >/dev/null \
       || { log "labels: missing required label $key in $file"; return 1; }
   done
-  jq -c --arg b "$body" '. + {body: $b}' <<<"$obj"
+  # The body can exceed the OS argument limit (128KB per argument on Linux), so
+  # it reaches jq through a file, never argv.
+  local bf rc=0
+  bf=$(mktemp) || return 1
+  printf '%s' "$body" > "$bf"
+  jq -c --rawfile b "$bf" '. + {body: $b}' <<<"$obj" || rc=$?
+  command rm -f "$bf"
+  return "$rc"
 }
 
 # labels_choice FILE KEY ALLOWED... -- echo KEY's value if it is one of ALLOWED.
