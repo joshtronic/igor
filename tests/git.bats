@@ -314,3 +314,22 @@ HOOK
   [ "$(trap -p HUP)" = "$before" ]
   trap - HUP
 }
+
+@test "git_coauthor ignores trailer commands in the cwd repo config" {
+  mk_mirror
+  local a="$BATS_TEST_TMPDIR/agent" e="$BATS_TEST_TMPDIR/evilrepo" marker="$BATS_TEST_TMPDIR/trailer-pwned"
+  git_fresh_clone "$MIRROR" main "$a"; agent_commit "$a" w.txt "feat: w"
+  git -C "$a" bundle create "$BATS_TEST_TMPDIR/1.bundle" HEAD ^"$BASE"
+  git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/1.bundle" igor/x "$BASE" >/dev/null
+  git init -q "$e"
+  git -C "$e" config trailer.co-authored-by.command "touch $marker #\$ARG"
+  # Control: interpret-trailers run inside that repo really executes the command.
+  (cd "$e" && echo msg | git interpret-trailers --trailer "Co-authored-by: x" >/dev/null)
+  [ -e "$marker" ]
+  command rm -f "$marker"
+  cd "$e"
+  run git_coauthor "$MIRROR" igor/x "$BASE"
+  [ "$status" -eq 0 ]
+  [ ! -e "$marker" ]
+  git -C "$MIRROR" log -1 --format=%B igor/x | grep -q '^Co-authored-by: Op <1+op@users.noreply.github.com>$'
+}
