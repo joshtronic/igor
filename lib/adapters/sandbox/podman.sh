@@ -63,7 +63,7 @@ sandbox_egress_up() {
   mv "$dir/filter.new" "$dir/filter"
   chmod 644 "$dir/filter"
   tag=$(_sandbox_build "$_SANDBOX_DIR/egress.Containerfile" igor-egress) || return 1
-  want="v2-$(sha256_hex < "$dir/filter" | cut -c1-12)-${tag##*:}"
+  want="v3-$(sha256_hex < "$dir/filter" | cut -c1-12)-${tag##*:}"
   if ! _sandbox_podman network exists "$_SANDBOX_NET" >/dev/null 2>&1; then
     _sandbox_podman network create --internal "$_SANDBOX_NET" >/dev/null || return 1
   fi
@@ -73,8 +73,13 @@ sandbox_egress_up() {
     [ "$have" = "$want" ] || { _sandbox_podman rm -f "$_SANDBOX_PROXY" >/dev/null 2>&1 || true; }
   fi
   if [ "$have" != "$want" ]; then
+    # The internal network's resolver cannot recurse, so the proxy (and only
+    # the proxy) uses the host's upstream resolver directly.
+    local dns="${IGOR_EGRESS_DNS:-}"
+    [ -n "$dns" ] || dns=$(awk '$1=="nameserver"{print $2; exit}' /etc/resolv.conf 2>/dev/null)
+    [ -n "$dns" ] || dns=1.1.1.1
     _sandbox_podman run -d --name "$_SANDBOX_PROXY" --restart=unless-stopped \
-      --label "igor.egress=$want" \
+      --label "igor.egress=$want" --dns "$dns" \
       --network podman --network "$_SANDBOX_NET" \
       --cap-drop=all --security-opt=no-new-privileges --read-only --user 65534:65534 \
       --tmpfs /run/tinyproxy -v "$dir:/etc/tinyproxy/igor:ro" "$tag" >/dev/null || return 1
