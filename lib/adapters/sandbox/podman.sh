@@ -15,6 +15,10 @@
 _SANDBOX_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/containers"
 _SANDBOX_NET=igor-agents
 _SANDBOX_PROXY=igor-egress
+# Fixed addressing, no network DNS: the internal network gives agents no
+# resolver at all, and the proxy resolves upstream names itself.
+_SANDBOX_SUBNET=10.250.77.0/24
+_SANDBOX_PROXY_IP=10.250.77.2
 _SANDBOX_ENV_ALLOW="PATH HOME USER LOGNAME LANG LC_ALL TMPDIR XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS XDG_DATA_HOME XDG_CONFIG_HOME CONTAINERS_CONF CONTAINERS_STORAGE_CONF FAKE_PODMAN_LOG FAKE_PODMAN_EXIT FAKE_PODMAN_SLEEP FAKE_PODMAN_OUT FAKE_PODMAN_IMAGE_EXISTS FAKE_PODMAN_EXISTS"
 
 # _sandbox_podman ARGS... -- podman with only allowlisted variables (no API keys).
@@ -63,9 +67,15 @@ sandbox_egress_up() {
   mv "$dir/filter.new" "$dir/filter"
   chmod 644 "$dir/filter"
   tag=$(_sandbox_build "$_SANDBOX_DIR/egress.Containerfile" igor-egress) || return 1
-  want="v3-$(sha256_hex < "$dir/filter" | cut -c1-12)-${tag##*:}"
+  want="v4-$(sha256_hex < "$dir/filter" | cut -c1-12)-${tag##*:}"
+  if _sandbox_podman network exists "$_SANDBOX_NET" >/dev/null 2>&1 \
+     && [ "$(_sandbox_podman network inspect --format '{{.DNSEnabled}}' "$_SANDBOX_NET" 2>/dev/null)" = true ]; then
+    # Older layout (DNS on): drop the proxy and the network so both are rebuilt.
+    _sandbox_podman rm -f "$_SANDBOX_PROXY" >/dev/null 2>&1 || true
+    _sandbox_podman network rm "$_SANDBOX_NET" >/dev/null 2>&1 || true
+  fi
   if ! _sandbox_podman network exists "$_SANDBOX_NET" >/dev/null 2>&1; then
-    _sandbox_podman network create --internal "$_SANDBOX_NET" >/dev/null || return 1
+    _sandbox_podman network create --internal --disable-dns --subnet "$_SANDBOX_SUBNET" "$_SANDBOX_NET" >/dev/null || return 1
   fi
   have=""
   if _sandbox_podman container exists "$_SANDBOX_PROXY" >/dev/null 2>&1; then
@@ -80,7 +90,7 @@ sandbox_egress_up() {
     [ -n "$dns" ] || dns=1.1.1.1
     _sandbox_podman run -d --name "$_SANDBOX_PROXY" --restart=unless-stopped \
       --label "igor.egress=$want" --dns "$dns" \
-      --network podman --network "$_SANDBOX_NET" \
+      --network podman --network "$_SANDBOX_NET:ip=$_SANDBOX_PROXY_IP" \
       --cap-drop=all --security-opt=no-new-privileges --read-only --user 65534:65534 \
       --tmpfs /run/tinyproxy -v "$dir:/etc/tinyproxy/igor:ro" "$tag" >/dev/null || return 1
   elif [ "$(_sandbox_podman inspect --format '{{.State.Running}}' "$_SANDBOX_PROXY" 2>/dev/null)" != true ]; then
@@ -114,7 +124,7 @@ sandbox_run() {
     --read-only --tmpfs /tmp --tmpfs "$home_tmpfs"
     -v "$work:/work:Z" -v "$out:/out:Z" -w /work
     --network="$_SANDBOX_NET" --userns=keep-id
-    -e HOME=/home/agent
+    --add-host "$_SANDBOX_PROXY:$_SANDBOX_PROXY_IP" -e HOME=/home/agent
     -e "HTTPS_PROXY=http://$_SANDBOX_PROXY:8888" -e "https_proxy=http://$_SANDBOX_PROXY:8888"
     -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1)
   if [ "$claude" = 1 ]; then
