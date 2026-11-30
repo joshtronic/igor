@@ -637,6 +637,15 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
   [[ "$output" == *"suspect"* ]]
 }
 
+@test "a hit in a diff over 1MB is still suspect under pipefail" {
+  set -o pipefail
+  big() { printf '+set +e\n'; yes '+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' | head -n 20000; }
+  [ "$(big | wc -c)" -gt 1000000 ]
+  big | _exam_suspect_scan
+  # and a big clean diff is not
+  ! { yes '+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' | head -n 20000; } | _exam_suspect_scan
+}
+
 @test "the suspect scan knows the residual patterns and ignores ordinary code" {
   mirror=$(git_mirror octo/app)
   printf 'x\n' > /dev/null
