@@ -159,7 +159,7 @@ sandbox_run() {
   image=$(sandbox_image) || return 1
   name="igor-run-$$-$RANDOM"
   local -a a=(run --rm --name "$name"
-    --cap-drop=all --security-opt=no-new-privileges --pids-limit=512 --memory=4g
+    --cap-drop=all --security-opt=no-new-privileges --pids-limit=512 --memory=4g --memory-swap=4g
     --read-only --tmpfs /tmp --tmpfs "$home_tmpfs"
     -v "$work:/work:Z" -v "$out:/out:Z" -w /work
     --network="$_SANDBOX_NET" --userns=keep-id
