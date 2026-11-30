@@ -757,3 +757,56 @@ VERIFY_CMD=true"
   run cmd_project reconcile octo/app --yes --include-others
   [ "$(item_stage 7)" = you ]
 }
+
+# --- re-review fixes ---------------------------------------------------------------------------
+
+@test "a forge error inside the rollback window exits 1 (so the rollback fires); outside it, 69" {
+  self_deploy
+  bad_project
+  run cmd_tick
+  [ "$status" -eq 1 ]
+  jq '.ticks_since = 99' "$IGOR_STATE_DIR/self-deploy.json" > "$BATS_TEST_TMPDIR/sd" && mv "$BATS_TEST_TMPDIR/sd" "$IGOR_STATE_DIR/self-deploy.json"
+  run cmd_tick
+  [ "$status" -eq 69 ]
+}
+
+@test "git runs with autoDetach off and without the tick lock's file descriptor" {
+  real=$(command -v git)
+  mkdir -p "$BATS_TEST_TMPDIR/fakebin"
+  cat > "$BATS_TEST_TMPDIR/fakebin/git" <<WRAP
+#!/usr/bin/env bash
+{ echo "ARGS: \$*"; if { true >&9; } 2>/dev/null; then echo FD9-OPEN; else echo FD9-CLOSED; fi; } >> "$BATS_TEST_TMPDIR/git.log"
+exec "$real" "\$@"
+WRAP
+  chmod +x "$BATS_TEST_TMPDIR/fakebin/git"
+  exec 9>"$BATS_TEST_TMPDIR/some.lock"
+  PATH="$BATS_TEST_TMPDIR/fakebin:$PATH" _git --version >/dev/null
+  PATH="$BATS_TEST_TMPDIR/fakebin:$PATH" _git_net --version >/dev/null
+  exec 9>&-
+  grep -q 'gc.autoDetach=false' "$BATS_TEST_TMPDIR/git.log"
+  ! grep -q FD9-OPEN "$BATS_TEST_TMPDIR/git.log"
+  grep -q FD9-CLOSED "$BATS_TEST_TMPDIR/git.log"
+}
+
+@test "a forge blip while publishing an approval is a network error (69), not a hard failure" {
+  to_you
+  cmd_approve "octo/app#$PR" <<<y >/dev/null
+  head=$(gh_head "$BR")
+  db_exec "DELETE FROM item_events WHERE kind='approval_posted'"
+  forge_check() { return 1; }
+  run spine_tick
+  [ "$status" -eq 69 ]
+}
+
+@test "parking is idempotent: a rolled-back item can still be unparked at its real stage" {
+  deploy_cfg
+  to_merged
+  id=$(db_query "SELECT id FROM items" | jq -r '.[0].id')
+  spine_tick
+  [ "$(item_stage 7)" = deployed ]
+  _sp_park "$id" "verification failed"
+  _sp_park "$id" "rolled back"
+  [ "$(_sp_ev_last "$id" parked_from)" = deployed ]
+  cmd_unpark octo/app#7
+  [ "$(item_stage 7)" = deployed ]
+}
