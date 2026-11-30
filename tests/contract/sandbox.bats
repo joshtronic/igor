@@ -202,7 +202,7 @@ igor-run-$$-2"
   pid=$!
   for _ in $(seq 1 50); do grep -qx run "$FAKE_PODMAN_LOG" 2>/dev/null && break; sleep 0.1; done
   kill -HUP "$pid"
-  wait "$pid"   # the subshell itself exits 0: it survived the signal
+  wait "$pid" || true   # survival is proven by the marker the caller writes afterwards
   grep -q "survived rc=129"  "$BATS_TEST_TMPDIR/alive"
   awk 'BEGIN{RS="--- podman\n"} /^rm\n/{print}' "$FAKE_PODMAN_LOG" | grep -q 'igor-run-'
 }
