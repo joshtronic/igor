@@ -20,3 +20,15 @@ setup_igor() {
   export IGOR_CONFIG="$BATS_TEST_TMPDIR/igor.conf"
   export PATH="$IGOR_ROOT/tests/fakes:$PATH"
 }
+
+# fake_pinned_claude VERSION [PRINTED] -- the pinned CLI the sandbox mounts
+# ($HOME/.local/share/claude/versions/VERSION): an executable that answers
+# --version with PRINTED, or (when omitted) with $FAKE_CLAUDE_VERSION, else VERSION.
+fake_pinned_claude() {
+  local v="$1" f
+  f="$HOME/.local/share/claude/versions/$v"
+  mkdir -p "$HOME/.local/share/claude/versions"
+  if [ -n "${2:-}" ]; then printf '#!/usr/bin/env bash\necho "%s (Claude Code)"\n' "$2" > "$f"
+  else printf '#!/usr/bin/env bash\necho "${FAKE_CLAUDE_VERSION:-%s} (Claude Code)"\n' "$v" > "$f"; fi
+  chmod 755 "$f"
+}

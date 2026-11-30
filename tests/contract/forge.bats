@@ -247,3 +247,58 @@ calls() {
   [ "$(forge_bot_login)" = "igor-bot[bot]" ]
   [ "$(grep -c 'api.github.com/app$' "$FAKE_CURL_LOG")" -eq 1 ]
 }
+
+# --- final review: revocable approvals, body limits, rejections ---------------------------------
+
+@test "pr_state exposes the operator's CHANGES_REQUESTED reviews on the current head" {
+  calls 200:pull_5.json 200:reviews_approved_then_cr.json 200:empty_list.json
+  run forge_pr_state octo/repo 5
+  [ "$status" -eq 0 ]
+  jq -e '(.head_changes_requested | length) == 1 and .head_changes_requested[0].commit_id == "abc123"
+         and (.head_changes_requested[0] | has("id") and has("submitted_at"))' <<<"$output"
+  command rm -f "$FAKE_CURL_LOG.n"
+  calls 200:pull_5.json 200:reviews_approved_head.json 200:empty_list.json
+  run forge_pr_state octo/repo 5
+  jq -e '.head_changes_requested == []' <<<"$output"
+}
+
+@test "a comment over 60,000 characters is truncated with a marker" {
+  head -c 1000000 /dev/zero | tr '\0' x > "$BATS_TEST_TMPDIR/big.md"
+  calls 201:comment_created.json
+  run forge_comment octo/repo 7 "$BATS_TEST_TMPDIR/big.md"
+  [ "$status" -eq 0 ]
+  jq -e '(.body | length) <= 60000 and (.body | contains("truncated by Igor"))' "$FAKE_CURL_LOG.req"
+}
+
+@test "a pull request body over 60,000 characters is truncated with a marker" {
+  head -c 1000000 /dev/zero | tr '\0' x > "$BATS_TEST_TMPDIR/big.md"
+  calls 200:empty_list.json 201:pull_created.json
+  run forge_pr_open octo/repo igor/x main "A title" "$BATS_TEST_TMPDIR/big.md"
+  [ "$status" -eq 0 ]
+  jq -e '(.body | length) <= 60000 and (.body | contains("truncated by Igor"))' "$FAKE_CURL_LOG.req"
+}
+
+@test "a 4xx rejection (not 429) of a comment or a pull request is return code 2, a 5xx is 1" {
+  calls 422:unprocessable.json
+  run forge_comment octo/repo 7 "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 2 ]
+  command rm -f "$FAKE_CURL_LOG.n"
+  calls 200:empty_list.json 422:unprocessable.json
+  run forge_pr_open octo/repo igor/x main "A title" "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 2 ]
+  command rm -f "$FAKE_CURL_LOG.n"
+  calls 500:unprocessable.json
+  run forge_comment octo/repo 7 "$BATS_TEST_TMPDIR/body.md"
+  [ "$status" -eq 1 ]
+}
+
+@test "merge cannot reach GitHub is 69, a refusal is 1" {
+  export IGOR_GITHUB_RETRY_WAIT_S=0
+  calls 500:unprocessable.json
+  run forge_pr_merge octo/repo 5 abc123
+  [ "$status" -eq 69 ]
+  command rm -f "$FAKE_CURL_LOG.n"
+  calls 200:pull_5.json 405:merge_409.json 200:pull_5.json
+  run forge_pr_merge octo/repo 5 abc123
+  [ "$status" -eq 1 ]
+}

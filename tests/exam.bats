@@ -7,7 +7,7 @@ setup() {
   REAL_HOME="$HOME"; REAL_CLAUDE_BIN="${IGOR_CLAUDE_BIN:-}"; REAL_TOKEN_FILE="${IGOR_CLAUDE_TOKEN_FILE:-}"
   REAL_CLAUDE_VERSION="${IGOR_CLAUDE_VERSION:-}"
   setup_igor
-  for f in core db ledger labels model eval label git mine exam exam-run; do source "$IGOR_ROOT/lib/$f.sh"; done
+  for f in core db ledger labels model eval label git mine exam exam-run spine; do source "$IGOR_ROOT/lib/$f.sh"; done
   igor_load_config
   db_migrate 2>/dev/null
   github_token() { echo "SEKRET-TOKEN"; }
@@ -314,8 +314,7 @@ turn_env() {
   export FAKE_PODMAN_GRADE_EXEC=1
   export IGOR_CLAUDE_VERSION=2.1.326 FAKE_CLAUDE_VERSION=2.1.326
   export IGOR_CLAUDE_BIN="$IGOR_ROOT/tests/fakes/claude"
-  mkdir -p "$HOME/.local/share/claude/versions"
-  printf 'bin' > "$HOME/.local/share/claude/versions/2.1.326"
+  fake_pinned_claude 2.1.326
   printf 'sk-oauth-SECRETVALUE\n' > "$BATS_TEST_TMPDIR/tok"
   export IGOR_CLAUDE_TOKEN_FILE="$BATS_TEST_TMPDIR/tok"
   export FAKE_PODMAN_TURN_EVENTS="$X/turn-ok.jsonl"
@@ -400,6 +399,51 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
   [ "$(exam_tap_completion "$BATS_TEST_TMPDIR/s.tap")" = 0.5 ]
   printf 'garbage\n' > "$BATS_TEST_TMPDIR/g.tap"
   [ -z "$(exam_tap_completion "$BATS_TEST_TMPDIR/g.tap")" ]
+}
+
+@test "an exam run takes the tick lock: with a tick holding it, the exam refuses and runs no sandbox" {
+  turn_env
+  export FAKE_PODMAN_TURN_COMMIT=1
+  ( spine_lock_try && sleep 6 ) 3>&- &
+  holder=$!
+  sleep 1
+  IGOR_LOCK_WAIT_S=1 run eval_run "$SUITE" dev
+  kill "$holder" 2>/dev/null || true
+  wait "$holder" 2>/dev/null || true
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"tick"* ]]
+  [ ! -e "$FAKE_PODMAN_LOG" ] || [ "$(grep -c '^igor-turn$' "$FAKE_PODMAN_LOG" || true)" -eq 0 ]
+  [ "$(rows | jq length)" -eq 0 ]
+}
+
+@test "while an exam runs, a tick finds the lock held and exits 75 quietly" {
+  turn_env
+  ( eval_run "$SUITE" dev >/dev/null 2>&1 ) 3>&- &
+  runner=$!
+  held=""
+  for _ in $(seq 1 50); do
+    if ! ( spine_lock_try ) 2>/dev/null; then held=1; break; fi
+    sleep 0.1
+  done
+  wait "$runner" 2>/dev/null || true
+  [ "$held" = 1 ]
+  # and the lock is free again afterwards
+  ( spine_lock_try )
+}
+
+@test "the exam's burst-2 packet is the shared engineer packet: ticket then handoff" {
+  turn_env
+  seq="$BATS_TEST_TMPDIR/seq"; mkdir -p "$seq" "$BATS_TEST_TMPDIR/seen"
+  cp "$X/turn-maxturns.jsonl" "$seq/1.jsonl"; cp "$X/turn-ok.jsonl" "$seq/2.jsonl"
+  export FAKE_PODMAN_TURN_SEQ="$seq" FAKE_PODMAN_TURN_COMMIT=1 FAKE_PODMAN_TURN_SEEN_TO="$BATS_TEST_TMPDIR/seen"
+  suite_conf "MATRIX=anthropic:claude-haiku-5-5:low:burst=7"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  m=$(git_mirror octo/app)
+  engineer_packet "$m" "$BASE2" "" "$(exam_ticket octo/app#2 "$OUT")" "Got as far as the parser." "" > "$BATS_TEST_TMPDIR/want2"
+  diff "$BATS_TEST_TMPDIR/want2" "$BATS_TEST_TMPDIR/seen/packet.2"
+  engineer_packet "$m" "$BASE2" "" "$(exam_ticket octo/app#2 "$OUT")" "" "" > "$BATS_TEST_TMPDIR/want1"
+  diff "$BATS_TEST_TMPDIR/want1" "$BATS_TEST_TMPDIR/seen/packet.1"
 }
 
 @test "a capped burst resumes from its handoff in a fresh turn" {

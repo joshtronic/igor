@@ -161,7 +161,7 @@ Co-authored-by: $IGOR_OPERATOR_COAUTHOR"
   git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/d.bundle" igor/d "$BASE" >/dev/null
   git -C "$MIRROR" update-ref refs/heads/igor/x "$(git -C "$MIRROR" rev-parse igor/d)"
   run git_push "$MIRROR" igor/x
-  [ "$status" -ne 0 ]
+  [ "$status" -eq 3 ]   # refused by the remote, not an outage
   [ "$(git -C "$REMOTE" rev-parse igor/x)" = "$remote_head" ]
 }
 

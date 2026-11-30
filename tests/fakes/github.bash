@@ -8,7 +8,8 @@
 #
 # Set up with gh_init OWNER/REPO. Helpers: gh_issue, gh_review, gh_inline,
 # gh_human_comment, gh_comments, gh_remote_commit, gh_head, gh_log.
-# FAKE_GH_BOT is the App's login; IGOR_OPERATOR_LOGIN is "op".
+# FAKE_GH_BOT is the App's login; IGOR_OPERATOR_LOGIN is "op". FAKE_GH_REJECT_PR=1
+# makes PR creation answer 422; FAKE_GH_MERGE_FAIL=1 makes the merge answer 405.
 
 FAKE_GH_BOT="igor-test[bot]"
 _FGH_GIT=(git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false)
@@ -81,7 +82,7 @@ gh_review() {
   fi
   [ -f "$FAKE_GH/reviews/$pr.json" ] || echo '[]' > "$FAKE_GH/reviews/$pr.json"
   _gh_jq_inplace "$FAKE_GH/reviews/$pr.json" --arg s "$state" --arg c "$sha" --arg b "$body" \
-    '. + [{user:{login:"op"}, state:$s, commit_id:$c, body:$b}]'
+    --argjson id "$(_gh_next)" '. + [{id:$id, user:{login:"op"}, state:$s, commit_id:$c, body:$b, submitted_at:(now | todate)}]'
 }
 
 # gh_inline PR PATH LINE BODY
@@ -136,11 +137,19 @@ _gh_merge() {
     'map(if .number==$n then . + {state:"closed", merged:true, merge_commit_sha:$s} else . end)'
 }
 
-_gh_out() { # _gh_out FILE STATUS -- body on stdin
-  GITHUB_STATUS="$2"; cat > "$1"; [[ "$2" == 2* ]]
+_gh_out() { # _gh_out FILE STATUS -- body on stdin (runs in a pipeline's subshell: the status goes via a file)
+  printf '%s' "$2" > "$FAKE_GH/laststatus"; cat > "$1"; [[ "$2" == 2* ]]
 }
 
+# github_api_to FILE METHOD PATH [BODY_FILE] -- the HTTP seam; GITHUB_STATUS is set in the caller's shell.
 github_api_to() {
+  local rc=0
+  _fgh_route "$@" || rc=$?
+  GITHUB_STATUS=$(cat "$FAKE_GH/laststatus" 2>/dev/null || echo 000)
+  return "$rc"
+}
+
+_fgh_route() {
   local out="$1" method="$2" path="$3" body="${4:-}" p q="" n="" st R rec f first head
   p="${path%%\?*}"; [[ "$path" == *\?* ]] && q="${path#*\?}"
   printf '%s %s\n' "$method" "$path" >> "$FAKE_GH/log"
@@ -184,6 +193,7 @@ github_api_to() {
         done; echo ']'; } | jq -c . | _gh_out "$out" 200 ;;
     "POST $R/pulls")
       head=$(jq -r '.head' "$body"); head="${head#*:}"
+      if [ -n "${FAKE_GH_REJECT_PR:-}" ]; then echo '{"message":"Validation Failed"}' | _gh_out "$out" 422; return; fi
       if ! gh_head "$head" >/dev/null; then echo '{"message":"head not found"}' | _gh_out "$out" 422; return; fi
       n=$(_gh_next)
       _gh_jq_inplace "$FAKE_GH/pulls.json" --argjson n "$n" --slurpfile b "$body" --arg a "$FAKE_GH_BOT" --arg h "$head" \

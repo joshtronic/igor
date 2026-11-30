@@ -18,8 +18,7 @@ setup() {
   export IGOR_CLAUDE_VERSION=2.1.326
   export FAKE_CLAUDE_VERSION=2.1.326
   export IGOR_CLAUDE_BIN="$IGOR_ROOT/tests/fakes/claude"
-  mkdir -p "$HOME/.local/share/claude/versions"
-  printf 'bin' > "$HOME/.local/share/claude/versions/2.1.326"
+  fake_pinned_claude 2.1.326
   printf 'sk-oauth-SECRETVALUE\n' > "$BATS_TEST_TMPDIR/tok"
   export IGOR_CLAUDE_TOKEN_FILE="$BATS_TEST_TMPDIR/tok"
   WORK="$BATS_TEST_TMPDIR/work"; OUT="$BATS_TEST_TMPDIR/out"
@@ -277,6 +276,24 @@ setup_sandbox() { sandbox_egress_up >/dev/null; }
   [ "$status" -ne 0 ]
   jq -e '.ok==false and .kind=="other" and (.detail|test("9.9.9"))' "$OUT/meta.json"
   ! grep -q '^run$' "$FAKE_PODMAN_LOG"
+}
+
+@test "the version check runs the pinned binary the sandbox mounts, not claude from PATH" {
+  setup_sandbox
+  export FAKE_PODMAN_TURN_EVENTS="$X/turn-ok.jsonl"
+  # the pinned file says 9.9.9 while the CLI on PATH (IGOR_CLAUDE_BIN) says the pinned version
+  fake_pinned_claude 2.1.326 9.9.9
+  : > "$FAKE_PODMAN_LOG"
+  run turn
+  [ "$status" -ne 0 ]
+  jq -e '.ok==false and .kind=="other" and (.detail|test("9.9.9"))' "$OUT/meta.json"
+  [ "$(grep -c '^run$' "$FAKE_PODMAN_LOG" || true)" -eq 0 ]
+  # and the reverse: a wrong claude on PATH does not matter when the pinned binary is right
+  fake_pinned_claude 2.1.326 2.1.326
+  export FAKE_CLAUDE_VERSION=9.9.9
+  run turn
+  [ "$status" -eq 0 ]
+  jq -e '.ok==true' "$OUT/meta.json"
 }
 
 @test "hostile /out: symlinked events and bundle are not followed" {
