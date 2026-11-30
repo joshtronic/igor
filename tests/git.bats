@@ -158,7 +158,8 @@ Co-authored-by: $IGOR_OPERATOR_COAUTHOR"
   local d="$BATS_TEST_TMPDIR/div"; git_fresh_clone "$MIRROR" main "$d"
   agent_commit "$d" div.txt "feat: diverged"
   git -C "$d" bundle create "$BATS_TEST_TMPDIR/d.bundle" HEAD ^"$BASE"
-  git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/d.bundle" igor/x "$BASE" >/dev/null
+  git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/d.bundle" igor/d "$BASE" >/dev/null
+  git -C "$MIRROR" update-ref refs/heads/igor/x "$(git -C "$MIRROR" rev-parse igor/d)"
   run git_push "$MIRROR" igor/x
   [ "$status" -ne 0 ]
   [ "$(git -C "$REMOTE" rev-parse igor/x)" = "$remote_head" ]
@@ -213,4 +214,103 @@ HOOK
   head=$(git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/s.bundle" igor/s "$BASE")
   run git_diff_stat "$MIRROR" "$BASE" "$head"
   [ "$output" = "2 3" ]
+}
+
+@test "coauthor keeps merges of main and preserves author and dates" {
+  mk_mirror; local base0="$BASE"
+  local s="$BATS_TEST_TMPDIR/s" w="$BATS_TEST_TMPDIR/w"
+  git clone -q "$REMOTE" "$s"; tg -C "$s" checkout -q -b igor/m
+  GIT_AUTHOR_NAME=Alice GIT_AUTHOR_EMAIL=alice@example.com GIT_AUTHOR_DATE="2020-01-02T03:04:05+0000" \
+    agent_commit "$s" a.txt "feat: a"
+  git clone -q "$REMOTE" "$w"; agent_commit "$w" m1.txt "chore: main moves"; git -C "$w" push -q origin main
+  local main_new; main_new=$(git -C "$w" rev-parse HEAD)
+  git -C "$s" fetch -q origin; tg -C "$s" merge -q --no-ff -m "Merge main" origin/main
+  agent_commit "$s" b.txt "feat: b"
+  git -C "$s" bundle create "$BATS_TEST_TMPDIR/m.bundle" HEAD ^"$base0"
+  git_mirror octo/app >/dev/null
+  git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/m.bundle" igor/m "$base0" >/dev/null
+  run git_coauthor "$MIRROR" igor/m "$base0"
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(git -C "$MIRROR" rev-parse igor/m)" ]
+  git -C "$MIRROR" merge-base --is-ancestor "$main_new" igor/m
+  [ "$(git -C "$MIRROR" rev-list --merges "$base0..igor/m" | wc -l)" -eq 1 ]
+  local mc; mc=$(git -C "$MIRROR" rev-list --merges "$base0..igor/m")
+  git -C "$MIRROR" rev-list --parents -1 "$mc" | grep -q "$main_new"
+  [ "$(git -C "$MIRROR" rev-list "igor/m" "^$base0" "^$main_new" | wc -l)" -eq 3 ]
+  local c
+  for c in $(git -C "$MIRROR" rev-list igor/m "^$base0" "^$main_new"); do
+    [ "$(git -C "$MIRROR" log -1 --format=%B "$c" | grep -c '^Co-authored-by: Op <1+op@users.noreply.github.com>$')" -eq 1 ]
+  done
+  [ "$(git -C "$MIRROR" log -1 --format=%B "$main_new" | grep -c Co-authored-by)" -eq 0 ]
+  [ "$(git -C "$MIRROR" log -1 --format='%an|%ae|%at' --grep='feat: a' igor/m)" = "Alice|alice@example.com|1577934245" ]
+  [ "$(git -C "$MIRROR" log -1 --format=%ct --grep='feat: a' igor/m)" = "$(git -C "$s" log -1 --format=%ct --grep='feat: a')" ]
+}
+
+@test "global git config filters never run on checkout" {
+  mk_mirror
+  local w="$BATS_TEST_TMPDIR/w" marker="$BATS_TEST_TMPDIR/marker"
+  git clone -q "$REMOTE" "$w"; tg -C "$w" checkout -q -b igor/f
+  echo '* filter=evil' > "$w/.gitattributes"; echo hi > "$w/f.txt"
+  tg -C "$w" add -A; tg -C "$w" commit -qm "feat: attrs"; git -C "$w" push -q origin igor/f
+  git_mirror octo/app >/dev/null
+  printf '[filter "evil"]\n\tsmudge = sh -c '"'"'touch %s; cat'"'"'\n' "$marker" > "$HOME/.gitconfig"
+  # Control: plain git with this HOME would run the filter.
+  git clone -q -b igor/f "$REMOTE" "$BATS_TEST_TMPDIR/ctl"
+  [ -e "$marker" ]
+  command rm -f "$marker"
+  git_fresh_clone "$MIRROR" igor/f "$BATS_TEST_TMPDIR/fc"
+  [ -f "$BATS_TEST_TMPDIR/fc/f.txt" ]
+  [ ! -e "$marker" ]
+}
+
+@test "bundle import refuses a symlink, a '::' path and a relative path" {
+  mk_mirror
+  local a="$BATS_TEST_TMPDIR/agent"
+  git_fresh_clone "$MIRROR" main "$a"; agent_commit "$a" w.txt "feat: w"
+  git -C "$a" bundle create "$BATS_TEST_TMPDIR/ok.bundle" HEAD ^"$BASE"
+  ln -s "$BATS_TEST_TMPDIR/ok.bundle" "$BATS_TEST_TMPDIR/link.bundle"
+  run git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/link.bundle" igor/s "$BASE"
+  [ "$status" -ne 0 ]
+  cp "$BATS_TEST_TMPDIR/ok.bundle" "$BATS_TEST_TMPDIR/foo::bar"
+  run git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/foo::bar" igor/s "$BASE"
+  [ "$status" -ne 0 ]
+  cd "$BATS_TEST_TMPDIR"
+  run git_bundle_import "$MIRROR" ok.bundle igor/s "$BASE"
+  [ "$status" -ne 0 ]
+  ! git -C "$MIRROR" rev-parse -q --verify refs/heads/igor/s
+  run git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/ok.bundle" igor/s "$BASE"
+  [ "$status" -eq 0 ]
+}
+
+@test "bundle import only writes branches under the igor prefix, fast-forward only" {
+  mk_mirror
+  local a="$BATS_TEST_TMPDIR/agent" before
+  git_fresh_clone "$MIRROR" main "$a"; agent_commit "$a" w.txt "feat: w"
+  git -C "$a" bundle create "$BATS_TEST_TMPDIR/1.bundle" HEAD ^"$BASE"
+  before=$(git -C "$MIRROR" rev-parse main)
+  run git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/1.bundle" main "$BASE"
+  [ "$status" -ne 0 ]
+  [ "$(git -C "$MIRROR" rev-parse main)" = "$before" ]
+  git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/1.bundle" igor/x "$BASE" >/dev/null
+  local x; x=$(git -C "$MIRROR" rev-parse igor/x)
+  local b="$BATS_TEST_TMPDIR/other"
+  git_fresh_clone "$MIRROR" main "$b"; agent_commit "$b" o.txt "feat: o"
+  git -C "$b" bundle create "$BATS_TEST_TMPDIR/2.bundle" HEAD ^"$BASE"
+  run git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/2.bundle" igor/x "$BASE"
+  [ "$status" -ne 0 ]
+  [ "$(git -C "$MIRROR" rev-parse igor/x)" = "$x" ]
+}
+
+@test "git_push leaves caller traps alone" {
+  mk_mirror
+  local a="$BATS_TEST_TMPDIR/agent"
+  git_fresh_clone "$MIRROR" main "$a"; agent_commit "$a" w.txt "feat: w"
+  git -C "$a" bundle create "$BATS_TEST_TMPDIR/1.bundle" HEAD ^"$BASE"
+  git_bundle_import "$MIRROR" "$BATS_TEST_TMPDIR/1.bundle" igor/x "$BASE" >/dev/null
+  trap 'true' HUP
+  local before; before=$(trap -p HUP)
+  [ -n "$before" ]
+  git_push "$MIRROR" igor/x
+  [ "$(trap -p HUP)" = "$before" ]
+  trap - HUP
 }
