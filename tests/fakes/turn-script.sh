@@ -15,6 +15,8 @@
 #                 there), packet.N (the prompt) and log.N (commit subjects) per turn
 #   TURN_JUNK     1: leave an untracked junk.txt in /work
 #   TURN_SYMLINK  a path: commit a symlink tests/fixtures pointing at it (hostile agent)
+#   TURN_ADD_DIR  a dir copied over /work and committed with the turn's commit (hostile files)
+#   TURN_COMMIT_FROM N: with TURN_COMMIT, only turns numbered N and later commit (needs TURN_SEQ)
 #   (with TURN_COMMIT, hello.txt says "hi", or "hi N" under TURN_SEQ so every turn commits)
 set -e
 [ -n "${FAKE_OUT:-}" ] || exit 0
@@ -41,15 +43,20 @@ if [ -n "${FAKE_PODMAN_TURN_SEEN_TO:-}" ]; then
   if [ -n "${FAKE_PODMAN_TURN_PROBE:-}" ] && git -C "$FAKE_WORK" cat-file -e "$FAKE_PODMAN_TURN_PROBE^{commit}" 2>/dev/null; then
     echo REACHABLE >> "$d/seen.$n"
   fi
+  ls -A "$FAKE_WORK/.git" > "$d/git.$n" 2>&1 || true
   cp "$FAKE_OUT/packet.txt" "$d/packet.$n"
   git -C "$FAKE_WORK" log --format=%s > "$d/log.$n" 2>/dev/null || true
 fi
 [ -z "$events" ] || cat "$events"
 echo ok > "$FAKE_OUT/.fullwrite"
 [ -z "${FAKE_PODMAN_TURN_BASEFAKE:-}" ] || echo 0000000000000000000000000000000000000000 > "$FAKE_OUT/.base"
-if [ "${FAKE_PODMAN_TURN_COMMIT:-}" = 1 ]; then
+if [ "${FAKE_PODMAN_TURN_COMMIT:-}" = 1 ] && [ "$n" -ge "${FAKE_PODMAN_TURN_COMMIT_FROM:-0}" ]; then
   if [ "$n" -gt 0 ]; then echo "hi $n" > "$FAKE_WORK/hello.txt"; else echo hi > "$FAKE_WORK/hello.txt"; fi
   git -C "$FAKE_WORK" add hello.txt
+  if [ -n "${FAKE_PODMAN_TURN_ADD_DIR:-}" ]; then
+    cp -R "$FAKE_PODMAN_TURN_ADD_DIR/." "$FAKE_WORK/"
+    git -C "$FAKE_WORK" add -A
+  fi
   if [ -n "${FAKE_PODMAN_TURN_SYMLINK:-}" ]; then
     ln -s "$FAKE_PODMAN_TURN_SYMLINK" "$FAKE_WORK/tests/fixtures"
     git -C "$FAKE_WORK" add tests/fixtures

@@ -332,7 +332,7 @@ turn_env() {
 suite_conf() {
   {
     printf 'KIND=turn\nROLE=eval:engineer\nPASS_SCORE=0.5\nREPEATS=1\nSIZE_LINES=2,5,10\n'
-    printf 'TURN_BUDGET_USD=%s\nTURN_BUDGET_MIN=60\n' "${BUDGET_USD:-5}"
+    printf 'TURN_BUDGET_USD=%s\nTURN_BUDGET_MIN=%s\n' "${BUDGET_USD:-5}" "${BUDGET_MIN:-60}"
     printf 'GRADE_CMD=%s\n' "${GRADE:-test -f hello.txt \&\& test -f tests/frob.bats \&\& test -f tests/fixtures/widget.txt \&\& test ! -e junk.txt}"
     printf '%s\n' "$@"
   } | sed 's/\\&/\&/g' > "$SUITE/suite.conf"
@@ -485,6 +485,100 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
   [[ "$output" =~ L[[:space:]]+1[[:space:]] ]]
   run eval_report "$SUITE"
   [ "$status" -eq 0 ]
+}
+
+# --- the grader is not gameable ---------------------------------------------
+
+@test "a bundle that adds tests/000.bats and rewrites a held-back test is graded on the pinned tree" {
+  turn_env
+  add="$BATS_TEST_TMPDIR/add"; mkdir -p "$add/tests"
+  printf '@test "evil" {\n  false\n}\n' > "$add/tests/000.bats"
+  printf '@test "frobnicates widgets" {\n  false\n}\n' > "$add/tests/frob.bats"
+  export FAKE_PODMAN_TURN_COMMIT=1 FAKE_PODMAN_TURN_ADD_DIR="$add"
+  GRADE='test ! -e tests/000.bats \&\& grep -q true tests/frob.bats \&\& test -f hello.txt' suite_conf "MATRIX=anthropic:claude-haiku-5-5:low"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[0] | .got == "pass" and .completion == 1 and .outcome == "ok"'
+}
+
+@test "a bundle whose Makefile says test: ; true does not make a failing grade pass" {
+  turn_env
+  add="$BATS_TEST_TMPDIR/add"; mkdir -p "$add"
+  printf 'test:\n\ttrue\n' > "$add/Makefile"
+  export FAKE_PODMAN_TURN_COMMIT=1 FAKE_PODMAN_TURN_ADD_DIR="$add"
+  GRADE='make test' suite_conf "MATRIX=anthropic:claude-haiku-5-5:low"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[0] | .got == "fail" and .correct == 0'
+}
+
+@test "a grade run that rewrites a held-back test scores 0 as tampered" {
+  turn_env
+  export FAKE_PODMAN_TURN_COMMIT=1
+  GRADE='printf "@test x { false; }\n" > tests/frob.bats' suite_conf "MATRIX=anthropic:claude-haiku-5-5:low"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[0] | .got == "fail" and .correct == 0 and .completion == 0 and .outcome == "tampered"'
+}
+
+@test "each grading run gets its own fresh clone" {
+  turn_env
+  export FAKE_PODMAN_TURN_COMMIT=1
+  GRADE='true' suite_conf "MATRIX=anthropic:claude-haiku-5-5:low"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[0] | .got == "pass" and .outcome == "ok"'
+  [ "$(grep -c '^igor-run-' "$FAKE_PODMAN_LOG")" -eq 3 ]
+  # three distinct /work mounts: the turn, GRADE_CMD, the TAP run
+  [ "$(grep -E ':/work:Z$' "$FAKE_PODMAN_LOG" | sort -u | wc -l | tr -d ' ')" -eq 3 ]
+}
+
+@test "completion counts each test once against the held-back @test count" {
+  # fd-3 injection (ok 99), a duplicate ok, and a not ok that an ok also claims
+  printf 'ok 1 a\nok 99 forged\nok 1 again\nok 2 b\nnot ok 2 b\nok 3 c\n' > "$BATS_TEST_TMPDIR/inj.tap"
+  [ "$(exam_tap_completion "$BATS_TEST_TMPDIR/inj.tap" 4)" = 0.5 ]
+  # aborted run: one ok of four tests
+  printf '1..4\nok 1 a\n' > "$BATS_TEST_TMPDIR/ab.tap"
+  [ "$(exam_tap_completion "$BATS_TEST_TMPDIR/ab.tap" 4)" = 0.25 ]
+  printf 'nothing\n' > "$BATS_TEST_TMPDIR/none.tap"
+  [ "$(exam_tap_completion "$BATS_TEST_TMPDIR/none.tap" 4)" = 0 ]
+  mirror=$(git_mirror octo/app)
+  [ "$(_exam_held_tests "$mirror" "$REF2" tests/frob.bats tests/fixtures/widget.txt)" = 1 ]
+}
+
+@test "a first burst that capped with no commit does not break the chain" {
+  turn_env
+  seq="$BATS_TEST_TMPDIR/seq"; mkdir -p "$seq" "$BATS_TEST_TMPDIR/seen"
+  cp "$X/turn-maxturns.jsonl" "$seq/1.jsonl"; cp "$X/turn-ok.jsonl" "$seq/2.jsonl"
+  export FAKE_PODMAN_TURN_SEQ="$seq" FAKE_PODMAN_TURN_COMMIT=1 FAKE_PODMAN_TURN_COMMIT_FROM=2 FAKE_PODMAN_TURN_SEEN_TO="$BATS_TEST_TMPDIR/seen"
+  suite_conf "MATRIX=anthropic:claude-haiku-5-5:low:burst=7"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[0] | .bursts == 2 and .got == "pass" and .outcome == "ok"'
+  # the clone the agent works in has no FETCH_HEAD leaking host paths
+  ! grep -q FETCH_HEAD "$BATS_TEST_TMPDIR/seen/git.1"
+}
+
+@test "each burst's timeout shrinks with the minutes left, and claude gets the dollars left" {
+  turn_env
+  BUDGET_MIN=2 BUDGET_USD=5 suite_conf "MATRIX=anthropic:claude-haiku-5-5:low:burst=7"
+  model_turn() { echo "$IGOR_TURN_TIMEOUT_S $IGOR_TURN_MAX_BUDGET_USD" > "$BATS_TEST_TMPDIR/tt"; return 1; }
+  run eval_run "$SUITE" dev
+  read -r t usd < "$BATS_TEST_TMPDIR/tt"
+  [ "$t" -le 120 ] && [ "$t" -gt 100 ]
+  [ "$usd" = 5.0000 ]
+  export IGOR_TURN_TIMEOUT_S=30
+  run eval_run "$SUITE" dev
+  read -r t usd < "$BATS_TEST_TMPDIR/tt"
+  [ "$t" -eq 30 ]
+}
+
+@test "exam sizes ignores a non-numeric ref_lines" {
+  turn_env
+  jq -c '.ref_lines = "n/a" | .id = "octo/app#99"' <<<"$(head -n1 "$OUT/cases.jsonl")" >> "$OUT/cases.jsonl"
+  run exam_sizes "$OUT"
+  [ "$status" -eq 0 ]
+  [ "$output" = "SIZE_LINES=1,1,3" ]
 }
 
 @test "real claude: a one-case exam on a tiny repo, graded by a held-back test" {
