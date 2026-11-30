@@ -15,4 +15,6 @@ for f in "$root"/lib/adapters/forge/*.sh; do
   echo "# forge contract: $name"
   ADAPTER="$name" bats "$root/tests/contract/forge.bats" || rc=1
 done
+echo "# sandbox contract"
+bats "$root/tests/contract/sandbox.bats" || rc=1
 exit "$rc"

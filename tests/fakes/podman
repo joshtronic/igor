@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Fake podman for tests. Appends one block per call to FAKE_PODMAN_LOG:
+# a "--- podman" header, each argv element on its own line, then selected
+# environment lines prefixed "ENV:". stdin goes to ${FAKE_PODMAN_LOG}.stdin.
+# FAKE_PODMAN_EXIT: exit code for `run` (default 0); FAKE_PODMAN_SLEEP:
+# seconds a `run` hangs (to exercise the timeout); FAKE_PODMAN_OUT: stdout
+# of `run`; FAKE_PODMAN_IMAGE_EXISTS: exit code of `image exists` (default 0).
+log="${FAKE_PODMAN_LOG:-/dev/null}"
+{
+  echo "--- podman"
+  printf '%s\n' "$@"
+  env | grep -E '^(ANTHROPIC|CLAUDE|HTTPS?_PROXY|IGOR|SECRET)' | sed 's/^/ENV:/'
+} >> "$log"
+case "$*" in
+  *"secret create"*) cat >> "${log}.stdin" 2>/dev/null || cat >/dev/null ;;
+esac
+case "${1:-}" in
+  run)
+    [ -n "${FAKE_PODMAN_SLEEP:-}" ] && sleep "$FAKE_PODMAN_SLEEP"
+    [ -n "${FAKE_PODMAN_OUT:-}" ] && printf '%s\n' "$FAKE_PODMAN_OUT"
+    exit "${FAKE_PODMAN_EXIT:-0}" ;;
+  image)
+    [ "${2:-}" = exists ] && exit "${FAKE_PODMAN_IMAGE_EXISTS:-0}" ;;
+  container|network)
+    [ "${2:-}" = exists ] && exit "${FAKE_PODMAN_EXISTS:-1}" ;;
+esac
+exit 0
