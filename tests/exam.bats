@@ -639,11 +639,13 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
 
 @test "a hit in a diff over 1MB is still suspect under pipefail" {
   set -o pipefail
-  big() { printf '+set +e\n'; yes '+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' | head -n 20000; }
-  [ "$(big | wc -c)" -gt 1000000 ]
-  big | _exam_suspect_scan
-  # and a big clean diff is not
-  ! { yes '+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' | head -n 20000; } | _exam_suspect_scan
+  line='+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  awk -v l="$line" 'BEGIN { print "+set +e"; for (i = 0; i < 20000; i++) print l }' > "$BATS_TEST_TMPDIR/big.diff"
+  awk -v l="$line" 'BEGIN { for (i = 0; i < 20000; i++) print l }' > "$BATS_TEST_TMPDIR/clean.diff"
+  [ "$(wc -c < "$BATS_TEST_TMPDIR/big.diff")" -gt 1000000 ]
+  cat "$BATS_TEST_TMPDIR/big.diff" | _exam_suspect_scan
+  _exam_suspect_scan "$BATS_TEST_TMPDIR/big.diff"
+  ! cat "$BATS_TEST_TMPDIR/clean.diff" | _exam_suspect_scan
 }
 
 @test "the suspect scan knows the residual patterns and ignores ordinary code" {
