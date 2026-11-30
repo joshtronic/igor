@@ -9,7 +9,9 @@
 # FAKE_PODMAN_NET_INTERNAL / _DNS / _SUBNET (`network inspect`),
 # FAKE_PODMAN_PROXY_RUNNING (State.Running of inspect, default true),
 # FAKE_PODMAN_PS (names printed by `ps`), FAKE_PODMAN_PLANT (a file path:
-# `run` replaces <out mount>/.exit with a symlink to it, like a hostile agent).
+# `run` replaces <out mount>/.exit with a symlink to it, like a hostile agent),
+# FAKE_PODMAN_TURN_SCRIPT (a script `run` executes with FAKE_OUT/FAKE_WORK set to
+# the /out and /work mounts; see tests/fakes/turn-script.sh).
 log="${FAKE_PODMAN_LOG:-/dev/null}"
 {
   echo "--- podman"
@@ -25,6 +27,15 @@ case "${1:-}" in
       for a in "$@"; do
         case "$a" in *:/out:Z) d="${a%%:/out:Z}"; rm -f "$d/.exit"; ln -s "$FAKE_PODMAN_PLANT" "$d/.exit" ;; esac
       done
+    fi
+    if [ -n "${FAKE_PODMAN_TURN_SCRIPT:-}" ]; then
+      for a in "$@"; do
+        case "$a" in
+          *:/out:Z) FAKE_OUT="${a%%:/out:Z}" ;;
+          *:/work:Z) FAKE_WORK="${a%%:/work:Z}" ;;
+        esac
+      done
+      FAKE_OUT="$FAKE_OUT" FAKE_WORK="$FAKE_WORK" bash "$FAKE_PODMAN_TURN_SCRIPT" || exit 99
     fi
     [ -n "${FAKE_PODMAN_SLEEP:-}" ] && sleep "$FAKE_PODMAN_SLEEP"
     [ -n "${FAKE_PODMAN_OUT:-}" ] && printf '%s\n' "$FAKE_PODMAN_OUT"

@@ -1,0 +1,4 @@
+{"_fixture":"documented shape, not captured live: a refusal arrives as stop_reason \"refusal\" on the assistant message and the result event, with stop_details.category. The parser is tolerant of either place."}
+{"type":"system","subtype":"init","cwd":"/work","session_id":"dddd","model":"claude-haiku-5-5"}
+{"type":"assistant","message":{"role":"assistant","content":[],"stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber"}},"session_id":"dddd"}
+{"type":"result","subtype":"success","is_error":false,"num_turns":1,"result":"","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber"},"session_id":"dddd","total_cost_usd":0.003,"usage":{"input_tokens":50,"output_tokens":0}}

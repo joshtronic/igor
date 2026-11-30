@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Stands in for what the container does during an agentic turn (fake podman
+# runs it for FAKE_PODMAN_TURN_SCRIPT). Env from fake podman: FAKE_OUT (the /out
+# mount), FAKE_WORK (the /work mount). Knobs (all FAKE_PODMAN_*):
+#   TURN_EVENTS   file copied to /out/events.jsonl
+#   TURN_COMMIT   1: commit hello.txt in /work and bundle BASE..HEAD to /out/result.bundle
+#   TURN_PLANT    a path: events.jsonl and result.bundle become symlinks to it (hostile agent)
+#   TURN_BASEFAKE 1: write a bogus /out/.base
+set -e
+base=$(git -C "$FAKE_WORK" rev-parse HEAD)
+if [ -n "${FAKE_PODMAN_TURN_PLANT:-}" ]; then
+  ln -sf "$FAKE_PODMAN_TURN_PLANT" "$FAKE_OUT/events.jsonl"
+  ln -sf "$FAKE_PODMAN_TURN_PLANT" "$FAKE_OUT/result.bundle"
+  exit 0
+fi
+[ -z "${FAKE_PODMAN_TURN_EVENTS:-}" ] || cp "$FAKE_PODMAN_TURN_EVENTS" "$FAKE_OUT/events.jsonl"
+[ -z "${FAKE_PODMAN_TURN_BASEFAKE:-}" ] || echo 0000000000000000000000000000000000000000 > "$FAKE_OUT/.base"
+if [ "${FAKE_PODMAN_TURN_COMMIT:-}" = 1 ]; then
+  echo hi > "$FAKE_WORK/hello.txt"
+  git -C "$FAKE_WORK" add hello.txt
+  git -C "$FAKE_WORK" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm "feat: hello"
+  git -C "$FAKE_WORK" bundle create "$FAKE_OUT/result.bundle" "$base..HEAD" >/dev/null 2>&1
+fi

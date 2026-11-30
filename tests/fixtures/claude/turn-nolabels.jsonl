@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","cwd":"/work","session_id":"bbbb","model":"claude-haiku-5-5"}
+{"type":"result","subtype":"success","is_error":false,"num_turns":2,"result":"All done, I think.","stop_reason":"end_turn","session_id":"bbbb","total_cost_usd":0.02,"usage":{"input_tokens":100,"output_tokens":20}}
