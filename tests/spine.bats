@@ -462,3 +462,104 @@ item_field() { db_query "SELECT $2 FROM items WHERE issue=$1" | jq -r ".[0].$2 /
   [ "$(gh_head feat/human)" = "$head" ]
   [ "$(turns_run)" -eq 0 ]
 }
+
+# --- slice 7: self-deploy rollback, healthchecks, units ------------------------------------
+
+# rollback_wrap -- an `igor` stand-in that runs the report command against the fake forge.
+rollback_wrap() {
+  cat > "$BATS_TEST_TMPDIR/igor-wrap" <<WRAP
+#!/usr/bin/env bash
+set -euo pipefail
+export IGOR_ROOT="$IGOR_ROOT"
+for f in "$IGOR_ROOT"/lib/*.sh; do source "\$f"; done
+source "$IGOR_ROOT/tests/fakes/github.bash"
+igor_load_config
+"cmd_\${1//-/_}"
+WRAP
+  chmod +x "$BATS_TEST_TMPDIR/igor-wrap"
+  export IGOR_BIN="$BATS_TEST_TMPDIR/igor-wrap"
+}
+bad_project() { db_exec "INSERT INTO projects(repo,onboarded_at,default_branch) VALUES ('octo/gone','now','main')"; }
+
+self_deploy() {
+  deploy_cfg
+  export IGOR_SELF_REPO=octo/app IGOR_DEPLOY_CHECKOUT="$LIVE"
+  LAST_GOOD=$(git -C "$LIVE" rev-parse HEAD)
+  to_merged
+  spine_tick   # deploys
+  [ "$(item_stage 7)" = deployed ]
+  rollback_wrap
+}
+
+@test "a failed tick after a self-deploy rolls the checkout back to last_good and parks the issue" {
+  self_deploy
+  bad_project
+  run spine_tick
+  [ "$status" -ne 0 ]
+  [ "$(git -C "$LIVE" rev-parse HEAD)" != "$LAST_GOOD" ]
+  run "$IGOR_ROOT/contrib/igor-rollback"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$LIVE" rev-parse HEAD)" = "$LAST_GOOD" ]
+  [ "$(item_stage 7)" = parked ]
+  [ "$(db_query "SELECT count(*) AS n FROM item_events WHERE kind='rollback'" | jq '.[0].n')" -eq 1 ]
+  gh_comments "$PR" | grep -qi 'rolled back'
+  # a second failure does not roll back again
+  run "$IGOR_ROOT/contrib/igor-rollback"
+  [ "$(db_query "SELECT count(*) AS n FROM item_events WHERE kind='rollback'" | jq '.[0].n')" -eq 1 ]
+}
+
+@test "a failed tick unrelated to a recent deploy does not roll back" {
+  self_deploy
+  now=$(git -C "$LIVE" rev-parse HEAD)
+  jq '.ticks_since = 99' "$IGOR_STATE_DIR/self-deploy.json" > "$BATS_TEST_TMPDIR/sd" && mv "$BATS_TEST_TMPDIR/sd" "$IGOR_STATE_DIR/self-deploy.json"
+  run "$IGOR_ROOT/contrib/igor-rollback"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$LIVE" rev-parse HEAD)" = "$now" ]
+  [ "$(item_stage 7)" = deployed ]
+}
+
+@test "with no self-deploy on record, the rollback does nothing" {
+  run "$IGOR_ROOT/contrib/igor-rollback"
+  [ "$status" -eq 0 ]
+}
+
+@test "success pings the healthcheck URL and failure pings /fail" {
+  printf 'https://hc.example.org/ping/abc-123\n' > "$BATS_TEST_TMPDIR/hc"
+  export IGOR_HEALTHCHECK_URL_FILE="$BATS_TEST_TMPDIR/hc"
+  export FAKE_CURL_LOG="$BATS_TEST_TMPDIR/curl.log" FAKE_CURL_DIR="$BATS_TEST_TMPDIR" FAKE_CURL_SEQ="200:hc"
+  echo ok > "$BATS_TEST_TMPDIR/hc.body"; : > "$BATS_TEST_TMPDIR/hc.body"
+  cp "$BATS_TEST_TMPDIR/hc.body" "$BATS_TEST_TMPDIR/hcbody"; FAKE_CURL_SEQ="200:hcbody"
+  cmd_tick
+  grep -q 'url = "https://hc.example.org/ping/abc-123"' "$FAKE_CURL_LOG.stdin"
+  ! grep -q 'abc-123' "$FAKE_CURL_LOG"   # never on argv
+  : > "$FAKE_CURL_LOG.stdin"
+  bad_project
+  run cmd_tick
+  [ "$status" -ne 0 ]
+  grep -q 'url = "https://hc.example.org/ping/abc-123/fail"' "$FAKE_CURL_LOG.stdin"
+}
+
+@test "a tick that finds the lock held pings nothing" {
+  printf 'https://hc.example.org/ping/abc-123\n' > "$BATS_TEST_TMPDIR/hc"
+  export IGOR_HEALTHCHECK_URL_FILE="$BATS_TEST_TMPDIR/hc" FAKE_CURL_LOG="$BATS_TEST_TMPDIR/curl.log" FAKE_CURL_DIR="$BATS_TEST_TMPDIR" FAKE_CURL_SEQ="200:hc"
+  : > "$BATS_TEST_TMPDIR/hc"
+  ( spine_lock_try && sleep 4 ) 3>&- &
+  holder=$!
+  sleep 1
+  run cmd_tick
+  kill "$holder" 2>/dev/null || true
+  [ "$status" -eq 0 ]
+  [ ! -e "$FAKE_CURL_LOG.stdin" ]
+}
+
+@test "the systemd units run the tick, roll back on failure, and the rollback lives outside the repo" {
+  u="$IGOR_ROOT/contrib/systemd"
+  grep -q '^OnFailure=igor-rollback.service' "$u/igor-tick.service"
+  grep -q 'igor tick' "$u/igor-tick.service"
+  grep -q '\.local/bin/igor-rollback' "$u/igor-rollback.service"
+  grep -q 'igor-tick.service' "$u/igor-tick.timer"
+  run cmd_setup
+  [ "$status" -eq 0 ]
+  [ -x "$HOME/.local/bin/igor-rollback" ]
+  [ -f "$HOME/.config/systemd/user/igor-tick.service" ]
+}
