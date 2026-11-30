@@ -189,6 +189,10 @@ exam_review() {
       printf '\n[%d/%d] %s\n  original PR: ' "$i" "$total" "$id"
       jq -r --arg i "$id" 'select(.id == $i) | .pr_text | split("\n")[0] | ltrimstr("# ")' "$dir/cases.jsonl" 2>/dev/null | head -n1
       _exam_review_context "$dir" "$id"
+      printf -- '--- original PR description (what was asked; may name the solution) ---\n'
+      jq -r --arg i "$id" 'select(.id == $i) | .pr_text | split("\n") | .[1:] | join("\n")' "$dir/cases.jsonl" 2>/dev/null \
+        | sed '/^[[:space:]]*$/{N;/^\n$/D;}' | grep -v 'Generated with \[Claude Code\]' \
+        | awk -v max="${IGOR_EXAM_REVIEW_PR_LINES:-25}" 'NR<=max{print "  " $0} END{if (NR>max) printf "  ... %d more lines\n", NR-max}'
       printf -- '--- rewritten ticket ---\n'
       jq -r --arg i "$id" 'select(.id == $i) | .rewritten' "$dir/tickets.jsonl"
       printf -- '---\n  a) accept   e) edit   r) reject   s) skip   q) quit\n> '
