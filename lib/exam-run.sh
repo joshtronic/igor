@@ -295,17 +295,25 @@ _exam_sigs() {
   done < "$2"
 }
 
-# _exam_suspect_scan -- a diff on stdin: succeeds when an added line redefines a
-# bats builtin or tampers with the test runner (the documented residual).
+# _exam_suspect_scan [FILE] -- a diff in FILE (default stdin): succeeds (0) when an
+# added line redefines a bats builtin or tampers with the test runner (the
+# documented residual). The diff is spooled to a file and grepped there, never
+# through `grep -q` in a pipe (an early exit would SIGPIPE the writer and, under
+# pipefail, hide a hit). grep errors fail closed: treated as suspect.
 # shellcheck disable=SC2016  # the patterns are regexes, not expansions
 _exam_suspect_scan() {
-  grep -E '^\+' | grep -qE \
+  local f="${1:-}" tmp="" rc
+  if [ -z "$f" ]; then tmp=$(mktemp) || return 0; cat > "$tmp"; f="$tmp"; fi
+  rc=0
+  grep -E '^\+' "$f" | grep -E \
     -e '^\+[[:space:]]*(function[[:space:]]+)?(run|skip)[[:space:]]*(\(\))?[[:space:]]*\{' \
     -e '^\+[[:space:]]*(function[[:space:]]+)?\[\[?[[:space:]]*\(\)' \
     -e 'set[[:space:]]+\+e' \
     -e "trap[[:space:]]+(-|''|\"\")[[:space:]]+(ERR|EXIT)" \
     -e '>&3' \
-    -e 'kill[^#]*(\$PPID|\$\{PPID\}|[[:space:]]-1([[:space:]]|$))'
+    -e 'kill[^#]*(\$PPID|\$\{PPID\}|[[:space:]]-1([[:space:]]|$))' > /dev/null || rc=$?
+  [ -z "$tmp" ] || command rm -f "$tmp"
+  [ "$rc" -ne 1 ]
 }
 
 # _exam_ro_args GDIR -- _EXAM_RO = `--ro GDIR/P:/work/P` for each GRADE_PIN path
@@ -447,7 +455,8 @@ _exam_item() {
     read -r dfiles dlines < <(git_diff_stat "$mirror" "$base" "$head")
     files_a=$(_git -C "$mirror" diff --name-only "$base" "$head" | sort -u)
     files_r=$(_git -C "$mirror" diff --name-only "$base...$ref" | sort -u)
-    if _git -C "$mirror" diff "$base" "$head" | _exam_suspect_scan; then suspect=1; log "exam: $id: the agent's diff touches test-runner machinery; flagged suspect"; fi
+    _git -C "$mirror" diff "$base" "$head" > "$iw/agent.diff" || true
+    if _exam_suspect_scan "$iw/agent.diff"; then suspect=1; log "exam: $id: the agent's diff touches test-runner machinery; flagged suspect"; fi
     scope=$(comm -23 <(printf '%s\n' "$files_a") <(printf '%s\n' "$files_r") | grep -c . || true)
     _exam_pin_list "$mirror" "$ref" "$iw/pinned.list" "$dir" "${held[@]}" || log "exam: $id: could not list the pinned files"
     if [ -s "$iw/pinned.list" ]; then
