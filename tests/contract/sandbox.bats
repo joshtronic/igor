@@ -73,7 +73,7 @@ run_argv() { awk 'BEGIN{RS="--- podman\n"} /^run\n/{last=$0} END{printf "%s", la
 @test "the command runs after the image and its exit is recorded" {
   FAKE_PODMAN_EXIT=3 run sandbox_run "$WORK" 30 "$OUT" -- echo hi
   [ "$status" -eq 3 ]
-  [ "$(cat "$OUT/.exit")" = 3 ]
+  [ "$(cat "$OUT.exit")" = 3 ]
   run_argv | tail -2 | grep -qx hi
 }
 
@@ -81,7 +81,7 @@ run_argv() { awk 'BEGIN{RS="--- podman\n"} /^run\n/{last=$0} END{printf "%s", la
   export FAKE_PODMAN_SLEEP=30 IGOR_SANDBOX_KILL_AFTER_S=1
   run sandbox_run "$WORK" 1 "$OUT" -- sleep 99
   [ "$status" -eq 124 ]
-  [ "$(cat "$OUT/.exit")" = 124 ]
+  [ "$(cat "$OUT.exit")" = 124 ]
   grep -qxF -- "rm" "$FAKE_PODMAN_LOG"
 }
 
@@ -106,6 +106,79 @@ run_argv() { awk 'BEGIN{RS="--- podman\n"} /^run\n/{last=$0} END{printf "%s", la
   grep -qxF '^api\.anthropic\.com$' "$f"
   grep -qxF '^registry\.npmjs\.org$' "$f"
   grep -qxF -- "--internal" "$FAKE_PODMAN_LOG"
+}
+
+@test "a hostile /out/.exit symlink is not followed" {
+  echo precious > "$BATS_TEST_TMPDIR/canary"
+  export FAKE_PODMAN_PLANT="$BATS_TEST_TMPDIR/canary"
+  sandbox_run "$WORK" 30 "$OUT" -- true
+  [ "$(cat "$BATS_TEST_TMPDIR/canary")" = precious ]
+  [ "$(cat "$OUT.exit")" = 0 ]
+}
+
+@test "egress hosts: only real multi-label DNS names are accepted" {
+  run sandbox_egress_up registry.npmjs.org Example.COM
+  [ "$status" -eq 0 ]
+  grep -qxF '^example\.com$' "$IGOR_STATE_DIR/egress/filter"
+  for h in 127.0.0.1 10.0.0.5 169.254.169.254 '::1' '[::1]' localhost intranet \
+           host.containers.internal foo.internal foo.local nas.lan x.localdomain \
+           x.home.arpa 'a b.com' '' 'evil.com/x' '-a.com' 'a..com' 'x.123'; do
+    run sandbox_egress_up registry.npmjs.org "$h"
+    [ "$status" -ne 0 ] || { echo "accepted: '$h'"; false; }
+  done
+}
+
+@test "egress_up recreates a network that is not internal / has DNS / wrong subnet" {
+  for v in "FAKE_PODMAN_NET_INTERNAL=false" "FAKE_PODMAN_NET_DNS=true" "FAKE_PODMAN_NET_SUBNET=10.1.0.0/24"; do
+    : > "$FAKE_PODMAN_LOG"
+    env "$v" FAKE_PODMAN_EXISTS=0 bash -c 'source "$1/lib/core.sh"; source "$1/lib/adapters/sandbox/podman.sh"; sandbox_egress_up' _ "$IGOR_ROOT"
+    grep -qxF rm "$FAKE_PODMAN_LOG" && grep -qxF -- "--disable-dns" "$FAKE_PODMAN_LOG" || { echo "not recreated for $v"; false; }
+    grep -A1 -x network "$FAKE_PODMAN_LOG" | grep -qx rm
+  done
+}
+
+@test "sandbox_run refuses unless the network is internal and the proxy is running" {
+  FAKE_PODMAN_PROXY_RUNNING=false run sandbox_run "$WORK" 30 "$OUT" -- true
+  [ "$status" -ne 0 ]
+  [[ "$output" == *igor-egress* ]]
+  ! grep -qx run "$FAKE_PODMAN_LOG"
+  : > "$FAKE_PODMAN_LOG"
+  FAKE_PODMAN_NET_INTERNAL=false run sandbox_run "$WORK" 30 "$OUT" -- true
+  [ "$status" -ne 0 ]
+  [[ "$output" == *internal* ]]
+  ! grep -qx run "$FAKE_PODMAN_LOG"
+}
+
+@test "TERM to a running sandbox_run removes the container" {
+  export FAKE_PODMAN_SLEEP=5
+  ( sandbox_run "$WORK" 60 "$OUT" -- sleep 99 ) >/dev/null 2>&1 &
+  pid=$!
+  for _ in $(seq 1 50); do grep -qx run "$FAKE_PODMAN_LOG" 2>/dev/null && break; sleep 0.1; done
+  kill -TERM "$pid"
+  wait "$pid" || true
+  awk 'BEGIN{RS="--- podman\n"} /^rm\n/{print}' "$FAKE_PODMAN_LOG" | grep -q 'igor-run-'
+  awk 'BEGIN{RS="--- podman\n"} /^rm\n/{print}' "$FAKE_PODMAN_LOG" | grep -qx -- '--time=0\|0'
+}
+
+@test "the timeout path force-removes with --time 0, and a quick 137 is not reported as a timeout" {
+  export FAKE_PODMAN_SLEEP=30 IGOR_SANDBOX_KILL_AFTER_S=1
+  run sandbox_run "$WORK" 1 "$OUT" -- sleep 99
+  [ "$status" -eq 124 ]
+  awk 'BEGIN{RS="--- podman\n"} /^rm\n/{print}' "$FAKE_PODMAN_LOG" | grep -qx -- '--time=0\|0'
+  export FAKE_PODMAN_SLEEP=0 FAKE_PODMAN_EXIT=137
+  unset FAKE_PODMAN_SLEEP
+  run sandbox_run "$WORK" 30 "$OUT" -- true
+  [ "$status" -eq 137 ]
+  [ "$(cat "$OUT.exit")" = 137 ]
+}
+
+@test "egress_up reaps stale igor-run containers of dead harnesses only" {
+  dead=$(sh -c 'echo $$')
+  export FAKE_PODMAN_PS="igor-run-$dead-1
+igor-run-$$-2"
+  sandbox_egress_up
+  grep -qxF "igor-run-$dead-1" "$FAKE_PODMAN_LOG"
+  ! grep -qxF "igor-run-$$-2" "$FAKE_PODMAN_LOG"
 }
 
 # ---- real podman (box only) ----
@@ -148,4 +221,22 @@ real() {
   real
   run sandbox_run "$WORK" 60 "$OUT" -- curl --noproxy '*' -sS -m 15 -o /dev/null https://api.anthropic.com
   [ "$status" -ne 0 ]
+}
+
+@test "podman: no direct route even to an IP literal or a pinned name" {
+  real
+  ip=$(getent ahostsv4 api.anthropic.com | awk 'NR==1{print $1}')
+  [ -n "$ip" ]
+  run sandbox_run "$WORK" 60 "$OUT" -- curl --noproxy '*' -sS -m 10 -o /dev/null https://1.1.1.1
+  [ "$status" -ne 0 ]
+  run sandbox_run "$WORK" 60 "$OUT" -- curl --noproxy '*' -sS -m 10 -o /dev/null --resolve "api.anthropic.com:443:$ip" https://api.anthropic.com
+  [ "$status" -ne 0 ]
+}
+
+@test "podman: the proxy refuses other ports, IP literals and look-alike names" {
+  real
+  for t in api.anthropic.com:22 1.1.1.1:443 api.anthropic.com.evil.com:443; do
+    run sandbox_run "$WORK" 60 "$OUT" -- bash -c "curl -sS -m 15 -p -x http://igor-egress:8888 -o /dev/null https://$t"
+    [ "$status" -ne 0 ] || { echo "allowed: $t"; false; }
+  done
 }

@@ -2,9 +2,14 @@
 # Fake podman for tests. Appends one block per call to FAKE_PODMAN_LOG:
 # a "--- podman" header, each argv element on its own line, then selected
 # environment lines prefixed "ENV:". stdin goes to ${FAKE_PODMAN_LOG}.stdin.
-# FAKE_PODMAN_EXIT: exit code for `run` (default 0); FAKE_PODMAN_SLEEP:
-# seconds a `run` hangs (to exercise the timeout); FAKE_PODMAN_OUT: stdout
-# of `run`; FAKE_PODMAN_IMAGE_EXISTS: exit code of `image exists` (default 0).
+# Knobs: FAKE_PODMAN_EXIT (exit of `run`, default 0), FAKE_PODMAN_SLEEP
+# (seconds `run` hangs), FAKE_PODMAN_OUT (stdout of `run`),
+# FAKE_PODMAN_IMAGE_EXISTS (exit of `image exists`, default 0),
+# FAKE_PODMAN_EXISTS (exit of `network|container exists`, default 1),
+# FAKE_PODMAN_NET_INTERNAL / _DNS / _SUBNET (`network inspect`),
+# FAKE_PODMAN_PROXY_RUNNING (State.Running of inspect, default true),
+# FAKE_PODMAN_PS (names printed by `ps`), FAKE_PODMAN_PLANT (a file path:
+# `run` replaces <out mount>/.exit with a symlink to it, like a hostile agent).
 log="${FAKE_PODMAN_LOG:-/dev/null}"
 {
   echo "--- podman"
@@ -16,12 +21,29 @@ case "$*" in
 esac
 case "${1:-}" in
   run)
+    if [ -n "${FAKE_PODMAN_PLANT:-}" ]; then
+      for a in "$@"; do
+        case "$a" in *:/out:Z) d="${a%%:/out:Z}"; rm -f "$d/.exit"; ln -s "$FAKE_PODMAN_PLANT" "$d/.exit" ;; esac
+      done
+    fi
     [ -n "${FAKE_PODMAN_SLEEP:-}" ] && sleep "$FAKE_PODMAN_SLEEP"
     [ -n "${FAKE_PODMAN_OUT:-}" ] && printf '%s\n' "$FAKE_PODMAN_OUT"
     exit "${FAKE_PODMAN_EXIT:-0}" ;;
   image)
     [ "${2:-}" = exists ] && exit "${FAKE_PODMAN_IMAGE_EXISTS:-0}" ;;
-  container|network)
+  container)
     [ "${2:-}" = exists ] && exit "${FAKE_PODMAN_EXISTS:-1}" ;;
+  network)
+    [ "${2:-}" = exists ] && exit "${FAKE_PODMAN_EXISTS:-1}"
+    if [ "${2:-}" = inspect ]; then
+      echo "${FAKE_PODMAN_NET_INTERNAL:-true} ${FAKE_PODMAN_NET_DNS:-false} ${FAKE_PODMAN_NET_SUBNET:-10.250.77.0/24}"
+    fi ;;
+  inspect)
+    case "$*" in
+      *State.Running*) echo "${FAKE_PODMAN_PROXY_RUNNING:-true}" ;;
+      *Labels*) echo "${FAKE_PODMAN_LABEL:-}" ;;
+    esac ;;
+  ps)
+    [ -n "${FAKE_PODMAN_PS:-}" ] && printf '%s\n' "$FAKE_PODMAN_PS" ;;
 esac
 exit 0
