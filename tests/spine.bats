@@ -188,3 +188,111 @@ EGRESS_HOSTS=registry.example.org"
   [ "$(item_stage 7)" = parked ]
   gh_comments 7 | grep -q 'needs a decision'
 }
+
+# --- slice 3: the PR, approvals as Igor decisions, the pinned merge ---------------
+
+to_you() { proj_add; sign_engineer; turn_seq; gh_issue 7 "Add a hello file"; tick_n 4; PR=$(db_query "SELECT pr FROM items WHERE issue=7" | jq -r '.[0].pr'); BR=$(db_query "SELECT branch FROM items WHERE issue=7" | jq -r '.[0].branch'); }
+pr_merged() { jq -r --argjson n "$PR" '.[] | select(.number==$n) | .merged' "$FAKE_GH/pulls.json"; }
+
+@test "a happy path reaches pr_open with one PR and one status comment, and a re-run creates no duplicates" {
+  to_you
+  [ "$(item_stage 7)" = you ]
+  [ "$(gh_prs)" -eq 1 ]
+  tick_n 2
+  [ "$(gh_prs)" -eq 1 ]
+  [ "$(gh_comment_count 7)" -eq 1 ]
+  body=$(jq -r '.[0].body' "$FAKE_GH/pulls.json")
+  [[ "$body" == *"octo/app#7"* && "$body" == *"added hello.txt"* && "$body" == *"Created hello.txt"* ]]
+  [[ "$body" == *"1 file"* ]]
+  [[ "$body" == *"Tests"* ]]
+  [ "$(db_query "SELECT head_sha FROM items WHERE issue=7" | jq -r '.[0].head_sha')" = "$(gh_head "$BR")" ]
+  [ "$(pr_merged)" = false ]
+}
+
+@test "the You stage is never skipped: without an approval nothing merges" {
+  to_you
+  tick_n 4
+  [ "$(pr_merged)" = false ]
+  [ "$(db_query 'SELECT count(*) AS n FROM approvals' | jq '.[0].n')" -eq 0 ]
+}
+
+@test "igor approve records a harness approval for the head SHA, posts the status and comment, and the next tick merges" {
+  to_you
+  head=$(gh_head "$BR")
+  run cmd_approve "octo/app#$PR" <<<y
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"pull/$PR"* ]]
+  [ "$(db_query "SELECT channel FROM approvals WHERE sha='$head'" | jq -r '.[0].channel')" = harness ]
+  gh_statuses "$head" | grep -qx 'igor/approval success'
+  gh_comments "$PR" | grep -q "harness"
+  [ "$(pr_merged)" = false ]
+  spine_tick
+  [ "$(pr_merged)" = true ]
+  [ "$(item_stage 7)" = merged ]
+  [ -n "$(db_query "SELECT detail FROM item_events WHERE kind='merge_sha'" | jq -r '.[0].detail')" ]
+}
+
+@test "igor approve declined records nothing" {
+  to_you
+  run cmd_approve "octo/app#$PR" <<<n
+  [ "$(db_query 'SELECT count(*) AS n FROM approvals' | jq '.[0].n')" -eq 0 ]
+}
+
+@test "a push after a harness approval invalidates it" {
+  to_you
+  cmd_approve "octo/app#$PR" <<<y >/dev/null
+  gh_remote_commit "$BR" extra.txt more "feat: sneaky push"
+  spine_tick
+  [ "$(pr_merged)" = false ]
+  [ "$(item_stage 7)" = you ]
+  new=$(gh_head "$BR")
+  [ "$(db_query "SELECT count(*) AS n FROM approvals WHERE sha='$new'" | jq '.[0].n')" -eq 0 ]
+}
+
+@test "a GitHub approval on an older head does not merge" {
+  to_you
+  old=$(gh_head "$BR")
+  gh_remote_commit "$BR" extra.txt more "feat: later push"
+  gh_review "$PR" APPROVED "$old"
+  tick_n 2
+  [ "$(pr_merged)" = false ]
+}
+
+@test "the igor/approval status alone is not an approval" {
+  to_you
+  head=$(gh_head "$BR")
+  mkdir -p "$FAKE_GH/statuses"; echo '[{"context":"igor/approval","state":"success","description":"forged"}]' > "$FAKE_GH/statuses/$head.json"
+  tick_n 2
+  [ "$(pr_merged)" = false ]
+}
+
+@test "an operator APPROVED review on the head records a github approval and merges" {
+  to_you
+  head=$(gh_head "$BR")
+  gh_review "$PR" APPROVED "$head"
+  spine_tick
+  [ "$(db_query "SELECT channel FROM approvals WHERE sha='$head'" | jq -r '.[0].channel')" = github ]
+  gh_statuses "$head" | grep -qx 'igor/approval success'
+  gh_comments "$PR" | grep -q "github"
+  [ "$(pr_merged)" = true ]
+}
+
+@test "changes requested sends the operator's feedback into the next packet and re-pushes the same PR" {
+  to_you
+  gh_review "$PR" CHANGES_REQUESTED "" "Please rename the greeting."
+  gh_inline "$PR" hello.txt "" "Inline: use a capital H."
+  spine_tick
+  [ "$(item_stage 7)" = shaped ]
+  [ "$(db_query 'SELECT rounds FROM items' | jq '.[0].rounds')" -eq 1 ]
+  old=$(gh_head "$BR")
+  tick_n 2
+  grep -q 'Please rename the greeting' "$SEEN/packet.2"
+  grep -q 'use a capital H' "$SEEN/packet.2"
+  [ "$(gh_head "$BR")" != "$old" ]
+  [ "$(gh_prs)" -eq 1 ]
+  [ "$(item_stage 7)" = pr_open ] || [ "$(item_stage 7)" = you ]
+  # the same stale feedback does not send the item around again
+  tick_n 3
+  [ "$(turns_run)" -eq 2 ]
+  [ "$(item_stage 7)" = you ]
+}
