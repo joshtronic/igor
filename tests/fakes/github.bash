@@ -218,3 +218,16 @@ github_api_to() {
 
 # gh_statuses SHA -- "context state" lines.
 gh_statuses() { jq -r '.[] | "\(.context) \(.state)"' "$FAKE_GH/statuses/$1.json" 2>/dev/null || true; }
+
+# gh_pr_add BRANCH BODY [AUTHOR] -- a branch with one commit and an open PR; echoes the number.
+gh_pr_add() {
+  local n
+  gh_remote_commit "$1" "file-${1//\//-}.txt" "x" "feat: $1" >&2
+  n=$(_gh_next)
+  _gh_jq_inplace "$FAKE_GH/pulls.json" --argjson n "$n" --arg h "$1" --arg b "$2" --arg a "${3:-$FAKE_GH_BOT}" \
+    '. + [{number:$n, title:$h, body:$b, head_ref:$h, state:"open", merged:false, author:$a}]'
+  echo "$n"
+}
+
+# gh_pr_merge N -- merge the PR into main for real.
+gh_pr_merge() { _gh_merge "$1"; }
