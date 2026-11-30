@@ -203,6 +203,16 @@ seed_tickets() {
   [[ "$stderr" == *"graded by"* ]]
 }
 
+@test "review shows the original PR description, capped" {
+  seed_tickets
+  jq -c 'if .id=="c#1" then .pr_text = "# Title one\n\nOriginal ask line A\n" + ([range(0;80)] | map("filler \(.)") | join("\n")) else . end' "$OUT/cases.jsonl" > "$OUT/c.new" && mv "$OUT/c.new" "$OUT/cases.jsonl"
+  run --separate-stderr exam_review "$OUT" 1 alice <<<$'q'
+  [[ "$stderr" == *"original PR description"* ]]
+  [[ "$stderr" == *"Original ask line A"* ]]
+  [[ "$stderr" != *"filler 79"* ]]
+  [[ "$stderr" == *"more lines"* ]]
+}
+
 @test "review flags a reference too large to be one ticket" {
   mine_exam octo/app "$OUT" 2>/dev/null
   jq -c 'if .id=="octo/app#2" then .ref_lines=3376 | .ref_files=72 else . end' "$OUT/cases.jsonl" > "$OUT/c.new" && mv "$OUT/c.new" "$OUT/cases.jsonl"
