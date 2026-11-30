@@ -174,15 +174,167 @@ cmd_project() {
 
 # --- the tick ---------------------------------------------------------------------
 
-# _sp_build ITEM -- shaped -> tests_built.
+# _sp_spend ITEM -- sum the item's ledger rows into items.spend_usd; echo it.
+_sp_spend() {
+  local v
+  v=$(db_query "SELECT COALESCE(SUM(cost_usd),0) AS s FROM ledger WHERE ref LIKE $(db_quote "spine:$1:%")" | jq -r '.[0].s')
+  item_set "$1" spend_usd "$v"
+  printf '%s\n' "$v"
+}
+
+# _sp_over_budget ITEM -- 0 when the item's spend is over IGOR_ITEM_MAX_USD.
+_sp_over_budget() {
+  local s; s=$(_sp_spend "$1")
+  awk -v s="$s" -v m="${IGOR_ITEM_MAX_USD:-5}" 'BEGIN{exit !(s > m)}'
+}
+
+_sp_slug() {
+  local s
+  s=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-' | sed -e 's/--*/-/g' -e 's/^-//' -e 's/-$//' | cut -c1-40 | sed 's/-$//')
+  printf '%s\n' "${s:-work}"
+}
+
+# _sp_capture FILE CAP CMD... -- stdout+stderr into FILE (first CAP bytes),
+# draining the rest; returns CMD's status.
+_sp_capture() {
+  local f="$1" cap="$2" rc
+  shift 2
+  command rm -f "$f.rc"
+  { rc=0; "$@" 2>&1 || rc=$?; echo "$rc" > "$f.rc"; } | { head -c "$cap" > "$f"; cat > /dev/null; }
+  rc=$(cat "$f.rc" 2>/dev/null) || rc=1
+  command rm -f "$f.rc"
+  [[ "$rc" =~ ^[0-9]+$ ]] || rc=1
+  return "$rc"
+}
+
+# _sp_sandbox_cmd MIRROR REF WORKDIR CMD OUTFILE -- CMD (bash -c) in the
+# sandbox on a fresh clone of REF; its output (capped) goes to OUTFILE.
+_sp_sandbox_cmd() {
+  local m="$1" ref="$2" w="$3" cmd="$4" outf="$5" rc=0
+  command rm -rf "$w"; mkdir -p "$w/sb"
+  git_fresh_clone "$m" "$ref" "$w/clone" || return 1
+  _sp_capture "$outf" 1000000 sandbox_run "$w/clone" "${IGOR_TEST_TIMEOUT_S:-1500}" "$w/sb" -- \
+    bash -c "$cmd" igor-grade || rc=$?
+  command rm -rf "$w"
+  return "$rc"
+}
+
+# _sp_packet ITEM MIRROR BASE -- the engineer's packet, stable content first:
+# repo guidance, the ticket, the last handoff, then operator feedback.
+_sp_packet() {
+  local id="$1" m="$2" base="$3" g t fb last_built hb
+  for g in AGENTS.md IGOR.md; do
+    if _git -C "$m" cat-file -e "$base:$g" 2>/dev/null; then
+      printf '## Repository guidance (%s)\n\n' "$g"
+      _git -C "$m" show "$base:$g" | head -c 20000
+      printf '\n\n'
+    fi
+  done
+  t=$(_sp_ev_last "$id" ticket)
+  printf '## Ticket\n\n# %s\n\n%s\n' "$(jq -r .title <<<"$t")" "$(jq -r .body <<<"$t")"
+  hb=$(handoff_last "$id" | jq -r '.body // empty')
+  if [ -n "$hb" ]; then
+    printf '\n## Handoff from your previous session\n\n%s\n' "$hb"
+  fi
+  last_built=$(_sp_ev_last_id "$id" built)
+  fb=$(db_query "SELECT detail FROM item_events WHERE item_id=$id AND kind='feedback' AND id>$last_built ORDER BY id" | jq -r '.[].detail')
+  if [ -n "$fb" ]; then
+    printf '\n## Operator feedback\n\n%s\n' "$fb"
+  fi
+}
+
+# _sp_round_fail ITEM REASON [BODYFILE] -- a failed round: count it, keep the
+# failure as the handoff for the next packet, park after three.
+_sp_round_fail() {
+  local id="$1" reason="$2" body="${3:-}" r
+  r=$(( $(item_get "$id" | jq -r .rounds) + 1 ))
+  item_set "$id" rounds "$r"
+  handoff_save "$id" shaped failed "$reason" "$body"
+  item_event "$id" round_failed "round $r: $reason"
+  if [ "$r" -ge 3 ]; then
+    _sp_park "$id" "three rounds failed (last: $reason); reconsider the approach"
+  else
+    _sp_note "$id" "Round $r failed: $reason. Igor will try again."
+    _sp_status "$id"
+  fi
+}
+
+# _sp_build ITEM -- shaped -> tests_built: an engineer turn on a fresh clone,
+# the bundle imported to the item's branch, TEST_CMD run in a sandbox.
 _sp_build() {
-  local id="$1" cfg
+  local id="$1" it repo issue def branch rounds cfg m base ref w out adapter model effort kind status
+  local tbase head bf tf
+  it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it"); issue=$(jq -r .issue <<<"$it")
+  branch=$(jq -r '.branch // empty' <<<"$it"); rounds=$(jq -r .rounds <<<"$it")
+  def=$(db_query "SELECT default_branch FROM projects WHERE repo=$(db_quote "$repo")" | jq -r '.[0].default_branch')
+  if _sp_over_budget "$id"; then
+    _sp_park "$id" "over the item budget (IGOR_ITEM_MAX_USD=${IGOR_ITEM_MAX_USD:-5}); stopping before another turn"
+    return 0
+  fi
   cfg="${IGOR_ENGINEER:-$SP_ENGINEER_DEFAULT}"
   if ! gate_require "$IGOR_ROOT/evals/engineer" "$cfg" 2>/dev/null; then
     _sp_park "$id" "the engineer prompt is not signed off for $cfg (run the exam and sign off), so Igor will not run a turn"
     return 0
   fi
-  log "item $id: build stage is not implemented yet"
+  m=$(git_mirror "$repo") || return 1
+  base=$(_git -C "$m" rev-parse "refs/remotes/origin/$def^{commit}") || return 1
+  if ! _sp_cfg_load "$m" "$base"; then
+    _sp_park "$id" "no usable .igor/config on $def"; return 0
+  fi
+  # Egress hosts come from the base commit's config, never from the agent's tree.
+  # shellcheck disable=SC2086  # a space-separated list; each host is validated by sandbox_egress_up
+  sandbox_egress_up $SP_EGRESS || return 1
+  sandbox_secret_sync || return 1
+  w="${IGOR_STATE_DIR:?}/work/item-$id"; command rm -rf "$w"; mkdir -p "$w"
+  ref="$base"; [ -z "$branch" ] || ref="refs/heads/$branch"
+  git_fresh_clone "$m" "$ref" "$w/clone" || { command rm -rf "$w"; return 1; }
+  _sp_packet "$id" "$m" "$base" > "$w/packet.md"
+  out="$w/out"; mkdir -p "$out"
+  IFS=: read -r adapter model effort _ <<<"$cfg"
+  model_turn engineer "spine:$id:r$rounds" "$adapter" "$model" "${effort:--}" \
+    "$IGOR_ROOT/evals/engineer/prompt.md" "$w/packet.md" "$w/clone" "$out" || true
+  _sp_spend "$id" >/dev/null
+  kind=$(jq -r '.kind // "other"' "$out/meta.json" 2>/dev/null || echo other)
+  status=""; [ ! -f "$out/handoff.status" ] || status=$(head -c 40 "$out/handoff.status" | tr -d '\r\n')
+  bf="$out/handoff.body"; [ -f "$bf" ] || bf=""
+  case "$kind" in
+    ok) ;;
+    limit|auth)
+      item_event "$id" turn_blocked "$kind"
+      _sp_note "$id" "The model is unavailable ($kind); Igor will retry next tick."
+      _sp_status "$id"; command rm -rf "$w"; return 0 ;;
+    *)
+      _sp_round_fail "$id" "the engineer turn ended with $kind: $(jq -r '.detail // ""' "$out/meta.json" 2>/dev/null | head -c 300)" "$bf"
+      command rm -rf "$w"; return 0 ;;
+  esac
+  if [ "$status" != "done" ]; then
+    handoff_save "$id" shaped "${status:-unknown}" "$(head -c 300 "$out/handoff.summary" 2>/dev/null)" "$bf"
+    _sp_park "$id" "the engineer stopped as ${status:-unknown}: $(head -c 300 "$out/handoff.summary" 2>/dev/null | tr -d '\r\n')"
+    command rm -rf "$w"; return 0
+  fi
+  handoff_save "$id" shaped "done" "$(head -c 300 "$out/handoff.summary" 2>/dev/null)" "$bf"
+  if [ "$(jq -r '.bundle // false' "$out/meta.json")" != true ]; then
+    _sp_round_fail "$id" "the engineer made no commits" "$bf"; command rm -rf "$w"; return 0
+  fi
+  [ -n "$branch" ] || branch="${IGOR_BRANCH_PREFIX:-igor/}$issue-$(_sp_slug "$(_sp_ev_last "$id" ticket | jq -r .title)")"
+  tbase=$(jq -r .base "$out/meta.json")
+  if ! head=$(git_bundle_import "$m" "$out/result.bundle" "$branch" "$tbase"); then
+    _sp_round_fail "$id" "the engineer's bundle did not import" "$bf"; command rm -rf "$w"; return 0
+  fi
+  if [ -n "${IGOR_OPERATOR_COAUTHOR:-}" ]; then head=$(git_coauthor "$m" "$branch" "$tbase") || return 1; fi
+  item_set "$id" branch "$branch"
+  tf="$w/test.out"
+  if _sp_sandbox_cmd "$m" "refs/heads/$branch" "$w/t" "$SP_TEST_CMD" "$tf"; then
+    item_event "$id" tests_output "$(tail -c 3000 "$tf" | tr -d '\0')"
+    item_event "$id" built "$head"
+    _sp_to "$id" tests_built tests_passed "$head" "Tests pass on \`$branch\`; opening a pull request next."
+  else
+    { [ -z "$bf" ] || { cat "$bf"; printf '\n\n'; }
+      printf '## Test failure\n\n`%s` failed on your branch. Output (tail):\n\n' "$SP_TEST_CMD"
+      tail -c 6000 "$tf" | tr -d '\0'; } > "$w/failure.md"
+    _sp_round_fail "$id" "TEST_CMD failed" "$w/failure.md"
+  fi
+  command rm -rf "$w"
 }
 
 # _sp_item_step ITEM -- advance one item by one stage.
