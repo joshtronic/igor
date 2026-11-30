@@ -22,7 +22,7 @@ fi
 [ -z "${FAKE_PODMAN_TURN_ERRFILE:-}" ] || cp "$FAKE_PODMAN_TURN_ERRFILE" "$FAKE_OUT/stderr.txt"
 [ "${FAKE_PODMAN_TURN_BIGERR:-}" != 1 ] || head -c 300000 /dev/zero | tr '\0' x >&2
 [ -z "${FAKE_PODMAN_TURN_EVENTS:-}" ] || cat "$FAKE_PODMAN_TURN_EVENTS"
-echo done > "$FAKE_OUT/.fullwrite"
+echo ok > "$FAKE_OUT/.fullwrite"
 [ -z "${FAKE_PODMAN_TURN_BASEFAKE:-}" ] || echo 0000000000000000000000000000000000000000 > "$FAKE_OUT/.base"
 if [ "${FAKE_PODMAN_TURN_COMMIT:-}" = 1 ]; then
   echo hi > "$FAKE_WORK/hello.txt"

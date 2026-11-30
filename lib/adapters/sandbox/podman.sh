@@ -200,6 +200,10 @@ sandbox_run() {
   elif [ "$rc" = 137 ]; then
     log "sandbox: container killed before the deadline (likely out of memory)"
     _sandbox_podman rm -f --time 0 "$name" >/dev/null 2>&1 || true
+  elif [ "$rc" != 0 ]; then
+    # Any abnormal client exit (e.g. 141 from a closed pipe) may leave the
+    # container running under conmon with no timeout: remove it.
+    _sandbox_podman rm -f --time 0 "$name" >/dev/null 2>&1 || true
   fi
   rm -f "$out.exit"
   printf '%s\n' "$rc" > "$out.exit"

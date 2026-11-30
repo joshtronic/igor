@@ -216,7 +216,8 @@ anthropic_turn() {
   sandbox_run "$work" "$tmo" "$ag" --claude -- \
     bash -c "$_ANTHROPIC_TURN_SCRIPT" igor-turn "$model" "$effort" "$maxturns" "$base" \
       "${IGOR_GIT_NAME:-igor}" "${IGOR_GIT_EMAIL:-igor@localhost}" \
-    > >(head -c "$cap" > "$ev"; : > "$ev.done") 2> >(head -c 100000 > "$errf"; : > "$errf.done") || rc=$?
+    > >({ head -c "$cap" > "$ev"; cat > /dev/null; }; : > "$ev.done") \
+    2> >({ head -c 100000 > "$errf"; cat > /dev/null; }; : > "$errf.done") || rc=$?
   for _ in $(seq 1 100); do
     [ -e "$ev.done" ] && [ -e "$errf.done" ] && break
     sleep 0.1
@@ -242,8 +243,13 @@ anthropic_turn() {
     fi
   fi
 
+  # Only claude's normal exits (0 success, 1 error result) vouch for its stream:
+  # a signalled or oddly-exiting claude may have had its stdout forged first.
+  local trusted=true
+  if [ "$rc" != 0 ] && [ "$rc" != 1 ]; then trusted=false; fi
+  if [ "$trusted" = false ]; then res=""; fi
   local kind=other ok=false detail="" cost=null tin=null tout=null final="" refused=false
-  if [ -n "$res" ]; then
+  if [ "$trusted" = true ] && [ -n "$res" ]; then
     cost=$(jq '.total_cost_usd | if type=="number" then . else null end' <<<"$res")
     tin=$(jq '.usage | if (.input_tokens | type) == "number"
               then .input_tokens + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)
@@ -262,6 +268,8 @@ anthropic_turn() {
   is_err=$(jq -r '.is_error // false' <<<"${res:-{\}}")
   if [ "$rc" = 124 ]; then
     detail="turn timed out after ${tmo}s"
+  elif [ "$trusted" = false ]; then
+    detail="claude exited rc=$rc (signalled or abnormal); its stream is untrusted"
   elif [ "$refused" = true ]; then
     kind=refusal; detail="model refused"
   elif [ -z "$res" ]; then
