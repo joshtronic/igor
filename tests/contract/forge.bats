@@ -182,7 +182,8 @@ calls() {
 
 @test "an issue body over 200KB is processed (no argv limit)" {
   cp -R "$FAKE_CURL_DIR" "$BATS_TEST_TMPDIR/fx"; export FAKE_CURL_DIR="$BATS_TEST_TMPDIR/fx"
-  jq -n --arg pad "$(head -c 220000 /dev/zero | tr '\0' 'x')" \
+  head -c 220000 /dev/zero | tr '\0' 'x' > "$BATS_TEST_TMPDIR/pad"
+  jq -n --rawfile pad "$BATS_TEST_TMPDIR/pad" \
     '[{number:7,title:"Big",body:("## Outcomes\n" + $pad + "\n## Acceptance\ny"),user:{login:"josh"}}]' > "$FAKE_CURL_DIR/issues_big.json"
   calls app:200:app.json 200:issues_big.json 200:timeline_josh.json
   run forge_issues_ready octo/repo igor
@@ -193,7 +194,8 @@ calls() {
 
 @test "many inline comments (over 200KB) are processed by pr_state" {
   cp -R "$FAKE_CURL_DIR" "$BATS_TEST_TMPDIR/fx"; export FAKE_CURL_DIR="$BATS_TEST_TMPDIR/fx"
-  jq -n --arg pad "$(head -c 220000 /dev/zero | tr '\0' 'x')" \
+  head -c 220000 /dev/zero | tr '\0' 'x' > "$BATS_TEST_TMPDIR/pad"
+  jq -n --rawfile pad "$BATS_TEST_TMPDIR/pad" \
     '[{user:{login:"josh"},path:"a",line:1,body:$pad}]' > "$FAKE_CURL_DIR/inline_big.json"
   calls 200:pull_5.json 200:reviews_approved_head.json 200:inline_big.json
   run forge_pr_state octo/repo 5
