@@ -25,7 +25,7 @@ run_argv() { awk 'BEGIN{RS="--- podman\n"} /^run\n/{last=$0} END{printf "%s", la
   sandbox_run "$WORK" 30 "$OUT" -- true
   a=$(run_argv)
   for f in --rm --cap-drop=all --security-opt=no-new-privileges --pids-limit=512 \
-           --memory=4g --read-only --network=igor-agents --userns=keep-id; do
+           --memory=4g --memory-swap=4g --read-only --network=igor-agents --userns=keep-id; do
     grep -qxF -- "$f" <<<"$a" || { echo "missing $f"; echo "$a"; false; }
   done
   grep -qxF -- "$WORK:/work:Z" <<<"$a"
@@ -198,6 +198,13 @@ real() {
   command rm -f "$canary"
   [ "$status" -ne 0 ]
   [[ "$output" != *secret* ]]
+}
+
+@test "podman: memory limit includes swap (6GB allocation is OOM-killed)" {
+  real
+  run sandbox_run "$WORK" 90 "$OUT" -- bash -c 'x=$(head -c 6000000000 /dev/zero | tr "\0" a); echo done'
+  [ "$status" -ne 0 ]
+  [[ "$output" != *done* ]]
 }
 
 @test "podman: /work is writable, root fs is not" {
