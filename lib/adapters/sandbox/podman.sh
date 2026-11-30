@@ -24,7 +24,7 @@ _sandbox_podman() {
     for v in $(compgen -e); do
       [[ "$allow" == *" $v "* ]] || unset "$v" 2>/dev/null || true
     done
-    exec podman "$@"
+    exec podman "$@" 3>&-
   )
 }
 
@@ -126,7 +126,7 @@ sandbox_run() {
     for v in $(compgen -e); do
       [[ "$allow" == *" $v "* ]] || unset "$v" 2>/dev/null || true
     done
-    exec timeout --kill-after="$kill_after" "$tmo" podman "${a[@]}"
+    exec timeout --kill-after="$kill_after" "$tmo" podman "${a[@]}" 3>&-
   ) || rc=$?
   if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then
     _sandbox_podman rm -f "$name" >/dev/null 2>&1 || true
