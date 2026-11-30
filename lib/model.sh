@@ -50,3 +50,13 @@ model_judge() {
   _model_load "$3" "$4" judge || return $?
   _model_invoke "$1" "$2" "$3" "$4" "$5" "$8" "$(model_fn "$3" judge)" "$4" "$5" "$6" "$7" "$8"
 }
+
+# model_turn ROLE REF ADAPTER MODEL EFFORT SYSTEM_FILE PACKET_FILE WORKDIR OUT_DIR
+# An agentic turn in the sandbox; OUT_DIR gets meta.json, result.txt, events.jsonl,
+# handoff.*, and result.bundle (a private copy; import it with git_bundle_import).
+# A turn runs far longer than a single call, so it has its own timeout default.
+model_turn() {
+  local IGOR_CALL_TIMEOUT_S="${IGOR_TURN_TIMEOUT_S:-1800}"
+  _model_load "$3" "$4" turn || return $?
+  _model_invoke "$1" "$2" "$3" "$4" "$5" "$9" "$(model_fn "$3" turn)" "$4" "$5" "$6" "$7" "$8" "$9"
+}

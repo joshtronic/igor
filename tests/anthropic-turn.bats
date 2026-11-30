@@ -5,6 +5,8 @@ load helpers
 
 setup() {
   REAL_HOME="$HOME"
+  REAL_CLAUDE_BIN="${IGOR_CLAUDE_BIN:-}"; REAL_TOKEN_FILE="${IGOR_CLAUDE_TOKEN_FILE:-}"
+  REAL_CLAUDE_VERSION="${IGOR_CLAUDE_VERSION:-}"
   setup_igor
   for f in core db ledger labels git model; do source "$IGOR_ROOT/lib/$f.sh"; done
   source "$IGOR_ROOT/lib/adapters/sandbox/podman.sh"
@@ -56,7 +58,7 @@ setup_sandbox() { sandbox_egress_up >/dev/null; }
   [ "$(cat "$OUT/handoff.body")" = "Created hello.txt and committed it." ]
   grep -q '^STATUS: done' "$OUT/result.txt"
   [ -s "$OUT/events.jsonl" ]
-  git bundle verify "$OUT/result.bundle" >/dev/null 2>&1
+  git -C "$WORK" bundle verify "$OUT/result.bundle" >/dev/null 2>&1
   [ -f "$OUT/result.bundle" ] && [ ! -L "$OUT/result.bundle" ]
   # ledger row finished with the turn's cost
   [ "$(db_query "SELECT cost_usd FROM ledger" | jq '.[0].cost_usd')" = 0.0421 ]
@@ -205,8 +207,7 @@ setup_sandbox() { sandbox_egress_up >/dev/null; }
   export IGOR_STATE_DIR="$BATS_TEST_TMPDIR/rstate"
   mkdir -p "$IGOR_STATE_DIR"
   db_migrate 2>/dev/null
-  unset IGOR_CLAUDE_BIN; [ -z "${IGOR_REAL_CLAUDE_BIN:-}" ] || export IGOR_CLAUDE_BIN="$IGOR_REAL_CLAUDE_BIN"
-  export IGOR_CLAUDE_TOKEN_FILE="${IGOR_REAL_TOKEN_FILE:-$IGOR_CLAUDE_TOKEN_FILE}"
+  export IGOR_CLAUDE_BIN="$REAL_CLAUDE_BIN" IGOR_CLAUDE_TOKEN_FILE="$REAL_TOKEN_FILE" IGOR_CLAUDE_VERSION="$REAL_CLAUDE_VERSION"
   sandbox_egress_up
   sandbox_secret_sync
   rm -rf "$WORK"; mkrepo "$WORK"
@@ -218,8 +219,8 @@ setup_sandbox() { sandbox_egress_up >/dev/null; }
   [ "$status" -eq 0 ]
   jq -e '.ok and (.cost_usd != null) and (.session_id|length>0)' "$OUT/meta.json"
   [ "$(cat "$OUT/handoff.status")" = done ]
-  git bundle verify "$OUT/result.bundle" >/dev/null 2>&1
-  git -C "$BATS_TEST_TMPDIR" init -q chk
+  git clone -q "$WORK" "$BATS_TEST_TMPDIR/chk"; git -C "$BATS_TEST_TMPDIR/chk" reset -q --hard "$BASE"
+  git -C "$BATS_TEST_TMPDIR/chk" bundle verify "$OUT/result.bundle" >/dev/null 2>&1
   _git -C "$BATS_TEST_TMPDIR/chk" fetch -q "$OUT/result.bundle" HEAD
   [ "$(_git -C "$BATS_TEST_TMPDIR/chk" show FETCH_HEAD:hello.txt)" = hi ]
 }

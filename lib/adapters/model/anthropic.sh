@@ -23,7 +23,7 @@ _ANTHROPIC_ENV_ALLOW="PATH HOME USER LOGNAME LANG LC_ALL LC_CTYPE TERM TMPDIR TZ
 
 # No judge capability: decisions go to the metered API or Jev, never claude -p
 # (it wraps every call in a full agent session: slower and noisier to measure).
-anthropic_capabilities() { echo "call effort cost tokens"; }
+anthropic_capabilities() { echo "call turn effort cost tokens"; }
 
 _ANTHROPIC_SRC="${BASH_SOURCE[0]}"
 
@@ -113,3 +113,163 @@ _anthropic_run() {
 
 # anthropic_call MODEL EFFORT SYSTEM_FILE USER_FILE OUT_DIR
 anthropic_call() { _anthropic_run "$1" "$2" "$(cat "$3")" "$4" "$5"; }
+
+# --- agentic turn ----------------------------------------------------------
+#
+# anthropic_turn MODEL EFFORT SYSTEM_FILE PACKET_FILE WORKDIR OUT_DIR
+#
+# Runs `claude -p` inside the sandbox on WORKDIR (a fresh clone; the caller has
+# run sandbox_egress_up and sandbox_secret_sync). The container's /out is the
+# hostile subdirectory OUT_DIR/agent; nothing there is trusted. After the run
+# the harness copies what it needs into OUT_DIR itself (refusing symlinks and
+# non-regular files, capping sizes) and never reads, runs or writes through
+# anything in /out or /work again:
+#   events.jsonl   stream-json events (last IGOR_TURN_EVENTS_CAP_BYTES, default 50MB)
+#   result.txt     the result event's final message (capped at 1MB)
+#   handoff.{status,summary,body}   parsed label lines (STATUS: done|blocked|needs-operator)
+#   result.bundle  git bundle BASE..HEAD, if the agent made commits
+#   meta.json      outcome kind ok|limit|auth|refusal|turn_cap|other, cost, tokens,
+#                  latency, plus session_id, num_turns, base (host-recorded), bundle
+# Config: IGOR_TURN_TIMEOUT_S (1800), IGOR_TURN_MAX_TURNS (80),
+# IGOR_TURN_BUNDLE_CAP_BYTES (500MB). The model's text is never JSON.
+
+# The fixed script the container runs; all values arrive as positional args.
+# shellcheck disable=SC2016  # runs in the container; nothing here should expand on the host
+_ANTHROPIC_TURN_SCRIPT='
+export GIT_AUTHOR_NAME="$5" GIT_AUTHOR_EMAIL="$6" GIT_COMMITTER_NAME="$5" GIT_COMMITTER_EMAIL="$6"
+git config --global --add safe.directory /work
+args=(-p --model "$1" --output-format stream-json --verbose --max-turns "$3"
+      --permission-mode bypassPermissions --allowedTools "Read Edit Write Bash Glob Grep"
+      --system-prompt-file /out/system.txt)
+if [ "$2" != - ]; then args+=(--effort "$2"); fi
+claude "${args[@]}" < /out/packet.txt > /out/events.jsonl 2> /out/stderr.txt
+crc=$?
+git bundle create /out/result.bundle "$4..HEAD" > /out/bundle.log 2>&1 || true
+exit "$crc"
+'
+
+# _turn_copy SRC DST MODE CAP -- copy a regular, non-symlink file; MODE tail|whole.
+_turn_copy() {
+  local src="$1" dst="$2" mode="$3" cap="$4" size
+  { [ -f "$src" ] && [ ! -L "$src" ]; } || return 1
+  size=$(wc -c < "$src") || return 1
+  if [ "$mode" = whole ]; then
+    [ "$size" -le "$cap" ] || return 1
+    cat -- "$src" > "$dst"
+  else
+    tail -c "$cap" -- "$src" > "$dst"
+  fi
+}
+
+# _turn_fail OUT KIND DETAIL [LAT]
+_turn_fail() {
+  model_meta_write "$1" false "$2" null null null "${4:-0}" "$3"
+  return 1
+}
+
+anthropic_turn() {
+  local model="$1" effort="$2" sysf="$3" packet="$4" work="$5" out="$6"
+  local ag="$out/agent" start lat ver base rc=0 maxturns tmo
+  start=$(now_ms)
+  mkdir -p "$out"
+  command rm -f "$out"/handoff.status "$out"/handoff.summary "$out"/handoff.body \
+    "$out"/events.jsonl "$out"/result.bundle "$out"/result.txt
+  ver=$(_anthropic_cli_version)
+  if [ -z "${IGOR_CLAUDE_VERSION:-}" ] || [ "$ver" != "$IGOR_CLAUDE_VERSION" ]; then
+    _turn_fail "$out" other "claude version ${ver:-missing} != pinned ${IGOR_CLAUDE_VERSION:-unset}"; return 1
+  fi
+  maxturns="${IGOR_TURN_MAX_TURNS:-80}"
+  [[ "$maxturns" =~ ^[0-9]+$ ]] || { _turn_fail "$out" other "IGOR_TURN_MAX_TURNS must be a whole number"; return 1; }
+  tmo="${IGOR_TURN_TIMEOUT_S:-1800}"
+  [[ "$tmo" =~ ^[0-9]+$ ]] || { _turn_fail "$out" other "IGOR_TURN_TIMEOUT_S must be whole seconds"; return 1; }
+  if [ -n "${IGOR_CLAUDE_TOKEN_FILE:-}" ] && [ ! -r "$IGOR_CLAUDE_TOKEN_FILE" ]; then
+    _turn_fail "$out" auth "token file unreadable: $IGOR_CLAUDE_TOKEN_FILE"; return 1
+  fi
+  # The base is recorded here, on the host, before any agent code runs.
+  base=$(_git -C "$work" rev-parse HEAD 2>/dev/null) && [[ "$base" =~ ^[0-9a-f]{40,64}$ ]] \
+    || { _turn_fail "$out" other "cannot read HEAD of $work"; return 1; }
+  command rm -rf "$ag" "$ag.exit"
+  mkdir -p "$ag"
+  if ! cp -- "$sysf" "$ag/system.txt" || ! cp -- "$packet" "$ag/packet.txt"; then
+    _turn_fail "$out" other "cannot stage prompts"; return 1
+  fi
+  printf '%s\n' "$base" > "$ag/.base"
+
+  sandbox_run "$work" "$tmo" "$ag" --claude -- \
+    bash -c "$_ANTHROPIC_TURN_SCRIPT" igor-turn "$model" "$effort" "$maxturns" "$base" \
+      "${IGOR_GIT_NAME:-igor}" "${IGOR_GIT_EMAIL:-igor@localhost}" || rc=$?
+  lat=$(( $(now_ms) - start ))
+
+  # Everything below treats $ag as hostile: copy out regular files only.
+  local ev="$out/events.jsonl" stderr_txt="" res="" bundle=false
+  _turn_copy "$ag/events.jsonl" "$ev" tail "${IGOR_TURN_EVENTS_CAP_BYTES:-52428800}" || command rm -f "$ev"
+  if [ -f "$ag/stderr.txt" ] && [ ! -L "$ag/stderr.txt" ]; then stderr_txt=$(head -c 2000 "$ag/stderr.txt" | tr -d '\0'); fi
+  if _turn_copy "$ag/result.bundle" "$out/result.bundle" whole "${IGOR_TURN_BUNDLE_CAP_BYTES:-524288000}"; then
+    bundle=true
+  else
+    command rm -f "$out/result.bundle"
+  fi
+  if [ -s "$ev" ]; then
+    res=$(jq -cR 'fromjson? | select(type=="object" and .type=="result")' "$ev" 2>/dev/null | tail -n1)
+  fi
+
+  local kind=other ok=false detail="" cost=null tin=null tout=null final="" refused=false
+  if [ -n "$res" ]; then
+    cost=$(jq '.total_cost_usd | if type=="number" then . else null end' <<<"$res")
+    tin=$(jq '.usage | if (.input_tokens | type) == "number"
+              then .input_tokens + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)
+              else null end' <<<"$res")
+    tout=$(jq '.usage.output_tokens | if type=="number" then . else null end' <<<"$res")
+    final=$(jq -r '(.result // "") | if type=="string" then .[0:1048576] else "" end' <<<"$res")
+    printf '%s\n' "$final" > "$out/result.txt"
+  fi
+  if [ -s "$ev" ] && jq -Rr 'fromjson? | select(type=="object")
+        | (.stop_reason // .message.stop_reason // "")' "$ev" 2>/dev/null | grep -qx refusal; then
+    refused=true
+  fi
+
+  local sub is_err
+  sub=$(jq -r '.subtype // ""' <<<"${res:-{\}}")
+  is_err=$(jq -r '.is_error // false' <<<"${res:-{\}}")
+  if [ "$rc" = 124 ]; then
+    detail="turn timed out after ${tmo}s"
+  elif [ "$refused" = true ]; then
+    kind=refusal; detail="model refused"
+  elif [ -z "$res" ]; then
+    kind=$(_anthropic_classify "$stderr_txt")
+    detail="no result event (rc=$rc): ${stderr_txt:0:300}"
+  elif [ "$sub" = error_max_turns ]; then
+    kind=turn_cap; detail="hit --max-turns $maxturns"
+  elif [ "$is_err" = true ]; then
+    kind=$(_anthropic_classify "$final $stderr_txt")
+    detail="error result (rc=$rc): ${final:0:300}"
+  elif [ "$rc" -ne 0 ]; then
+    detail="container exited rc=$rc"
+  else
+    kind=ok
+  fi
+
+  # The handoff is parsed from the final message for ok and turn_cap turns.
+  local hand status="" summary="" body=""
+  if [ "$kind" = ok ] || [ "$kind" = turn_cap ]; then
+    if hand=$(labels_parse "$out/result.txt" STATUS SUMMARY 2>/dev/null) \
+       && status=$(jq -r .STATUS <<<"$hand") && [[ "$status" =~ ^(done|blocked|needs-operator)$ ]]; then
+      summary=$(jq -r .SUMMARY <<<"$hand"); body=$(jq -r .body <<<"$hand")
+      printf '%s\n' "$status" > "$out/handoff.status"
+      printf '%s\n' "$summary" > "$out/handoff.summary"
+      printf '%s\n' "$body" > "$out/handoff.body"
+      [ "$kind" != ok ] || detail="ok"
+    elif [ "$kind" = ok ]; then
+      kind=other; detail="final message lacks valid STATUS/SUMMARY labels"
+    fi
+  fi
+  if [ "$kind" = ok ]; then ok=true; fi
+
+  model_meta_write "$out" "$ok" "$kind" "$cost" "$tin" "$tout" "$lat" "$detail"
+  model_meta_set "$out" session_id "$(jq '.session_id // null' <<<"${res:-{\}}")"
+  model_meta_set "$out" num_turns "$(jq '.num_turns // null' <<<"${res:-{\}}")"
+  model_meta_set "$out" model_resolved "$(jq '(.modelUsage // {} | keys | first) // null' <<<"${res:-{\}}")"
+  model_meta_set "$out" base "$(jq -n --arg b "$base" '$b')"
+  model_meta_set "$out" bundle "$bundle"
+  [ "$ok" = true ]
+}
