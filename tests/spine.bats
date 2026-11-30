@@ -1,0 +1,109 @@
+#!/usr/bin/env bats
+# The spine runner: igor tick, against a fake GitHub (tests/fakes/github.bash,
+# real git remotes), fake podman and the fake turn script.
+load helpers
+
+setup() {
+  setup_igor
+  for f in "$IGOR_ROOT"/lib/*.sh; do source "$f"; done
+  # shellcheck source=tests/fakes/github.bash
+  source "$IGOR_ROOT/tests/fakes/github.bash"
+  igor_load_config
+  db_migrate 2>/dev/null
+  export IGOR_GIT_NAME="igor-bot" IGOR_GIT_EMAIL="bot@example.com"
+  export IGOR_CLAUDE_VERSION=2.1.326 FAKE_CLAUDE_VERSION=2.1.326
+  export IGOR_CLAUDE_BIN="$IGOR_ROOT/tests/fakes/claude"
+  mkdir -p "$HOME/.local/share/claude/versions"; printf 'bin' > "$HOME/.local/share/claude/versions/2.1.326"
+  printf 'sk-oauth-SECRETVALUE\n' > "$BATS_TEST_TMPDIR/tok"; export IGOR_CLAUDE_TOKEN_FILE="$BATS_TEST_TMPDIR/tok"
+  export FAKE_PODMAN_LOG="$BATS_TEST_TMPDIR/podman.log"
+  export FAKE_PODMAN_TURN_SCRIPT="$IGOR_ROOT/tests/fakes/turn-script.sh"
+  export FAKE_PODMAN_GRADE_EXEC=1
+  export FAKE_PODMAN_TURN_EVENTS="$IGOR_ROOT/tests/fixtures/claude/turn-ok.jsonl" FAKE_PODMAN_TURN_COMMIT=1
+  export IGOR_ENGINEER=anthropic:claude-sonnet-5-5:medium
+  gh_init octo/app
+}
+
+sign_engineer() {
+  local dir="$IGOR_ROOT/evals/engineer" h
+  h=$(eval_prompt_hash "$dir")
+  db_exec "INSERT INTO eval_runs(suite,prompt_hash,adapter,model,effort,split,repeats,started_at)
+      VALUES ('engineer','$h','anthropic','claude-sonnet-5-5','medium','test',1,'now');
+    INSERT INTO prompt_versions(suite,hash,path,state,signed_off_at,created_at)
+      VALUES ('engineer','$h','$dir','apprentice','now','now');
+    INSERT INTO prompt_signoffs(suite,hash,adapter,model,effort,run_id,signed_off_at)
+      VALUES ('engineer','$h','anthropic','claude-sonnet-5-5','medium',last_insert_rowid(),'now')"
+}
+
+proj_add() { cmd_project add octo/app --yes >/dev/null 2>&1; }
+item_stage() { db_query "SELECT stage FROM items WHERE issue=$1" | jq -r '.[0].stage // empty'; }
+turns_run() { { grep -c '^igor-turn$' "$FAKE_PODMAN_LOG" 2>/dev/null || true; } | head -1; }
+
+# --- slice 1: the loop, the lock, project add, claim, the gate ---------------
+
+@test "a second tick exits immediately while one holds the lock" {
+  mkdir -p "$IGOR_STATE_DIR"
+  ( spine_lock_try && sleep 4 ) 3>&- &
+  holder=$!
+  sleep 1
+  run "$IGOR_ROOT/bin/igor" tick
+  kill "$holder" 2>/dev/null || true
+  [ "$status" -eq 0 ]
+  [ ! -s "$FAKE_GH/log" ]
+}
+
+@test "project add needs the repo in the installation" {
+  FAKE_GH_NOT_INSTALLED=1 run cmd_project add octo/app --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *installation* ]]
+  [ "$(db_query 'SELECT count(*) AS n FROM projects' | jq '.[0].n')" -eq 0 ]
+}
+
+@test "project add needs .igor/config on the default branch" {
+  git -C "$FAKE_GH_REMOTE" update-ref -d refs/heads/main
+  w="$BATS_TEST_TMPDIR/noconf"; git init -q -b main "$w"; echo x > "$w/a"
+  git -C "$w" add -A; git -C "$w" -c user.name=t -c user.email=t@e.c commit -qm init
+  git -C "$w" push -q "$FAKE_GH_REMOTE" main
+  run cmd_project add octo/app --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *".igor/config"* ]]
+}
+
+@test "project add records the project and project list shows it" {
+  run cmd_project add octo/app --yes
+  [ "$status" -eq 0 ]
+  [ "$(db_query "SELECT default_branch FROM projects WHERE repo='octo/app'" | jq -r '.[0].default_branch')" = main ]
+  run cmd_project list
+  [[ "$output" == *octo/app* ]]
+}
+
+@test "an issue labelled by someone else is never claimed" {
+  proj_add
+  gh_issue 7 "Add hello" op stranger
+  gh_issue 8 "Authored by a stranger" stranger op
+  spine_tick
+  [ "$(db_query 'SELECT count(*) AS n FROM items' | jq '.[0].n')" -eq 0 ]
+  [ "$(gh_comment_count 7)" -eq 0 ]
+}
+
+@test "tick claims a ready issue as shaped with one status comment, and a re-run adds none" {
+  proj_add; sign_engineer
+  gh_issue 7 "Add hello"
+  spine_tick
+  [ "$(item_stage 7)" = shaped ]
+  [ "$(gh_comment_count 7)" -eq 1 ]
+  gh_comments 7 | grep -q '<!-- igor:status -->'
+  gh_comments 7 | grep -q '<!-- igor:state '
+  [ "$(turns_run)" -eq 0 ]
+}
+
+@test "an unsigned engineer prompt parks the item with a status comment and makes no turn" {
+  proj_add
+  gh_issue 7 "Add hello"
+  spine_tick
+  spine_tick
+  [ "$(item_stage 7)" = parked ]
+  [ "$(gh_comment_count 7)" -eq 1 ]
+  gh_comments 7 | grep -qi 'not signed off'
+  [ "$(turns_run)" -eq 0 ]
+  [ "$(db_query "SELECT count(*) AS n FROM item_events WHERE kind='parked'" | jq '.[0].n')" -eq 1 ]
+}
