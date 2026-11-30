@@ -62,7 +62,7 @@ setup_sandbox() { sandbox_egress_up >/dev/null; }
   git -C "$WORK" bundle verify "$OUT/result.bundle" >/dev/null 2>&1
   [ -f "$OUT/result.bundle" ] && [ ! -L "$OUT/result.bundle" ]
   # ledger row finished with the turn's cost
-  db_query "SELECT cost_usd FROM ledger" | jq -e ".[0].cost_usd" >&3; db_query "SELECT cost_usd FROM ledger" | jq -e ".[0].cost_usd == 0.0421"
+  db_query "SELECT cost_usd FROM ledger" | jq -e '(.[0].cost_usd - 0.0421) | fabs < 1e-9'
 }
 
 @test "turn argv: stream-json claude -p flags, no secrets, no big values" {
