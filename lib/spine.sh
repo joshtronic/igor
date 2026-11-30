@@ -414,6 +414,110 @@ _sp_feedback_text() {
   jq -r '.feedback[] | if .type=="inline" then "- inline on \(.path)\(if .line then ":\(.line)" else "" end): \(.body)" else "- review (\(.state)): \(.body)" end' <<<"$1"
 }
 
+# --- conflicts ---------------------------------------------------------------------
+
+_sp_conflict_packet() { # ITEM MIRROR BASE TIP CLONE -- the resolution turn's packet
+  local id="$1" m="$2" base="$3" tip="$4" clone="$5" t h
+  t=$(_sp_ev_last "$id" ticket); h=$(handoff_last "$id" | jq -r '.body // empty')
+  printf '## Merge conflict\n\nThe default branch moved and now conflicts with this ticket'"'"'s branch. A merge of the\ndefault branch into your branch is in progress in /work (conflict markers in the files\nbelow). Resolve every conflict keeping the intent of both sides, run the repository'"'"'s\nfull check, and finish the merge with `git commit` (a merge commit; do not rebase).\n\n### Conflicted files\n\n'
+  _git -C "$clone" diff --name-only --diff-filter=U | sed 's/^/- /'
+  printf '\n### Their side (default branch), commits not on your branch\n\n'
+  _git -C "$m" log --format='- %h %s' "$tip..$base" | head -n 30
+  printf '\n### Your side, commits on this branch\n\n'
+  _git -C "$m" log --format='- %h %s' "$base..$tip" | head -n 30
+  printf '\n## Ticket\n\n# %s\n\n%s\n' "$(jq -r .title <<<"$t")" "$(jq -r .body <<<"$t")"
+  [ -z "$h" ] || printf '\n## Handoff from your previous session\n\n%s\n' "$h"
+}
+
+# _sp_conflict_fail ITEM REASON BRANCH TIP MIRROR -- put the mirror's branch back; park after two failures.
+_sp_conflict_fail() {
+  local id="$1" reason="$2" branch="$3" tip="$4" m="$5" last
+  _git -C "$m" update-ref "refs/heads/$branch" "$tip"
+  item_event "$id" conflict_failed "$reason"
+  last=$(_sp_ev_last_id "$id" conflict_resolved)
+  if [ "$(_sp_ev_count_since "$id" conflict_failed "$last")" -ge 2 ]; then
+    _sp_park "$id" "the merge conflict with the default branch could not be resolved twice (last: $reason)"
+  else
+    _sp_note "$id" "Resolving the merge conflict failed ($reason); Igor will try once more."
+    _sp_status "$id"
+  fi
+}
+
+# _sp_resolve ITEM -- merge the default branch into the PR branch (never rewriting
+# history), by plumbing when it merges cleanly, else with an engineer turn.
+_sp_resolve() {
+  local id="$1" it repo pr branch def m base tip tree mc head w out cfg adapter model effort tf bf rounds f diff
+  local ident
+  it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it"); pr=$(jq -r .pr <<<"$it"); branch=$(jq -r .branch <<<"$it")
+  rounds=$(_sp_ev_count_since "$id" conflict_failed 0)
+  def=$(db_query "SELECT default_branch FROM projects WHERE repo=$(db_quote "$repo")" | jq -r '.[0].default_branch')
+  if _sp_over_budget "$id"; then _sp_park "$id" "over the item budget (IGOR_ITEM_MAX_USD=${IGOR_ITEM_MAX_USD:-5}); not resolving the conflict"; return 0; fi
+  m=$(git_mirror "$repo") || return 1
+  base=$(_git -C "$m" rev-parse "refs/remotes/origin/$def^{commit}") || return 1
+  tip=$(_git -C "$m" rev-parse "refs/heads/$branch^{commit}") || return 1
+  _sp_cfg_load "$m" "$base" || { _sp_park "$id" "no usable .igor/config on $def"; return 0; }
+  if _git -C "$m" merge-base --is-ancestor "$base" "$tip"; then
+    _sp_conflict_fail "$id" "the branch already contains $def, so the conflict is not a textual one" "$branch" "$tip" "$m"; return 0
+  fi
+  # shellcheck disable=SC2086  # a space-separated host list
+  sandbox_egress_up $SP_EGRESS || return 1
+  sandbox_secret_sync || return 1
+  w="${IGOR_STATE_DIR:?}/work/conflict-$id"; command rm -rf "$w"; mkdir -p "$w"
+  ident=(env GIT_AUTHOR_NAME="${IGOR_GIT_NAME:-igor}" GIT_AUTHOR_EMAIL="${IGOR_GIT_EMAIL:-igor@localhost}"
+         GIT_COMMITTER_NAME="${IGOR_GIT_NAME:-igor}" GIT_COMMITTER_EMAIL="${IGOR_GIT_EMAIL:-igor@localhost}")
+  if tree=$(_git -C "$m" merge-tree --write-tree "$tip" "$base" 2>/dev/null); then
+    mc=$(printf 'Merge %s into %s\n' "$def" "$branch" | "${ident[@]}" git -c core.hooksPath=/dev/null -C "$m" commit-tree "$tree" -p "$tip" -p "$base") \
+      || { command rm -rf "$w"; return 1; }
+    _git -C "$m" update-ref "refs/heads/$branch" "$mc" "$tip" || { command rm -rf "$w"; return 1; }
+    head="$mc"
+    item_event "$id" conflict_mode "clean merge"
+  else
+    git_fresh_clone "$m" "refs/heads/$branch" "$w/clone" || { command rm -rf "$w"; return 1; }
+    _git -C "$w/clone" fetch -q "$m" "$base" || { command rm -rf "$w"; return 1; }
+    _git -C "$w/clone" merge --no-commit --no-ff "$base" >/dev/null 2>&1 || true
+    _sp_conflict_packet "$id" "$m" "$base" "$tip" "$w/clone" > "$w/packet.md"
+    out="$w/out"; mkdir -p "$out"
+    IFS=: read -r adapter model effort _ <<<"${IGOR_ENGINEER:-$SP_ENGINEER_DEFAULT}"
+    if ! gate_require "$IGOR_ROOT/evals/engineer" "${IGOR_ENGINEER:-$SP_ENGINEER_DEFAULT}" 2>/dev/null; then
+      _sp_park "$id" "the engineer prompt is not signed off, so Igor will not run a conflict turn"; command rm -rf "$w"; return 0
+    fi
+    model_turn engineer "spine:$id:c$rounds" "$adapter" "$model" "${effort:--}" \
+      "$IGOR_ROOT/evals/engineer/prompt.md" "$w/packet.md" "$w/clone" "$out" || true
+    _sp_spend "$id" >/dev/null
+    bf="$out/handoff.body"; [ -f "$bf" ] || bf=""
+    if [ "$(jq -r '.kind // "other"' "$out/meta.json" 2>/dev/null)" != ok ] || [ "$(jq -r '.bundle // false' "$out/meta.json")" != true ]; then
+      _sp_conflict_fail "$id" "the resolution turn produced no merge commit" "$branch" "$tip" "$m"; command rm -rf "$w"; return 0
+    fi
+    if ! head=$(git_bundle_import "$m" "$out/result.bundle" "$branch" "$(jq -r .base "$out/meta.json")"); then
+      _sp_conflict_fail "$id" "the resolution bundle did not import" "$branch" "$tip" "$m"; command rm -rf "$w"; return 0
+    fi
+    if ! _git -C "$m" rev-list --parents -n1 "$head" | awk -v t="$tip" -v b="$base" 'NF==3 && (($2==t && $3==b) || ($2==b && $3==t)) {ok=1} END{exit !ok}'; then
+      _sp_conflict_fail "$id" "the result is not a merge of $def into the branch" "$branch" "$tip" "$m"; command rm -rf "$w"; return 0
+    fi
+    item_event "$id" conflict_mode "engineer turn"
+  fi
+  if [ -n "${IGOR_OPERATOR_COAUTHOR:-}" ]; then head=$(git_coauthor "$m" "$branch" "$tip") || return 1; fi
+  tf="$w/test.out"
+  if ! _sp_sandbox_cmd "$m" "refs/heads/$branch" "$w/t" "$SP_TEST_CMD" "$tf"; then
+    _sp_conflict_fail "$id" "TEST_CMD failed after merging $def" "$branch" "$tip" "$m"; command rm -rf "$w"; return 0
+  fi
+  git_push "$m" "$branch" || { _git -C "$m" update-ref "refs/heads/$branch" "$tip"; command rm -rf "$w"; return 1; }
+  diff=$(_git -C "$m" show --cc --format= "$head" | head -c 60000 | tr -d '\0' | sed 's/^/    /')
+  f=$(mktemp)
+  {
+    printf 'Igor merged `%s` into this branch (a merge commit; history is not rewritten) because it conflicted. New head: `%s`.\n' "$def" "$head"
+    printf 'Tests pass. The earlier approval no longer applies; this head needs a fresh approval.\n\n'
+    printf 'Resolution diff (what the merge commit changed relative to both parents):\n\n'
+    if [ -n "$diff" ]; then printf '%s\n' "$diff"; else printf '    (clean merge: nothing needed manual resolution)\n'; fi
+  } > "$f"
+  forge_comment "$repo" "$pr" "$f" || { command rm -f "$f"; return 1; }
+  command rm -f "$f"
+  item_set "$id" head_sha "$head"
+  item_event "$id" conflict_resolved "$head"
+  command rm -rf "$w"
+  _sp_to "$id" you awaiting_you "$head" "Merged \`$def\` into the branch to clear a conflict; waiting for the operator's approval of \`$head\`."
+}
+
 # _sp_review ITEM -- pr_open / you: approvals, merge, feedback.
 _sp_review() {
   local id="$1" it repo pr st stage head cur fp last fbfp fb msha
@@ -433,6 +537,9 @@ _sp_review() {
     item_event "$id" head_moved "$head"
     _sp_note "$id" "The head moved to \`$head\`; earlier approvals no longer apply."
   fi
+  case "$(jq -r '.branch // empty' <<<"$it")" in "${IGOR_BRANCH_PREFIX:-igor/}"*)
+    if [ "$(forge_pr_mergeable "$repo" "$pr")" = false ]; then _sp_resolve "$id"; return; fi ;;
+  esac
   if [ "$(jq -r .approved <<<"$st")" = true ]; then _sp_record_approval "$id" "$head" github; fi
   if _sp_has_approval "$id" "$head"; then
     _sp_publish_approval "$id" "$head" || return 1

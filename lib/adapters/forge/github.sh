@@ -403,3 +403,10 @@ forge_pr_merge_sha() {
   [ -n "$s" ] || return 1
   printf '%s\n' "$s"
 }
+
+# forge_pr_mergeable REPO PR -- true | false | unknown (GitHub still computing).
+forge_pr_mergeable() {
+  local out
+  out=$(github_api GET "/repos/$1/pulls/$2") || return 1
+  jq -r 'if .mergeable == true then "true" elif .mergeable == false then "false" else "unknown" end' <<<"$out"
+}

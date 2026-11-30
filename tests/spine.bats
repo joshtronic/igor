@@ -371,7 +371,7 @@ VERIFY_CMD=true"
   [ "$(pr_merged)" = false ]
   [ "$(db_query "SELECT head_sha FROM items WHERE issue=7" | jq -r '.[0].head_sha')" = "$new" ]
   [ "$(db_query "SELECT count(*) AS n FROM approvals WHERE sha='$new'" | jq '.[0].n')" -eq 0 ]
-  gh_comments "$PR" | grep -qi 'merged main'
+  gh_comments "$PR" | grep -qi 'clean merge'
   # and it needs a fresh approval before anything merges
   tick_n 2
   [ "$(pr_merged)" = false ]
@@ -392,7 +392,7 @@ VERIFY_CMD=true"
   grep -q 'hello.txt' "$SEEN/packet.2"
   grep -q 'Add a hello file' "$SEEN/packet.2"
   c=$(gh_comments "$PR")
-  [[ "$c" == *"resolution"* && "$c" == *"hi 2"* ]]
+  [[ "$c" == *"Resolution diff"* && "$c" == *"++hi 2"* ]]
   [ "$(item_stage 7)" = you ]
   [ "$(db_query "SELECT count(*) AS n FROM approvals WHERE sha='$new'" | jq '.[0].n')" -eq 0 ]
   [ "$(pr_merged)" = false ]
