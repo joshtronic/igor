@@ -383,7 +383,7 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
   turn_env
   run eval_run "$SUITE" dev
   [ "$status" -eq 0 ]
-  rows | jq -e '.[0] | .got == "fail" and .correct == 0 and .completion == 0 and .finished == 1 and .outcome == "ok" and .cost_usd == 0.0421'
+  rows | jq -e '.[0] | .got == "fail" and .correct == 0 and .completion == 0 and .finished == 1 and .outcome == "ok" and ((.cost_usd - 0.0421) | fabs) < 1e-9'
   db_query "SELECT score, passed, error_rate FROM eval_runs" | jq -e '.[0] | .score == 0 and .passed == 0 and .error_rate == 0'
   # a failed outcome (no result event) is also just a zero
   export FAKE_PODMAN_TURN_EVENTS="$BATS_TEST_TMPDIR/empty.jsonl"; : > "$FAKE_PODMAN_TURN_EVENTS"
