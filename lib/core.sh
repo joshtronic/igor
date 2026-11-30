@@ -32,6 +32,12 @@ igor_load_config() {
   export IGOR_STATE_DIR="${IGOR_STATE_DIR:-$HOME/.local/state/igor}"
 }
 
+# claude_pinned_bin -- the pinned Claude CLI file: the very binary the sandbox
+# mounts into agent containers, and so the one a version check must run.
+claude_pinned_bin() {
+  printf '%s/.local/share/claude/versions/%s\n' "$HOME" "${IGOR_CLAUDE_VERSION:?IGOR_CLAUDE_VERSION unset}"
+}
+
 # now_ms -- epoch milliseconds.
 now_ms() {
   local s

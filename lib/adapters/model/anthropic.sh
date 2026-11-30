@@ -30,6 +30,14 @@ _ANTHROPIC_SRC="${BASH_SOURCE[0]}"
 # _anthropic_cli_version -- the claude CLI's own version (what IGOR_CLAUDE_VERSION pins).
 _anthropic_cli_version() { "${IGOR_CLAUDE_BIN:-claude}" --version 2>/dev/null | awk 'NR==1{print $1}'; }
 
+# _anthropic_pinned_version -- the version the pinned binary (the file podman
+# mounts into the sandbox) reports, which is what a turn will really run.
+_anthropic_pinned_version() {
+  local bin; bin=$(claude_pinned_bin 2>/dev/null) || return 0
+  [ -x "$bin" ] || return 0
+  "$bin" --version 2>/dev/null </dev/null | awk 'NR==1{print $1}'
+}
+
 # anthropic_version -- CLI version plus a hash of this adapter's code, so a
 # change to the wrapper prompts or flags busts eval caches like a CLI upgrade.
 anthropic_version() { printf '%s+%s\n' "$(_anthropic_cli_version)" "$(sha256_hex < "$_ANTHROPIC_SRC" | cut -c1-8)"; }
@@ -191,7 +199,7 @@ anthropic_turn() {
   mkdir -p "$out"
   command rm -f "$out"/handoff.status "$out"/handoff.summary "$out"/handoff.body \
     "$out"/events.jsonl "$out"/result.bundle "$out"/result.txt
-  ver=$(_anthropic_cli_version)
+  ver=$(_anthropic_pinned_version)
   if [ -z "${IGOR_CLAUDE_VERSION:-}" ] || [ "$ver" != "$IGOR_CLAUDE_VERSION" ]; then
     _turn_fail "$out" other "claude version ${ver:-missing} != pinned ${IGOR_CLAUDE_VERSION:-unset}"; return 1
   fi

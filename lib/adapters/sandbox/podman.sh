@@ -201,7 +201,7 @@ sandbox_run() {
     -e "HTTPS_PROXY=http://$_SANDBOX_PROXY:8888" -e "https_proxy=http://$_SANDBOX_PROXY:8888"
     -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1)
   if [ "$claude" = 1 ]; then
-    local bin="$HOME/.local/share/claude/versions/${IGOR_CLAUDE_VERSION:?IGOR_CLAUDE_VERSION unset}"
+    local bin; bin=$(claude_pinned_bin) || return 1
     [ -f "$bin" ] || { log "sandbox: pinned claude missing: $bin"; return 1; }
     a+=(-v "$bin:/usr/local/bin/claude:ro"
         --secret "$secret"

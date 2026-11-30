@@ -200,11 +200,20 @@ git_coauthor() {
 }
 
 # git_push MIRROR BRANCH -- plain fast-forward push. Never forces; rework
-# lands as new commits, so a rejected push is a real error.
+# lands as new commits. Returns 3 when the remote REFUSED the push (rejected,
+# non-fast-forward, a protected branch or a hook), 1 for anything else
+# (network, auth): the first is a state to retry-or-park, not an outage.
 git_push() {
-  local m="$1" branch="$2" repo
+  local m="$1" branch="$2" repo err rc=0
   repo=$(_git_mirror_repo "$m")
-  _git_authed "$repo" _git_net -C "$m" push -q origin "refs/heads/$branch:refs/heads/$branch"
+  err=$(mktemp) || return 1
+  _git_authed "$repo" _git_net -C "$m" push -q origin "refs/heads/$branch:refs/heads/$branch" 2>"$err" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    head -c 2000 "$err" >&2
+    if grep -qE '\[(remote )?rejected\]|non-fast-forward|protected branch|pre-receive hook declined' "$err"; then rc=3; else rc=1; fi
+  fi
+  command rm -f "$err"
+  return "$rc"
 }
 
 # git_diff_stat MIRROR BASE HEAD -- echo "FILES LINES" (added+deleted).

@@ -157,6 +157,17 @@ github_api_to() {
 
 FORGE_STATUS_MARKER='<!-- igor:status -->'
 
+# GitHub refuses a body over 65,536 characters; every PR body and comment Igor
+# posts is cut to 60,000 with a visible marker. jq counts characters, and the
+# body travels by file (--rawfile), never argv.
+# shellcheck disable=SC2016  # a jq program
+_FORGE_CAP_DEF='def cap: "\n\n[truncated by Igor at 60000 characters]" as $m
+  | if length > 60000 then .[0:(60000 - ($m | length))] + $m else . end;'
+
+# _forge_rejected -- 0 when the last request got a 4xx other than 429: GitHub
+# refused the content, so retrying will not help (callers get return code 2).
+_forge_rejected() { [[ "$GITHUB_STATUS" == 4* && "$GITHUB_STATUS" != 429 ]]; }
+
 # forge_bot_login -- the App's "<slug>[bot]" login, from GET /app, cached.
 forge_bot_login() {
   local cache="${IGOR_STATE_DIR:?}/github-bot-login" slug tmp
@@ -251,7 +262,7 @@ forge_status_upsert() {
   command rm -f "$cf"
   tmp=$(mktemp) || return 1
   jq -n --arg m "$FORGE_STATUS_MARKER" --rawfile b "$file" \
-    '{body: (if ($b | contains($m)) then $b else $m + "\n" + $b end)}' > "$tmp" \
+    "$_FORGE_CAP_DEF"' {body: (if ($b | contains($m)) then $b else $m + "\n" + $b end | cap)}' > "$tmp" \
     || { command rm -f "$tmp"; return 1; }
   if [ -n "$id" ]; then
     github_api PATCH "/repos/$repo/issues/comments/$id" "$tmp" >/dev/null || rc=1
@@ -262,36 +273,50 @@ forge_status_upsert() {
   return "$rc"
 }
 
-# forge_comment REPO NUMBER BODY_FILE
+# forge_comment REPO NUMBER BODY_FILE -- 1 on a failure worth retrying, 2 when
+# GitHub rejected the comment (a 4xx other than 429).
 forge_comment() {
   local repo="$1" number="$2" file="$3" tmp rc=0
   tmp=$(mktemp) || return 1
-  jq -n --rawfile b "$file" '{body: $b}' > "$tmp" || { command rm -f "$tmp"; return 1; }
-  github_api POST "/repos/$repo/issues/$number/comments" "$tmp" >/dev/null || rc=1
+  jq -n --rawfile b "$file" "$_FORGE_CAP_DEF"' {body: ($b | cap)}' > "$tmp" || { command rm -f "$tmp"; return 1; }
+  if ! github_api_to /dev/null POST "/repos/$repo/issues/$number/comments" "$tmp"; then
+    rc=1
+    if _forge_rejected; then rc=2; fi
+  fi
   command rm -f "$tmp"
   return "$rc"
 }
 
 # forge_pr_open REPO HEAD BASE TITLE BODY_FILE -- print the PR number,
-# reusing an open PR from the same head branch.
+# reusing an open PR from the same head branch. Returns 1 on a failure worth
+# retrying, 2 when GitHub rejected the pull request (a 4xx other than 429).
 forge_pr_open() {
-  local repo="$1" head="$2" base="$3" title="$4" file="$5" owner="${1%%/*}" q existing tmp out
+  local repo="$1" head="$2" base="$3" title="$4" file="$5" owner="${1%%/*}" q existing tmp out rc=0
   q="$head"; [[ "$head" == *:* ]] || q="$owner:$head"
   existing=$(github_api GET "/repos/$repo/pulls?state=open&per_page=100&head=$(jq -rn --arg q "$q" '$q|@uri')") || return 1
   existing=$(jq -r --arg h "${head#*:}" '[.[] | select(.head.ref==$h)] | first | .number // empty' <<<"$existing")
   if [ -n "$existing" ]; then printf '%s\n' "$existing"; return 0; fi
   tmp=$(mktemp) || return 1
+  out=$(mktemp) || { command rm -f "$tmp"; return 1; }
   jq -n --arg t "$title" --arg h "$head" --arg b "$base" --rawfile body "$file" \
-    '{title: $t, head: $h, base: $b, body: $body}' > "$tmp" || { command rm -f "$tmp"; return 1; }
-  out=$(github_api POST "/repos/$repo/pulls" "$tmp") || { command rm -f "$tmp"; return 1; }
+    "$_FORGE_CAP_DEF"' {title: $t, head: $h, base: $b, body: ($body | cap)}' > "$tmp" || { command rm -f "$tmp" "$out"; return 1; }
+  if ! github_api_to "$out" POST "/repos/$repo/pulls" "$tmp"; then
+    rc=1
+    if _forge_rejected; then rc=2; fi
+  fi
   command rm -f "$tmp"
-  jq -r '.number' <<<"$out"
+  if [ "$rc" -eq 0 ]; then jq -r '.number' "$out" || rc=1; fi
+  command rm -f "$out"
+  return "$rc"
 }
 
 # forge_pr_state REPO PR -- {state, merged, head_sha, approved,
 # changes_requested, feedback}. approved: an APPROVED review by the operator
 # on the current head SHA with no later CHANGES_REQUESTED by the operator.
-# feedback: operator review bodies and inline comments only.
+# head_changes_requested: the operator's CHANGES_REQUESTED reviews on the
+# current head ({id, commit_id, submitted_at}); an approval of this head is
+# revoked by any such review it has not seen. feedback: operator review
+# bodies and inline comments only.
 forge_pr_state() {
   local repo="$1" pr="$2" op="${IGOR_OPERATOR_LOGIN:-}" d rc=0
   [ -n "$op" ] || { echo "IGOR_OPERATOR_LOGIN is not set" >&2; return 1; }
@@ -311,6 +336,9 @@ forge_pr_state() {
           head_sha: $sha,
           approved: ($ai != null and ([$dec[($ai + 1):][] | select(.state=="CHANGES_REQUESTED")] | length) == 0),
           changes_requested: (($dec | last | .state // "") == "CHANGES_REQUESTED"),
+          head_changes_requested: [$reviews | to_entries[]
+            | select(.value.user.login==$op and .value.state=="CHANGES_REQUESTED" and .value.commit_id==$sha)
+            | {id: (.value.id // ("i" + (.key | tostring))), commit_id: .value.commit_id, submitted_at: (.value.submitted_at // null)}],
           feedback: (
             [$reviews[] | select(.user.login==$op and ((.body // "") != ""))
               | {type: "review", state, body}]
@@ -325,9 +353,10 @@ forge_pr_state() {
 # forge_pr_merge REPO PR SHA -- merge pinned to SHA. Idempotent: already
 # merged at SHA is success (no PUT); head moved is 1 (no PUT); a failed PUT
 # is re-checked, since the merge may have landed with the response lost.
+# 1 is a refusal; 69 means GitHub could not be asked at all.
 forge_pr_merge() {
   local repo="$1" pr="$2" sha="$3" tmp pull
-  pull=$(github_api GET "/repos/$repo/pulls/$pr") || return 1
+  pull=$(github_api GET "/repos/$repo/pulls/$pr") || return 69
   case "$(jq -r --arg s "$sha" '
     if .merged == true then (if .head.sha == $s then "merged" else "other" end)
     elif .head.sha != $s then "moved" else "open" end' <<<"$pull")" in
@@ -342,7 +371,7 @@ forge_pr_merge() {
   fi
   command rm -f "$tmp"
   echo "merge of $repo#$pr at $sha refused: HTTP $GITHUB_STATUS" >&2
-  pull=$(github_api GET "/repos/$repo/pulls/$pr") || return 1
+  pull=$(github_api GET "/repos/$repo/pulls/$pr") || return 69
   jq -e --arg s "$sha" '.merged == true and .head.sha == $s' <<<"$pull" >/dev/null
 }
 

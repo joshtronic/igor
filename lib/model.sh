@@ -60,3 +60,28 @@ model_turn() {
   _model_load "$3" "$4" turn || return $?
   _model_invoke "$1" "$2" "$3" "$4" "$5" "$9" "$(model_fn "$3" turn)" "$4" "$5" "$6" "$7" "$8" "$9"
 }
+
+# engineer_packet MIRROR BASE TITLE BODY HANDOFF FEEDBACK -- the engineer's
+# packet, stable content first: repo guidance read from the harness's mirror at
+# BASE, the ticket (TITLE may be empty), the previous session's handoff, then
+# operator feedback. The exam and the spine both build theirs with this one
+# function, so what the exam signs off is what production sends.
+engineer_packet() {
+  local m="$1" base="$2" title="$3" body="$4" handoff="$5" fb="$6" g
+  for g in AGENTS.md IGOR.md; do
+    if _git -C "$m" cat-file -e "$base:$g" 2>/dev/null; then
+      printf '## Repository guidance (%s)\n\n' "$g"
+      _git -C "$m" show "$base:$g" | head -c 20000
+      printf '\n\n'
+    fi
+  done
+  printf '## Ticket\n\n'
+  [ -z "$title" ] || printf '# %s\n\n' "$title"
+  printf '%s\n' "$body"
+  if [ -n "$handoff" ]; then
+    printf '\n## Handoff from your previous session\n\nAny earlier work is committed in /work; continue from it.\n\n%s\n' "$handoff"
+  fi
+  if [ -n "$fb" ]; then
+    printf '\n## Operator feedback\n\n%s\n' "$fb"
+  fi
+}

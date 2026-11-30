@@ -23,8 +23,11 @@
 # with _sp_ev_last. Each item has one status comment on its issue, marked
 # `<!-- igor:status -->`, carrying a hidden `<!-- igor:state {...} -->`.
 #
-# Config: IGOR_LABEL (igor), IGOR_ENGINEER (adapter:model:effort),
-# IGOR_ITEM_MAX_USD (5), IGOR_BRANCH_PREFIX (igor/), IGOR_TEST_TIMEOUT_S (1500).
+# Config: IGOR_LABEL (igor), IGOR_ENGINEER (adapter:model:effort[:burst=N], the
+# same form as the exam's matrix entry; the sign-off keys on the first three
+# fields), IGOR_ITEM_MAX_USD (5), IGOR_BRANCH_PREFIX (igor/), IGOR_TEST_TIMEOUT_S
+# (1500), IGOR_MAX_BURSTS (20 capped turns per item), IGOR_SELF_REPO (Igor's own
+# repo; derived from the checkout's origin when unset).
 
 _SP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SP_ENGINEER_DEFAULT="anthropic:claude-sonnet-5-5:medium"
@@ -118,6 +121,79 @@ _sp_locked() {
   )
 }
 
+# --- secrets, limits, self repo --------------------------------------------------------
+
+# _sp_token_file -- a temp file holding the OAuth token (mode 600) for grep -f, so
+# the value never rides argv; empty output when no token is configured.
+_sp_token_file() {
+  local src="${IGOR_CLAUDE_TOKEN_FILE:-}" tf
+  [ -n "$src" ] && [ -r "$src" ] || return 1
+  tf=$(mktemp) || return 1
+  head -n1 "$src" | tr -d '\r\n' > "$tf"
+  if [ ! -s "$tf" ]; then command rm -f "$tf"; return 1; fi
+  printf '\n' >> "$tf"
+  printf '%s\n' "$tf"
+}
+
+# _sp_secret_hit FILE... -- 0 when any FILE contains the sandbox's OAuth token
+# (fixed-string match; the value is never echoed or put on argv). Fail-closed
+# gate before anything is pushed or posted.
+_sp_secret_hit() {
+  local tf rc=1
+  [ "$#" -gt 0 ] || return 1
+  tf=$(_sp_token_file) || return 1
+  if grep -qF -f "$tf" -- "$@" 2>/dev/null; then rc=0; fi
+  command rm -f "$tf"
+  return "$rc"
+}
+
+# _sp_redact -- stdin with the OAuth token (if configured) replaced by [redacted].
+_sp_redact() {
+  local tf tok
+  if ! tf=$(_sp_token_file); then cat; return 0; fi
+  tok=$(head -n1 "$tf"); command rm -f "$tf"
+  TOK="$tok" awk '{ while ((i = index($0, ENVIRON["TOK"])) > 0) $0 = substr($0, 1, i - 1) "[redacted]" substr($0, i + length(ENVIRON["TOK"])) } 1'
+}
+
+# _sp_park_secret ITEM WHAT -- park without echoing anything the agent wrote.
+_sp_park_secret() {
+  _sp_park "$1" "$2 contained the model credential (redacted); nothing was pushed or posted"
+}
+
+# _sp_post_comment ITEM REPO PR FILE -- a comment from a file. Returns 0 posted,
+# 69 forge/network failure, 4 when the item was parked (credential in the text,
+# or GitHub rejected the comment with a 4xx).
+_sp_post_comment() {
+  local id="$1" repo="$2" pr="$3" f="$4" rc=0
+  if _sp_secret_hit "$f"; then _sp_park_secret "$id" "a comment Igor was about to post"; return 4; fi
+  forge_comment "$repo" "$pr" "$f" || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    2) _sp_park "$id" "GitHub rejected a comment on #$pr (a 4xx response); not retrying"; return 4 ;;
+    *) return 69 ;;
+  esac
+}
+
+# _sp_derive_self_repo URL -- OWNER/NAME from a git remote URL (https, scp-style or ssh).
+_sp_derive_self_repo() {
+  local u="${1%/}" r
+  u="${u%.git}"
+  r="${u##*/}"; u="${u%/*}"
+  r="${u##*[:/]}/$r"
+  _sp_repo_ok "$r" || return 1
+  printf '%s\n' "$r"
+}
+
+# _sp_self_repo_name -- Igor's own repo: IGOR_SELF_REPO, else the origin of the
+# checkout Igor runs from. Fails when neither is known.
+_sp_self_repo_name() {
+  local url
+  if [ -n "${IGOR_SELF_REPO:-}" ]; then printf '%s\n' "$IGOR_SELF_REPO"; return 0; fi
+  [ -n "${IGOR_ROOT:-}" ] || return 1
+  url=$(_git -C "$IGOR_ROOT" remote get-url origin 2>/dev/null) || return 1
+  _sp_derive_self_repo "$url"
+}
+
 # --- the status comment ------------------------------------------------------------
 
 _sp_status_body() { # ITEM
@@ -125,7 +201,11 @@ _sp_status_body() { # ITEM
   it=$(item_get "$id")
   stage=$(jq -r .stage <<<"$it"); branch=$(jq -r '.branch // empty' <<<"$it")
   pr=$(jq -r '.pr // empty' <<<"$it"); head=$(jq -r '.head_sha // empty' <<<"$it")
+  # Notes can quote agent text: no HTML comment opener may survive (a forged
+  # igor:state marker), and the model credential never goes to GitHub.
   note=$(_sp_ev_last "$id" note)
+  note="${note//<!--/&lt;!--}"
+  note=$(_sp_redact <<<"$note")
   printf '**Igor** is on this ticket. Stage: **%s**\n\n' "$stage"
   [ -z "$branch" ] || printf -- '- branch: `%s`\n' "$branch"
   [ -z "$pr" ] || printf -- '- pull request: #%s\n' "$pr"
@@ -197,7 +277,7 @@ _sp_project_add() {
 # _sp_marker_json BODYFILE -- the hidden state JSON, when well formed with a known stage.
 _sp_marker_json() {
   local line j
-  line=$(grep -o '<!-- igor:state {.*} -->' "$1" | head -n1) || true
+  line=$(grep -o '<!-- igor:state {.*} -->' "$1" | tail -n1) || true
   [ -n "$line" ] || return 1
   j="${line#'<!-- igor:state '}"; j="${j%' -->'}"
   jq -ce --arg st " $ITEM_STAGES " '. as $m | select(type=="object" and (.stage|type=="string") and ($st | contains(" \($m.stage) ")))' <<<"$j" 2>/dev/null
@@ -340,27 +420,28 @@ _sp_sandbox_cmd() {
   return "$rc"
 }
 
-# _sp_packet ITEM MIRROR BASE -- the engineer's packet, stable content first:
-# repo guidance, the ticket, the last handoff, then operator feedback.
+# _sp_packet ITEM MIRROR BASE -- the engineer's packet: the same engineer_packet
+# the exam builds (lib/model.sh), fed from the item's ticket, handoff and feedback.
 _sp_packet() {
-  local id="$1" m="$2" base="$3" g t fb last_built hb
-  for g in AGENTS.md IGOR.md; do
-    if _git -C "$m" cat-file -e "$base:$g" 2>/dev/null; then
-      printf '## Repository guidance (%s)\n\n' "$g"
-      _git -C "$m" show "$base:$g" | head -c 20000
-      printf '\n\n'
-    fi
-  done
+  local id="$1" m="$2" base="$3" t fb last_built hb
   t=$(_sp_ev_last "$id" ticket)
-  printf '## Ticket\n\n# %s\n\n%s\n' "$(jq -r .title <<<"$t")" "$(jq -r .body <<<"$t")"
   hb=$(handoff_last "$id" | jq -r '.body // empty')
-  if [ -n "$hb" ]; then
-    printf '\n## Handoff from your previous session\n\n%s\n' "$hb"
-  fi
   last_built=$(_sp_ev_last_id "$id" built)
   fb=$(db_query "SELECT detail FROM item_events WHERE item_id=$id AND kind='feedback' AND id>$last_built ORDER BY id" | jq -r '.[].detail')
-  if [ -n "$fb" ]; then
-    printf '\n## Operator feedback\n\n%s\n' "$fb"
+  engineer_packet "$m" "$base" "$(jq -r .title <<<"$t")" "$(jq -r .body <<<"$t")" "$hb" "$fb"
+}
+
+# _sp_engineer_cfg -- split IGOR_ENGINEER (adapter:model:effort[:burst=N], the
+# exam's matrix form) into SP_ENG_ADAPTER/MODEL/EFFORT, SP_ENG_GATE (what the
+# sign-off keys on) and SP_ENG_BURST (empty: the adapter's default turn cap).
+_sp_engineer_cfg() {
+  local cfg="${IGOR_ENGINEER:-$SP_ENGINEER_DEFAULT}" bpart
+  SP_ENG_BURST=""
+  IFS=: read -r SP_ENG_ADAPTER SP_ENG_MODEL SP_ENG_EFFORT bpart <<<"$cfg"
+  SP_ENG_GATE="$SP_ENG_ADAPTER:$SP_ENG_MODEL:$SP_ENG_EFFORT"
+  if [ -n "$bpart" ]; then
+    [[ "$bpart" =~ ^burst=([0-9]+)$ ]] || return 1
+    SP_ENG_BURST="${BASH_REMATCH[1]}"
   fi
 }
 
@@ -381,10 +462,13 @@ _sp_round_fail() {
 }
 
 # _sp_build ITEM -- shaped -> tests_built: an engineer turn on a fresh clone,
-# the bundle imported to the item's branch, TEST_CMD run in a sandbox.
+# the bundle imported to the item's branch, TEST_CMD run in a sandbox. A turn
+# that ends at its turn cap (turn_cap) is not a failure: its commits are imported
+# and the next tick resumes in a fresh turn from its handoff, as the exam's burst
+# chain does.
 _sp_build() {
-  local id="$1" it repo issue def branch rounds cfg m base ref w out adapter model effort kind status
-  local tbase head bf tf
+  local id="$1" it repo issue def branch rounds m base ref w out kind status prev
+  local tbase head bf tf sumf gate
   it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it"); issue=$(jq -r .issue <<<"$it")
   branch=$(jq -r '.branch // empty' <<<"$it"); rounds=$(jq -r .rounds <<<"$it")
   def=$(db_query "SELECT default_branch FROM projects WHERE repo=$(db_quote "$repo")" | jq -r '.[0].default_branch')
@@ -392,9 +476,13 @@ _sp_build() {
     _sp_park "$id" "over the item budget (IGOR_ITEM_MAX_USD=${IGOR_ITEM_MAX_USD:-5}); stopping before another turn"
     return 0
   fi
-  cfg="${IGOR_ENGINEER:-$SP_ENGINEER_DEFAULT}"
-  if ! gate_require "$IGOR_ROOT/evals/engineer" "$cfg" 2>/dev/null; then
-    _sp_park "$id" "the engineer prompt is not signed off for $cfg (run the exam and sign off), so Igor will not run a turn"
+  if ! _sp_engineer_cfg; then
+    _sp_park "$id" "IGOR_ENGINEER is malformed (want adapter:model:effort[:burst=N])"
+    return 0
+  fi
+  gate="$SP_ENG_GATE"
+  if ! gate_require "$IGOR_ROOT/evals/engineer" "$gate" 2>/dev/null; then
+    _sp_park "$id" "the engineer prompt is not signed off for $gate (run the exam and sign off), so Igor will not run a turn"
     return 0
   fi
   m=$(git_mirror "$repo") || return 69
@@ -407,19 +495,26 @@ _sp_build() {
   sandbox_egress_up $SP_EGRESS || return 1
   sandbox_secret_sync || return 1
   w="${IGOR_STATE_DIR:?}/work/item-$id"; command rm -rf "$w"; mkdir -p "$w"
-  ref="$base"; [ -z "$branch" ] || ref="refs/heads/$branch"
+  # Resume from the branch when the mirror has it (a recorded branch may not exist yet).
+  ref="$base"
+  if [ -n "$branch" ] && _git -C "$m" rev-parse -q --verify "refs/heads/$branch^{commit}" >/dev/null 2>&1; then ref="refs/heads/$branch"; fi
   git_fresh_clone "$m" "$ref" "$w/clone" || { command rm -rf "$w"; return 1; }
   _sp_packet "$id" "$m" "$base" > "$w/packet.md"
   out="$w/out"; mkdir -p "$out"
-  IFS=: read -r adapter model effort _ <<<"$cfg"
-  model_turn engineer "spine:$id:r$rounds" "$adapter" "$model" "${effort:--}" \
-    "$IGOR_ROOT/evals/engineer/prompt.md" "$w/packet.md" "$w/clone" "$out" || true
+  if [ -n "$SP_ENG_BURST" ]; then
+    IGOR_TURN_MAX_TURNS="$SP_ENG_BURST" model_turn engineer "spine:$id:r$rounds" "$SP_ENG_ADAPTER" "$SP_ENG_MODEL" "${SP_ENG_EFFORT:--}" \
+      "$IGOR_ROOT/evals/engineer/prompt.md" "$w/packet.md" "$w/clone" "$out" || true
+  else
+    model_turn engineer "spine:$id:r$rounds" "$SP_ENG_ADAPTER" "$SP_ENG_MODEL" "${SP_ENG_EFFORT:--}" \
+      "$IGOR_ROOT/evals/engineer/prompt.md" "$w/packet.md" "$w/clone" "$out" || true
+  fi
   _sp_spend "$id" >/dev/null
   kind=$(jq -r '.kind // "other"' "$out/meta.json" 2>/dev/null || echo other)
   status=""; [ ! -f "$out/handoff.status" ] || status=$(head -c 40 "$out/handoff.status" | tr -d '\r\n')
   bf="$out/handoff.body"; [ -f "$bf" ] || bf=""
+  sumf="$out/handoff.summary"; [ -f "$sumf" ] || sumf=""
   case "$kind" in
-    ok) ;;
+    ok|turn_cap) ;;
     limit|auth)
       item_event "$id" turn_blocked "$kind"
       _sp_note "$id" "The model is unavailable ($kind); Igor will retry next tick."
@@ -428,22 +523,46 @@ _sp_build() {
       _sp_round_fail "$id" "the engineer turn ended with $kind: $(jq -r '.detail // ""' "$out/meta.json" 2>/dev/null | head -c 300)" "$bf"
       command rm -rf "$w"; return 0 ;;
   esac
-  if [ "$status" != "done" ]; then
+  if [ "$kind" = ok ] && [ "$status" != "done" ]; then
     handoff_save "$id" shaped "${status:-unknown}" "$(head -c 300 "$out/handoff.summary" 2>/dev/null)" "$bf"
     _sp_park "$id" "the engineer stopped as ${status:-unknown}: $(head -c 300 "$out/handoff.summary" 2>/dev/null | tr -d '\r\n')"
     command rm -rf "$w"; return 0
   fi
-  handoff_save "$id" shaped "done" "$(head -c 300 "$out/handoff.summary" 2>/dev/null)" "$bf"
+  # What the agent wrote must not carry the model credential anywhere Igor will push or post.
+  if _sp_secret_hit ${bf:+"$bf"} ${sumf:+"$sumf"}; then
+    _sp_park_secret "$id" "the engineer's handoff"; command rm -rf "$w"; return 0
+  fi
   if [ "$(jq -r '.bundle // false' "$out/meta.json")" != true ]; then
+    if [ "$kind" = turn_cap ]; then
+      _sp_burst_resume "$id" "$bf" "$w"; command rm -rf "$w"; return 0
+    fi
+    handoff_save "$id" shaped "done" "$(head -c 300 "$out/handoff.summary" 2>/dev/null)" "$bf"
     _sp_round_fail "$id" "the engineer made no commits" "$bf"; command rm -rf "$w"; return 0
   fi
   [ -n "$branch" ] || branch="${IGOR_BRANCH_PREFIX:-igor/}$issue-$(_sp_slug "$(_sp_ev_last "$id" ticket | jq -r .title)")"
+  # Record the branch before the import so a crash between the two leaves a trail.
+  item_set "$id" branch "$branch"
   tbase=$(jq -r .base "$out/meta.json")
+  prev=$(_git -C "$m" rev-parse -q --verify "refs/heads/$branch^{commit}" 2>/dev/null || true)
   if ! head=$(git_bundle_import "$m" "$out/result.bundle" "$branch" "$tbase"); then
-    _sp_round_fail "$id" "the engineer's bundle did not import" "$bf"; command rm -rf "$w"; return 0
+    if [ "$kind" = turn_cap ]; then
+      _sp_burst_resume "$id" "$bf" "$w"
+    else
+      handoff_save "$id" shaped "done" "$(head -c 300 "$out/handoff.summary" 2>/dev/null)" "$bf"
+      _sp_round_fail "$id" "the engineer's bundle did not import" "$bf"
+    fi
+    command rm -rf "$w"; return 0
+  fi
+  _git -C "$m" diff "$tbase" "$head" > "$w/agent.diff" 2>/dev/null || true
+  if _sp_secret_hit "$w/agent.diff"; then
+    if [ -n "$prev" ]; then _git -C "$m" update-ref "refs/heads/$branch" "$prev"; else _git -C "$m" update-ref -d "refs/heads/$branch"; fi
+    _sp_park_secret "$id" "the engineer's diff"; command rm -rf "$w"; return 0
   fi
   if [ -n "${IGOR_OPERATOR_COAUTHOR:-}" ]; then head=$(git_coauthor "$m" "$branch" "$tbase") || return 1; fi
-  item_set "$id" branch "$branch"
+  if [ "$kind" = turn_cap ]; then
+    _sp_burst_resume "$id" "$bf" "$w"; command rm -rf "$w"; return 0
+  fi
+  handoff_save "$id" shaped "done" "$(head -c 300 "$out/handoff.summary" 2>/dev/null)" "$bf"
   tf="$w/test.out"
   if _sp_sandbox_cmd "$m" "refs/heads/$branch" "$w/t" "$SP_TEST_CMD" "$tf"; then
     item_event "$id" tests_output "$(tail -c 3000 "$tf" | tr -d '\0')"
@@ -458,6 +577,23 @@ _sp_build() {
   command rm -rf "$w"
 }
 
+# _sp_burst_resume ITEM BODYFILE WORKDIR -- a turn that hit its turn cap: keep its
+# handoff for the next packet and stay at shaped without counting a failed round;
+# the item budget and IGOR_MAX_BURSTS bound the chain.
+_sp_burst_resume() {
+  local id="$1" bf="$2" w="$3" n
+  if [ -z "$bf" ] || [ ! -s "$bf" ]; then printf '(the previous burst left no handoff note)\n' > "$w/nohandoff"; bf="$w/nohandoff"; fi
+  handoff_save "$id" shaped turn_cap "ran out of turns; resuming" "$bf"
+  item_event "$id" burst "turn cap reached"
+  n=$(db_query "SELECT count(*) AS n FROM item_events WHERE item_id=$id AND kind='burst' AND id>$(_sp_ev_last_id "$id" unparked)" | jq -r '.[0].n')
+  if [ "$n" -ge "${IGOR_MAX_BURSTS:-20}" ]; then
+    _sp_park "$id" "the engineer hit its turn cap $n times without finishing; reconsider the approach"
+    return 0
+  fi
+  _sp_note "$id" "The engineer's turn hit its cap; Igor resumes in a fresh turn from its handoff (burst $n)."
+  _sp_status "$id"
+}
+
 # --- PR, approvals, merge ----------------------------------------------------------
 
 _sp_pr_body() { # ITEM MIRROR BASE HEAD -- the PR description
@@ -467,7 +603,7 @@ _sp_pr_body() { # ITEM MIRROR BASE HEAD -- the PR description
   read -r files lines < <(git_diff_stat "$m" "$base" "$head")
   h=$(handoff_last "$id")
   printf 'Ticket: [%s#%s](https://github.com/%s/issues/%s) -- %s\n\n' "$repo" "$issue" "$repo" "$issue" "$(jq -r .title <<<"$t")"
-  printf '## Summary\n\n%s\n\n## Handoff\n\n%s\n\n' "$(jq -r '.summary // ""' <<<"$h")" "$(jq -r '.body // ""' <<<"$h")"
+  printf '## Summary\n\n%s\n\n## Handoff\n\n%s\n\n' "$(_sp_cap "$(jq -r '.summary // ""' <<<"$h")" 2000)" "$(_sp_cap "$(jq -r '.body // ""' <<<"$h")" 20000)"
   printf '## Diff\n\n%s file(s) changed, %s line(s) added or removed.\n\n' "$files" "$lines"
   printf '## Tests\n\n`%s` passed in the sandbox on this branch.\n\n' "${SP_TEST_CMD:-TEST_CMD}"
   _sp_ev_last "$id" tests_output | sed 's/^/    /'
@@ -479,27 +615,46 @@ _sp_pr_body() { # ITEM MIRROR BASE HEAD -- the PR description
 
 # _sp_open_pr ITEM -- tests_built -> pr_open: push, open (or reuse) the PR.
 _sp_open_pr() {
-  local id="$1" it repo branch def m base head pr f first
+  local id="$1" it repo branch def m base head pr f first rc
   it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it"); branch=$(jq -r .branch <<<"$it"); pr=$(jq -r '.pr // empty' <<<"$it")
   def=$(db_query "SELECT default_branch FROM projects WHERE repo=$(db_quote "$repo")" | jq -r '.[0].default_branch')
   m=$(git_mirror "$repo") || return 69
   base=$(_git -C "$m" rev-parse "refs/remotes/origin/$def^{commit}") || return 1
   _sp_cfg_load "$m" "$base" || true
   head=$(_git -C "$m" rev-parse "refs/heads/$branch^{commit}") || return 1
-  git_push "$m" "$branch" || return 69
   f=$(mktemp) || return 1
   _sp_pr_body "$id" "$m" "$base" "$head" > "$f"
+  # Fail closed before anything leaves the machine: the diff and the body must not hold the credential.
+  _git -C "$m" diff "$base" "$head" > "$f.diff" 2>/dev/null || true
+  if _sp_secret_hit "$f" "$f.diff"; then
+    command rm -f "$f" "$f.diff"; _sp_park_secret "$id" "the branch or the pull request text"; return 0
+  fi
+  command rm -f "$f.diff"
+  rc=0; git_push "$m" "$branch" || rc=$?
+  if [ "$rc" -eq 3 ]; then
+    command rm -f "$f"
+    _sp_retry_or_park "$id" push_rejected "the push of $branch was rejected (the remote branch has commits Igor does not have)"
+    return 0
+  elif [ "$rc" -ne 0 ]; then
+    command rm -f "$f"; return 69
+  fi
   first=0; [ -n "$pr" ] || first=1
   if [ "$first" -eq 1 ]; then
-    pr=$(forge_pr_open "$repo" "$branch" "$def" "$(_sp_ev_last "$id" ticket | jq -r .title)" "$f") || { command rm -f "$f"; return 69; }
+    rc=0; pr=$(forge_pr_open "$repo" "$branch" "$def" "$(_sp_ev_last "$id" ticket | jq -r .title)" "$f") || rc=$?
+    command rm -f "$f"
+    if [ "$rc" -eq 2 ]; then _sp_park "$id" "GitHub rejected the pull request (a 4xx response); not retrying"; return 0
+    elif [ "$rc" -ne 0 ]; then return 69; fi
     item_set "$id" pr "$pr"
+  else
+    command rm -f "$f"
   fi
-  command rm -f "$f"
   item_set "$id" head_sha "$head"
   if [ "$first" -eq 0 ]; then
     f=$(mktemp); printf 'Igor pushed new work (head `%s`). Earlier approvals no longer apply; this head needs a fresh approval.\n' "$head" > "$f"
-    forge_comment "$repo" "$pr" "$f" || { command rm -f "$f"; return 69; }
+    rc=0; _sp_post_comment "$id" "$repo" "$pr" "$f" || rc=$?
     command rm -f "$f"
+    [ "$rc" -ne 4 ] || return 0
+    [ "$rc" -eq 0 ] || return "$rc"
   fi
   _sp_to "$id" pr_open pr_opened "$pr@$head" "Pull request #$pr is open; waiting for the operator."
 }
@@ -511,25 +666,54 @@ _sp_has_approval() { # ITEM SHA [CHANNEL]
 
 # _sp_publish_approval ITEM SHA -- set igor/approval and say so on the PR, once per SHA.
 _sp_publish_approval() {
-  local id="$1" sha="$2" it repo pr ch f
+  local id="$1" sha="$2" it repo pr ch f rc
   [ -z "$(db_query "SELECT id FROM item_events WHERE item_id=$id AND kind='approval_posted' AND detail=$(db_quote "$sha") LIMIT 1" | jq -r '.[0].id // empty')" ] || return 0
   it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it"); pr=$(jq -r .pr <<<"$it")
   ch=$(db_query "SELECT group_concat(channel) AS c FROM approvals WHERE item_id=$id AND sha=$(db_quote "$sha")" | jq -r '.[0].c')
   forge_check "$repo" "$sha" igor/approval success "approved by the operator via $ch" || return 69
   f=$(mktemp) || return 1
   printf 'Igor recorded the operator'"'"'s approval of `%s` (channel: %s). Igor will merge exactly this commit.\n' "$sha" "$ch" > "$f"
-  forge_comment "$repo" "$pr" "$f" || { command rm -f "$f"; return 69; }
+  rc=0; _sp_post_comment "$id" "$repo" "$pr" "$f" || rc=$?
   command rm -f "$f"
+  [ "$rc" -eq 0 ] || return "$rc"
   item_event "$id" approval_posted "$sha"
 }
 
-# _sp_record_approval ITEM SHA CHANNEL -- check-then-act.
+# _sp_cr_baseline ITEM SHA IDS -- note which of the operator's CHANGES_REQUESTED
+# reviews on SHA an approval of SHA has already seen (IDS: comma-separated ids).
+# Only a newer one revokes it. Written again when the operator re-approves.
+_sp_cr_baseline() {
+  local id="$1" sha="$2" ids="$3" last
+  last=$(db_query "SELECT detail FROM item_events WHERE item_id=$id AND kind='approval_cr' AND detail LIKE $(db_quote "$sha %") ORDER BY id DESC LIMIT 1" | jq -r '.[0].detail // empty')
+  [ "$last" = "$sha $ids" ] || item_event "$id" approval_cr "$sha $ids"
+}
+
+# _sp_cr_ids STATE_JSON -- ids of the operator's CHANGES_REQUESTED reviews on the head, comma-joined.
+_sp_cr_ids() { jq -r '[.head_changes_requested[]?.id | tostring] | join(",")' <<<"$1"; }
+
+# _sp_approval_revoked ITEM SHA STATE_JSON -- 0 when the operator has a
+# CHANGES_REQUESTED review on SHA that the approval did not see (a newer one).
+_sp_approval_revoked() {
+  local id="$1" sha="$2" st="$3" last seen cur c
+  last=$(db_query "SELECT detail FROM item_events WHERE item_id=$id AND kind='approval_cr' AND detail LIKE $(db_quote "$sha %") ORDER BY id DESC LIMIT 1" | jq -r '.[0].detail // empty')
+  seen=",${last#"$sha "},"
+  cur=$(_sp_cr_ids "$st")
+  [ -n "$cur" ] || return 1
+  local IFS=,
+  for c in $cur; do
+    [[ "$seen" == *",$c,"* ]] || return 0
+  done
+  return 1
+}
+
+# _sp_record_approval ITEM SHA CHANNEL CR_IDS -- check-then-act.
 _sp_record_approval() {
-  local id="$1" sha="$2" ch="$3"
+  local id="$1" sha="$2" ch="$3" ids="${4:-}"
   if ! _sp_has_approval "$id" "$sha" "$ch"; then
     db_exec "INSERT INTO approvals(item_id,sha,channel) VALUES ($id,$(db_quote "$sha"),$(db_quote "$ch"))"
     item_event "$id" approved "$ch:$sha"
   fi
+  _sp_cr_baseline "$id" "$sha" "$ids"
   _sp_publish_approval "$id" "$sha"
 }
 
@@ -570,8 +754,8 @@ _sp_conflict_fail() {
 # _sp_resolve ITEM -- merge the default branch into the PR branch (never rewriting
 # history), by plumbing when it merges cleanly, else with an engineer turn.
 _sp_resolve() {
-  local id="$1" it repo pr branch def m base tip tree mc head w out cfg adapter model effort tf bf rounds f diff
-  local ident
+  local id="$1" it repo pr branch def m base tip tree mc head w out tf bf rounds f diff
+  local prc
   it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it"); pr=$(jq -r .pr <<<"$it"); branch=$(jq -r .branch <<<"$it")
   rounds=$(_sp_ev_count_since "$id" conflict_failed 0)
   def=$(db_query "SELECT default_branch FROM projects WHERE repo=$(db_quote "$repo")" | jq -r '.[0].default_branch')
@@ -587,10 +771,12 @@ _sp_resolve() {
   sandbox_egress_up $SP_EGRESS || return 1
   sandbox_secret_sync || return 1
   w="${IGOR_STATE_DIR:?}/work/conflict-$id"; command rm -rf "$w"; mkdir -p "$w"
-  ident=(env GIT_AUTHOR_NAME="${IGOR_GIT_NAME:-igor}" GIT_AUTHOR_EMAIL="${IGOR_GIT_EMAIL:-igor@localhost}"
-         GIT_COMMITTER_NAME="${IGOR_GIT_NAME:-igor}" GIT_COMMITTER_EMAIL="${IGOR_GIT_EMAIL:-igor@localhost}")
   if tree=$(_git -C "$m" merge-tree --write-tree "$tip" "$base" 2>/dev/null); then
-    mc=$(printf 'Merge %s into %s\n' "$def" "$branch" | "${ident[@]}" git -c core.hooksPath=/dev/null -C "$m" commit-tree "$tree" -p "$tip" -p "$base") \
+    # Through _git (no user or system config, signing off) with the bot identity in the environment.
+    mc=$(printf 'Merge %s into %s\n' "$def" "$branch" \
+        | GIT_AUTHOR_NAME="${IGOR_GIT_NAME:-igor}" GIT_AUTHOR_EMAIL="${IGOR_GIT_EMAIL:-igor@localhost}" \
+          GIT_COMMITTER_NAME="${IGOR_GIT_NAME:-igor}" GIT_COMMITTER_EMAIL="${IGOR_GIT_EMAIL:-igor@localhost}" \
+          _git -C "$m" commit-tree "$tree" -p "$tip" -p "$base") \
       || { command rm -rf "$w"; return 1; }
     _git -C "$m" update-ref "refs/heads/$branch" "$mc" "$tip" || { command rm -rf "$w"; return 1; }
     head="$mc"
@@ -601,11 +787,11 @@ _sp_resolve() {
     _git -C "$w/clone" merge --no-commit --no-ff "$base" >/dev/null 2>&1 || true
     _sp_conflict_packet "$id" "$m" "$base" "$tip" "$w/clone" > "$w/packet.md"
     out="$w/out"; mkdir -p "$out"
-    IFS=: read -r adapter model effort _ <<<"${IGOR_ENGINEER:-$SP_ENGINEER_DEFAULT}"
-    if ! gate_require "$IGOR_ROOT/evals/engineer" "${IGOR_ENGINEER:-$SP_ENGINEER_DEFAULT}" 2>/dev/null; then
+    if ! _sp_engineer_cfg || ! gate_require "$IGOR_ROOT/evals/engineer" "$SP_ENG_GATE" 2>/dev/null; then
       _sp_park "$id" "the engineer prompt is not signed off, so Igor will not run a conflict turn"; command rm -rf "$w"; return 0
     fi
-    model_turn engineer "spine:$id:c$rounds" "$adapter" "$model" "${effort:--}" \
+    IGOR_TURN_MAX_TURNS="${SP_ENG_BURST:-${IGOR_TURN_MAX_TURNS:-80}}" \
+      model_turn engineer "spine:$id:c$rounds" "$SP_ENG_ADAPTER" "$SP_ENG_MODEL" "${SP_ENG_EFFORT:--}" \
       "$IGOR_ROOT/evals/engineer/prompt.md" "$w/packet.md" "$w/clone" "$out" || true
     _sp_spend "$id" >/dev/null
     bf="$out/handoff.body"; [ -f "$bf" ] || bf=""
@@ -625,7 +811,20 @@ _sp_resolve() {
   if ! _sp_sandbox_cmd "$m" "refs/heads/$branch" "$w/t" "$SP_TEST_CMD" "$tf"; then
     _sp_conflict_fail "$id" "TEST_CMD failed after merging $def" "$branch" "$tip" "$m"; command rm -rf "$w"; return 0
   fi
-  git_push "$m" "$branch" || { _git -C "$m" update-ref "refs/heads/$branch" "$tip"; command rm -rf "$w"; return 69; }
+  _git -C "$m" diff "$tip" "$head" > "$w/resolution.diff" 2>/dev/null || true
+  if _sp_secret_hit "$w/resolution.diff"; then
+    _git -C "$m" update-ref "refs/heads/$branch" "$tip"; command rm -rf "$w"
+    _sp_park_secret "$id" "the conflict resolution"; return 0
+  fi
+  prc=0; git_push "$m" "$branch" || prc=$?
+  if [ "$prc" -ne 0 ]; then
+    _git -C "$m" update-ref "refs/heads/$branch" "$tip"; command rm -rf "$w"
+    if [ "$prc" -eq 3 ]; then
+      _sp_retry_or_park "$id" push_rejected "the push of the merge into $branch was rejected (the remote branch has commits Igor does not have)"
+      return 0
+    fi
+    return 69
+  fi
   diff=$(_git -C "$m" show --cc --format= "$head" | head -c 60000 | tr -d '\0' | sed 's/^/    /')
   f=$(mktemp)
   {
@@ -634,8 +833,10 @@ _sp_resolve() {
     printf 'Resolution diff (what the merge commit changed relative to both parents):\n\n'
     if [ -n "$diff" ]; then printf '%s\n' "$diff"; else printf '    (clean merge: nothing needed manual resolution)\n'; fi
   } > "$f"
-  forge_comment "$repo" "$pr" "$f" || { command rm -f "$f"; return 69; }
+  prc=0; _sp_post_comment "$id" "$repo" "$pr" "$f" || prc=$?
   command rm -f "$f"
+  [ "$prc" -ne 4 ] || { command rm -rf "$w"; return 0; }
+  [ "$prc" -eq 0 ] || { command rm -rf "$w"; return "$prc"; }
   item_set "$id" head_sha "$head"
   item_event "$id" conflict_resolved "$head"
   command rm -rf "$w"
@@ -644,7 +845,7 @@ _sp_resolve() {
 
 # _sp_review ITEM -- pr_open / you: approvals, merge, feedback.
 _sp_review() {
-  local id="$1" it repo pr st stage head cur fp last fbfp fb msha
+  local id="$1" it repo pr st stage head cur fp last fbfp fb msha rc
   it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it"); pr=$(jq -r .pr <<<"$it"); stage=$(jq -r .stage <<<"$it")
   st=$(forge_pr_state "$repo" "$pr") || return 69
   head=$(jq -r .head_sha <<<"$st"); cur=$(jq -r '.head_sha // empty' <<<"$it")
@@ -664,11 +865,26 @@ _sp_review() {
   case "$(jq -r '.branch // empty' <<<"$it")" in "${IGOR_BRANCH_PREFIX:-igor/}"*)
     if [ "$(forge_pr_mergeable "$repo" "$pr")" = false ]; then _sp_resolve "$id"; return; fi ;;
   esac
-  if [ "$(jq -r .approved <<<"$st")" = true ]; then _sp_record_approval "$id" "$head" github; fi
-  if _sp_has_approval "$id" "$head"; then
-    _sp_publish_approval "$id" "$head" || return 69
-    if ! forge_pr_merge "$repo" "$pr" "$head"; then
-      log "item $id: merge of #$pr at $head refused; will retry"; return 0
+  if [ "$(jq -r .approved <<<"$st")" = true ]; then
+    rc=0; _sp_record_approval "$id" "$head" github "$(_sp_cr_ids "$st")" || rc=$?
+    [ "$rc" -ne 4 ] || return 0
+  fi
+  # An approval is revocable: a CHANGES_REQUESTED review on this head that the approval
+  # had not seen (newer than it) voids it, whichever channel recorded it.
+  if _sp_has_approval "$id" "$head" && _sp_approval_revoked "$id" "$head" "$st"; then
+    log "item $id: the operator requested changes on $head after approving it; not merging"
+    [ "$(_sp_ev_last "$id" note)" = "The operator requested changes on \`$head\` after approving it; Igor will not merge." ] \
+      || _sp_note "$id" "The operator requested changes on \`$head\` after approving it; Igor will not merge."
+  elif _sp_has_approval "$id" "$head"; then
+    rc=0; _sp_publish_approval "$id" "$head" || rc=$?
+    [ "$rc" -ne 4 ] || return 0
+    [ "$rc" -eq 0 ] || return 69
+    rc=0; forge_pr_merge "$repo" "$pr" "$head" || rc=$?
+    if [ "$rc" -eq 69 ]; then return 69
+    elif [ "$rc" -ne 0 ]; then
+      log "item $id: merge of #$pr at $head refused"
+      _sp_retry_or_park "$id" merge_refused "GitHub refused to merge #$pr at \`$head\`"
+      return 0
     fi
     msha=$(forge_pr_merge_sha "$repo" "$pr") || return 69
     item_event "$id" merge_sha "$msha"
@@ -717,7 +933,7 @@ _sp_approve() {
     read -r answer || answer=""
     [ "$answer" = y ] || [ "$answer" = Y ] || { log "not approved"; return 1; }
   fi
-  _sp_record_approval "$id" "$head" harness
+  _sp_record_approval "$id" "$head" harness "$(_sp_cr_ids "$st")"
   log "approved $repo#$pr at $head"
 }
 
@@ -779,7 +995,7 @@ _sp_sd_file() { printf '%s/self-deploy.json\n' "${IGOR_STATE_DIR:?}"; }
 _sp_self_deploy_record() {
   local id="$1" good="$2" it repo f
   it=$(item_get "$id"); repo=$(jq -r .repo <<<"$it")
-  [ -n "${IGOR_SELF_REPO:-}" ] && [ "$repo" = "$IGOR_SELF_REPO" ] || return 0
+  _sp_self_repo "$id" || return 0
   f=$(_sp_sd_file)
   if [ -f "$f" ] && [ "$(jq -r '.item' "$f")" = "$id" ]; then return 0; fi
   jq -n --arg repo "$repo" --argjson item "$id" --argjson issue "$(jq .issue <<<"$it")" --argjson pr "$(jq '.pr // null' <<<"$it")" \
@@ -822,7 +1038,10 @@ _sp_rollback_report() {
 }
 
 # _sp_self_repo ITEM -- 0 when the item belongs to Igor's own repo.
-_sp_self_repo() { [ -n "${IGOR_SELF_REPO:-}" ] && [ "$(item_get "$1" | jq -r .repo)" = "$IGOR_SELF_REPO" ]; }
+_sp_self_repo() {
+  local self; self=$(_sp_self_repo_name) || return 1
+  [ "$(item_get "$1" | jq -r .repo)" = "$self" ]
+}
 
 # _sp_deploy ITEM -- merged -> deployed: DEPLOY_CMD (pinned to the merge sha, and
 # only a fast-forward of what is live), then LIVE_SHA_CMD must equal the merge commit.
@@ -830,6 +1049,12 @@ _sp_deploy() {
   local id="$1" o live good r=0 sd
   _sp_merged_cfg "$id" || { r=$?; [ "$r" -eq 3 ] && return 0; return "$r"; }
   sd=$(_sp_sd_file)
+  # A DEPLOY_CMD that touches the deploy checkout is a self-deploy; with no known
+  # self repo the rollback would silently be off, so refuse rather than deploy blind.
+  if [[ "$SP_DEPLOY_CMD" == *IGOR_DEPLOY_CHECKOUT* ]] && ! _sp_self_repo_name >/dev/null; then
+    _sp_park "$id" "DEPLOY_CMD targets IGOR_DEPLOY_CHECKOUT but Igor's own repo is unknown (set IGOR_SELF_REPO, or give the checkout an origin), so the rollback cannot be armed; refusing to deploy"
+    return 0
+  fi
   if _sp_self_repo "$id" && [ -f "$sd" ] && [ "$(jq -r '.rolled_back // false' "$sd")" = true ]; then
     _sp_note "$id" "Not deploying: a self-deploy rollback is unacknowledged (the bad merge is still on main and needs a revert, then \`igor rollback-ack\`)."
     _sp_status "$id" || return 69

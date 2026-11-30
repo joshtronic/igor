@@ -114,6 +114,11 @@ exam_turn_items() {
 # exam_turn_prepare DIR -- check the suite's turn settings, bring the sandbox up.
 exam_turn_prepare() {
   local dir="$1" b
+  # An exam shares the sandbox network and the harness's checkouts with ticks:
+  # take the tick lock (waiting up to IGOR_LOCK_WAIT_S) for the life of this process.
+  if [ -z "${IGOR_LOCK_HELD:-}" ] && ! spine_lock_wait; then
+    die "a tick holds the lock; the exam runs sandboxes and must not overlap one. Try again when it finishes (IGOR_LOCK_WAIT_S sets how long to wait)"
+  fi
   [ -n "$(_eval_conf "$dir" GRADE_CMD)" ] || die "suite $(basename "$dir"): GRADE_CMD is required"
   if [ -z "$(_eval_conf "$dir" TURN_BUDGET_USD)" ] && [ -z "$(_eval_conf "$dir" TURN_BUDGET_MIN)" ]; then
     die "suite $(basename "$dir"): set TURN_BUDGET_USD or TURN_BUDGET_MIN (a capped burst chain needs an end)"
@@ -401,13 +406,8 @@ _exam_item() {
     if [ "$n" -eq 1 ]; then
       base_tree=$(_git -C "$cdir" rev-parse 'HEAD^{tree}') || { failed=1; outcome=setup; break; }
     fi
-    {
-      cat "$iw/ticket.md"
-      if [ "$n" -gt 1 ]; then
-        printf '\n\n## Handoff from your previous burst\n\nYour earlier work is committed in /work; continue from it.\n\n'
-        cat "$prev_body"
-      fi
-    } > "$pkt"
+    # The same packet the spine sends (engineer_packet), so the exam signs off what production runs.
+    engineer_packet "$mirror" "$base" "" "$(cat "$iw/ticket.md")" "$([ "$n" -le 1 ] || cat "$prev_body")" "" > "$pkt"
     mt="${IGOR_TURN_MAX_TURNS:-80}"; [ "$burst" = NULL ] || mt="$burst"
     tt="${IGOR_TURN_TIMEOUT_S:-1800}"
     if [ -n "$budget_min" ]; then
@@ -517,7 +517,7 @@ _exam_run_config() {
     id=$(jq -r .id <<<"$item")
     for ((r = 1; r <= repeats; r++)); do
       key=$({
-        printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$adapter" "$ver" "$model" "$effort" "$burst" "$hash" \
+        printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|packet-v2\n' "$adapter" "$ver" "$model" "$effort" "$burst" "$hash" \
           "$(jq -r .case.base_sha <<<"$item")" "$(jq -r .case.ref_sha <<<"$item")" "$r" "$id"
         exam_ticket "$id" "$data"
       } | sha256_hex)
