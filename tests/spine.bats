@@ -344,7 +344,7 @@ VERIFY_CMD=true"
 @test "a failing VERIFY_CMD parks the item and leaves the issue open" {
   deploy_cfg "test -f nope.txt"
   to_merged
-  tick_n 2
+  spine_tick
   [ "$(item_stage 7)" = deployed ]
   spine_tick
   [ "$(item_stage 7)" = parked ]

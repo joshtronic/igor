@@ -488,6 +488,85 @@ cmd_approve() {
   log "approved $repo#$pr at $head"
 }
 
+# --- deploy, verify, finish ---------------------------------------------------------
+
+# _sp_hcmd CMD OUTFILE -- a harness-side command from the default branch's
+# .igor/config, via bash -c (never eval'd in this shell); output capped.
+_sp_hcmd() { _sp_capture "$2" 200000 bash -c "$1" igor-deploy; }
+
+# _sp_merged_cfg ITEM -- mirror path in $SP_M; config loaded at the merge sha.
+_sp_merged_cfg() {
+  local id="$1" repo msha
+  repo=$(item_get "$id" | jq -r .repo); msha=$(_sp_ev_last "$id" merge_sha)
+  [ -n "$msha" ] || { log "item $id: no merge sha recorded"; return 1; }
+  SP_M=$(git_mirror "$repo") || return 1
+  SP_MSHA="$msha"
+  _sp_cfg_load "$SP_M" "$msha" || true
+}
+
+# _sp_retry_or_park ITEM KIND REASON -- count a transient failure; park on the third.
+_sp_retry_or_park() {
+  local id="$1" kind="$2" reason="$3"
+  item_event "$id" "$kind" "$reason"
+  if [ "$(_sp_ev_count_since "$id" "$kind" 0)" -ge 3 ]; then
+    _sp_park "$id" "$reason (three attempts)"
+  else
+    _sp_note "$id" "$reason; Igor will retry."
+    _sp_status "$id"
+  fi
+}
+
+# _sp_deploy ITEM -- merged -> deployed: DEPLOY_CMD, then LIVE_SHA_CMD must
+# equal the merge commit.
+_sp_deploy() {
+  local id="$1" o live before
+  _sp_merged_cfg "$id" || return 1
+  o=$(mktemp) || return 1
+  if [ -n "$SP_LIVE_SHA_CMD" ]; then
+    before=$(bash -c "$SP_LIVE_SHA_CMD" igor-deploy 2>/dev/null | head -n1 || true)
+    [ -z "$before" ] || item_event "$id" last_good "$before"
+  fi
+  if [ -n "$SP_DEPLOY_CMD" ] && ! _sp_hcmd "$SP_DEPLOY_CMD" "$o"; then
+    _sp_retry_or_park "$id" deploy_failed "DEPLOY_CMD failed: $(tail -c 300 "$o" | tr -d '\0')"
+    command rm -f "$o"; return 0
+  fi
+  if [ -n "$SP_LIVE_SHA_CMD" ]; then
+    live=$(bash -c "$SP_LIVE_SHA_CMD" igor-deploy 2>/dev/null | head -n1 || true)
+    if [ "$live" != "$SP_MSHA" ]; then
+      _sp_retry_or_park "$id" deploy_mismatch "the live checkout is at '${live:-unknown}', not the merge commit $SP_MSHA"
+      command rm -f "$o"; return 0
+    fi
+  fi
+  command rm -f "$o"
+  _sp_to "$id" deployed deployed "$SP_MSHA" "Deployed \`$SP_MSHA\`; verifying next."
+}
+
+# _sp_verify ITEM -- deployed -> verified: VERIFY_CMD in a sandbox at the merge sha.
+_sp_verify() {
+  local id="$1" w o
+  _sp_merged_cfg "$id" || return 1
+  if [ -n "$SP_VERIFY_CMD" ]; then
+    # shellcheck disable=SC2086  # a space-separated host list
+    sandbox_egress_up $SP_EGRESS || return 1
+    w="${IGOR_STATE_DIR:?}/work/verify-$id"; command rm -rf "$w"; mkdir -p "$w"; o="$w/out"
+    if ! _sp_sandbox_cmd "$SP_M" "$SP_MSHA" "$w/v" "$SP_VERIFY_CMD" "$o"; then
+      item_event "$id" verify_output "$(tail -c 3000 "$o" 2>/dev/null | tr -d '\0')"
+      command rm -rf "$w"
+      _sp_park "$id" "verification failed at $SP_MSHA (VERIFY_CMD)"; return 0
+    fi
+    command rm -rf "$w"
+  fi
+  _sp_to "$id" verified verified "$SP_MSHA" "Verified \`$SP_MSHA\`."
+}
+
+# _sp_finish ITEM -- verified -> done: close the issue.
+_sp_finish() {
+  local id="$1" it
+  it=$(item_get "$id")
+  forge_issue_close "$(jq -r .repo <<<"$it")" "$(jq -r .issue <<<"$it")" || return 1
+  _sp_to "$id" done done "closed" "Done: merged, deployed and verified."
+}
+
 # _sp_item_step ITEM -- advance one item by one stage.
 _sp_item_step() {
   local id="$1" stage
@@ -497,6 +576,9 @@ _sp_item_step() {
     shaped) _sp_build "$id" ;;
     tests_built) _sp_open_pr "$id" ;;
     pr_open|you) _sp_review "$id" ;;
+    merged) _sp_deploy "$id" ;;
+    deployed) _sp_verify "$id" ;;
+    verified) _sp_finish "$id" ;;
     *) ;;
   esac
 }
