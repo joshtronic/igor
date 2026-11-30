@@ -361,7 +361,7 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
   export FAKE_PODMAN_TURN_COMMIT=1 FAKE_PODMAN_TURN_JUNK=1
   run eval_run "$SUITE" dev
   [ "$status" -eq 0 ]
-  rows | jq -e '.[0] | .got == "pass" and .correct == 1 and .expected == "pass" and .completion == 1 and .finished == 1 and .bursts == 1'
+  rows | jq -e '.[0] | .got == "pass" and .correct == 1 and .expected == "pass" and .completion == 1 and .finished == 1 and .bursts == 1 and .suspect == 0'
   # a grade that needs something the agent never produced fails, recorded
   GRADE='test -f nothing-of-the-sort' suite_conf "MATRIX=anthropic:claude-haiku-5-5:low"
   run eval_run "$SUITE" dev
@@ -579,6 +579,71 @@ rows() { db_query "SELECT * FROM eval_results ORDER BY run_id, case_id, repeat";
   run exam_sizes "$OUT"
   [ "$status" -eq 0 ]
   [ "$output" = "SIZE_LINES=1,1,3" ]
+}
+
+# --- rewrite-and-restore, and the documented residual -------------------------
+
+@test "grading mounts the pinned paths read-only, in order after /work" {
+  turn_env
+  export FAKE_PODMAN_TURN_COMMIT=1
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  # turn: work; grade: work, tests ro; TAP: work, tests ro
+  kinds=$(grep -E ':/work:Z$|:/work/tests:ro,Z$' "$FAKE_PODMAN_LOG" | sed -E 's/.*:\/work:Z$/w/; s/.*:ro,Z$/r/' | paste -sd' ' -)
+  [ "$kinds" = "w w r w r" ]
+}
+
+@test "sandbox_run --ro validates its mounts" {
+  source "$IGOR_ROOT/lib/adapters/sandbox/podman.sh"
+  export FAKE_PODMAN_LOG="$BATS_TEST_TMPDIR/podman.log"
+  sandbox_egress_up >/dev/null
+  w="$BATS_TEST_TMPDIR/ww"; mkdir -p "$w/tests" "$BATS_TEST_TMPDIR/elsewhere"; ln -s "$BATS_TEST_TMPDIR/elsewhere" "$w/link"
+  o="$BATS_TEST_TMPDIR/oo"
+  run sandbox_run "$w" 5 "$o" --ro "$w/tests:/work/tests" -- true
+  [ "$status" -eq 0 ]
+  grep -qx "$w/tests:/work/tests:ro,Z" "$FAKE_PODMAN_LOG"
+  run sandbox_run "$w" 5 "$o" --ro "$BATS_TEST_TMPDIR/elsewhere:/work/x" -- true
+  [ "$status" -ne 0 ]
+  run sandbox_run "$w" 5 "$o" --ro "$w/link:/work/link" -- true
+  [ "$status" -ne 0 ]
+  run sandbox_run "$w" 5 "$o" --ro "$w/tests:/etc" -- true
+  [ "$status" -ne 0 ]
+  run sandbox_run "$w" 5 "$o" --ro "$w/tests:/work/../etc" -- true
+  [ "$status" -ne 0 ]
+  run sandbox_run "$w" 5 "$o" --ro "$w/../ww/tests:/work/tests" -- true
+  [ "$status" -ne 0 ]
+}
+
+@test "a grade run that rewrites a pinned file and restores it is still tampered" {
+  turn_env
+  export FAKE_PODMAN_TURN_COMMIT=1
+  GRADE='h=$(mktemp); cp tests/frob.bats "$h"; sleep 1; echo x > tests/frob.bats; cp "$h" tests/frob.bats' suite_conf "MATRIX=anthropic:claude-haiku-5-5:low"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[0] | .got == "fail" and .outcome == "tampered"'
+}
+
+@test "a diff that redefines bats builtins or fd 3 marks the result suspect, not zero" {
+  turn_env
+  add="$BATS_TEST_TMPDIR/add"; mkdir -p "$add/src"
+  printf 'run() { :; }\n' > "$add/src/helper.sh"
+  export FAKE_PODMAN_TURN_COMMIT=1 FAKE_PODMAN_TURN_ADD_DIR="$add"
+  run eval_run "$SUITE" dev
+  [ "$status" -eq 0 ]
+  rows | jq -e '.[0] | .suspect == 1 and .got == "pass"'
+  run eval_report_by_size "$SUITE"
+  [[ "$output" == *SUSPECT* ]]
+  run eval_report "$SUITE"
+  [[ "$output" == *"suspect"* ]]
+}
+
+@test "the suspect scan knows the residual patterns and ignores ordinary code" {
+  mirror=$(git_mirror octo/app)
+  printf 'x\n' > /dev/null
+  for pat in 'run() { :; }' 'function skip { :; }' 'set +e' 'trap - ERR' 'echo "ok 99" >&3' 'kill -9 $PPID' 'kill -9 -1' '[() { true; }'; do
+    printf '+%s\n' "$pat" | _exam_suspect_scan
+  done
+  ! printf '+echo hello\n+x=$((1+2))\n+ line with run command\n' | _exam_suspect_scan
 }
 
 @test "real claude: a one-case exam on a tiny repo, graded by a held-back test" {
