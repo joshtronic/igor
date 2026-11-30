@@ -252,7 +252,9 @@ anthropic_turn() {
   # The handoff is parsed from the final message for ok and turn_cap turns.
   local hand status="" summary="" body=""
   if [ "$kind" = ok ] || [ "$kind" = turn_cap ]; then
-    if hand=$(labels_parse "$out/result.txt" STATUS SUMMARY 2>/dev/null) \
+    # Models add chatter before the labels; the handoff starts at the last STATUS line.
+    awk '/^STATUS: /{n=NR} {l[NR]=$0} END{if(n) for(i=n;i<=NR;i++) print l[i]}' "$out/result.txt" > "$out/handoff.raw"
+    if hand=$(labels_parse "$out/handoff.raw" STATUS SUMMARY 2>/dev/null) \
        && status=$(jq -r .STATUS <<<"$hand") && [[ "$status" =~ ^(done|blocked|needs-operator)$ ]]; then
       summary=$(jq -r .SUMMARY <<<"$hand"); body=$(jq -r .body <<<"$hand")
       printf '%s\n' "$status" > "$out/handoff.status"
@@ -263,6 +265,7 @@ anthropic_turn() {
       kind=other; detail="final message lacks valid STATUS/SUMMARY labels"
     fi
   fi
+  command rm -f "$out/handoff.raw"
   if [ "$kind" = ok ]; then ok=true; fi
 
   model_meta_write "$out" "$ok" "$kind" "$cost" "$tin" "$tout" "$lat" "$detail"

@@ -117,6 +117,15 @@ setup_sandbox() { sandbox_egress_up >/dev/null; }
   [ ! -e "$OUT/handoff.status" ]
 }
 
+@test "chatter before the label block is skipped; the handoff starts at the last STATUS line" {
+  setup_sandbox
+  sed 's/"result":"STATUS/"result":"Done, committed.\\n\\nSTATUS/' "$X/turn-ok.jsonl" > "$BATS_TEST_TMPDIR/ev.jsonl"
+  export FAKE_PODMAN_TURN_EVENTS="$BATS_TEST_TMPDIR/ev.jsonl"
+  turn
+  [ "$(cat "$OUT/handoff.status")" = done ]
+  [ "$(cat "$OUT/handoff.summary")" = "added hello.txt" ]
+}
+
 @test "a STATUS outside done|blocked|needs-operator is outcome other" {
   setup_sandbox
   sed 's/STATUS: done/STATUS: shipped/' "$X/turn-ok.jsonl" > "$BATS_TEST_TMPDIR/ev.jsonl"
@@ -215,7 +224,7 @@ setup_sandbox() { sandbox_egress_up >/dev/null; }
   printf 'Create a file hello.txt containing the text hi, commit it with git, then finish.\nEnd your final message with exactly:\nSTATUS: done\nSUMMARY: <one line>\n===BODY===\n<a sentence>\n' > "$BATS_TEST_TMPDIR/packet.txt"
   printf 'You are a terse engineer working in /work. Do exactly what the ticket says.\n' > "$BATS_TEST_TMPDIR/system.txt"
   IGOR_TURN_TIMEOUT_S=300 IGOR_TURN_MAX_TURNS=15 run turn
-  cat "$OUT/meta.json"; tail -c 600 "$OUT/events.jsonl"; cat "$OUT/result.txt" || true
+  cat "$OUT/meta.json"; grep '"type":"result"' "$OUT/events.jsonl" | jq -c 'del(.result)'; cat "$OUT/result.txt" || true
   [ "$status" -eq 0 ]
   jq -e '.ok and (.cost_usd != null) and (.session_id|length>0)' "$OUT/meta.json"
   [ "$(cat "$OUT/handoff.status")" = done ]
