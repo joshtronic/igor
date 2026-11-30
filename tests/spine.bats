@@ -742,7 +742,8 @@ VERIFY_CMD=true"
 @test "a 200KB issue body is claimed without error and stored capped" {
   proj_add; sign_engineer
   gh_issue 7 "Huge"
-  jq --arg b "$(head -c 200000 /dev/zero | tr '\0' x)" 'map(.body = "## Outcomes\n- x\n\n## Acceptance\n- y\n" + $b)' "$FAKE_GH/issues.json" > "$BATS_TEST_TMPDIR/i.json"
+  head -c 200000 /dev/zero | tr '\0' x > "$BATS_TEST_TMPDIR/b.txt"
+  jq --rawfile b "$BATS_TEST_TMPDIR/b.txt" 'map(.body = "## Outcomes\n- x\n\n## Acceptance\n- y\n" + $b)' "$FAKE_GH/issues.json" > "$BATS_TEST_TMPDIR/i.json"
   mv "$BATS_TEST_TMPDIR/i.json" "$FAKE_GH/issues.json"
   spine_tick
   [ "$(item_stage 7)" = shaped ]

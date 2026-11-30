@@ -55,3 +55,13 @@ setup() {
   [ "$status" -eq 0 ]
   [ "$output" = low ]
 }
+
+@test "a body larger than the OS argument limit parses (never passed to jq on argv)" {
+  { printf 'STATUS: done\nSUMMARY: big\n===BODY===\nfirst\n'; head -c 2100000 /dev/zero | tr '\0' x; printf '\nlast\n'; } > "$BATS_TEST_TMPDIR/big.txt"
+  run labels_parse "$BATS_TEST_TMPDIR/big.txt" STATUS SUMMARY
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .STATUS <<<"$output")" = done ]
+  [ "$(jq -r '.body | length' <<<"$output")" -eq $((2100000 + 11)) ]
+  [ "$(jq -r '.body | split("\n") | first' <<<"$output")" = first ]
+  [ "$(jq -r '.body | split("\n") | last' <<<"$output")" = last ]
+}
