@@ -374,3 +374,24 @@ forge_check() {
   command rm -f "$tmp"
   return "$rc"
 }
+
+# forge_installation_has REPO -- 0 when the App's installation covers REPO,
+# 1 when it does not, 2 when GitHub could not be asked.
+forge_installation_has() {
+  local repo="$1" tmp rc=0
+  tmp=$(mktemp) || return 2
+  if ! GITHUB_REPO="$repo" github_api_to "$tmp" GET "/installation/repositories?per_page=100"; then
+    command rm -f "$tmp"; return 2
+  fi
+  jq -e --arg r "$repo" '.repositories | any(.full_name == $r)' "$tmp" >/dev/null || rc=1
+  command rm -f "$tmp"
+  return "$rc"
+}
+
+# forge_default_branch REPO
+forge_default_branch() {
+  local b
+  b=$(github_api GET "/repos/$1" | jq -r '.default_branch // empty') || return 1
+  [ -n "$b" ] || return 1
+  printf '%s\n' "$b"
+}

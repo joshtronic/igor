@@ -24,6 +24,7 @@ gh_init() {
   export FAKE_GH FAKE_GH_REPO FAKE_GH_REMOTE
   export IGOR_GIT_REMOTE_BASE="$BATS_TEST_TMPDIR/remote/"
   export IGOR_OPERATOR_LOGIN=op
+  command rm -rf "$FAKE_GH" "$FAKE_GH_REMOTE" "$BATS_TEST_TMPDIR/seed" "$IGOR_STATE_DIR/mirrors"
   mkdir -p "$FAKE_GH"/{timeline,comments,reviews,inline,statuses}
   echo '[]' > "$FAKE_GH/issues.json"; echo '[]' > "$FAKE_GH/pulls.json"; echo 100 > "$FAKE_GH/seq"
   : > "$FAKE_GH/log"
@@ -139,7 +140,7 @@ _gh_out() { # _gh_out FILE STATUS -- body on stdin
 }
 
 github_api_to() {
-  local out="$1" method="$2" path="$3" body="${4:-}" p q="" n="" st R rec
+  local out="$1" method="$2" path="$3" body="${4:-}" p q="" n="" st R rec f first head
   p="${path%%\?*}"; [[ "$path" == *\?* ]] && q="${path#*\?}"
   printf '%s %s\n' "$method" "$path" >> "$FAKE_GH/log"
   R="/repos/$FAKE_GH_REPO"
@@ -181,7 +182,7 @@ github_api_to() {
           [ "$first" = 1 ] || echo ','; first=0; _gh_pull "$n"
         done; echo ']'; } | jq -c . | _gh_out "$out" 200 ;;
     "POST $R/pulls")
-      local head; head=$(jq -r '.head' "$body"); head="${head#*:}"
+      head=$(jq -r '.head' "$body"); head="${head#*:}"
       if ! gh_head "$head" >/dev/null; then echo '{"message":"head not found"}' | _gh_out "$out" 422; return; fi
       n=$(_gh_next)
       _gh_jq_inplace "$FAKE_GH/pulls.json" --argjson n "$n" --slurpfile b "$body" --arg a "$FAKE_GH_BOT" --arg h "$head" \

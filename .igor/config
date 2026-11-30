@@ -1,0 +1,6 @@
+# Igor's own repo, read by the spine on the default branch (never from a PR's
+# own tree). KEY=value, one per line; values are run by `bash -c`.
+TEST_CMD=make test lint
+DEPLOY_CMD=git -C $HOME/igor pull --ff-only
+LIVE_SHA_CMD=git -C $HOME/igor rev-parse HEAD
+VERIFY_CMD=make test lint
