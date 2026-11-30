@@ -191,6 +191,27 @@ seed_tickets() {
   jq -e 'select(.id=="c#4") | .status=="rejected" and .reviewer=="bob"' "$OUT/tickets.jsonl"
 }
 
+@test "review shows the reference's size and the held-back test names, read from the local mirror" {
+  mine_exam octo/app "$OUT" 2>/dev/null
+  printf '%s\n' '{"id":"octo/app#2","rewritten":"## Outcomes\nfrob","status":"unreviewed","gold":null,"leak":[]}' > "$OUT/tickets.jsonl"
+  command rm -rf "$BATS_TEST_TMPDIR/remote"   # no network: the review reads the mirror only
+  run --separate-stderr exam_review "$OUT" 5 alice <<<$'q'
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"lines changed"* ]]
+  [[ "$stderr" == *"tests/frob.bats"* ]]
+  [[ "$stderr" == *"frobnicates widgets"* ]]
+  [[ "$stderr" == *"graded by"* ]]
+}
+
+@test "review flags a reference too large to be one ticket" {
+  mine_exam octo/app "$OUT" 2>/dev/null
+  jq -c 'if .id=="octo/app#2" then .ref_lines=3376 | .ref_files=72 else . end' "$OUT/cases.jsonl" > "$OUT/c.new" && mv "$OUT/c.new" "$OUT/cases.jsonl"
+  printf '%s\n' '{"id":"octo/app#2","rewritten":"## Outcomes\nfrob","status":"unreviewed","gold":null,"leak":[]}' > "$OUT/tickets.jsonl"
+  run --separate-stderr exam_review "$OUT" 5 alice <<<$'q'
+  [[ "$stderr" == *"3376 lines changed"* ]]
+  [[ "$stderr" == *"too large"* ]]
+}
+
 @test "review honors --batch" {
   seed_tickets
   run exam_review "$OUT" 1 a <<<$'a\na\na'
