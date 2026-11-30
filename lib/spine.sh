@@ -165,7 +165,9 @@ _sp_to() {
 # _sp_park ITEM REASON
 _sp_park() {
   log "item $1 parked: $2"
-  item_event "$1" parked_from "$(item_get "$1" | jq -r .stage)"
+  # Parking twice (e.g. verify, then the rollback report) keeps the real stage.
+  local from; from=$(item_get "$1" | jq -r .stage)
+  [ "$from" = parked ] || item_event "$1" parked_from "$from"
   _sp_to "$1" parked parked "$2" "Parked: $2"
 }
 
@@ -664,7 +666,7 @@ _sp_review() {
   esac
   if [ "$(jq -r .approved <<<"$st")" = true ]; then _sp_record_approval "$id" "$head" github; fi
   if _sp_has_approval "$id" "$head"; then
-    _sp_publish_approval "$id" "$head" || return 1
+    _sp_publish_approval "$id" "$head" || return 69
     if ! forge_pr_merge "$repo" "$pr" "$head"; then
       log "item $id: merge of #$pr at $head refused; will retry"; return 0
     fi
@@ -986,10 +988,20 @@ _sp_ping() {
   return 0
 }
 
+_sp_in_rollback_window() {
+  local f; f=$(_sp_sd_file)
+  [ -f "$f" ] || return 1
+  [ "$(jq -r '.rolled_back // false' "$f")" = false ] \
+    && [ "$(jq -r '.ticks_since // 0' "$f")" -le "${IGOR_ROLLBACK_WINDOW:-3}" ]
+}
+
 cmd_tick() {
   local rc=0
   spine_tick || rc=$?
   [ "$rc" -ne 75 ] || return 0
+  # A forge/network error (69) right after a self-deploy may BE the bad deploy:
+  # inside the rollback window it counts as a failure so the rollback fires.
+  if [ "$rc" -eq 69 ] && _sp_in_rollback_window; then rc=1; fi
   if [ "$rc" -eq 0 ]; then _sp_ping; else _sp_ping fail; fi  # 69 (forge/network) pings /fail too, but is not a unit failure
   return "$rc"
 }

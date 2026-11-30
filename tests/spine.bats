@@ -790,9 +790,8 @@ WRAP
 
 @test "a forge blip while publishing an approval is a network error (69), not a hard failure" {
   to_you
-  cmd_approve "octo/app#$PR" <<<y >/dev/null
   head=$(gh_head "$BR")
-  db_exec "DELETE FROM item_events WHERE kind='approval_posted'"
+  db_exec "INSERT INTO approvals(item_id,sha,channel) VALUES (1,'$head','harness')"
   forge_check() { return 1; }
   run spine_tick
   [ "$status" -eq 69 ]

@@ -19,14 +19,17 @@ source "$_GIT_LIB_DIR/adapters/forge/github.sh"
 # _git ARGS... -- every harness git call goes through here. The user's
 # system/global config is ignored (filters such as git-lfs smudge, submodule
 # recursion, aliases) and hooks, fsmonitor and attributes files are off, so
-# checking out or inspecting agent-written trees cannot run code. Only
+# checking out or inspecting agent-written trees cannot run code. fd 9 (the
+# tick's flock) is closed for git and gc never detaches, so no background git
+# process can outlive the tick holding the lock. Only
 # file:// style local paths are allowed; _git_net adds https for the real
 # remote.
 _git() {
   env GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
     git -c core.hooksPath=/dev/null -c core.fsmonitor=false \
         -c core.attributesFile=/dev/null -c protocol.allow=never \
-        -c protocol.file.allow=always -c commit.gpgsign=false "$@"
+        -c protocol.file.allow=always -c commit.gpgsign=false \
+        -c gc.autoDetach=false "$@" 9>&-
 }
 _git_net() { _git -c protocol.https.allow=always "$@"; }
 
