@@ -200,8 +200,10 @@ anthropic_turn() {
     _turn_fail "$out" auth "token file unreadable: $IGOR_CLAUDE_TOKEN_FILE"; return 1
   fi
   # The base is recorded here, on the host, before any agent code runs.
-  base=$(_git -C "$work" rev-parse HEAD 2>/dev/null) && [[ "$base" =~ ^[0-9a-f]{40,64}$ ]] \
-    || { _turn_fail "$out" other "cannot read HEAD of $work"; return 1; }
+  base=$(_git -C "$work" rev-parse HEAD 2>/dev/null) || base=""
+  if ! [[ "$base" =~ ^[0-9a-f]{40,64}$ ]]; then
+    _turn_fail "$out" other "cannot read HEAD of $work"; return 1
+  fi
   command rm -rf "$ag" "$ag.exit"
   mkdir -p "$ag"
   if ! cp -- "$sysf" "$ag/system.txt" || ! cp -- "$packet" "$ag/packet.txt"; then
