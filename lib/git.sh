@@ -179,7 +179,7 @@ git_coauthor() {
     if [ "${parents[*]}" = "${fields[*]:1}" ] && grep -qxF -- "$trailer" <<<"$msg"; then
       map[$c]=$c; continue
     fi
-    newmsg=$(printf '%s\n' "$msg" | _git interpret-trailers --if-exists addIfDifferent --trailer "$trailer") || return 1
+    newmsg=$(printf '%s\n' "$msg" | _git -C "$m" interpret-trailers --if-exists addIfDifferent --trailer "$trailer") || return 1
     tree=$(_git -C "$m" rev-parse "$c^{tree}") || return 1
     info=$(_git -C "$m" log -1 --date=raw --format='%an%n%ae%n%ad%n%cd' "$c") || return 1
     { read -r an; read -r ae; read -r ad; read -r cd; } <<<"$info"
