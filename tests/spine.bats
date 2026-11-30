@@ -350,3 +350,63 @@ VERIFY_CMD=true"
   [ "$(item_stage 7)" = parked ]
   jq -e '.[] | select(.number==7) | .state=="open"' "$FAKE_GH/issues.json" >/dev/null
 }
+
+# --- slice 5: conflicts resolve themselves --------------------------------------------
+
+@test "a PR made conflicting by another merge is auto-merged with main and re-tested" {
+  MARK="$BATS_TEST_TMPDIR/tests-ran"
+  gh_init octo/app "TEST_CMD=test -f hello.txt && echo ran >> $MARK"
+  to_you
+  cmd_approve "octo/app#$PR" <<<y >/dev/null
+  old=$(gh_head "$BR")
+  gh_remote_commit main other.txt "unrelated" "docs: unrelated"
+  turns_before=$(turns_run); ran_before=$(wc -l < "$MARK")
+  FAKE_GH_FORCE_UNMERGEABLE=1 spine_tick
+  new=$(gh_head "$BR")
+  [ "$new" != "$old" ]
+  [ "$(git -C "$FAKE_GH_REMOTE" rev-list --parents -n1 "$new" | wc -w)" -eq 3 ]
+  git -C "$FAKE_GH_REMOTE" merge-base --is-ancestor main "$new"
+  [ "$(turns_run)" -eq "$turns_before" ]
+  [ "$(wc -l < "$MARK")" -gt "$ran_before" ]
+  [ "$(pr_merged)" = false ]
+  [ "$(db_query "SELECT head_sha FROM items WHERE issue=7" | jq -r '.[0].head_sha')" = "$new" ]
+  [ "$(db_query "SELECT count(*) AS n FROM approvals WHERE sha='$new'" | jq '.[0].n')" -eq 0 ]
+  gh_comments "$PR" | grep -qi 'merged main'
+  # and it needs a fresh approval before anything merges
+  tick_n 2
+  [ "$(pr_merged)" = false ]
+}
+
+@test "a textual conflict runs a resolution turn and re-requests approval with the resolution diff" {
+  to_you
+  cmd_approve "octo/app#$PR" <<<y >/dev/null
+  old=$(gh_head "$BR")
+  gh_remote_commit main hello.txt "main side" "feat: main wrote hello"
+  [ "$(_gh_mergeable "$BR")" = false ]
+  spine_tick
+  new=$(gh_head "$BR")
+  [ "$new" != "$old" ]
+  parents=$(git -C "$FAKE_GH_REMOTE" rev-list --parents -n1 "$new")
+  [[ "$parents" == *"$old"* && "$parents" == *"$(gh_head main)"* ]]
+  [ "$(turns_run)" -eq 2 ]
+  grep -q 'hello.txt' "$SEEN/packet.2"
+  grep -q 'Add a hello file' "$SEEN/packet.2"
+  c=$(gh_comments "$PR")
+  [[ "$c" == *"resolution"* && "$c" == *"hi 2"* ]]
+  [ "$(item_stage 7)" = you ]
+  [ "$(db_query "SELECT count(*) AS n FROM approvals WHERE sha='$new'" | jq '.[0].n')" -eq 0 ]
+  [ "$(pr_merged)" = false ]
+}
+
+@test "two failed resolutions park the item" {
+  to_you
+  old=$(gh_head "$BR")
+  gh_remote_commit main hello.txt "main side" "feat: main wrote hello"
+  export FAKE_PODMAN_TURN_COMMIT_FROM=99
+  spine_tick
+  [ "$(item_stage 7)" = you ]
+  spine_tick
+  [ "$(item_stage 7)" = parked ]
+  [ "$(gh_head "$BR")" = "$old" ]
+  gh_comments 7 | grep -qi 'conflict'
+}

@@ -107,6 +107,7 @@ gh_prs() { jq 'length' "$FAKE_GH/pulls.json"; }
 
 # _gh_mergeable BRANCH -- true|false: does main merge cleanly with BRANCH?
 _gh_mergeable() {
+  if [ -n "${FAKE_GH_FORCE_UNMERGEABLE:-}" ]; then echo false; return; fi
   if git -C "$FAKE_GH_REMOTE" merge-tree --write-tree main "refs/heads/$1" >/dev/null 2>&1; then echo true; else echo false; fi
 }
 
