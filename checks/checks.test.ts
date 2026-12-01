@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { checks } from "./index.ts";
 
-const fixture = (check: string, kind: "bad" | "good") => join(import.meta.dir, "fixtures", check, kind);
+const fixture = (check: string, kind: "bad" | "good") =>
+  join(import.meta.dir, "fixtures", check, kind);
 
 const run = async (check: string, kind: "bad" | "good") => {
   const found = checks.find((c) => c.name === check);
@@ -27,8 +28,14 @@ describe("deps-allowlist", () => {
     const findings = await run("deps-allowlist", "bad");
     const messages = findings.map((f) => `${f.file} ${f.message}`);
     expect(messages).toHaveLength(2);
-    expect(messages.some((m) => m.startsWith("package.json") && m.includes("left-pad"))).toBe(true);
-    expect(messages.some((m) => m.startsWith("bun.lock") && m.includes("is-odd"))).toBe(true);
+    expect(
+      messages.some(
+        (m) => m.startsWith("package.json") && m.includes("left-pad"),
+      ),
+    ).toBe(true);
+    expect(
+      messages.some((m) => m.startsWith("bun.lock") && m.includes("is-odd")),
+    ).toBe(true);
   });
 
   test("passes the approved packages", async () => {

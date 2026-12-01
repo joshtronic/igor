@@ -1,7 +1,12 @@
 import { readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 
-export type Finding = { check: string; file: string; line: number; message: string };
+export type Finding = {
+  check: string;
+  file: string;
+  line: number;
+  message: string;
+};
 
 export type Check = { name: string; run: (root: string) => Promise<Finding[]> };
 
@@ -24,6 +29,7 @@ export async function listFiles(root: string): Promise<string[]> {
 
 export function lineOf(text: string, offset: number): number {
   let line = 1;
-  for (let i = 0; i < offset && i < text.length; i++) if (text[i] === "\n") line++;
+  for (let i = 0; i < offset && i < text.length; i++)
+    if (text[i] === "\n") line++;
   return line;
 }
