@@ -24,7 +24,7 @@ describe("no-comments", () => {
 });
 
 describe("deps-allowlist", () => {
-  test("names an unapproved package in package.json and in bun.lock", async () => {
+  test("names unapproved packages in package.json and bun.lock", async () => {
     const findings = await run("deps-allowlist", "bad");
     const messages = findings.map((f) => `${f.file} ${f.message}`);
     expect(messages).toHaveLength(2);
@@ -55,14 +55,25 @@ describe("no-new-markdown", () => {
 });
 
 describe("import-boundaries", () => {
-  test("finds an import that reaches past another feature's index", async () => {
+  test("finds an import past another feature's index", async () => {
     const findings = await run("import-boundaries", "bad");
     expect(findings).toHaveLength(1);
     expect(findings[0]?.file).toBe("src/a/x.ts");
     expect(findings[0]?.line).toBe(1);
   });
 
-  test("allows another feature's index and files in the same feature", async () => {
+  test("allows another index and the same feature", async () => {
     expect(await run("import-boundaries", "good")).toEqual([]);
+  });
+});
+
+describe("line-length", () => {
+  test("finds a line over 80 characters", async () => {
+    const findings = await run("line-length", "bad");
+    expect(findings.map((f) => f.line)).toEqual([1]);
+  });
+
+  test("passes lines of 80 or fewer", async () => {
+    expect(await run("line-length", "good")).toEqual([]);
   });
 });
