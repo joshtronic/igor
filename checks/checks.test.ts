@@ -94,6 +94,13 @@ test('function-blank-lines finds blank lines in bodies only', async () => {
   ]);
 });
 
+test('top-level-blank-lines finds statements that touch', async () => {
+  expect(await lines('top-level-blank-lines')).toEqual([
+    'after-imports.ts:2',
+    'touching.ts:2',
+  ]);
+});
+
 test('sorted-type-members finds members out of order', async () => {
   const findings = await run('sorted-type-members');
   expect(findings.map((f) => `${f.file}:${f.line} ${f.message}`)).toEqual([
