@@ -16,17 +16,13 @@ export function isAllowComment(text: string): boolean {
 
 export async function findSuppressions(root: string): Promise<Suppression[]> {
   const found: Suppression[] = [];
-
   for (const file of await listFiles(root)) {
     if (!/\.tsx?$/.test(file)) {
       continue;
     }
-
     const lines = (await Bun.file(join(root, file)).text()).split('\n');
-
     lines.forEach((text, i) => {
       const match = allowComment.exec(text);
-
       if (match?.[1] && match[2]) {
         found.push({
           check: match[1],
@@ -37,6 +33,5 @@ export async function findSuppressions(root: string): Promise<Suppression[]> {
       }
     });
   }
-
   return found;
 }
