@@ -29,3 +29,7 @@ Source: [Self-hosted software development factory](https://kudmitry.com/articles
   proved or broke, and a way to try each one. The operator picks the
   approach, and the pick becomes part of the approved spec (and a recorded
   decision, like any other).
+- **Pinned skills per role.** Ship a chosen, versioned set of skills to a
+  role on purpose (for example a specific superpowers version for the pm),
+  never the operator's personal setup. The operator's decisions on that
+  role's work then show whether the skills help.
