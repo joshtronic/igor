@@ -1,0 +1,43 @@
+{
+  "name": "change",
+  "first": "shape",
+  "steps": [
+    {
+      "name": "shape",
+      "actor": { "role": "pm" },
+      "artifact": "spec",
+      "next": { "success": "approve" }
+    },
+    {
+      "name": "approve",
+      "actor": "operator",
+      "next": { "approve": "build", "pushback": "shape" }
+    },
+    {
+      "name": "build",
+      "actor": { "role": "builder" },
+      "artifact": "build",
+      "next": { "success": "gates" }
+    },
+    {
+      "name": "gates",
+      "actor": "gates",
+      "next": { "success": "proof", "fail": "build" }
+    },
+    {
+      "name": "proof",
+      "actor": "proof",
+      "next": { "success": "review" }
+    },
+    {
+      "name": "review",
+      "actor": "operator",
+      "next": { "approve": "ship", "pushback": "build" }
+    },
+    {
+      "name": "ship",
+      "actor": "ship",
+      "next": { "success": "done", "fail": "review" }
+    }
+  ]
+}
