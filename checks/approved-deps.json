@@ -1,0 +1,18 @@
+{
+  "direct": ["typescript", "@biomejs/biome", "@types/bun"],
+  "transitive": [
+    "@biomejs/cli-android-arm64",
+    "@biomejs/cli-android-x64",
+    "@biomejs/cli-darwin-arm64",
+    "@biomejs/cli-darwin-x64",
+    "@biomejs/cli-linux-arm64",
+    "@biomejs/cli-linux-arm64-musl",
+    "@biomejs/cli-linux-x64",
+    "@biomejs/cli-linux-x64-musl",
+    "@biomejs/cli-win32-arm64",
+    "@biomejs/cli-win32-x64",
+    "@types/node",
+    "bun-types",
+    "undici-types"
+  ]
+}
