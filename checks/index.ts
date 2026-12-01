@@ -8,6 +8,7 @@ import { noCasts } from './no-casts.ts';
 import { noComments } from './no-comments.ts';
 import { noNewMarkdown } from './no-new-markdown.ts';
 import { noRawError } from './no-raw-error.ts';
+import { preferIncludes } from './prefer-includes.ts';
 import { sqlNamedParams } from './sql-named-params.ts';
 import { findSuppressions, type Suppression } from './suppressions.ts';
 
@@ -21,6 +22,7 @@ export const checks: Check[] = [
   sqlNamedParams,
   noRawError,
   noCasts,
+  preferIncludes,
 ];
 
 export async function runAll(
