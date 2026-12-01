@@ -6,7 +6,10 @@
   "type": "module",
   "scripts": {
     "test": "bun test",
-    "check": "tsc --noEmit && biome check . && bun checks/index.ts && bun test"
+    "types": "tsc --noEmit",
+    "lint": "biome check --error-on-warnings .",
+    "checks": "bun checks/index.ts",
+    "check": "bun run types && bun run lint && bun run checks && bun test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

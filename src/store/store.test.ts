@@ -1,0 +1,196 @@
+import { Database } from 'bun:sqlite';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openStore, type Store } from './index.ts';
+
+let dir: string;
+let store: Store;
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'igor-store-'));
+  store = openStore(dir);
+});
+
+afterEach(async () => {
+  store.close();
+  await rm(dir, { recursive: true, force: true });
+});
+
+const project = (path = '/repos/igor') =>
+  store.addProject({ name: 'igor', path });
+
+const event = (itemId: number, data: unknown = {}) => ({
+  itemId,
+  type: 'test.event',
+  data,
+});
+
+const raw = (fn: (db: Database) => void) => {
+  store.close();
+  const db = new Database(join(dir, 'igor.db'));
+  try {
+    fn(db);
+  } finally {
+    db.close();
+  }
+};
+
+test('opening a new folder creates igor.db', async () => {
+  expect(await Bun.file(join(dir, 'igor.db')).exists()).toBe(true);
+});
+
+test('reopening keeps the data', () => {
+  const p = project();
+  store.append(event(store.addItem(p.id)));
+  store.close();
+  store = openStore(dir);
+  expect(store.projects().map((x) => x.name)).toEqual(['igor']);
+  expect(store.events()).toHaveLength(1);
+});
+
+test('append returns an increasing id and an ISO time', () => {
+  const p = project();
+  const item = store.addItem(p.id);
+  const a = store.append(event(item));
+  const b = store.append(event(item));
+  expect(b.id).toBeGreaterThan(a.id);
+  expect(new Date(a.createdAt).toISOString()).toBe(a.createdAt);
+});
+
+test('events for one item come back in order', () => {
+  const p = project();
+  const one = store.addItem(p.id);
+  const two = store.addItem(p.id);
+  store.append(event(one, { n: 1 }));
+  store.append(event(two, { n: 2 }));
+  store.append(event(two, { n: 3 }));
+  const found = store.events({ itemId: two });
+  expect(found.map((e) => e.data)).toEqual([{ n: 2 }, { n: 3 }]);
+});
+
+test('data round-trips a nested object and a 300KB string', () => {
+  const p = project();
+  const big = 'x'.repeat(300_000);
+  const data = { nested: { list: [1, 'two', null] }, big };
+  store.append(event(store.addItem(p.id), data));
+  expect(store.events()[0]?.data).toEqual(data);
+});
+
+test('an event for an unknown item is refused', () => {
+  expect(() => store.append(event(999))).toThrow();
+});
+
+test('the store has no way to change or remove history', () => {
+  const names = Object.keys(store).filter((k) =>
+    /update|delete|remove|edit/i.test(k),
+  );
+  expect(names).toEqual([]);
+});
+
+test('the database refuses to change or remove events and items', () => {
+  const p = project();
+  store.append(event(store.addItem(p.id)));
+  raw((db) => {
+    expect(() => db.run("UPDATE events SET type = 'x'")).toThrow();
+    expect(() => db.run('DELETE FROM events')).toThrow();
+    expect(() => db.run('UPDATE items SET project_id = 2')).toThrow();
+    expect(() => db.run('DELETE FROM items')).toThrow();
+  });
+  store = openStore(dir);
+  expect(store.events()).toHaveLength(1);
+});
+
+test('a second project with the same path is refused', () => {
+  project();
+  expect(() => project()).toThrow();
+});
+
+test('an item knows its project', () => {
+  const a = project('/repos/a');
+  const id = store.addItem(a.id);
+  expect(store.item(id)).toEqual({
+    id,
+    projectId: a.id,
+    createdAt: expect.any(String),
+  });
+  expect(store.item(999)).toBeNull();
+  expect(store.items().map((i) => i.id)).toEqual([id]);
+});
+
+test('item ids are one counter across all projects', () => {
+  const a = project('/repos/a');
+  const b = project('/repos/b');
+  expect(store.addItem(a.id)).toBe(1);
+  expect(store.addItem(b.id)).toBe(2);
+  store.close();
+  store = openStore(dir);
+  expect(store.addItem(a.id)).toBe(3);
+});
+
+test('an item for an unknown project is refused', () => {
+  expect(() => store.addItem(42)).toThrow();
+});
+
+test('a database from a newer igor is refused', () => {
+  raw((db) => db.run('PRAGMA user_version = 99'));
+  expect(() => openStore(dir)).toThrow(/schema 99/);
+  store = openStore(join(dir, 'fresh'));
+});
+
+test('an event with unreadable data says which event', () => {
+  const p = project();
+  const item = store.addItem(p.id);
+  raw((db) =>
+    db.run(
+      `INSERT INTO events (created_at, item_id, type, data)
+       VALUES ('2026-01-01T00:00:00.000Z', ${item}, 'x', '{nope')`,
+    ),
+  );
+  store = openStore(dir);
+  expect(() => store.events()).toThrow(/^event \d+ data is not valid JSON/);
+});
+
+test('every table names its primary key after itself', () => {
+  raw((db) => {
+    const tables = db
+      .query<{ name: string }, []>(
+        `SELECT name FROM sqlite_master
+         WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
+      )
+      .all();
+    for (const { name } of tables) {
+      const pk = db
+        .query<{ name: string; pk: number }, []>(`PRAGMA table_info(${name})`)
+        .all()
+        .filter((c) => c.pk > 0)
+        .map((c) => c.name);
+      const own = `${name.replace(/s$/, '')}_id`;
+      expect({ name, pk }).toEqual({ name, pk: [own] });
+    }
+  });
+  store = openStore(dir);
+});
+
+test('times must be exact UTC ISO timestamps', () => {
+  const p = project();
+  const item = store.addItem(p.id);
+  raw((db) => {
+    for (const bad of ['yesterday', '2026-11-30', '2026-13-01T00:00:00.000Z']) {
+      expect(() =>
+        db.run(
+          `INSERT INTO events (created_at, item_id, type, data)
+           VALUES ('${bad}', ${item}, 'x', '{}')`,
+        ),
+      ).toThrow();
+      expect(() =>
+        db.run(
+          `INSERT INTO items (project_id, created_at)
+           VALUES (${p.id}, '${bad}')`,
+        ),
+      ).toThrow();
+    }
+  });
+  store = openStore(dir);
+});
