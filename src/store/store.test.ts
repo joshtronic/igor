@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { openStore, type Store } from './index.ts';
 
 let dir: string;
+
 let store: Store;
 
 beforeEach(async () => {
@@ -15,19 +16,18 @@ beforeEach(async () => {
 
 afterEach(async () => {
   store.close();
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { force: true, recursive: true });
 });
 
-const project = (path = '/repos/igor') =>
-  store.addProject({ name: 'igor', path });
+function project(path = '/repos/igor') {
+  return store.addProject({ name: 'igor', path });
+}
 
-const event = (itemId: number, data: unknown = {}) => ({
-  itemId,
-  type: 'test.event',
-  data,
-});
+function event(itemId: number, data: unknown = {}) {
+  return { data, itemId, type: 'test.event' };
+}
 
-const raw = (fn: (db: Database) => void) => {
+function raw(fn: (db: Database) => void) {
   store.close();
   const db = new Database(join(dir, 'igor.db'));
   try {
@@ -35,7 +35,7 @@ const raw = (fn: (db: Database) => void) => {
   } finally {
     db.close();
   }
-};
+}
 
 test('opening a new folder creates igor.db', async () => {
   expect(await Bun.file(join(dir, 'igor.db')).exists()).toBe(true);
@@ -73,7 +73,7 @@ test('events for one item come back in order', () => {
 test('data round-trips a nested object and a 300KB string', () => {
   const p = project();
   const big = 'x'.repeat(300_000);
-  const data = { nested: { list: [1, 'two', null] }, big };
+  const data = { big, nested: { list: [1, 'two', null] } };
   store.append(event(store.addItem(p.id), data));
   expect(store.events()[0]?.data).toEqual(data);
 });
@@ -111,9 +111,9 @@ test('an item knows its project', () => {
   const a = project('/repos/a');
   const id = store.addItem(a.id);
   expect(store.item(id)).toEqual({
+    createdAt: expect.any(String),
     id,
     projectId: a.id,
-    createdAt: expect.any(String),
   });
   expect(store.item(999)).toBeNull();
   expect(store.items().map((i) => i.id)).toEqual([id]);
@@ -149,7 +149,9 @@ test('an event with unreadable data says which event', () => {
     ),
   );
   store = openStore(dir);
-  expect(() => store.events()).toThrow(/^event \d+ data is not valid JSON/);
+  expect(() => store.events()).toThrow(
+    /^\[json\] event \d+ data is not valid JSON/,
+  );
 });
 
 test('every table names its primary key after itself', () => {

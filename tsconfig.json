@@ -12,7 +12,8 @@
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
-    "types": ["bun"]
+    "types": ["bun"],
+    "erasableSyntaxOnly": true
   },
   "include": ["src", "checks"],
   "exclude": ["checks/fixtures"]

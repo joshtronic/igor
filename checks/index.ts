@@ -1,12 +1,18 @@
-import { join } from 'node:path';
 import { depsAllowlist } from './deps-allowlist.ts';
-import type { Check } from './files.ts';
+import type { Check, Finding, Report } from './files.ts';
+import { functionBlankLines } from './function-blank-lines.ts';
 import { importBoundaries } from './import-boundaries.ts';
 import { lineLength } from './line-length.ts';
 import { noBareJsonParse } from './no-bare-json-parse.ts';
+import { noCasts } from './no-casts.ts';
 import { noComments } from './no-comments.ts';
 import { noNewMarkdown } from './no-new-markdown.ts';
+import { noRawError } from './no-raw-error.ts';
+import { preferIncludes } from './prefer-includes.ts';
+import { sortedTypeMembers } from './sorted-type-members.ts';
 import { sqlNamedParams } from './sql-named-params.ts';
+import { findSuppressions, type Suppression } from './suppressions.ts';
+import { topLevelBlankLines } from './top-level-blank-lines.ts';
 
 export const checks: Check[] = [
   noComments,
@@ -16,13 +22,41 @@ export const checks: Check[] = [
   lineLength,
   noBareJsonParse,
   sqlNamedParams,
+  noRawError,
+  noCasts,
+  preferIncludes,
+  functionBlankLines,
+  sortedTypeMembers,
+  topLevelBlankLines,
 ];
 
-if (import.meta.main) {
-  const root = join(import.meta.dir, '..');
-  const findings = (await Promise.all(checks.map((c) => c.run(root)))).flat();
-  for (const f of findings) {
-    console.error(`${f.file}:${f.line} ${f.check}: ${f.message}`);
+type Result = { findings: Finding[]; suppressions: Suppression[] };
+
+export async function runAll(root: string): Promise<Result> {
+  const raw = (await Promise.all(checks.map((c) => c.run(root)))).flat();
+  const suppressions = await findSuppressions(root);
+  function silences(s: Suppression, f: Finding): boolean {
+    return s.check === f.check && s.file === f.file && s.line === f.line;
   }
-  process.exit(findings.length > 0 ? 1 : 0);
+  const findings = raw.filter((f) => !suppressions.some((s) => silences(s, f)));
+  const used = suppressions.filter((s) => raw.some((f) => silences(s, f)));
+  const unused = suppressions
+    .filter((s) => !used.includes(s))
+    .map((s) => ({
+      check: 'suppressions',
+      file: s.file,
+      line: s.line - 1,
+      message: `allow ${s.check} silences nothing; remove it`,
+    }));
+  return { findings: [...findings, ...unused], suppressions: used };
+}
+
+export function report({ findings, suppressions }: Result): Report {
+  return {
+    code: findings.length > 0 ? 1 : 0,
+    stderr: findings.map((f) => `${f.file}:${f.line} ${f.check}: ${f.message}`),
+    stdout: suppressions.map(
+      (s) => `allowed ${s.file}:${s.line} ${s.check}: ${s.reason}`,
+    ),
+  };
 }

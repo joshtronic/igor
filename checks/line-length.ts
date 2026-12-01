@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { type Check, type Finding, listFiles } from './files.ts';
 
 const name = 'line-length';
+
 const max = 80;
 
 export const lineLength: Check = {
