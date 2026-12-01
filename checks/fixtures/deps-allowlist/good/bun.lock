@@ -1,0 +1,6 @@
+{
+  "packages": {
+    "typescript": ["typescript@6.0.3"],
+    "bun-types": ["bun-types@1.4.5"],
+  }
+}

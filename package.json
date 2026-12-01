@@ -1,0 +1,16 @@
+{
+  "name": "igor-harness",
+  "version": "0.0.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "check": "tsc --noEmit && biome check . && bun checks/index.ts && bun test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/bun": "1.4.5",
+    "typescript": "6.0.3"
+  }
+}
