@@ -23,7 +23,7 @@ const project = (path = '/repos/igor') =>
 
 const event = (itemId: number, data: unknown = {}) => ({
   itemId,
-  kind: 'test.event',
+  type: 'test.event',
   data,
 });
 
@@ -93,7 +93,7 @@ test('the database refuses to change or remove events and items', () => {
   const p = project();
   store.append(event(store.addItem(p.id)));
   raw((db) => {
-    expect(() => db.run("UPDATE events SET kind = 'x'")).toThrow();
+    expect(() => db.run("UPDATE events SET type = 'x'")).toThrow();
     expect(() => db.run('DELETE FROM events')).toThrow();
     expect(() => db.run('UPDATE items SET project_id = 2')).toThrow();
     expect(() => db.run('DELETE FROM items')).toThrow();
@@ -144,7 +144,7 @@ test('an event with unreadable data says which event', () => {
   const item = store.addItem(p.id);
   raw((db) =>
     db.run(
-      `INSERT INTO events (created_at, item_id, kind, data)
+      `INSERT INTO events (created_at, item_id, type, data)
        VALUES ('2026-01-01T00:00:00.000Z', ${item}, 'x', '{nope')`,
     ),
   );
@@ -152,7 +152,7 @@ test('an event with unreadable data says which event', () => {
   expect(() => store.events()).toThrow(/^event \d+ data is not valid JSON/);
 });
 
-test('every table names its primary key id', () => {
+test('every table names its primary key after itself', () => {
   raw((db) => {
     const tables = db
       .query<{ name: string }, []>(
@@ -166,7 +166,8 @@ test('every table names its primary key id', () => {
         .all()
         .filter((c) => c.pk > 0)
         .map((c) => c.name);
-      expect({ name, pk }).toEqual({ name, pk: ['id'] });
+      const own = `${name.replace(/s$/, '')}_id`;
+      expect({ name, pk }).toEqual({ name, pk: [own] });
     }
   });
   store = openStore(dir);
@@ -179,7 +180,7 @@ test('times must be exact UTC ISO timestamps', () => {
     for (const bad of ['yesterday', '2026-11-30', '2026-13-01T00:00:00.000Z']) {
       expect(() =>
         db.run(
-          `INSERT INTO events (created_at, item_id, kind, data)
+          `INSERT INTO events (created_at, item_id, type, data)
            VALUES ('${bad}', ${item}, 'x', '{}')`,
         ),
       ).toThrow();
