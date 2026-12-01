@@ -1,8 +1,5 @@
-import { join } from 'node:path';
 import ts from 'typescript';
-import { type Check, type Finding, lineOf, listFiles } from './files.ts';
-
-const name = 'no-casts';
+import { codeCheck, type Hit, walk } from './code.ts';
 
 function isAsConst(node: ts.AsExpression): boolean {
   return (
@@ -12,52 +9,20 @@ function isAsConst(node: ts.AsExpression): boolean {
   );
 }
 
-function casts(text: string): number[] {
-  const source = ts.createSourceFile(
-    'x.ts',
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  const found: number[] = [];
-
-  function visit(node: ts.Node): void {
+function casts(source: ts.SourceFile): Hit[] {
+  const found: Hit[] = [];
+  walk(source, (node) => {
     if (
       (ts.isAsExpression(node) && !isAsConst(node))
       || ts.isTypeAssertionExpression(node)
     ) {
-      found.push(node.getStart(source));
+      found.push({
+        message: 'cast; narrow the type instead, or allow it with a reason',
+        offset: node.getStart(source),
+      });
     }
-
-    ts.forEachChild(node, visit);
-  }
-
-  visit(source);
+  });
   return found;
 }
 
-export const noCasts: Check = {
-  name,
-  run: async (root) => {
-    const findings: Finding[] = [];
-
-    for (const file of await listFiles(root)) {
-      if (!/\.tsx?$/.test(file)) {
-        continue;
-      }
-
-      const text = await Bun.file(join(root, file)).text();
-
-      for (const offset of casts(text)) {
-        findings.push({
-          check: name,
-          file,
-          line: lineOf(text, offset),
-          message: 'cast; narrow the type instead, or allow it with a reason',
-        });
-      }
-    }
-
-    return findings;
-  },
-};
+export const noCasts = codeCheck({ find: casts, name: 'no-casts' });
