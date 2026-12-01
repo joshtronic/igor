@@ -22,6 +22,14 @@
             "style": "declaration"
           }
         }
+      },
+      "complexity": {
+        "noExcessiveLinesPerFunction": {
+          "level": "error",
+          "options": {
+            "maxLines": 30
+          }
+        }
       }
     }
   },

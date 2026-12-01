@@ -28,7 +28,6 @@ export async function listFiles(root: string): Promise<string[]> {
       }
     }
   }
-
   await walk(root);
   return out.sort();
 }

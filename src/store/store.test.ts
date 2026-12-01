@@ -29,7 +29,6 @@ function event(itemId: number, data: unknown = {}) {
 function raw(fn: (db: Database) => void) {
   store.close();
   const db = new Database(join(dir, 'igor.db'));
-
   try {
     fn(db);
   } finally {

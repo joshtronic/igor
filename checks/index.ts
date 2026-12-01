@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { depsAllowlist } from './deps-allowlist.ts';
 import type { Check, Finding } from './files.ts';
+import { functionBlankLines } from './function-blank-lines.ts';
 import { importBoundaries } from './import-boundaries.ts';
 import { lineLength } from './line-length.ts';
 import { noBareJsonParse } from './no-bare-json-parse.ts';
@@ -23,6 +24,7 @@ export const checks: Check[] = [
   noRawError,
   noCasts,
   preferIncludes,
+  functionBlankLines,
 ];
 
 export async function runAll(
@@ -30,11 +32,9 @@ export async function runAll(
 ): Promise<{ findings: Finding[]; suppressions: Suppression[] }> {
   const raw = (await Promise.all(checks.map((c) => c.run(root)))).flat();
   const suppressions = await findSuppressions(root);
-
   function silences(s: Suppression, f: Finding): boolean {
     return s.check === f.check && s.file === f.file && s.line === f.line;
   }
-
   const findings = raw.filter((f) => !suppressions.some((s) => silences(s, f)));
   const used = suppressions.filter((s) => raw.some((f) => silences(s, f)));
   const unused = suppressions
@@ -45,7 +45,6 @@ export async function runAll(
       line: s.line - 1,
       message: `allow ${s.check} silences nothing; remove it`,
     }));
-
   return { findings: [...findings, ...unused], suppressions: used };
 }
 
