@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import ts from 'typescript';
 import { type Check, type Finding, lineOf, listFiles } from './files.ts';
+import { isAllowComment } from './suppressions.ts';
 
 const name = 'no-comments';
 
@@ -18,7 +19,9 @@ function commentOffsets(text: string): number[] {
       ...(ts.getTrailingCommentRanges(text, node.getEnd()) ?? []),
     ];
     for (const range of ranges) {
-      seen.add(range.pos);
+      if (!isAllowComment(text.slice(range.pos, range.end))) {
+        seen.add(range.pos);
+      }
     }
     for (const child of node.getChildren(source)) {
       visit(child);

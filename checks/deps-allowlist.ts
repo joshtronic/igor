@@ -22,6 +22,7 @@ export const depsAllowlist: Check = {
     const pkgFile = Bun.file(join(root, 'package.json'));
     if (await pkgFile.exists()) {
       const text = await pkgFile.text();
+      // allow no-casts: only the dependency sections are read, as names
       const pkg = parseJson(text, 'package.json') as Record<
         string,
         Record<string, string> | undefined
