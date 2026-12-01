@@ -1,4 +1,5 @@
 import type { Database } from 'bun:sqlite';
+import { IgorError } from '../errors/index.ts';
 import initial from './migrations/001-initial.sql' with { type: 'text' };
 
 const migrations = [initial];
@@ -9,7 +10,8 @@ export function migrate(db: Database): void {
     .get();
   const current = row?.user_version ?? 0;
   if (current > migrations.length) {
-    throw new Error(
+    throw new IgorError(
+      'store',
       `igor.db is schema ${current}; this igor knows ${migrations.length}`,
     );
   }

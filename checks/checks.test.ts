@@ -1,103 +1,145 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { checks } from './index.ts';
+import { IgorError } from '../src/errors/index.ts';
+import { checks, report, runAll } from './index.ts';
 
-const fixture = (check: string, kind: 'bad' | 'good') =>
-  join(import.meta.dir, 'fixtures', check, kind);
+function fixture(...parts: string[]) {
+  return join(import.meta.dir, 'fixtures', ...parts);
+}
 
-const run = async (check: string, kind: 'bad' | 'good') => {
+async function run(check: string, dir = check) {
   const found = checks.find((c) => c.name === check);
   if (!found) {
-    throw new Error(`no check named ${check}`);
+    throw new IgorError('checks', `no check named ${check}`);
   }
-  return found.run(fixture(check, kind));
-};
+  return found.run(fixture(dir));
+}
 
-describe('no-comments', () => {
-  test('finds a line comment and a block comment', async () => {
-    const findings = await run('no-comments', 'bad');
-    expect(findings.map((f) => f.line)).toEqual([1, 2]);
-    expect(findings.every((f) => f.file === 'x.ts')).toBe(true);
-  });
+async function lines(check: string) {
+  return (await run(check)).map((f) => `${f.file}:${f.line}`).sort();
+}
 
-  test('ignores // inside strings, regexes and templates', async () => {
-    expect(await run('no-comments', 'good')).toEqual([]);
+test('no-comments finds comments, not // inside strings', async () => {
+  expect(await lines('no-comments')).toEqual([
+    'block-and-line.ts:1',
+    'block-and-line.ts:2',
+  ]);
+});
+
+test('deps-allowlist names unapproved packages in both files', async () => {
+  const findings = await run('deps-allowlist', 'deps-allowlist/bad');
+  expect(findings.map((f) => `${f.file} ${f.message}`)).toEqual([
+    'package.json left-pad is not an approved dependency',
+    'bun.lock is-odd is not an approved dependency',
+  ]);
+});
+
+test('deps-allowlist passes the approved packages', async () => {
+  expect(await run('deps-allowlist', 'deps-allowlist/good')).toEqual([]);
+});
+
+test('no-new-markdown finds any markdown but the README', async () => {
+  expect(await lines('no-new-markdown')).toEqual([
+    'docs/spec.md:1',
+    'src/notes.md:1',
+  ]);
+});
+
+test("import-boundaries finds imports past a feature's index", async () => {
+  expect(await lines('import-boundaries')).toEqual([
+    'src/caller/reaches-in.ts:1',
+    'src/caller/reaches-in.ts:3',
+  ]);
+});
+
+test('line-length finds a line over 80 characters', async () => {
+  expect(await lines('line-length')).toEqual(['over-80.ts:1']);
+});
+
+test('no-bare-json-parse allows JSON.parse in src/json only', async () => {
+  expect(await lines('no-bare-json-parse')).toEqual([
+    'src/a/file-json.ts:2',
+    'src/a/json-parse.ts:1',
+  ]);
+});
+
+test('sql-named-params finds a ? placeholder in SQL only', async () => {
+  expect(await lines('sql-named-params')).toEqual(['question-mark.ts:1']);
+});
+
+test('no-raw-error finds new Error outside src/errors', async () => {
+  expect(await lines('no-raw-error')).toEqual(['src/a/raw-error.ts:2']);
+});
+
+test('no-casts finds both cast forms, not as const', async () => {
+  expect(await lines('no-casts')).toEqual([
+    'angle-bracket.ts:1',
+    'angle-bracket.ts:1',
+    'as-cast.ts:1',
+    'as-cast.ts:1',
+  ]);
+});
+
+test('prefer-includes finds one value compared to literals', async () => {
+  expect(await lines('prefer-includes')).toEqual([
+    'mixed-chain.ts:2',
+    'two-literals.ts:2',
+  ]);
+});
+
+test('function-blank-lines finds blank lines in bodies only', async () => {
+  expect(await lines('function-blank-lines')).toEqual([
+    'in-arrow.ts:3',
+    'in-function.ts:3',
+  ]);
+});
+
+test('top-level-blank-lines finds statements that touch', async () => {
+  expect(await lines('top-level-blank-lines')).toEqual([
+    'after-imports.ts:2',
+    'touching.ts:2',
+  ]);
+});
+
+test('sorted-type-members finds members out of order', async () => {
+  const findings = await run('sorted-type-members');
+  expect(findings.map((f) => `${f.file}:${f.line} ${f.message}`)).toEqual([
+    'interface.ts:1 members out of order; expected a, b',
+    'nested.ts:1 members out of order; expected a, b',
+    'optional-first.ts:1 members out of order; expected b, a?',
+    'unsorted.ts:1 members out of order; expected id, name',
+  ]);
+});
+
+test('allow comments silence with a reason, and must silence', async () => {
+  const result = await runAll(fixture('suppressions'));
+  const found = result.findings.map((f) => `${f.file}:${f.line} ${f.check}`);
+  expect(found.sort()).toEqual([
+    'allowed.ts:1 no-casts',
+    'no-reason.ts:1 no-comments',
+    'no-reason.ts:2 no-casts',
+    'unused.ts:1 suppressions',
+  ]);
+  expect(result.suppressions).toEqual([
+    {
+      check: 'no-casts',
+      file: 'allowed.ts',
+      line: 4,
+      reason: 'needed for the test',
+    },
+  ]);
+});
+
+test('the report prints allows, fails on findings', () => {
+  const finding = { check: 'c', file: 'f.ts', line: 1, message: 'm' };
+  const allowed = { check: 'c', file: 'f.ts', line: 3, reason: 'r' };
+  expect(report({ findings: [finding], suppressions: [allowed] })).toEqual({
+    code: 1,
+    stderr: ['f.ts:1 c: m'],
+    stdout: ['allowed f.ts:3 c: r'],
   });
 });
 
-describe('deps-allowlist', () => {
-  test('names unapproved packages in package.json and bun.lock', async () => {
-    const findings = await run('deps-allowlist', 'bad');
-    const messages = findings.map((f) => `${f.file} ${f.message}`);
-    expect(messages).toHaveLength(2);
-    expect(
-      messages.some(
-        (m) => m.startsWith('package.json') && m.includes('left-pad'),
-      ),
-    ).toBe(true);
-    expect(
-      messages.some((m) => m.startsWith('bun.lock') && m.includes('is-odd')),
-    ).toBe(true);
-  });
-
-  test('passes the approved packages', async () => {
-    expect(await run('deps-allowlist', 'good')).toEqual([]);
-  });
-});
-
-describe('no-new-markdown', () => {
-  test('finds markdown outside the allowed places', async () => {
-    const findings = await run('no-new-markdown', 'bad');
-    expect(findings.map((f) => f.file)).toEqual(['src/notes.md']);
-  });
-
-  test('allows the README and docs/superpowers', async () => {
-    expect(await run('no-new-markdown', 'good')).toEqual([]);
-  });
-});
-
-describe('import-boundaries', () => {
-  test("finds an import past another feature's index", async () => {
-    const findings = await run('import-boundaries', 'bad');
-    expect(findings).toHaveLength(1);
-    expect(findings[0]?.file).toBe('src/a/x.ts');
-    expect(findings[0]?.line).toBe(1);
-  });
-
-  test('allows another index and the same feature', async () => {
-    expect(await run('import-boundaries', 'good')).toEqual([]);
-  });
-});
-
-describe('line-length', () => {
-  test('finds a line over 80 characters', async () => {
-    const findings = await run('line-length', 'bad');
-    expect(findings.map((f) => f.line)).toEqual([1]);
-  });
-
-  test('passes lines of 80 or fewer', async () => {
-    expect(await run('line-length', 'good')).toEqual([]);
-  });
-});
-
-describe('no-bare-json-parse', () => {
-  test('finds JSON.parse outside src/json', async () => {
-    const findings = await run('no-bare-json-parse', 'bad');
-    expect(findings.map((f) => f.file)).toEqual(['src/a/x.ts']);
-  });
-
-  test('allows JSON.parse in src/json only', async () => {
-    expect(await run('no-bare-json-parse', 'good')).toEqual([]);
-  });
-});
-
-describe('sql-named-params', () => {
-  test('finds a ? placeholder in SQL', async () => {
-    const findings = await run('sql-named-params', 'bad');
-    expect(findings.map((f) => f.line)).toEqual([1]);
-  });
-
-  test('allows named params and ? in plain text', async () => {
-    expect(await run('sql-named-params', 'good')).toEqual([]);
-  });
+test('the report passes when nothing is found', () => {
+  expect(report({ findings: [], suppressions: [] }).code).toBe(0);
 });

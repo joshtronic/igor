@@ -8,13 +8,15 @@ export type Finding = {
   message: string;
 };
 
+export type Report = { code: number; stderr: string[]; stdout: string[] };
+
 export type Check = { name: string; run: (root: string) => Promise<Finding[]> };
 
 const skipped = new Set(['.git', 'node_modules', '.superpowers']);
 
 export async function listFiles(root: string): Promise<string[]> {
   const out: string[] = [];
-  const walk = async (dir: string): Promise<void> => {
+  async function walk(dir: string): Promise<void> {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       const rel = relative(root, path).split(sep).join('/');
@@ -27,7 +29,7 @@ export async function listFiles(root: string): Promise<string[]> {
         out.push(rel);
       }
     }
-  };
+  }
   await walk(root);
   return out.sort();
 }
