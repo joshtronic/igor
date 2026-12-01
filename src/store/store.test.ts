@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { openStore, type Store } from './index.ts';
 
 let dir: string;
+
 let store: Store;
 
 beforeEach(async () => {
