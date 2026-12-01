@@ -12,7 +12,7 @@ function specifiers(text: string): { spec: string; offset: number }[] {
     true,
   );
   const found: { spec: string; offset: number }[] = [];
-  const visit = (node: ts.Node): void => {
+  function visit(node: ts.Node): void {
     const literal =
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
       && node.moduleSpecifier
@@ -25,13 +25,15 @@ function specifiers(text: string): { spec: string; offset: number }[] {
       found.push({ spec: literal.text, offset: literal.getStart(source) });
     }
     ts.forEachChild(node, visit);
-  };
+  }
+
   visit(source);
   return found;
 }
 
-const featureOf = (file: string) =>
-  file.startsWith('src/') ? file.split('/')[1] : undefined;
+function featureOf(file: string): string | undefined {
+  return file.startsWith('src/') ? file.split('/')[1] : undefined;
+}
 
 export const importBoundaries: Check = {
   name,

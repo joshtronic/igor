@@ -7,6 +7,6 @@ test('parses valid JSON', () => {
 
 test('says what failed to parse', () => {
   expect(() => parseJson('{nope', 'event 7 data')).toThrow(
-    /^event 7 data is not valid JSON: /,
+    /^\[json\] event 7 data is not valid JSON: /,
   );
 });

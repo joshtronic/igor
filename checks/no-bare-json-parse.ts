@@ -4,6 +4,23 @@ import { type Check, type Finding, lineOf, listFiles } from './files.ts';
 
 const name = 'no-bare-json-parse';
 
+function isJsonParse(node: ts.Node, source: ts.SourceFile): boolean {
+  return (
+    ts.isPropertyAccessExpression(node)
+    && node.expression.getText(source) === 'JSON'
+    && node.name.text === 'parse'
+  );
+}
+
+function isJsonMethodCall(node: ts.Node): boolean {
+  return (
+    ts.isCallExpression(node)
+    && ts.isPropertyAccessExpression(node.expression)
+    && node.expression.name.text === 'json'
+    && node.arguments.length === 0
+  );
+}
+
 function parseCalls(text: string): number[] {
   const source = ts.createSourceFile(
     'x.ts',
@@ -12,16 +29,14 @@ function parseCalls(text: string): number[] {
     true,
   );
   const found: number[] = [];
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isPropertyAccessExpression(node)
-      && node.expression.getText(source) === 'JSON'
-      && node.name.text === 'parse'
-    ) {
+
+  function visit(node: ts.Node): void {
+    if (isJsonParse(node, source) || isJsonMethodCall(node)) {
       found.push(node.getStart(source));
     }
     ts.forEachChild(node, visit);
-  };
+  }
+
   visit(source);
   return found;
 }
@@ -40,7 +55,7 @@ export const noBareJsonParse: Check = {
           check: name,
           file,
           line: lineOf(text, offset),
-          message: 'use parseJson from src/json/index.ts',
+          message: 'use parseJson from src/json/index.ts (it returns unknown)',
         });
       }
     }

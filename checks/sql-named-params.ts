@@ -14,7 +14,7 @@ function positionalSql(text: string): number[] {
     true,
   );
   const found: number[] = [];
-  const visit = (node: ts.Node): void => {
+  function visit(node: ts.Node): void {
     if (
       (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
       && looksLikeSql.test(node.text)
@@ -23,7 +23,8 @@ function positionalSql(text: string): number[] {
       found.push(node.getStart(source));
     }
     ts.forEachChild(node, visit);
-  };
+  }
+
   visit(source);
   return found;
 }

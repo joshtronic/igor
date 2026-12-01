@@ -4,14 +4,28 @@ import { loadWorkflow, nextStep } from './index.ts';
 
 const workflow = loadWorkflow(change);
 
-const minimal = () => ({
-  name: 'w',
-  first: 'a',
-  steps: [
-    { name: 'a', actor: { role: 'pm' }, next: { success: 'b' } },
-    { name: 'b', actor: 'operator', next: { approve: 'done' } },
-  ],
-});
+function minimal() {
+  return {
+    name: 'w',
+    first: 'a',
+    steps: [
+      {
+        name: 'a',
+        actor: { type: 'role', role: 'pm' },
+        next: { success: 'b' },
+      },
+      { name: 'b', actor: { type: 'operator' }, next: { approve: 'done' } },
+    ],
+  };
+}
+
+function patchStep(index: number, patch: Record<string, unknown>) {
+  const w = minimal();
+  return {
+    ...w,
+    steps: w.steps.map((s, i) => (i === index ? { ...s, ...patch } : s)),
+  };
+}
 
 describe('the change workflow', () => {
   test('loads, in order', () => {
@@ -47,9 +61,21 @@ describe('the change workflow', () => {
     expect(nextStep(workflow, 'build', 'approve')).toBeNull();
   });
 
+  test('every actor has a type', () => {
+    expect(workflow.steps.map((s) => s.actor.type)).toEqual([
+      'role',
+      'operator',
+      'role',
+      'gates',
+      'proof',
+      'operator',
+      'ship',
+    ]);
+  });
+
   test('the roles and their artifacts', () => {
     const roles = workflow.steps.flatMap((s) =>
-      typeof s.actor === 'object' ? [[s.name, s.actor.role, s.artifact]] : [],
+      s.actor.type === 'role' ? [[s.name, s.actor.role, s.artifact]] : [],
     );
     expect(roles).toEqual([
       ['shape', 'pm', 'spec'],
@@ -59,14 +85,6 @@ describe('the change workflow', () => {
 });
 
 describe('loadWorkflow refuses', () => {
-  const patchStep = (index: number, patch: Record<string, unknown>) => {
-    const w = minimal();
-    return {
-      ...w,
-      steps: w.steps.map((s, i) => (i === index ? { ...s, ...patch } : s)),
-    };
-  };
-
   test('a valid minimal workflow loads', () => {
     expect(loadWorkflow(minimal()).name).toBe('w');
   });
@@ -82,10 +100,24 @@ describe('loadWorkflow refuses', () => {
     expect(() => loadWorkflow(twice)).toThrow(/duplicate step b/);
   });
 
-  test('an unknown actor', () => {
-    expect(() => loadWorkflow(patchStep(1, { actor: 'intern' }))).toThrow(
-      /actor/,
-    );
+  test('an unknown actor type', () => {
+    const w = patchStep(1, { actor: { type: 'intern' } });
+    expect(() => loadWorkflow(w)).toThrow(/actor/);
+  });
+
+  test('an actor that is a bare string', () => {
+    const w = patchStep(1, { actor: 'operator' });
+    expect(() => loadWorkflow(w)).toThrow(/actor/);
+  });
+
+  test('a role actor without a role', () => {
+    const w = patchStep(0, { actor: { type: 'role' } });
+    expect(() => loadWorkflow(w)).toThrow(/role/);
+  });
+
+  test('an actor with extra fields', () => {
+    const w = patchStep(1, { actor: { type: 'operator', model: 'x' } });
+    expect(() => loadWorkflow(w)).toThrow(/model/);
   });
 
   test('a missing first step', () => {
@@ -105,6 +137,10 @@ describe('loadWorkflow refuses', () => {
   test('something that is not a workflow at all', () => {
     expect(() => loadWorkflow('nope')).toThrow();
     expect(() => loadWorkflow(null)).toThrow();
+  });
+
+  test('errors name the workflow area', () => {
+    expect(() => loadWorkflow(null)).toThrow(/^\[workflow\] /);
   });
 });
 

@@ -6,6 +6,7 @@ import { lineLength } from './line-length.ts';
 import { noBareJsonParse } from './no-bare-json-parse.ts';
 import { noComments } from './no-comments.ts';
 import { noNewMarkdown } from './no-new-markdown.ts';
+import { noRawError } from './no-raw-error.ts';
 import { sqlNamedParams } from './sql-named-params.ts';
 
 export const checks: Check[] = [
@@ -16,6 +17,7 @@ export const checks: Check[] = [
   lineLength,
   noBareJsonParse,
   sqlNamedParams,
+  noRawError,
 ];
 
 if (import.meta.main) {

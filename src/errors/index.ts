@@ -1,0 +1,13 @@
+export const areas = ['checks', 'json', 'store', 'workflow'] as const;
+
+export type Area = (typeof areas)[number];
+
+export class IgorError extends Error {
+  readonly area: Area;
+
+  constructor(area: Area, message: string) {
+    super(`[${area}] ${message}`);
+    this.name = 'IgorError';
+    this.area = area;
+  }
+}
