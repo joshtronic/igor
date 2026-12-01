@@ -8,17 +8,19 @@ CREATE TABLE items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   project_id INTEGER NOT NULL REFERENCES projects (id),
   created_at TEXT NOT NULL
+    CHECK (created_at IS strftime('%Y-%m-%dT%H:%M:%fZ', created_at))
 );
 
 CREATE TABLE events (
-  seq INTEGER PRIMARY KEY AUTOINCREMENT,
-  at TEXT NOT NULL,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL
+    CHECK (created_at IS strftime('%Y-%m-%dT%H:%M:%fZ', created_at)),
   item_id INTEGER NOT NULL REFERENCES items (id),
   kind TEXT NOT NULL,
   data TEXT NOT NULL
 );
 
-CREATE INDEX events_by_item ON events (item_id, seq);
+CREATE INDEX events_by_item ON events (item_id, id);
 
 CREATE TRIGGER items_no_update BEFORE UPDATE ON items
 BEGIN SELECT RAISE(ABORT, 'items are append-only'); END;

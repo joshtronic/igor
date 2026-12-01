@@ -9,14 +9,14 @@ export type Project = { id: number; name: string; path: string };
 export type Item = { id: number; projectId: number; createdAt: string };
 
 export type Event = {
-  seq: number;
-  at: string;
+  id: number;
+  createdAt: string;
   itemId: number;
   kind: string;
   data: unknown;
 };
 
-export type NewEvent = Omit<Event, 'seq' | 'at'>;
+export type NewEvent = Omit<Event, 'id' | 'createdAt'>;
 
 export type Store = {
   addProject: (p: { name: string; path: string }) => Project;
@@ -30,8 +30,8 @@ export type Store = {
 };
 
 type EventRow = {
-  seq: number;
-  at: string;
+  id: number;
+  created_at: string;
   item_id: number;
   kind: string;
   data: string;
@@ -46,11 +46,11 @@ const toItem = (row: ItemRow): Item => ({
 });
 
 const toEvent = (row: EventRow): Event => ({
-  seq: row.seq,
-  at: row.at,
+  id: row.id,
+  createdAt: row.created_at,
   itemId: row.item_id,
   kind: row.kind,
-  data: parseJson(row.data, `event ${row.seq} data`),
+  data: parseJson(row.data, `event ${row.id} data`),
 });
 
 const one = <T>(row: T | null, what: string): T => {
@@ -111,13 +111,13 @@ export function openStore(dir: string): Store {
       toEvent(
         one(
           db
-            .query<EventRow, Omit<EventRow, 'seq'>>(
-              `INSERT INTO events (at, item_id, kind, data)
-               VALUES (:at, :item_id, :kind, :data)
+            .query<EventRow, Omit<EventRow, 'id'>>(
+              `INSERT INTO events (created_at, item_id, kind, data)
+               VALUES (:created_at, :item_id, :kind, :data)
                RETURNING *`,
             )
             .get({
-              at: new Date().toISOString(),
+              created_at: new Date().toISOString(),
               item_id: e.itemId,
               kind: e.kind,
               data: JSON.stringify(e.data),
@@ -129,12 +129,12 @@ export function openStore(dir: string): Store {
     events: (filter = {}) => {
       const rows =
         filter.itemId === undefined
-          ? db.query<EventRow, []>('SELECT * FROM events ORDER BY seq').all()
+          ? db.query<EventRow, []>('SELECT * FROM events ORDER BY id').all()
           : db
               .query<EventRow, { item_id: number }>(
                 `SELECT * FROM events
                  WHERE item_id = :item_id
-                 ORDER BY seq`,
+                 ORDER BY id`,
               )
               .all({ item_id: filter.itemId });
       return rows.map(toEvent);
