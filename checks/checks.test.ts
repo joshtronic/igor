@@ -147,3 +147,17 @@ test('an allow comment without a reason silences nothing', async () => {
     'no-comments:1',
   ]);
 });
+
+test('sorted-type-members finds members out of order', async () => {
+  const findings = await run('sorted-type-members', 'bad');
+  expect(findings.map((f) => `${f.line} ${f.message}`)).toEqual([
+    '1 members out of order; expected id, name',
+    '2 members out of order; expected b, a?',
+    '3 members out of order; expected a, b',
+    '4 members out of order; expected a, b',
+  ]);
+});
+
+test('sorted-type-members allows required, then optional, A to Z', async () => {
+  expect(await run('sorted-type-members', 'good')).toEqual([]);
+});

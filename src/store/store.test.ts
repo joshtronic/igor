@@ -15,7 +15,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   store.close();
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { force: true, recursive: true });
 });
 
 function project(path = '/repos/igor') {
@@ -23,7 +23,7 @@ function project(path = '/repos/igor') {
 }
 
 function event(itemId: number, data: unknown = {}) {
-  return { itemId, type: 'test.event', data };
+  return { data, itemId, type: 'test.event' };
 }
 
 function raw(fn: (db: Database) => void) {
@@ -72,7 +72,7 @@ test('events for one item come back in order', () => {
 test('data round-trips a nested object and a 300KB string', () => {
   const p = project();
   const big = 'x'.repeat(300_000);
-  const data = { nested: { list: [1, 'two', null] }, big };
+  const data = { big, nested: { list: [1, 'two', null] } };
   store.append(event(store.addItem(p.id), data));
   expect(store.events()[0]?.data).toEqual(data);
 });
@@ -110,9 +110,9 @@ test('an item knows its project', () => {
   const a = project('/repos/a');
   const id = store.addItem(a.id);
   expect(store.item(id)).toEqual({
+    createdAt: expect.any(String),
     id,
     projectId: a.id,
-    createdAt: expect.any(String),
   });
   expect(store.item(999)).toBeNull();
   expect(store.items().map((i) => i.id)).toEqual([id]);

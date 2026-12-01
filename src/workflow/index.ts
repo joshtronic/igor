@@ -7,17 +7,17 @@ export type Outcome = (typeof outcomes)[number];
 const actorTypes = ['role', 'operator', 'gates', 'proof', 'ship'] as const;
 
 export type Actor =
-  | { type: 'role'; role: string }
+  | { role: string; type: 'role' }
   | { type: Exclude<(typeof actorTypes)[number], 'role'> };
 
 export type Step = {
-  name: string;
   actor: Actor;
-  artifact?: string;
+  name: string;
   next: Partial<Record<Outcome, string>>;
+  artifact?: string;
 };
 
-export type Workflow = { name: string; first: string; steps: Step[] };
+export type Workflow = { first: string; name: string; steps: Step[] };
 
 function fail(message: string): never {
   throw new IgorError('workflow', message);
@@ -56,7 +56,7 @@ function actor(v: unknown, step: string): Actor {
   }
   if (type === 'role') {
     onlyKeys(v, ['type', 'role'], what);
-    return { type, role: text(v.role, `${what} role`) };
+    return { role: text(v.role, `${what} role`), type };
   }
   onlyKeys(v, ['type'], what);
   return { type };
@@ -82,8 +82,8 @@ function step(v: unknown): Step {
   }
   const name = text(v.name, 'step name');
   const parsed: Step = {
-    name,
     actor: actor(v.actor, name),
+    name,
     next: edges(v.next, name),
   };
   if (v.artifact !== undefined) {
@@ -97,8 +97,8 @@ export function loadWorkflow(json: unknown): Workflow {
     fail('expected an object with a steps list');
   }
   const workflow: Workflow = {
-    name: text(json.name, 'name'),
     first: text(json.first, 'first'),
+    name: text(json.name, 'name'),
     steps: json.steps.map(step),
   };
   const names = new Set<string>();
