@@ -1,12 +1,12 @@
-import { join } from "node:path";
-import ts from "typescript";
-import { type Check, type Finding, lineOf, listFiles } from "./files.ts";
+import { join } from 'node:path';
+import ts from 'typescript';
+import { type Check, type Finding, lineOf, listFiles } from './files.ts';
 
-const name = "no-comments";
+const name = 'no-comments';
 
 function commentOffsets(text: string): number[] {
   const source = ts.createSourceFile(
-    "x.ts",
+    'x.ts',
     text,
     ts.ScriptTarget.Latest,
     true,
@@ -21,7 +21,9 @@ function commentOffsets(text: string): number[] {
     for (const child of node.getChildren(source)) visit(child);
   };
   visit(source);
-  return [...seen].sort((a, b) => a - b);
+  return [
+    ...seen,
+  ].sort((a, b) => a - b);
 }
 
 export const noComments: Check = {
@@ -36,7 +38,7 @@ export const noComments: Check = {
           check: name,
           file,
           line: lineOf(text, offset),
-          message: "comment",
+          message: 'comment',
         });
       }
     }

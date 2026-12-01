@@ -1,5 +1,9 @@
 {
-  "direct": ["typescript", "@biomejs/biome", "@types/bun"],
+  "direct": [
+    "typescript",
+    "@biomejs/biome",
+    "@types/bun"
+  ],
   "transitive": [
     "@biomejs/cli-android-arm64",
     "@biomejs/cli-android-x64",
