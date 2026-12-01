@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { IgorError } from '../src/errors/index.ts';
-import { checks, runAll } from './index.ts';
+import { checks, report, runAll } from './index.ts';
 
 function fixture(check: string, kind: string) {
   return join(import.meta.dir, 'fixtures', check, kind);
@@ -59,7 +59,10 @@ test('no-new-markdown allows the README and the backlog', async () => {
 
 test("import-boundaries finds an import past a feature's index", async () => {
   const findings = await run('import-boundaries', 'bad');
-  expect(findings.map((f) => `${f.file}:${f.line}`)).toEqual(['src/a/x.ts:1']);
+  expect(findings.map((f) => `${f.file}:${f.line}`)).toEqual([
+    'src/a/x.ts:1',
+    'src/a/x.ts:3',
+  ]);
 });
 
 test('import-boundaries allows an index and the same feature', async () => {
@@ -160,4 +163,19 @@ test('sorted-type-members finds members out of order', async () => {
 
 test('sorted-type-members allows required, then optional, A to Z', async () => {
   expect(await run('sorted-type-members', 'good')).toEqual([]);
+});
+
+const castMessage = 'cast; narrow the type instead, or allow it with a reason';
+
+test('the report prints allows, fails on findings', async () => {
+  const result = await runAll(fixture('suppressions', 'allowed'));
+  expect(report(result)).toEqual({
+    code: 1,
+    stderr: [`x.ts:1 no-casts: ${castMessage}`],
+    stdout: ['allowed x.ts:4 no-casts: needed for the test'],
+  });
+});
+
+test('the report passes when nothing is found', () => {
+  expect(report({ findings: [], suppressions: [] }).code).toBe(0);
 });

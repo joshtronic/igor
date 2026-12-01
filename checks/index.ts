@@ -1,6 +1,5 @@
-import { join } from 'node:path';
 import { depsAllowlist } from './deps-allowlist.ts';
-import type { Check, Finding } from './files.ts';
+import type { Check, Finding, Report } from './files.ts';
 import { functionBlankLines } from './function-blank-lines.ts';
 import { importBoundaries } from './import-boundaries.ts';
 import { lineLength } from './line-length.ts';
@@ -29,9 +28,9 @@ export const checks: Check[] = [
   sortedTypeMembers,
 ];
 
-export async function runAll(
-  root: string,
-): Promise<{ findings: Finding[]; suppressions: Suppression[] }> {
+type Result = { findings: Finding[]; suppressions: Suppression[] };
+
+export async function runAll(root: string): Promise<Result> {
   const raw = (await Promise.all(checks.map((c) => c.run(root)))).flat();
   const suppressions = await findSuppressions(root);
   function silences(s: Suppression, f: Finding): boolean {
@@ -50,16 +49,12 @@ export async function runAll(
   return { findings: [...findings, ...unused], suppressions: used };
 }
 
-if (import.meta.main) {
-  const { findings, suppressions } = await runAll(join(import.meta.dir, '..'));
-
-  for (const s of suppressions) {
-    console.log(`allowed ${s.file}:${s.line} ${s.check}: ${s.reason}`);
-  }
-
-  for (const f of findings) {
-    console.error(`${f.file}:${f.line} ${f.check}: ${f.message}`);
-  }
-
-  process.exit(findings.length > 0 ? 1 : 0);
+export function report({ findings, suppressions }: Result): Report {
+  return {
+    code: findings.length > 0 ? 1 : 0,
+    stderr: findings.map((f) => `${f.file}:${f.line} ${f.check}: ${f.message}`),
+    stdout: suppressions.map(
+      (s) => `allowed ${s.file}:${s.line} ${s.check}: ${s.reason}`,
+    ),
+  };
 }
