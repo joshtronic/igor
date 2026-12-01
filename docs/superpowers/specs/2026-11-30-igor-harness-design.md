@@ -387,7 +387,7 @@ attaching should feel familiar to tmux users.
  ▸ [owner/repo]   #12  shape ready      tier: low
    [owner/site]    #9  review ready     tier: high  ⚠ 3 rounds
  ──────────────────────────────────────────────────────────────────────────────
- tab section · enter open · a approve · p push back · / filter · q quit
+ tab section · enter open · a approve · p push back · r retry · / filter · q quit
 ```
 
 Operator sessions keep running when the operator leaves them, and Igor
@@ -418,7 +418,12 @@ projects, record and token. A work laptop and a personal server are
 separate instances, and nothing crosses between them. `igor --host <host>`
 opens a remote instance over ssh.
 
-The same actions as commands, for scripts and remote use:
+Item numbers are unique across the whole instance, so `#12` means one item
+wherever it is typed; the project is shown beside it (`[igor] #12`).
+
+Everything the operator does is a key in the command center, with the keys
+always shown on screen. The same actions exist as commands for scripts and
+remote use; nobody needs to remember them:
 
 ```
 igor                         the command center
@@ -492,9 +497,10 @@ v1.
   (`item`, `workflow`, `inbox`, `engine`, `gates`, `proof`, `pushback`,
   `session`, `store`, `cli`), each with one entry file that the others
   import.
-- **TLA+** (a tool that checks every possible sequence of states) gets used
-  on items and pushbacks once their rules settle, not before the first
-  version works.
+- **TLA+** (a tool that checks every possible order of events) gets used
+  on items, pushbacks and the runner's lock and retries once their rules
+  settle, not before the first version works. The checker is `everystate`
+  (MIT, a single binary, no Java).
 - **Igor builds Igor:** the goal is Igor taking an idea for its own repo
   through `change`, with the operator approving twice.
 
@@ -542,6 +548,10 @@ message format; how each check is written.
 - The stricter podman mode.
 - The test set from the operator's work repos.
 - TLA+ models.
+- **Find the state machines nobody drew.** A job that asks an agent to find
+  the implicit state machines in a project, write each as a TLA+ model and
+  let `everystate` try every order of events; each counterexample becomes
+  an item.
 - **Silent friction tracking.** A job reads every run's log for things that
   went wrong but didn't stop the agent: failed commands, wrong runtime
   versions, retries, slow searches for information. Each gets a short name
