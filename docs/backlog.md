@@ -33,3 +33,9 @@ Source: [Self-hosted software development factory](https://kudmitry.com/articles
   role on purpose (for example a specific superpowers version for the pm),
   never the operator's personal setup. The operator's decisions on that
   role's work then show whether the skills help.
+- **A report card for a new repo.** `igor init` (and `igor doctor`) grades
+  the repo it joins: duplicated code as a share of all code, file and
+  function length spread, test coverage, lint and type errors, and
+  dependency count. Each failing grade becomes an item ("these 6 files are
+  over 500 lines", "this clone appears in 4 places"), and each fixed one
+  becomes a ratchet so the grade can only improve.

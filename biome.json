@@ -13,7 +13,14 @@
       "preset": "recommended",
       "style": {
         "useBlockStatements": "error",
-        "noEnum": "error"
+        "noEnum": "error",
+        "noExcessiveLinesPerFile": {
+          "level": "error",
+          "options": {
+            "maxLines": 200,
+            "skipBlankLines": true
+          }
+        }
       },
       "nursery": {
         "useConsistentFunctionStyle": {
