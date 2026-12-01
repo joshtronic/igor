@@ -21,7 +21,8 @@ export const checks: Check[] = [
 if (import.meta.main) {
   const root = join(import.meta.dir, '..');
   const findings = (await Promise.all(checks.map((c) => c.run(root)))).flat();
-  for (const f of findings)
+  for (const f of findings) {
     console.error(`${f.file}:${f.line} ${f.check}: ${f.message}`);
+  }
   process.exit(findings.length > 0 ? 1 : 0);
 }
