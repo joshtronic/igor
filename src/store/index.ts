@@ -62,7 +62,9 @@ const toEvent = (row: EventRow): Event => ({
 });
 
 const one = <T>(row: T | null, what: string): T => {
-  if (!row) throw new Error(`${what} returned no row`);
+  if (!row) {
+    throw new Error(`${what} returned no row`);
+  }
   return row;
 };
 

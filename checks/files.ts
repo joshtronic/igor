@@ -18,9 +18,14 @@ export async function listFiles(root: string): Promise<string[]> {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       const rel = relative(root, path).split(sep).join('/');
-      if (skipped.has(entry.name) || rel === 'checks/fixtures') continue;
-      if (entry.isDirectory()) await walk(path);
-      else if (entry.isFile()) out.push(rel);
+      if (skipped.has(entry.name) || rel === 'checks/fixtures') {
+        continue;
+      }
+      if (entry.isDirectory()) {
+        await walk(path);
+      } else if (entry.isFile()) {
+        out.push(rel);
+      }
     }
   };
   await walk(root);
@@ -29,7 +34,10 @@ export async function listFiles(root: string): Promise<string[]> {
 
 export function lineOf(text: string, offset: number): number {
   let line = 1;
-  for (let i = 0; i < offset && i < text.length; i++)
-    if (text[i] === '\n') line++;
+  for (let i = 0; i < offset && i < text.length; i++) {
+    if (text[i] === '\n') {
+      line++;
+    }
+  }
   return line;
 }

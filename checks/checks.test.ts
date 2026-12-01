@@ -7,7 +7,9 @@ const fixture = (check: string, kind: 'bad' | 'good') =>
 
 const run = async (check: string, kind: 'bad' | 'good') => {
   const found = checks.find((c) => c.name === check);
-  if (!found) throw new Error(`no check named ${check}`);
+  if (!found) {
+    throw new Error(`no check named ${check}`);
+  }
   return found.run(fixture(check, kind));
 };
 

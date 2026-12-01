@@ -28,7 +28,9 @@ export const depsAllowlist: Check = {
       >;
       for (const section of sections) {
         for (const dep of Object.keys(pkg[section] ?? {})) {
-          if (direct.has(dep)) continue;
+          if (direct.has(dep)) {
+            continue;
+          }
           findings.push({
             check: name,
             file: 'package.json',
@@ -44,7 +46,9 @@ export const depsAllowlist: Check = {
       const text = await lockFile.text();
       for (const match of text.matchAll(/^ {4}"([^"]+)": \[/gm)) {
         const dep = match[1];
-        if (dep === undefined || anywhere.has(dep)) continue;
+        if (dep === undefined || anywhere.has(dep)) {
+          continue;
+        }
         findings.push({
           check: name,
           file: 'bun.lock',

@@ -17,8 +17,12 @@ function commentOffsets(text: string): number[] {
       ...(ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []),
       ...(ts.getTrailingCommentRanges(text, node.getEnd()) ?? []),
     ];
-    for (const range of ranges) seen.add(range.pos);
-    for (const child of node.getChildren(source)) visit(child);
+    for (const range of ranges) {
+      seen.add(range.pos);
+    }
+    for (const child of node.getChildren(source)) {
+      visit(child);
+    }
   };
   visit(source);
   return [...seen].sort((a, b) => a - b);
@@ -29,7 +33,9 @@ export const noComments: Check = {
   run: async (root) => {
     const findings: Finding[] = [];
     for (const file of await listFiles(root)) {
-      if (!/\.tsx?$/.test(file)) continue;
+      if (!/\.tsx?$/.test(file)) {
+        continue;
+      }
       const text = await Bun.file(join(root, file)).text();
       for (const offset of commentOffsets(text)) {
         findings.push({

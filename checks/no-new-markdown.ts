@@ -3,9 +3,9 @@ import { type Check, listFiles } from './files.ts';
 const name = 'no-new-markdown';
 
 const allowed = (file: string) =>
-  file === 'README.md' ||
-  file === 'docs/backlog.md' ||
-  file.startsWith('docs/superpowers/');
+  file === 'README.md'
+  || file === 'docs/backlog.md'
+  || file.startsWith('docs/superpowers/');
 
 export const noNewMarkdown: Check = {
   name,

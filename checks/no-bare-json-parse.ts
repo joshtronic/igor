@@ -14,9 +14,9 @@ function parseCalls(text: string): number[] {
   const found: number[] = [];
   const visit = (node: ts.Node): void => {
     if (
-      ts.isPropertyAccessExpression(node) &&
-      node.expression.getText(source) === 'JSON' &&
-      node.name.text === 'parse'
+      ts.isPropertyAccessExpression(node)
+      && node.expression.getText(source) === 'JSON'
+      && node.name.text === 'parse'
     ) {
       found.push(node.getStart(source));
     }
@@ -31,7 +31,9 @@ export const noBareJsonParse: Check = {
   run: async (root) => {
     const findings: Finding[] = [];
     for (const file of await listFiles(root)) {
-      if (!/\.tsx?$/.test(file) || file.startsWith('src/json/')) continue;
+      if (!/\.tsx?$/.test(file) || file.startsWith('src/json/')) {
+        continue;
+      }
       const text = await Bun.file(join(root, file)).text();
       for (const offset of parseCalls(text)) {
         findings.push({

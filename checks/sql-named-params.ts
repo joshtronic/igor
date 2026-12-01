@@ -16,9 +16,9 @@ function positionalSql(text: string): number[] {
   const found: number[] = [];
   const visit = (node: ts.Node): void => {
     if (
-      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
-      looksLikeSql.test(node.text) &&
-      /\?/.test(node.text)
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+      && looksLikeSql.test(node.text)
+      && /\?/.test(node.text)
     ) {
       found.push(node.getStart(source));
     }
@@ -33,7 +33,9 @@ export const sqlNamedParams: Check = {
   run: async (root) => {
     const findings: Finding[] = [];
     for (const file of await listFiles(root)) {
-      if (!/\.tsx?$/.test(file)) continue;
+      if (!/\.tsx?$/.test(file)) {
+        continue;
+      }
       const text = await Bun.file(join(root, file)).text();
       for (const offset of positionalSql(text)) {
         findings.push({

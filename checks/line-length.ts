@@ -9,10 +9,14 @@ export const lineLength: Check = {
   run: async (root) => {
     const findings: Finding[] = [];
     for (const file of await listFiles(root)) {
-      if (!/\.(tsx?|json)$/.test(file) || file === 'bun.lock') continue;
+      if (!/\.(tsx?|json)$/.test(file) || file === 'bun.lock') {
+        continue;
+      }
       const lines = (await Bun.file(join(root, file)).text()).split('\n');
       lines.forEach((text, i) => {
-        if (text.length <= max) return;
+        if (text.length <= max) {
+          return;
+        }
         findings.push({
           check: name,
           file,
