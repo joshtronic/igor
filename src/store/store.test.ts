@@ -50,16 +50,16 @@ test('reopening keeps the data', () => {
   expect(store.events()).toHaveLength(1);
 });
 
-test('append returns an increasing seq and an ISO time', () => {
+test('append returns an increasing id and an ISO time', () => {
   const p = project();
   const item = store.addItem(p.id);
   const a = store.append(event(item));
   const b = store.append(event(item));
-  expect(b.seq).toBeGreaterThan(a.seq);
-  expect(new Date(a.at).toISOString()).toBe(a.at);
+  expect(b.id).toBeGreaterThan(a.id);
+  expect(new Date(a.createdAt).toISOString()).toBe(a.createdAt);
 });
 
-test('events for one item come back in seq order', () => {
+test('events for one item come back in order', () => {
   const p = project();
   const one = store.addItem(p.id);
   const two = store.addItem(p.id);
@@ -79,7 +79,6 @@ test('data round-trips a nested object and a 300KB string', () => {
 });
 
 test('an event for an unknown item is refused', () => {
-  const p = project();
   expect(() => store.append(event(999))).toThrow();
 });
 
@@ -145,10 +144,52 @@ test('an event with unreadable data says which event', () => {
   const item = store.addItem(p.id);
   raw((db) =>
     db.run(
-      `INSERT INTO events (at, item_id, kind, data)
+      `INSERT INTO events (created_at, item_id, kind, data)
        VALUES ('2026-01-01T00:00:00.000Z', ${item}, 'x', '{nope')`,
     ),
   );
   store = openStore(dir);
   expect(() => store.events()).toThrow(/^event \d+ data is not valid JSON/);
+});
+
+test('every table names its primary key id', () => {
+  raw((db) => {
+    const tables = db
+      .query<{ name: string }, []>(
+        `SELECT name FROM sqlite_master
+         WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
+      )
+      .all();
+    for (const { name } of tables) {
+      const pk = db
+        .query<{ name: string; pk: number }, []>(`PRAGMA table_info(${name})`)
+        .all()
+        .filter((c) => c.pk > 0)
+        .map((c) => c.name);
+      expect({ name, pk }).toEqual({ name, pk: ['id'] });
+    }
+  });
+  store = openStore(dir);
+});
+
+test('times must be exact UTC ISO timestamps', () => {
+  const p = project();
+  const item = store.addItem(p.id);
+  raw((db) => {
+    for (const bad of ['yesterday', '2026-11-30', '2026-13-01T00:00:00.000Z']) {
+      expect(() =>
+        db.run(
+          `INSERT INTO events (created_at, item_id, kind, data)
+           VALUES ('${bad}', ${item}, 'x', '{}')`,
+        ),
+      ).toThrow();
+      expect(() =>
+        db.run(
+          `INSERT INTO items (project_id, created_at)
+           VALUES (${p.id}, '${bad}')`,
+        ),
+      ).toThrow();
+    }
+  });
+  store = openStore(dir);
 });
