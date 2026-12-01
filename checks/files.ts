@@ -1,5 +1,5 @@
-import { readdir } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { readdir } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
 
 export type Finding = {
   check: string;
@@ -8,17 +8,26 @@ export type Finding = {
   message: string;
 };
 
-export type Check = { name: string; run: (root: string) => Promise<Finding[]> };
+export type Check = {
+  name: string;
+  run: (root: string) => Promise<Finding[]>;
+};
 
-const skipped = new Set([".git", "node_modules", ".superpowers"]);
+const skipped = new Set([
+  '.git',
+  'node_modules',
+  '.superpowers',
+]);
 
 export async function listFiles(root: string): Promise<string[]> {
   const out: string[] = [];
   const walk = async (dir: string): Promise<void> => {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
+    for (const entry of await readdir(dir, {
+      withFileTypes: true,
+    })) {
       const path = join(dir, entry.name);
-      const rel = relative(root, path).split(sep).join("/");
-      if (skipped.has(entry.name) || rel === "checks/fixtures") continue;
+      const rel = relative(root, path).split(sep).join('/');
+      if (skipped.has(entry.name) || rel === 'checks/fixtures') continue;
       if (entry.isDirectory()) await walk(path);
       else if (entry.isFile()) out.push(rel);
     }
@@ -30,6 +39,6 @@ export async function listFiles(root: string): Promise<string[]> {
 export function lineOf(text: string, offset: number): number {
   let line = 1;
   for (let i = 0; i < offset && i < text.length; i++)
-    if (text[i] === "\n") line++;
+    if (text[i] === '\n') line++;
   return line;
 }
