@@ -18,24 +18,24 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-const project = (path = '/repos/igor') =>
-  store.addProject({ name: 'igor', path });
+function project(path = '/repos/igor') {
+  return store.addProject({ name: 'igor', path });
+}
 
-const event = (itemId: number, data: unknown = {}) => ({
-  itemId,
-  type: 'test.event',
-  data,
-});
+function event(itemId: number, data: unknown = {}) {
+  return { itemId, type: 'test.event', data };
+}
 
-const raw = (fn: (db: Database) => void) => {
+function raw(fn: (db: Database) => void) {
   store.close();
   const db = new Database(join(dir, 'igor.db'));
+
   try {
     fn(db);
   } finally {
     db.close();
   }
-};
+}
 
 test('opening a new folder creates igor.db', async () => {
   expect(await Bun.file(join(dir, 'igor.db')).exists()).toBe(true);
@@ -149,7 +149,9 @@ test('an event with unreadable data says which event', () => {
     ),
   );
   store = openStore(dir);
-  expect(() => store.events()).toThrow(/^event \d+ data is not valid JSON/);
+  expect(() => store.events()).toThrow(
+    /^\[json\] event \d+ data is not valid JSON/,
+  );
 });
 
 test('every table names its primary key after itself', () => {

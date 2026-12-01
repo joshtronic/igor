@@ -12,7 +12,7 @@ function commentOffsets(text: string): number[] {
     true,
   );
   const seen = new Set<number>();
-  const visit = (node: ts.Node): void => {
+  function visit(node: ts.Node): void {
     const ranges = [
       ...(ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []),
       ...(ts.getTrailingCommentRanges(text, node.getEnd()) ?? []),
@@ -23,7 +23,8 @@ function commentOffsets(text: string): number[] {
     for (const child of node.getChildren(source)) {
       visit(child);
     }
-  };
+  }
+
   visit(source);
   return [...seen].sort((a, b) => a - b);
 }

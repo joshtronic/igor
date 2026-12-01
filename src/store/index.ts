@@ -1,6 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { IgorError } from '../errors/index.ts';
 import { parseJson } from '../json/index.ts';
 import { migrate } from './migrations.ts';
 
@@ -31,11 +32,9 @@ export type Store = {
 
 type ProjectRow = { project_id: number; name: string; path: string };
 
-const toProject = (row: ProjectRow): Project => ({
-  id: row.project_id,
-  name: row.name,
-  path: row.path,
-});
+function toProject(row: ProjectRow): Project {
+  return { id: row.project_id, name: row.name, path: row.path };
+}
 
 type EventRow = {
   event_id: number;
@@ -47,26 +46,31 @@ type EventRow = {
 
 type ItemRow = { item_id: number; project_id: number; created_at: string };
 
-const toItem = (row: ItemRow): Item => ({
-  id: row.item_id,
-  projectId: row.project_id,
-  createdAt: row.created_at,
-});
+function toItem(row: ItemRow): Item {
+  return {
+    id: row.item_id,
+    projectId: row.project_id,
+    createdAt: row.created_at,
+  };
+}
 
-const toEvent = (row: EventRow): Event => ({
-  id: row.event_id,
-  createdAt: row.created_at,
-  itemId: row.item_id,
-  type: row.type,
-  data: parseJson(row.data, `event ${row.event_id} data`),
-});
+function toEvent(row: EventRow): Event {
+  return {
+    id: row.event_id,
+    createdAt: row.created_at,
+    itemId: row.item_id,
+    type: row.type,
+    data: parseJson(row.data, `event ${row.event_id} data`),
+  };
+}
 
-const one = <T>(row: T | null, what: string): T => {
+function one<T>(row: T | null, what: string): T {
   if (!row) {
-    throw new Error(`${what} returned no row`);
+    throw new IgorError('store', `${what} returned no row`);
   }
+
   return row;
-};
+}
 
 export function openStore(dir: string): Store {
   mkdirSync(dir, { recursive: true });

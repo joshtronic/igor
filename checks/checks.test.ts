@@ -1,17 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { IgorError } from '../src/errors/index.ts';
 import { checks } from './index.ts';
 
-const fixture = (check: string, kind: 'bad' | 'good') =>
-  join(import.meta.dir, 'fixtures', check, kind);
+function fixture(check: string, kind: 'bad' | 'good') {
+  return join(import.meta.dir, 'fixtures', check, kind);
+}
 
-const run = async (check: string, kind: 'bad' | 'good') => {
+function run(check: string, kind: 'bad' | 'good') {
   const found = checks.find((c) => c.name === check);
+
   if (!found) {
-    throw new Error(`no check named ${check}`);
+    throw new IgorError('checks', `no check named ${check}`);
   }
+
   return found.run(fixture(check, kind));
-};
+}
 
 describe('no-comments', () => {
   test('finds a line comment and a block comment', async () => {
@@ -81,9 +85,9 @@ describe('line-length', () => {
 });
 
 describe('no-bare-json-parse', () => {
-  test('finds JSON.parse outside src/json', async () => {
+  test('finds JSON.parse and .json() outside src/json', async () => {
     const findings = await run('no-bare-json-parse', 'bad');
-    expect(findings.map((f) => f.file)).toEqual(['src/a/x.ts']);
+    expect(findings.map((f) => f.file)).toEqual(['src/a/x.ts', 'src/a/y.ts']);
   });
 
   test('allows JSON.parse in src/json only', async () => {
@@ -99,5 +103,18 @@ describe('sql-named-params', () => {
 
   test('allows named params and ? in plain text', async () => {
     expect(await run('sql-named-params', 'good')).toEqual([]);
+  });
+});
+
+describe('no-raw-error', () => {
+  test('finds new Error outside src/errors', async () => {
+    const findings = await run('no-raw-error', 'bad');
+    expect(findings.map((f) => `${f.file}:${f.line}`)).toEqual([
+      'src/a/x.ts:2',
+    ]);
+  });
+
+  test('allows IgorError', async () => {
+    expect(await run('no-raw-error', 'good')).toEqual([]);
   });
 });

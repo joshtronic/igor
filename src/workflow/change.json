@@ -4,39 +4,39 @@
   "steps": [
     {
       "name": "shape",
-      "actor": { "role": "pm" },
+      "actor": { "type": "role", "role": "pm" },
       "artifact": "spec",
       "next": { "success": "approve" }
     },
     {
       "name": "approve",
-      "actor": "operator",
+      "actor": { "type": "operator" },
       "next": { "approve": "build", "pushback": "shape" }
     },
     {
       "name": "build",
-      "actor": { "role": "builder" },
+      "actor": { "type": "role", "role": "builder" },
       "artifact": "build",
       "next": { "success": "gates" }
     },
     {
       "name": "gates",
-      "actor": "gates",
+      "actor": { "type": "gates" },
       "next": { "success": "proof", "fail": "build" }
     },
     {
       "name": "proof",
-      "actor": "proof",
+      "actor": { "type": "proof" },
       "next": { "success": "review" }
     },
     {
       "name": "review",
-      "actor": "operator",
+      "actor": { "type": "operator" },
       "next": { "approve": "ship", "pushback": "build" }
     },
     {
       "name": "ship",
-      "actor": "ship",
+      "actor": { "type": "ship" },
       "next": { "success": "done", "fail": "review" }
     }
   ]
