@@ -4,7 +4,12 @@ import { type Check, type Finding, lineOf } from "./files.ts";
 
 const name = "deps-allowlist";
 
-const sections = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] as const;
+const sections = [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+] as const;
 
 export const depsAllowlist: Check = {
   name,
@@ -16,7 +21,10 @@ export const depsAllowlist: Check = {
     const pkgFile = Bun.file(join(root, "package.json"));
     if (await pkgFile.exists()) {
       const text = await pkgFile.text();
-      const pkg = JSON.parse(text) as Record<string, Record<string, string> | undefined>;
+      const pkg = JSON.parse(text) as Record<
+        string,
+        Record<string, string> | undefined
+      >;
       for (const section of sections) {
         for (const dep of Object.keys(pkg[section] ?? {})) {
           if (direct.has(dep)) continue;

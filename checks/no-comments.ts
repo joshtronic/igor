@@ -5,7 +5,12 @@ import { type Check, type Finding, lineOf, listFiles } from "./files.ts";
 const name = "no-comments";
 
 function commentOffsets(text: string): number[] {
-  const source = ts.createSourceFile("x.ts", text, ts.ScriptTarget.Latest, true);
+  const source = ts.createSourceFile(
+    "x.ts",
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+  );
   const seen = new Set<number>();
   const visit = (node: ts.Node): void => {
     const ranges = [
@@ -27,7 +32,12 @@ export const noComments: Check = {
       if (!/\.tsx?$/.test(file)) continue;
       const text = await Bun.file(join(root, file)).text();
       for (const offset of commentOffsets(text)) {
-        findings.push({ check: name, file, line: lineOf(text, offset), message: "comment" });
+        findings.push({
+          check: name,
+          file,
+          line: lineOf(text, offset),
+          message: "comment",
+        });
       }
     }
     return findings;
