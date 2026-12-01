@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { IgorError } from '../src/errors/index.ts';
-import { checks } from './index.ts';
+import { checks, runAll } from './index.ts';
 
 function fixture(check: string, kind: 'bad' | 'good') {
   return join(import.meta.dir, 'fixtures', check, kind);
@@ -116,5 +116,52 @@ describe('no-raw-error', () => {
 
   test('allows IgorError', async () => {
     expect(await run('no-raw-error', 'good')).toEqual([]);
+  });
+});
+
+describe('no-casts', () => {
+  test('finds as-casts and angle-bracket casts', async () => {
+    const findings = await run('no-casts', 'bad');
+    expect(findings.map((f) => f.line)).toEqual([1, 1, 2, 2]);
+  });
+
+  test('allows as const', async () => {
+    expect(await run('no-casts', 'good')).toEqual([]);
+  });
+});
+
+describe('suppressions', () => {
+  function dir(kind: string) {
+    return join(import.meta.dir, 'fixtures', 'suppressions', kind);
+  }
+
+  test('an allow comment with a reason silences the next line', async () => {
+    const result = await runAll(dir('allowed'));
+    expect(result.findings.map((f) => `${f.check}:${f.line}`)).toEqual([
+      'no-casts:1',
+    ]);
+    expect(result.suppressions).toEqual([
+      {
+        check: 'no-casts',
+        file: 'x.ts',
+        line: 4,
+        reason: 'needed for the test',
+      },
+    ]);
+  });
+
+  test('an allow comment that silences nothing is a finding', async () => {
+    const result = await runAll(dir('unused'));
+    expect(result.findings.map((f) => `${f.check}:${f.line}`)).toEqual([
+      'suppressions:1',
+    ]);
+  });
+
+  test('an allow comment without a reason silences nothing', async () => {
+    const result = await runAll(dir('no-reason'));
+    expect(result.findings.map((f) => `${f.check}:${f.line}`).sort()).toEqual([
+      'no-casts:2',
+      'no-comments:1',
+    ]);
   });
 });
