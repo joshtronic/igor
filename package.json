@@ -5,11 +5,12 @@
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
-    "test": "bun test",
+    "test": "bun test --coverage && bun run coverage",
     "types": "tsc --noEmit",
     "lint": "biome check --error-on-warnings .",
-    "checks": "bun checks/index.ts",
-    "check": "bun run types && bun run lint && bun run checks && bun test"
+    "checks": "bun checks/cli.ts checks",
+    "coverage": "bun checks/cli.ts coverage",
+    "check": "bun run types && bun run lint && bun run checks && bun run test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

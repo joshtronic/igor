@@ -1,0 +1,3 @@
+[test]
+coverageReporter = ["text", "lcov"]
+coverageThreshold = { functions = 1.0, lines = 0.95 }

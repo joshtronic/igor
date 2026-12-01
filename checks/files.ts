@@ -8,6 +8,8 @@ export type Finding = {
   message: string;
 };
 
+export type Report = { code: number; stderr: string[]; stdout: string[] };
+
 export type Check = { name: string; run: (root: string) => Promise<Finding[]> };
 
 const skipped = new Set(['.git', 'node_modules', '.superpowers']);
