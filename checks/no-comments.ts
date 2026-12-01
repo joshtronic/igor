@@ -21,9 +21,7 @@ function commentOffsets(text: string): number[] {
     for (const child of node.getChildren(source)) visit(child);
   };
   visit(source);
-  return [
-    ...seen,
-  ].sort((a, b) => a - b);
+  return [...seen].sort((a, b) => a - b);
 }
 
 export const noComments: Check = {

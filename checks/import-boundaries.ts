@@ -4,20 +4,14 @@ import { type Check, type Finding, lineOf, listFiles } from './files.ts';
 
 const name = 'import-boundaries';
 
-function specifiers(text: string): {
-  spec: string;
-  offset: number;
-}[] {
+function specifiers(text: string): { spec: string; offset: number }[] {
   const source = ts.createSourceFile(
     'x.ts',
     text,
     ts.ScriptTarget.Latest,
     true,
   );
-  const found: {
-    spec: string;
-    offset: number;
-  }[] = [];
+  const found: { spec: string; offset: number }[] = [];
   const visit = (node: ts.Node): void => {
     const literal =
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
@@ -28,10 +22,7 @@ function specifiers(text: string): {
           ? node.arguments[0]
           : undefined;
     if (literal && ts.isStringLiteral(literal))
-      found.push({
-        spec: literal.text,
-        offset: literal.getStart(source),
-      });
+      found.push({ spec: literal.text, offset: literal.getStart(source) });
     ts.forEachChild(node, visit);
   };
   visit(source);

@@ -17,10 +17,7 @@ export const depsAllowlist: Check = {
   run: async (root) => {
     const findings: Finding[] = [];
     const direct = new Set(approved.direct);
-    const anywhere = new Set([
-      ...approved.direct,
-      ...approved.transitive,
-    ]);
+    const anywhere = new Set([...approved.direct, ...approved.transitive]);
 
     const pkgFile = Bun.file(join(root, 'package.json'));
     if (await pkgFile.exists()) {

@@ -15,20 +15,13 @@ beforeEach(async () => {
 
 afterEach(async () => {
   store.close();
-  await rm(dir, {
-    recursive: true,
-    force: true,
-  });
+  await rm(dir, { recursive: true, force: true });
 });
 
 const project = (path = '/repos/igor') =>
-  store.addProject({
-    name: 'igor',
-    path,
-  });
+  store.addProject({ name: 'igor', path });
 
-const event = (projectId: number, itemId: number, data: unknown = {}) => ({
-  projectId,
+const event = (itemId: number, data: unknown = {}) => ({
   itemId,
   kind: 'test.event',
   data,
@@ -50,20 +43,18 @@ test('opening a new folder creates igor.db', async () => {
 
 test('reopening keeps the data', () => {
   const p = project();
-  store.append(event(p.id, store.addItem(p.id)));
+  store.append(event(store.addItem(p.id)));
   store.close();
   store = openStore(dir);
-  expect(store.projects().map((x) => x.name)).toEqual([
-    'igor',
-  ]);
+  expect(store.projects().map((x) => x.name)).toEqual(['igor']);
   expect(store.events()).toHaveLength(1);
 });
 
 test('append returns an increasing seq and an ISO time', () => {
   const p = project();
   const item = store.addItem(p.id);
-  const a = store.append(event(p.id, item));
-  const b = store.append(event(p.id, item));
+  const a = store.append(event(item));
+  const b = store.append(event(item));
   expect(b.seq).toBeGreaterThan(a.seq);
   expect(new Date(a.at).toISOString()).toBe(a.at);
 });
@@ -72,54 +63,24 @@ test('events for one item come back in seq order', () => {
   const p = project();
   const one = store.addItem(p.id);
   const two = store.addItem(p.id);
-  store.append(
-    event(p.id, one, {
-      n: 1,
-    }),
-  );
-  store.append(
-    event(p.id, two, {
-      n: 2,
-    }),
-  );
-  store.append(
-    event(p.id, two, {
-      n: 3,
-    }),
-  );
-  const found = store.events({
-    itemId: two,
-  });
-  expect(found.map((e) => e.data)).toEqual([
-    {
-      n: 2,
-    },
-    {
-      n: 3,
-    },
-  ]);
+  store.append(event(one, { n: 1 }));
+  store.append(event(two, { n: 2 }));
+  store.append(event(two, { n: 3 }));
+  const found = store.events({ itemId: two });
+  expect(found.map((e) => e.data)).toEqual([{ n: 2 }, { n: 3 }]);
 });
 
 test('data round-trips a nested object and a 300KB string', () => {
   const p = project();
   const big = 'x'.repeat(300_000);
-  const data = {
-    nested: {
-      list: [
-        1,
-        'two',
-        null,
-      ],
-    },
-    big,
-  };
-  store.append(event(p.id, store.addItem(p.id), data));
+  const data = { nested: { list: [1, 'two', null] }, big };
+  store.append(event(store.addItem(p.id), data));
   expect(store.events()[0]?.data).toEqual(data);
 });
 
 test('an event for an unknown item is refused', () => {
   const p = project();
-  expect(() => store.append(event(p.id, 999))).toThrow();
+  expect(() => store.append(event(999))).toThrow();
 });
 
 test('the store has no way to change or remove history', () => {
@@ -131,7 +92,7 @@ test('the store has no way to change or remove history', () => {
 
 test('the database refuses to change or remove events and items', () => {
   const p = project();
-  store.append(event(p.id, store.addItem(p.id)));
+  store.append(event(store.addItem(p.id)));
   raw((db) => {
     expect(() => db.run("UPDATE events SET kind = 'x'")).toThrow();
     expect(() => db.run('DELETE FROM events')).toThrow();
@@ -145,6 +106,18 @@ test('the database refuses to change or remove events and items', () => {
 test('a second project with the same path is refused', () => {
   project();
   expect(() => project()).toThrow();
+});
+
+test('an item knows its project', () => {
+  const a = project('/repos/a');
+  const id = store.addItem(a.id);
+  expect(store.item(id)).toEqual({
+    id,
+    projectId: a.id,
+    createdAt: expect.any(String),
+  });
+  expect(store.item(999)).toBeNull();
+  expect(store.items().map((i) => i.id)).toEqual([id]);
 });
 
 test('item ids are one counter across all projects', () => {
@@ -172,8 +145,8 @@ test('an event with unreadable data says which event', () => {
   const item = store.addItem(p.id);
   raw((db) =>
     db.run(
-      `INSERT INTO events (at, project_id, item_id, kind, data)
-       VALUES ('2026-01-01T00:00:00.000Z', ${p.id}, ${item}, 'x', '{nope')`,
+      `INSERT INTO events (at, item_id, kind, data)
+       VALUES ('2026-01-01T00:00:00.000Z', ${item}, 'x', '{nope')`,
     ),
   );
   store = openStore(dir);

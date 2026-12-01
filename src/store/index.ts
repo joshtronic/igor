@@ -4,16 +4,13 @@ import { join } from 'node:path';
 import { parseJson } from '../json/index.ts';
 import { migrate } from './migrations.ts';
 
-export type Project = {
-  id: number;
-  name: string;
-  path: string;
-};
+export type Project = { id: number; name: string; path: string };
+
+export type Item = { id: number; projectId: number; createdAt: string };
 
 export type Event = {
   seq: number;
   at: string;
-  projectId: number;
   itemId: number;
   kind: string;
   data: unknown;
@@ -25,6 +22,8 @@ export type Store = {
   addProject: (p: { name: string; path: string }) => Project;
   projects: () => Project[];
   addItem: (projectId: number) => number;
+  item: (id: number) => Item | null;
+  items: () => Item[];
   append: (e: NewEvent) => Event;
   events: (filter?: { itemId?: number }) => Event[];
   close: () => void;
@@ -33,16 +32,22 @@ export type Store = {
 type EventRow = {
   seq: number;
   at: string;
-  project_id: number;
   item_id: number;
   kind: string;
   data: string;
 };
 
+type ItemRow = { id: number; project_id: number; created_at: string };
+
+const toItem = (row: ItemRow): Item => ({
+  id: row.id,
+  projectId: row.project_id,
+  createdAt: row.created_at,
+});
+
 const toEvent = (row: EventRow): Event => ({
   seq: row.seq,
   at: row.at,
-  projectId: row.project_id,
   itemId: row.item_id,
   kind: row.kind,
   data: parseJson(row.data, `event ${row.seq} data`),
@@ -54,12 +59,8 @@ const one = <T>(row: T | null, what: string): T => {
 };
 
 export function openStore(dir: string): Store {
-  mkdirSync(dir, {
-    recursive: true,
-  });
-  const db = new Database(join(dir, 'igor.db'), {
-    strict: true,
-  });
+  mkdirSync(dir, { recursive: true });
+  const db = new Database(join(dir, 'igor.db'), { strict: true });
   db.run('PRAGMA journal_mode = WAL');
   db.run('PRAGMA busy_timeout = 5000');
   db.run('PRAGMA foreign_keys = ON');
@@ -69,21 +70,12 @@ export function openStore(dir: string): Store {
     addProject: ({ name, path }) =>
       one(
         db
-          .query<
-            Project,
-            {
-              name: string;
-              path: string;
-            }
-          >(
+          .query<Project, { name: string; path: string }>(
             `INSERT INTO projects (name, path)
              VALUES (:name, :path)
              RETURNING *`,
           )
-          .get({
-            name,
-            path,
-          }),
+          .get({ name, path }),
         'addProject',
       ),
 
@@ -93,47 +85,39 @@ export function openStore(dir: string): Store {
     addItem: (projectId) =>
       one(
         db
-          .query<
-            {
-              id: number;
-            },
-            {
-              project_id: number;
-              created_at: string;
-            }
-          >(
+          .query<{ id: number }, { project_id: number; created_at: string }>(
             `INSERT INTO items (project_id, created_at)
              VALUES (:project_id, :created_at)
              RETURNING id`,
           )
-          .get({
-            project_id: projectId,
-            created_at: new Date().toISOString(),
-          }),
+          .get({ project_id: projectId, created_at: new Date().toISOString() }),
         'addItem',
       ).id,
+
+    item: (id) => {
+      const row = db
+        .query<ItemRow, { id: number }>('SELECT * FROM items WHERE id = :id')
+        .get({ id });
+      return row ? toItem(row) : null;
+    },
+
+    items: () =>
+      db
+        .query<ItemRow, []>('SELECT * FROM items ORDER BY id')
+        .all()
+        .map(toItem),
 
     append: (e) =>
       toEvent(
         one(
           db
-            .query<
-              EventRow,
-              {
-                at: string;
-                project_id: number;
-                item_id: number;
-                kind: string;
-                data: string;
-              }
-            >(
-              `INSERT INTO events (at, project_id, item_id, kind, data)
-               VALUES (:at, :project_id, :item_id, :kind, :data)
+            .query<EventRow, Omit<EventRow, 'seq'>>(
+              `INSERT INTO events (at, item_id, kind, data)
+               VALUES (:at, :item_id, :kind, :data)
                RETURNING *`,
             )
             .get({
               at: new Date().toISOString(),
-              project_id: e.projectId,
               item_id: e.itemId,
               kind: e.kind,
               data: JSON.stringify(e.data),
@@ -147,19 +131,12 @@ export function openStore(dir: string): Store {
         filter.itemId === undefined
           ? db.query<EventRow, []>('SELECT * FROM events ORDER BY seq').all()
           : db
-              .query<
-                EventRow,
-                {
-                  item_id: number;
-                }
-              >(
+              .query<EventRow, { item_id: number }>(
                 `SELECT * FROM events
                  WHERE item_id = :item_id
                  ORDER BY seq`,
               )
-              .all({
-                item_id: filter.itemId,
-              });
+              .all({ item_id: filter.itemId });
       return rows.map(toEvent);
     },
 

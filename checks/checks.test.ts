@@ -14,10 +14,7 @@ const run = async (check: string, kind: 'bad' | 'good') => {
 describe('no-comments', () => {
   test('finds a line comment and a block comment', async () => {
     const findings = await run('no-comments', 'bad');
-    expect(findings.map((f) => f.line)).toEqual([
-      1,
-      2,
-    ]);
+    expect(findings.map((f) => f.line)).toEqual([1, 2]);
     expect(findings.every((f) => f.file === 'x.ts')).toBe(true);
   });
 
@@ -49,9 +46,7 @@ describe('deps-allowlist', () => {
 describe('no-new-markdown', () => {
   test('finds markdown outside the allowed places', async () => {
     const findings = await run('no-new-markdown', 'bad');
-    expect(findings.map((f) => f.file)).toEqual([
-      'src/notes.md',
-    ]);
+    expect(findings.map((f) => f.file)).toEqual(['src/notes.md']);
   });
 
   test('allows the README and docs/superpowers', async () => {
@@ -75,9 +70,7 @@ describe('import-boundaries', () => {
 describe('line-length', () => {
   test('finds a line over 80 characters', async () => {
     const findings = await run('line-length', 'bad');
-    expect(findings.map((f) => f.line)).toEqual([
-      1,
-    ]);
+    expect(findings.map((f) => f.line)).toEqual([1]);
   });
 
   test('passes lines of 80 or fewer', async () => {
@@ -88,9 +81,7 @@ describe('line-length', () => {
 describe('no-bare-json-parse', () => {
   test('finds JSON.parse outside src/json', async () => {
     const findings = await run('no-bare-json-parse', 'bad');
-    expect(findings.map((f) => f.file)).toEqual([
-      'src/a/x.ts',
-    ]);
+    expect(findings.map((f) => f.file)).toEqual(['src/a/x.ts']);
   });
 
   test('allows JSON.parse in src/json only', async () => {
@@ -101,9 +92,7 @@ describe('no-bare-json-parse', () => {
 describe('sql-named-params', () => {
   test('finds a ? placeholder in SQL', async () => {
     const findings = await run('sql-named-params', 'bad');
-    expect(findings.map((f) => f.line)).toEqual([
-      1,
-    ]);
+    expect(findings.map((f) => f.line)).toEqual([1]);
   });
 
   test('allows named params and ? in plain text', async () => {
