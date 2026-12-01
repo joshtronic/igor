@@ -1,4 +1,5 @@
 import { depsAllowlist } from './deps-allowlist.ts';
+import { fileNames } from './file-names.ts';
 import type { Check, Finding, Report } from './files.ts';
 import { functionBlankLines } from './function-blank-lines.ts';
 import { importBoundaries } from './import-boundaries.ts';
@@ -28,6 +29,7 @@ export const checks: Check[] = [
   functionBlankLines,
   sortedTypeMembers,
   topLevelBlankLines,
+  fileNames,
 ];
 
 type Result = { findings: Finding[]; suppressions: Suppression[] };
