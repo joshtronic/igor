@@ -1,6 +1,5 @@
+/node_modules/
+/dist/
 /tmp/
-*.db
 /.superpowers/
-# Eval case data and labels are private (IGOR_EVAL_DATA_DIR), never committed here.
-evals/*/cases.jsonl
-evals/*/labels.jsonl
+*.db

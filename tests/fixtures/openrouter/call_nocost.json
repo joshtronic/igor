@@ -1,1 +1,0 @@
-{"id":"gen-2","object":"chat.completion","model":"google/gemini-3.1-flash-lite","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"hi there"}}],"usage":{"prompt_tokens":10,"completion_tokens":3,"total_tokens":13}}

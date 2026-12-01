@@ -1,5 +1,0 @@
-VERDICT: low
-REASON: docs only
-===BODY===
-line one
-line two
