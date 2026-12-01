@@ -52,10 +52,13 @@ describe('deps-allowlist', () => {
 describe('no-new-markdown', () => {
   test('finds markdown outside the allowed places', async () => {
     const findings = await run('no-new-markdown', 'bad');
-    expect(findings.map((f) => f.file)).toEqual(['src/notes.md']);
+    expect(findings.map((f) => f.file)).toEqual([
+      'docs/superpowers/x.md',
+      'src/notes.md',
+    ]);
   });
 
-  test('allows the README and docs/superpowers', async () => {
+  test('allows the README and the backlog', async () => {
     expect(await run('no-new-markdown', 'good')).toEqual([]);
   });
 });
