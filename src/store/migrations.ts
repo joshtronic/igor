@@ -1,18 +1,11 @@
 import type { Database } from 'bun:sqlite';
 import initial from './migrations/001-initial.sql' with { type: 'text' };
 
-const migrations = [
-  initial,
-];
+const migrations = [initial];
 
 export function migrate(db: Database): void {
   const row = db
-    .query<
-      {
-        user_version: number;
-      },
-      []
-    >('PRAGMA user_version')
+    .query<{ user_version: number }, []>('PRAGMA user_version')
     .get();
   const current = row?.user_version ?? 0;
   if (current > migrations.length) {

@@ -13,7 +13,6 @@ CREATE TABLE items (
 CREATE TABLE events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL,
-  project_id INTEGER NOT NULL REFERENCES projects (id),
   item_id INTEGER NOT NULL REFERENCES items (id),
   kind TEXT NOT NULL,
   data TEXT NOT NULL
