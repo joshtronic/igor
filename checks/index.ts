@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { depsAllowlist } from "./deps-allowlist.ts";
 import type { Check } from "./files.ts";
 import { importBoundaries } from "./import-boundaries.ts";
+import { lineLength } from "./line-length.ts";
 import { noComments } from "./no-comments.ts";
 import { noNewMarkdown } from "./no-new-markdown.ts";
 
@@ -10,6 +11,7 @@ export const checks: Check[] = [
   depsAllowlist,
   noNewMarkdown,
   importBoundaries,
+  lineLength,
 ];
 
 if (import.meta.main) {
