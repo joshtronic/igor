@@ -2,23 +2,17 @@ import { type Check, listFiles } from './files.ts';
 
 const name = 'no-new-markdown';
 
-function allowed(file: string): boolean {
-  return (
-    file === 'README.md'
-    || file === 'docs/backlog.md'
-    || file.startsWith('docs/superpowers/')
-  );
-}
+const allowed = ['README.md', 'docs/backlog.md'];
 
 export const noNewMarkdown: Check = {
   name,
   run: async (root) =>
     (await listFiles(root))
-      .filter((file) => file.endsWith('.md') && !allowed(file))
+      .filter((file) => file.endsWith('.md') && !allowed.includes(file))
       .map((file) => ({
         check: name,
         file,
         line: 1,
-        message: 'markdown outside README.md and docs/superpowers/',
+        message: 'markdown outside README.md and docs/backlog.md',
       })),
 };
