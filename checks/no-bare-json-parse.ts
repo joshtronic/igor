@@ -1,8 +1,5 @@
-import { join } from 'node:path';
 import ts from 'typescript';
-import { type Check, type Finding, lineOf, listFiles } from './files.ts';
-
-const name = 'no-bare-json-parse';
+import { codeCheck, type Hit, walk } from './code.ts';
 
 function isJsonParse(node: ts.Node, source: ts.SourceFile): boolean {
   return (
@@ -21,44 +18,21 @@ function isJsonMethodCall(node: ts.Node): boolean {
   );
 }
 
-function parseCalls(text: string): number[] {
-  const source = ts.createSourceFile(
-    'x.ts',
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  const found: number[] = [];
-
-  function visit(node: ts.Node): void {
+function parseCalls(source: ts.SourceFile): Hit[] {
+  const found: Hit[] = [];
+  walk(source, (node) => {
     if (isJsonParse(node, source) || isJsonMethodCall(node)) {
-      found.push(node.getStart(source));
+      found.push({
+        message: 'use parseJson from src/json/index.ts (it returns unknown)',
+        offset: node.getStart(source),
+      });
     }
-    ts.forEachChild(node, visit);
-  }
-
-  visit(source);
+  });
   return found;
 }
 
-export const noBareJsonParse: Check = {
-  name,
-  run: async (root) => {
-    const findings: Finding[] = [];
-    for (const file of await listFiles(root)) {
-      if (!/\.tsx?$/.test(file) || file.startsWith('src/json/')) {
-        continue;
-      }
-      const text = await Bun.file(join(root, file)).text();
-      for (const offset of parseCalls(text)) {
-        findings.push({
-          check: name,
-          file,
-          line: lineOf(text, offset),
-          message: 'use parseJson from src/json/index.ts (it returns unknown)',
-        });
-      }
-    }
-    return findings;
-  },
-};
+export const noBareJsonParse = codeCheck({
+  find: parseCalls,
+  name: 'no-bare-json-parse',
+  skip: (file) => file.startsWith('src/json/'),
+});
