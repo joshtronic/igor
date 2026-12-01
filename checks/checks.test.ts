@@ -168,3 +168,14 @@ describe('suppressions', () => {
     ]);
   });
 });
+
+describe('prefer-includes', () => {
+  test('finds one value compared to several literals with ||', async () => {
+    const findings = await run('prefer-includes', 'bad');
+    expect(findings.map((f) => f.line)).toEqual([2, 5]);
+  });
+
+  test('allows different values, includes, and &&', async () => {
+    expect(await run('prefer-includes', 'good')).toEqual([]);
+  });
+});
