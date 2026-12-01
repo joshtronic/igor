@@ -1,1 +1,0 @@
-{"id":"gen-3","object":"chat.completion","model":"x-ai/grok-4.3","choices":[{"index":0,"finish_reason":"content_filter","message":{"role":"assistant","content":null,"refusal":"I can not help with that."}}],"usage":{"prompt_tokens":900,"completion_tokens":0,"total_tokens":900}}

@@ -1,1 +1,0 @@
-{"type":"choice","instructions":"How risky is this change?","criteria":{"low":"docs or copy only","high":"touches billing"}}

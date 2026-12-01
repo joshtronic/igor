@@ -1,8 +1,0 @@
-{
-  "type": "choice",
-  "instructions": "Can this merged change ship without a human looking at it first? Judge by its repository, subject, files and size.",
-  "criteria": {
-    "low": "Ship it unseen: presentation only (markup, styles, templates, copy, content and the data files that render pages), docs, tests, or routine data refreshes of any size, with a clear purpose, as long as nothing site-wide (config, build, deploy, dependencies) changes.",
-    "high": "A human reviews it first: any behavior change (logic, data handling, scripts, APIs), especially billing, payments or auth; site-wide config, build, deploy, CI or dependency changes; third-party scripts, analytics or tracking; files that instruct AI agents (SKILL.md, AGENTS.md, CLAUDE.md, CEO.md); design or planning docs; very large code changes; or any change whose purpose is unclear (debug commits, vague or odd messages)."
-  }
-}
