@@ -101,6 +101,10 @@ test('top-level-blank-lines finds statements that touch', async () => {
   ]);
 });
 
+test('file-names finds names under three characters', async () => {
+  expect(await lines('file-names')).toEqual(['src/ab.ts:1', 'x.ts:1']);
+});
+
 test('sorted-type-members finds members out of order', async () => {
   const findings = await run('sorted-type-members');
   expect(findings.map((f) => `${f.file}:${f.line} ${f.message}`)).toEqual([
