@@ -113,6 +113,16 @@ test('no-clones finds copies, and only exact ones in tests', async () => {
   ]);
 });
 
+test('boolean-names finds boolean functions without a prefix', async () => {
+  expect(await lines('boolean-names')).toEqual([
+    'async-answer.ts:1',
+    'class-method.ts:2',
+    'lowercase-after.ts:1',
+    'type-guard.ts:1',
+    'unprefixed.ts:1',
+  ]);
+});
+
 test('sorted-type-members finds members out of order', async () => {
   const findings = await run('sorted-type-members');
   expect(findings.map((f) => `${f.file}:${f.line} ${f.message}`)).toEqual([
