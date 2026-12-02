@@ -24,14 +24,18 @@ const literals = new Set([
   ts.SyntaxKind.TemplateTail,
 ]);
 
-function kind(node: ts.Node): string {
-  if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) {
-    return 'name';
+function kind(node: ts.Node, source: ts.SourceFile, exact: boolean): string {
+  const named = ts.isIdentifier(node) || ts.isPrivateIdentifier(node);
+  if (!(named || literals.has(node.kind))) {
+    return String(node.kind);
   }
-  return literals.has(node.kind) ? 'literal' : String(node.kind);
+  if (exact) {
+    return `${node.kind}:${node.getText(source)}`;
+  }
+  return named ? 'name' : 'literal';
 }
 
-export function tokens(text: string): Token[] {
+export function tokens(text: string, exact = false): Token[] {
   const source = parse(text);
   const out: Token[] = [];
   function visit(node: ts.Node): void {
@@ -45,7 +49,7 @@ export function tokens(text: string): Token[] {
     }
     const start = node.getStart(source);
     const line = source.getLineAndCharacterOfPosition(start).line + 1;
-    out.push({ kind: kind(node), line });
+    out.push({ kind: kind(node, source, exact), line });
   }
   visit(source);
   return out;
@@ -90,8 +94,19 @@ function spot(files: Named[], at: At, length: number): Spot {
   return { end: last, file: named?.file ?? '', start: first };
 }
 
-export function findClones(sources: Source[], size: number): Clone[] {
-  const files = sources.map((s) => ({ file: s.file, list: tokens(s.text) }));
+function cap(a: At, b: At, length: number): number {
+  return a.file === b.file ? Math.min(length, b.index - a.index) : length;
+}
+
+export function findClones(
+  sources: Source[],
+  size: number,
+  exact = false,
+): Clone[] {
+  const files = sources.map((s) => ({
+    file: s.file,
+    list: tokens(s.text, exact),
+  }));
   const lists = files.map((f) => f.list);
   const found = pairs(windows(lists, size), size);
   const known = new Set(found.map(([a, b]) => pairKey(a, b)));
@@ -104,7 +119,7 @@ export function findClones(sources: Source[], size: number): Clone[] {
     while (known.has(pairKey(a, b, run))) {
       run += 1;
     }
-    const length = run - 1 + size;
+    const length = cap(a, b, run - 1 + size);
     clones.push({
       a: spot(files, a, length),
       b: spot(files, b, length),
