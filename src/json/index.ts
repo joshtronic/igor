@@ -8,3 +8,7 @@ export function parseJson(text: string, what: string): unknown {
     throw new IgorError('json', `${what} is not valid JSON: ${reason}`);
   }
 }
+
+export function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
