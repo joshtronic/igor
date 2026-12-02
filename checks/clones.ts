@@ -54,7 +54,7 @@ export function tokens(text: string): Token[] {
 function windows(files: Token[][], size: number): Map<string, At[]> {
   const seen = new Map<string, At[]>();
   files.forEach((list, file) => {
-    for (let index = 0; index + size <= list.length; index++) {
+    for (let index = 0; index + size <= list.length; index += 1) {
       const key = list
         .slice(index, index + size)
         .map((t) => t.kind)
@@ -102,7 +102,7 @@ export function findClones(sources: Source[], size: number): Clone[] {
     }
     let run = 1;
     while (known.has(pairKey(a, b, run))) {
-      run++;
+      run += 1;
     }
     const length = run - 1 + size;
     clones.push({

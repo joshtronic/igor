@@ -20,7 +20,8 @@
             "maxLines": 200,
             "skipBlankLines": true
           }
-        }
+        },
+        "noIncrementDecrement": "error"
       },
       "nursery": {
         "useConsistentFunctionStyle": {
