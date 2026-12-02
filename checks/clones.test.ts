@@ -23,7 +23,11 @@ const other = `export const greeting = 'hello';
 export const shout = greeting.toUpperCase();
 `;
 
-function spots(files: Record<string, string>, size = 20, exact = false) {
+function spots(
+  files: Record<string, string>,
+  size = 20,
+  exact = false,
+): string[][] {
   const list = Object.entries(files).map(([file, text]) => ({ file, text }));
   return findClones(list, size, exact).map(({ a, b }) => [
     `${a.file}:${a.start}-${a.end}`,

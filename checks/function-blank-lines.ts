@@ -3,6 +3,8 @@ import { codeCheck, type Hit, walk } from './code.ts';
 
 type Range = { end: number; start: number };
 
+type Ranges = { bodies: Range[]; texts: Range[] };
+
 function body(node: ts.Node): ts.Block | undefined {
   const fn =
     ts.isFunctionDeclaration(node)
@@ -22,7 +24,7 @@ function isText(node: ts.Node): boolean {
   );
 }
 
-function ranges(source: ts.SourceFile) {
+function ranges(source: ts.SourceFile): Ranges {
   const bodies: Range[] = [];
   const texts: Range[] = [];
   walk(source, (node) => {
