@@ -1,4 +1,6 @@
 import { IgorError } from '../errors/index.ts';
+import { isRecord } from '../json/index.ts';
+import change from './change.json';
 
 export const outcomes = ['success', 'fail', 'approve', 'pushback'] as const;
 
@@ -21,10 +23,6 @@ export type Workflow = { first: string; name: string; steps: Step[] };
 
 function fail(message: string): never {
   throw new IgorError('workflow', message);
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 function isOutcome(v: string): v is Outcome {
@@ -124,6 +122,8 @@ export function loadWorkflow(json: unknown): Workflow {
   }
   return workflow;
 }
+
+export const changeWorkflow: Workflow = loadWorkflow(change);
 
 export function nextStep(
   w: Workflow,
