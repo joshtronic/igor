@@ -32,6 +32,7 @@ export type Store = {
   item: (id: number) => Item | null;
   items: () => Item[];
   projects: () => Project[];
+  transaction: <T>(fn: () => T) => T;
 };
 
 type ProjectRow = { name: string; path: string; project_id: number };
@@ -174,5 +175,6 @@ export function openStore(dir: string): Store {
     item: (id) => item(db, id),
     items: () => items(db),
     projects: () => projects(db),
+    transaction: (fn) => db.transaction(fn)(),
   };
 }
