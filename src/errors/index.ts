@@ -1,4 +1,4 @@
-export const areas = ['checks', 'json', 'store', 'workflow'] as const;
+export const areas = ['checks', 'item', 'json', 'store', 'workflow'] as const;
 
 export type Area = (typeof areas)[number];
 

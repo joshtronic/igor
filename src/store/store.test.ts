@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { IgorError } from '../errors/index.ts';
 import { type NewEvent, openStore, type Project, type Store } from './index.ts';
 
 let dir: string;
@@ -195,4 +196,19 @@ test('times must be exact UTC ISO timestamps', () => {
     }
   });
   store = openStore(dir);
+});
+
+test('a transaction returns what its function returns', () => {
+  expect(store.transaction(() => project().id)).toBe(1);
+});
+
+test('a failed transaction leaves nothing behind', () => {
+  const { id } = project();
+  expect(() =>
+    store.transaction(() => {
+      store.addItem(id);
+      throw new IgorError('store', 'boom');
+    }),
+  ).toThrow(/^\[store\] boom$/);
+  expect(store.items()).toEqual([]);
 });
