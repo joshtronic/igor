@@ -13,8 +13,8 @@ export const fileNames: Check = {
   name,
   run: async (root) =>
     (await listFiles(root)).filter(isTooShort).map((file) => ({
-      check: name,
       file,
+      check: name,
       line: 1,
       message: `name under ${min} characters; say what the file holds`,
     })),
