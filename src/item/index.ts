@@ -13,15 +13,19 @@ export type ItemState = {
 
 type Created = { idea: string; title: string };
 
-const titleLength = 72;
+const titleLength = 50;
 
 function fail(message: string): never {
   throw new IgorError('item', message);
 }
 
 function titleOf(idea: string): string {
-  const first = idea.trim().split('\n')[0] ?? '';
-  return first.trim().slice(0, titleLength);
+  const first = (idea.trim().split('\n')[0] ?? '').trim();
+  if (first.length <= titleLength) {
+    return first;
+  }
+  const space = first.slice(0, titleLength + 1).lastIndexOf(' ');
+  return first.slice(0, space > 0 ? space : titleLength).trimEnd();
 }
 
 function created(data: unknown, itemId: number): Created {
