@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import { codeCheck, type Hit, walk } from './code.ts';
+import { nodeCheck } from './code.ts';
 
 function isJsonParse(node: ts.Node, source: ts.SourceFile): boolean {
   return (
@@ -18,21 +18,13 @@ function isJsonMethodCall(node: ts.Node): boolean {
   );
 }
 
-function parseCalls(source: ts.SourceFile): Hit[] {
-  const found: Hit[] = [];
-  walk(source, (node) => {
-    if (isJsonParse(node, source) || isJsonMethodCall(node)) {
-      found.push({
-        message: 'use parseJson from src/json/index.ts (it returns unknown)',
-        offset: node.getStart(source),
-      });
-    }
-  });
-  return found;
+function isBareParse(node: ts.Node, source: ts.SourceFile): boolean {
+  return isJsonParse(node, source) || isJsonMethodCall(node);
 }
 
-export const noBareJsonParse = codeCheck({
-  find: parseCalls,
+export const noBareJsonParse = nodeCheck({
+  matches: isBareParse,
+  message: 'use parseJson from src/json/index.ts (it returns unknown)',
   name: 'no-bare-json-parse',
   skip: (file) => file.startsWith('src/json/'),
 });
