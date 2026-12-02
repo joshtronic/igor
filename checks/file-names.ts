@@ -4,7 +4,7 @@ const name = 'file-names';
 
 const min = 3;
 
-function tooShort(file: string): boolean {
+function isTooShort(file: string): boolean {
   const base = file.split('/').at(-1) ?? '';
   return !base.startsWith('.') && (base.split('.')[0] ?? '').length < min;
 }
@@ -12,7 +12,7 @@ function tooShort(file: string): boolean {
 export const fileNames: Check = {
   name,
   run: async (root) =>
-    (await listFiles(root)).filter(tooShort).map((file) => ({
+    (await listFiles(root)).filter(isTooShort).map((file) => ({
       check: name,
       file,
       line: 1,
