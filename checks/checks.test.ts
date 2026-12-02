@@ -1,13 +1,14 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { IgorError } from '../src/errors/index.ts';
+import type { Finding } from './files.ts';
 import { checks, report, runAll } from './index.ts';
 
-function fixture(...parts: string[]) {
+function fixture(...parts: string[]): string {
   return join(import.meta.dir, 'fixtures', ...parts);
 }
 
-async function run(check: string, dir = check) {
+async function run(check: string, dir = check): Promise<Finding[]> {
   const found = checks.find((c) => c.name === check);
   if (!found) {
     throw new IgorError('checks', `no check named ${check}`);
@@ -15,7 +16,7 @@ async function run(check: string, dir = check) {
   return found.run(fixture(dir));
 }
 
-async function lines(check: string) {
+async function lines(check: string): Promise<string[]> {
   return (await run(check)).map((f) => `${f.file}:${f.line}`).sort();
 }
 
