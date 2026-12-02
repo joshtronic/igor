@@ -1,0 +1,106 @@
+import { realpathSync } from 'node:fs';
+import type { Check, Finding } from './files.ts';
+
+type Problem = { line: number; message: string };
+
+const name = 'commit-messages';
+
+const types = [
+  'build',
+  'chore',
+  'ci',
+  'docs',
+  'feat',
+  'fix',
+  'perf',
+  'refactor',
+  'revert',
+  'style',
+  'test',
+];
+
+const header = new RegExp(
+  `^(${types.join('|')})(\\([a-z0-9-]+\\))?!?: (\\S.*)$`,
+);
+
+function subjectProblems(subject: string): string[] {
+  const summary = header.exec(subject)?.[3];
+  if (summary === undefined) {
+    return [
+      `subject should read type(scope): summary; types are ${types.join(', ')}`,
+    ];
+  }
+  const rules: [boolean, string][] = [
+    [
+      subject.length > 50,
+      `subject is ${subject.length} characters; the limit is 50`,
+    ],
+    [/^[A-Z]/.test(summary), 'summary starts with a capital letter'],
+    [summary.endsWith('.'), 'summary ends with a period'],
+  ];
+  return rules.filter(([broken]) => broken).map(([, message]) => message);
+}
+
+function isTooLong(text: string): boolean {
+  return text.length > 72 && /\s/.test(text.trim());
+}
+
+export function commitProblems(message: string): Problem[] {
+  const [subject = '', ...body] = message.trimEnd().split('\n');
+  const found = subjectProblems(subject).map((m) => ({ line: 1, message: m }));
+  if (body.length > 0 && body[0] !== '') {
+    found.push({ line: 2, message: 'leave a blank line after the subject' });
+  }
+  body.forEach((text, i) => {
+    if (isTooLong(text)) {
+      found.push({
+        line: i + 2,
+        message: `${text.length} characters; body lines stop at 72`,
+      });
+    }
+  });
+  return found;
+}
+
+function git(root: string, args: string[]): string | undefined {
+  const run = Bun.spawnSync(['git', '-C', root, ...args]);
+  return run.exitCode === 0 ? run.stdout.toString() : undefined;
+}
+
+function isRepoRoot(root: string): boolean {
+  const top = git(root, ['rev-parse', '--show-toplevel'])?.trim();
+  return top !== undefined && realpathSync(top) === realpathSync(root);
+}
+
+function unmerged(root: string): Finding[] {
+  if (!isRepoRoot(root)) {
+    return [];
+  }
+  const range = ['--no-merges', '--format=%h%x00%B%x01', 'origin/main..HEAD'];
+  const log = git(root, ['log', ...range]);
+  if (log === undefined) {
+    return [
+      {
+        check: name,
+        file: 'git',
+        line: 1,
+        message: 'no origin/main to compare commits against',
+      },
+    ];
+  }
+  return log.split('\x01').flatMap((entry) => {
+    const [sha, message = ''] = entry.trimStart().split('\x00');
+    return sha
+      ? commitProblems(message).map((p) => ({
+          ...p,
+          check: name,
+          file: `commit ${sha}`,
+        }))
+      : [];
+  });
+}
+
+export const commitMessages: Check = {
+  name,
+  run: (root) => Promise.resolve(unmerged(root)),
+};
