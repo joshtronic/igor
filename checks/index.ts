@@ -1,3 +1,4 @@
+import { booleanNames } from './boolean-names.ts';
 import { depsAllowlist } from './deps-allowlist.ts';
 import { fileNames } from './file-names.ts';
 import type { Check, Finding, Report } from './files.ts';
@@ -32,6 +33,7 @@ export const checks: Check[] = [
   topLevelBlankLines,
   fileNames,
   noClones,
+  booleanNames,
 ];
 
 type Result = { findings: Finding[]; suppressions: Suppression[] };
@@ -39,18 +41,20 @@ type Result = { findings: Finding[]; suppressions: Suppression[] };
 export async function runAll(root: string): Promise<Result> {
   const raw = (await Promise.all(checks.map((c) => c.run(root)))).flat();
   const suppressions = await findSuppressions(root);
-  function silences(s: Suppression, f: Finding): boolean {
+  function willSuppress(s: Suppression, f: Finding): boolean {
     return s.check === f.check && s.file === f.file && s.line === f.line;
   }
-  const findings = raw.filter((f) => !suppressions.some((s) => silences(s, f)));
-  const used = suppressions.filter((s) => raw.some((f) => silences(s, f)));
+  const findings = raw.filter(
+    (f) => !suppressions.some((s) => willSuppress(s, f)),
+  );
+  const used = suppressions.filter((s) => raw.some((f) => willSuppress(s, f)));
   const unused = suppressions
     .filter((s) => !used.includes(s))
     .map((s) => ({
       check: 'suppressions',
       file: s.file,
       line: s.line - 1,
-      message: `allow ${s.check} silences nothing; remove it`,
+      message: `allow ${s.check} suppresses nothing; remove it`,
     }));
   return { findings: [...findings, ...unused], suppressions: used };
 }
