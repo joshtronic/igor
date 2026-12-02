@@ -72,11 +72,8 @@ function isRepoRoot(root: string): boolean {
   return top !== undefined && realpathSync(top) === realpathSync(root);
 }
 
-function unmerged(root: string): Finding[] {
-  if (!isRepoRoot(root)) {
-    return [];
-  }
-  const range = ['--no-merges', '--format=%h%x00%B%x01', 'origin/main..HEAD'];
+export function commitsSince(root: string, base: string): Finding[] {
+  const range = ['--no-merges', '--format=%h%x00%B%x01', `${base}..HEAD`];
   const log = git(root, ['log', ...range]);
   if (log === undefined) {
     return [
@@ -84,7 +81,7 @@ function unmerged(root: string): Finding[] {
         check: name,
         file: 'git',
         line: 1,
-        message: 'no origin/main to compare commits against',
+        message: `no ${base} to compare commits against`,
       },
     ];
   }
@@ -100,7 +97,17 @@ function unmerged(root: string): Finding[] {
   });
 }
 
+export function cleanMessage(raw: string): string {
+  const [kept = ''] = raw.split(/^# -+ >8 -+$/m);
+  return kept
+    .split('\n')
+    .filter((line) => !line.startsWith('#'))
+    .join('\n')
+    .trim();
+}
+
 export const commitMessages: Check = {
   name,
-  run: (root) => Promise.resolve(unmerged(root)),
+  run: (root) =>
+    Promise.resolve(isRepoRoot(root) ? commitsSince(root, 'origin/main') : []),
 };
