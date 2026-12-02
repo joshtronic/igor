@@ -29,7 +29,7 @@ type NodeCheck = {
 export function codeCheck({ find, name, skip }: CodeCheck): Check {
   return {
     name,
-    run: async (root) => {
+    run: async (root): Promise<Finding[]> => {
       const findings: Finding[] = [];
       for (const file of await listFiles(root)) {
         if (!/\.tsx?$/.test(file) || skip?.(file)) {

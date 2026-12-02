@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openStore, type Store } from './index.ts';
+import { type NewEvent, openStore, type Project, type Store } from './index.ts';
 
 let dir: string;
 
@@ -19,15 +19,15 @@ afterEach(async () => {
   await rm(dir, { force: true, recursive: true });
 });
 
-function project(path = '/repos/igor') {
+function project(path = '/repos/igor'): Project {
   return store.addProject({ name: 'igor', path });
 }
 
-function event(itemId: number, data: unknown = {}) {
+function event(itemId: number, data: unknown = {}): NewEvent {
   return { data, itemId, type: 'test.event' };
 }
 
-function raw(fn: (db: Database) => void) {
+function raw(fn: (db: Database) => void): void {
   store.close();
   const db = new Database(join(dir, 'igor.db'));
   try {

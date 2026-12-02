@@ -18,7 +18,10 @@ function isLiteral(node: ts.Expression): boolean {
   return ts.isStringLiteral(node) || ts.isNumericLiteral(node);
 }
 
-function comparedValue(node: ts.Expression, source: ts.SourceFile) {
+function comparedValue(
+  node: ts.Expression,
+  source: ts.SourceFile,
+): string | undefined {
   if (
     !ts.isBinaryExpression(node)
     || node.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken
