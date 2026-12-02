@@ -19,8 +19,8 @@ export const lineLength: Check = {
           return;
         }
         findings.push({
-          check: name,
           file,
+          check: name,
           line: i + 1,
           message: `${text.length} characters; the limit is ${max}`,
         });

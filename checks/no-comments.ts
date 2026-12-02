@@ -25,7 +25,7 @@ function comments(source: ts.SourceFile): Hit[] {
   visit(source);
   return [...seen]
     .sort((a, b) => a - b)
-    .map((offset) => ({ message: 'comment', offset }));
+    .map((offset) => ({ offset, message: 'comment' }));
 }
 
 export const noComments = codeCheck({ find: comments, name: 'no-comments' });

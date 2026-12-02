@@ -1,5 +1,13 @@
 import { join } from 'node:path';
+import {
+  cleanMessage,
+  commitProblems,
+  commitsSince,
+  isMerging,
+} from './commit-messages.ts';
 import { coverageReport } from './coverage.ts';
+import { type Finding, listFiles, type Report } from './files.ts';
+import { fixFiles, fixStaged } from './fix.ts';
 import { report, runAll } from './index.ts';
 
 const root = join(import.meta.dir, '..');
@@ -9,10 +17,43 @@ const files = {
   lcov: join(root, 'coverage', 'lcov.info'),
 };
 
-const { code, stderr, stdout } =
-  process.argv[2] === 'coverage'
-    ? await coverageReport(files, process.argv.includes('--update'))
-    : report(await runAll(root));
+const [command = 'checks', arg = ''] = process.argv.slice(2);
+
+function fixed(list: string[]): Report {
+  return { code: 0, stderr: [], stdout: list.map((f) => `fixed ${f}`) };
+}
+
+async function message(file: string): Promise<Report> {
+  if (isMerging(root)) {
+    return { code: 0, stderr: [], stdout: [] };
+  }
+  const text = cleanMessage(await Bun.file(file).text());
+  const findings: Finding[] = commitProblems(text).map((p) => ({
+    ...p,
+    check: 'commit-messages',
+    file: 'message',
+  }));
+  return report({ findings, suppressions: [] });
+}
+
+async function run(): Promise<Report> {
+  switch (command) {
+    case 'coverage':
+      return coverageReport(files, process.argv.includes('--update'));
+    case 'fix':
+      return fixed(fixFiles(root, await listFiles(root)));
+    case 'fix-staged':
+      return fixed(fixStaged(root));
+    case 'commit-msg':
+      return message(arg);
+    case 'commits':
+      return report({ findings: commitsSince(root, arg), suppressions: [] });
+    default:
+      return report(await runAll(root));
+  }
+}
+
+const { code, stderr, stdout } = await run();
 
 for (const line of stdout) {
   console.log(line);

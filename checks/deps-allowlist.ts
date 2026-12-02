@@ -18,9 +18,9 @@ const anywhere = new Set([...approved.direct, ...approved.transitive]);
 
 function unapproved(file: string, line: number, dep: string): Finding {
   return {
-    check: name,
     file,
     line,
+    check: name,
     message: `${dep} is not an approved dependency`,
   };
 }

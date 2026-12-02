@@ -39,9 +39,16 @@ test("the title is the idea's first line", () => {
   expect(itemState(store, changeWorkflow, id).title).toBe('Add a dark mode');
 });
 
-test('a long first line is cut at 72 characters', () => {
+test('a long first line is cut at the last word within 50', () => {
+  const id = create(`${'word '.repeat(20)}end`);
+  expect(itemState(store, changeWorkflow, id).title).toBe(
+    'word '.repeat(10).trim(),
+  );
+});
+
+test('a single word longer than 50 is cut at 50', () => {
   const id = create('x'.repeat(100));
-  expect(itemState(store, changeWorkflow, id).title).toBe('x'.repeat(72));
+  expect(itemState(store, changeWorkflow, id).title).toBe('x'.repeat(50));
 });
 
 test('an idea with no text is refused, and no item is made', () => {

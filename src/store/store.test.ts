@@ -21,7 +21,7 @@ afterEach(async () => {
 });
 
 function project(path = '/repos/igor'): Project {
-  return store.addProject({ name: 'igor', path });
+  return store.addProject({ path, name: 'igor' });
 }
 
 function event(itemId: number, data: unknown = {}): NewEvent {
@@ -112,8 +112,8 @@ test('an item knows its project', () => {
   const a = project('/repos/a');
   const id = store.addItem(a.id);
   expect(store.item(id)).toEqual({
-    createdAt: expect.any(String),
     id,
+    createdAt: expect.any(String),
     projectId: a.id,
   });
   expect(store.item(999)).toBeNull();
