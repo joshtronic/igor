@@ -3,6 +3,7 @@ import {
   cleanMessage,
   commitProblems,
   commitsSince,
+  isMerging,
 } from './commit-messages.ts';
 import { coverageReport } from './coverage.ts';
 import { type Finding, listFiles, type Report } from './files.ts';
@@ -23,6 +24,9 @@ function fixed(list: string[]): Report {
 }
 
 async function message(file: string): Promise<Report> {
+  if (isMerging(root)) {
+    return { code: 0, stderr: [], stdout: [] };
+  }
   const text = cleanMessage(await Bun.file(file).text());
   const findings: Finding[] = commitProblems(text).map((p) => ({
     ...p,
