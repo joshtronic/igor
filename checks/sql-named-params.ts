@@ -1,26 +1,18 @@
 import ts from 'typescript';
-import { codeCheck, type Hit, walk } from './code.ts';
+import { nodeCheck } from './code.ts';
 
 const looksLikeSql = /\b(SELECT|INSERT|UPDATE|DELETE|VALUES|WHERE)\b/;
 
-function positionalSql(source: ts.SourceFile): Hit[] {
-  const found: Hit[] = [];
-  walk(source, (node) => {
-    if (
-      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
-      && looksLikeSql.test(node.text)
-      && /\?/.test(node.text)
-    ) {
-      found.push({
-        message: 'use named params (:name), not ?',
-        offset: node.getStart(source),
-      });
-    }
-  });
-  return found;
+function isPositionalSql(node: ts.Node): boolean {
+  return (
+    (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+    && looksLikeSql.test(node.text)
+    && /\?/.test(node.text)
+  );
 }
 
-export const sqlNamedParams = codeCheck({
-  find: positionalSql,
+export const sqlNamedParams = nodeCheck({
+  matches: isPositionalSql,
+  message: 'use named params (:name), not ?',
   name: 'sql-named-params',
 });

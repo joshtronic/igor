@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import { codeCheck, type Hit, walk } from './code.ts';
+import { nodeCheck } from './code.ts';
 
 function isOr(node: ts.Node): node is ts.BinaryExpression {
   return (
@@ -36,20 +36,12 @@ function repeats(node: ts.BinaryExpression, source: ts.SourceFile): boolean {
   return values.some((v, i) => v !== undefined && values.indexOf(v) !== i);
 }
 
-function chains(source: ts.SourceFile): Hit[] {
-  const found: Hit[] = [];
-  walk(source, (node) => {
-    if (isOr(node) && !isOr(node.parent) && repeats(node, source)) {
-      found.push({
-        message: 'one value compared to several literals; use [...].includes',
-        offset: node.getStart(source),
-      });
-    }
-  });
-  return found;
+function isRepeatedChain(node: ts.Node, source: ts.SourceFile): boolean {
+  return isOr(node) && !isOr(node.parent) && repeats(node, source);
 }
 
-export const preferIncludes = codeCheck({
-  find: chains,
+export const preferIncludes = nodeCheck({
+  matches: isRepeatedChain,
+  message: 'one value compared to several literals; use [...].includes',
   name: 'prefer-includes',
 });

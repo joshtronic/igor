@@ -19,6 +19,13 @@ export function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
   ts.forEachChild(node, (child) => walk(child, visit));
 }
 
+type NodeCheck = {
+  matches: (node: ts.Node, source: ts.SourceFile) => boolean;
+  message: string;
+  name: string;
+  skip?: (file: string) => boolean;
+};
+
 export function codeCheck({ find, name, skip }: CodeCheck): Check {
   return {
     name,
@@ -41,4 +48,17 @@ export function codeCheck({ find, name, skip }: CodeCheck): Check {
       return findings;
     },
   };
+}
+
+export function nodeCheck({ matches, message, name, skip }: NodeCheck): Check {
+  function find(source: ts.SourceFile): Hit[] {
+    const found: Hit[] = [];
+    walk(source, (node) => {
+      if (matches(node, source)) {
+        found.push({ message, offset: node.getStart(source) });
+      }
+    });
+    return found;
+  }
+  return codeCheck({ find, name, skip });
 }

@@ -6,6 +6,7 @@ import { importBoundaries } from './import-boundaries.ts';
 import { lineLength } from './line-length.ts';
 import { noBareJsonParse } from './no-bare-json-parse.ts';
 import { noCasts } from './no-casts.ts';
+import { noClones } from './no-clones.ts';
 import { noComments } from './no-comments.ts';
 import { noNewMarkdown } from './no-new-markdown.ts';
 import { noRawError } from './no-raw-error.ts';
@@ -30,6 +31,7 @@ export const checks: Check[] = [
   sortedTypeMembers,
   topLevelBlankLines,
   fileNames,
+  noClones,
 ];
 
 type Result = { findings: Finding[]; suppressions: Suppression[] };
