@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+bun checks/cli.ts commit-msg "$1"

@@ -1,35 +1,15 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { commitMessages, commitProblems } from './commit-messages.ts';
+import {
+  cleanMessage,
+  commitMessages,
+  commitProblems,
+  commitsSince,
+} from './commit-messages.ts';
+import { git, removeScratchRepos, scratchRepo } from './scratch-repo.ts';
 
-const dirs: string[] = [];
-
-afterAll(() => {
-  for (const dir of dirs) {
-    rmSync(dir, { force: true, recursive: true });
-  }
-});
-
-function git(dir: string, ...args: string[]): void {
-  const settings = [
-    'commit.gpgsign=false',
-    'core.hooksPath=/dev/null',
-    'init.defaultBranch=main',
-    'user.email=test@example.com',
-    'user.name=test',
-  ].flatMap((s) => ['-c', s]);
-  Bun.spawnSync(['git', '-C', dir, ...settings, ...args]);
-}
-
-function repo(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'igor-commits-'));
-  dirs.push(dir);
-  git(dir, 'init', '-q');
-  git(dir, 'commit', '-q', '--allow-empty', '-m', 'Old history is not checked');
-  return dir;
-}
+afterAll(removeScratchRepos);
 
 function problems(message: string): string[] {
   return commitProblems(message).map((p) => `${p.line} ${p.message}`);
@@ -74,7 +54,7 @@ test('a body line that is one long word, like a URL, may run long', () => {
 });
 
 test('commit-messages checks unmerged commits, not merges', async () => {
-  const dir = repo();
+  const dir = scratchRepo();
   git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   git(dir, 'checkout', '-q', '-b', 'side');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'fix: a good one');
@@ -89,14 +69,33 @@ test('commit-messages checks unmerged commits, not merges', async () => {
 });
 
 test('commit-messages fails without origin/main to compare to', async () => {
-  const found = await commitMessages.run(repo());
+  const found = await commitMessages.run(scratchRepo());
   expect(found.map((f) => f.message)).toEqual([
     'no origin/main to compare commits against',
   ]);
 });
 
 test('commit-messages skips a folder that is not the repo root', async () => {
-  const dir = join(repo(), 'sub');
+  const dir = join(scratchRepo(), 'sub');
   mkdirSync(dir);
   expect(await commitMessages.run(dir)).toEqual([]);
+});
+
+test('commitsSince checks the range after a given commit', () => {
+  const dir = scratchRepo();
+  const base = git(dir, 'rev-parse', 'HEAD');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'fix: Capital');
+  const found = commitsSince(dir, base);
+  expect(found.map((f) => f.message)).toEqual([
+    'summary starts with a capital letter',
+  ]);
+  expect(commitsSince(dir, 'nope').map((f) => f.message)).toEqual([
+    'no nope to compare commits against',
+  ]);
+});
+
+test('cleanMessage drops comments and all past the scissors', () => {
+  const scissors = '# ------------------------ >8 ------------------------';
+  const raw = `feat: a thing\n# a comment\n\nbody\n${scissors}\ndiff --git`;
+  expect(cleanMessage(raw)).toBe('feat: a thing\n\nbody');
 });
