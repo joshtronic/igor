@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import { codeCheck, type Hit, walk } from './code.ts';
+import { nodeCheck } from './code.ts';
 
 function isAsConst(node: ts.AsExpression): boolean {
   return (
@@ -9,20 +9,15 @@ function isAsConst(node: ts.AsExpression): boolean {
   );
 }
 
-function casts(source: ts.SourceFile): Hit[] {
-  const found: Hit[] = [];
-  walk(source, (node) => {
-    if (
-      (ts.isAsExpression(node) && !isAsConst(node))
-      || ts.isTypeAssertionExpression(node)
-    ) {
-      found.push({
-        message: 'cast; narrow the type instead, or allow it with a reason',
-        offset: node.getStart(source),
-      });
-    }
-  });
-  return found;
+function isCast(node: ts.Node): boolean {
+  return (
+    (ts.isAsExpression(node) && !isAsConst(node))
+    || ts.isTypeAssertionExpression(node)
+  );
 }
 
-export const noCasts = codeCheck({ find: casts, name: 'no-casts' });
+export const noCasts = nodeCheck({
+  matches: isCast,
+  message: 'cast; narrow the type instead, or allow it with a reason',
+  name: 'no-casts',
+});
