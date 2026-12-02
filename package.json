@@ -10,7 +10,9 @@
     "lint": "biome check --error-on-warnings .",
     "checks": "bun checks/cli.ts checks",
     "coverage": "bun checks/cli.ts coverage",
-    "check": "bun run types && bun run lint && bun run checks && bun run test"
+    "check": "bun run types && bun run lint && bun run checks && bun run test",
+    "fix": "bun checks/cli.ts fix",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

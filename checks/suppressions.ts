@@ -25,8 +25,8 @@ export async function findSuppressions(root: string): Promise<Suppression[]> {
       const match = allowComment.exec(text);
       if (match?.[1] && match[2]) {
         found.push({
-          check: match[1],
           file,
+          check: match[1],
           line: i + 2,
           reason: match[2].trim(),
         });

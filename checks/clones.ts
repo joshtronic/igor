@@ -49,7 +49,7 @@ export function tokens(text: string, exact = false): Token[] {
     }
     const start = node.getStart(source);
     const line = source.getLineAndCharacterOfPosition(start).line + 1;
-    out.push({ kind: kind(node, source, exact), line });
+    out.push({ line, kind: kind(node, source, exact) });
   }
   visit(source);
   return out;

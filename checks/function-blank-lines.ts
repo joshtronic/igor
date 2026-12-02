@@ -54,8 +54,8 @@ function blankLines(source: ts.SourceFile): Hit[] {
       && !isWithin(offset, texts)
     ) {
       found.push({
-        message: 'blank line inside a function; split the function instead',
         offset,
+        message: 'blank line inside a function; split the function instead',
       });
     }
     offset += line.length + 1;

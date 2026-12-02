@@ -8,8 +8,8 @@ export const noNewMarkdown: Check = {
     (await listFiles(root))
       .filter((file) => file.endsWith('.md') && file !== 'README.md')
       .map((file) => ({
-        check: name,
         file,
+        check: name,
         line: 1,
         message: 'markdown other than README.md',
       })),
