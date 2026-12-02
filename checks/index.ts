@@ -41,20 +41,20 @@ type Result = { findings: Finding[]; suppressions: Suppression[] };
 export async function runAll(root: string): Promise<Result> {
   const raw = (await Promise.all(checks.map((c) => c.run(root)))).flat();
   const suppressions = await findSuppressions(root);
-  function isSilenced(f: Finding, s: Suppression): boolean {
+  function willSuppress(s: Suppression, f: Finding): boolean {
     return s.check === f.check && s.file === f.file && s.line === f.line;
   }
   const findings = raw.filter(
-    (f) => !suppressions.some((s) => isSilenced(f, s)),
+    (f) => !suppressions.some((s) => willSuppress(s, f)),
   );
-  const used = suppressions.filter((s) => raw.some((f) => isSilenced(f, s)));
+  const used = suppressions.filter((s) => raw.some((f) => willSuppress(s, f)));
   const unused = suppressions
     .filter((s) => !used.includes(s))
     .map((s) => ({
       check: 'suppressions',
       file: s.file,
       line: s.line - 1,
-      message: `allow ${s.check} silences nothing; remove it`,
+      message: `allow ${s.check} suppresses nothing; remove it`,
     }));
   return { findings: [...findings, ...unused], suppressions: used };
 }
