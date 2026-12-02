@@ -48,9 +48,11 @@ export function createItem(s: Store, projectId: number, idea: string): number {
   if (title === '') {
     fail('an idea needs some text');
   }
-  const itemId = s.addItem(projectId);
-  s.append({ data: { idea, title }, itemId, type: 'item.created' });
-  return itemId;
+  return s.transaction(() => {
+    const itemId = s.addItem(projectId);
+    s.append({ data: { idea, title }, itemId, type: 'item.created' });
+    return itemId;
+  });
 }
 
 export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
