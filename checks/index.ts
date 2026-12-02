@@ -1,4 +1,5 @@
 import { booleanNames } from './boolean-names.ts';
+import { commitMessages } from './commit-messages.ts';
 import { depsAllowlist } from './deps-allowlist.ts';
 import { fileNames } from './file-names.ts';
 import type { Check, Finding, Report } from './files.ts';
@@ -36,6 +37,7 @@ export const checks: Check[] = [
   fileNames,
   noClones,
   booleanNames,
+  commitMessages,
 ];
 
 type Result = { findings: Finding[]; suppressions: Suppression[] };
