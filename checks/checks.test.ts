@@ -133,6 +133,17 @@ test('sorted-type-members finds members out of order', async () => {
   ]);
 });
 
+test('sorted-object-keys wants shorthand first, then A-Z', async () => {
+  const findings = await run('sorted-object-keys');
+  expect(findings.map((f) => `${f.file}:${f.line} ${f.message}`)).toEqual([
+    'after-spread.ts:3 keys out of order; expected b, a',
+    'longhand-first.ts:2 keys out of order; expected a, b',
+    'nested.ts:2 keys out of order; expected c, d',
+    'unsorted-shorthand.ts:3 keys out of order; expected a, b',
+    'unsorted.ts:1 keys out of order; expected a, b',
+  ]);
+});
+
 test('allow comments suppress with a reason, and must suppress', async () => {
   const result = await runAll(fixture('suppressions'));
   const found = result.findings.map((f) => `${f.file}:${f.line} ${f.check}`);

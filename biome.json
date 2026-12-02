@@ -47,17 +47,5 @@
       "quoteStyle": "single",
       "operatorLinebreak": "before"
     }
-  },
-  "overrides": [
-    {
-      "includes": ["**/*.ts"],
-      "assist": {
-        "actions": {
-          "source": {
-            "useSortedKeys": "on"
-          }
-        }
-      }
-    }
-  ]
+  }
 }

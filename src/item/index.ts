@@ -50,7 +50,7 @@ export function createItem(s: Store, projectId: number, idea: string): number {
   }
   return s.transaction(() => {
     const itemId = s.addItem(projectId);
-    s.append({ data: { idea, title }, itemId, type: 'item.created' });
+    s.append({ itemId, data: { idea, title }, type: 'item.created' });
     return itemId;
   });
 }
@@ -66,10 +66,10 @@ export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
   }
   const { title } = created(first.data, itemId);
   return {
+    title,
     id: item.id,
     projectId: item.projectId,
     step: w.first,
-    title,
     with: actorAt(w, w.first),
   };
 }

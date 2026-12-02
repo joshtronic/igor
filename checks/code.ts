@@ -38,10 +38,10 @@ export function codeCheck({ find, name, skip }: CodeCheck): Check {
         const text = await Bun.file(join(root, file)).text();
         for (const { message, offset } of find(parse(text), file)) {
           findings.push({
-            check: name,
             file,
-            line: lineOf(text, offset),
             message,
+            check: name,
+            line: lineOf(text, offset),
           });
         }
       }

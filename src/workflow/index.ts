@@ -58,7 +58,7 @@ function actor(v: unknown, step: string): Actor {
   }
   if (type === 'role') {
     onlyKeys(v, ['type', 'role'], what);
-    return { role: text(v.role, `${what} role`), type };
+    return { type, role: text(v.role, `${what} role`) };
   }
   onlyKeys(v, ['type'], what);
   return { type };
@@ -84,8 +84,8 @@ function step(v: unknown): Step {
   }
   const name = text(v.name, 'step name');
   const parsed: Step = {
-    actor: actor(v.actor, name),
     name,
+    actor: actor(v.actor, name),
     next: edges(v.next, name),
   };
   if (v.artifact !== undefined) {
