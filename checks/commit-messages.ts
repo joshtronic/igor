@@ -97,6 +97,12 @@ export function commitsSince(root: string, base: string): Finding[] {
   });
 }
 
+export function isMerging(root: string): boolean {
+  return (
+    git(root, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD']) !== undefined
+  );
+}
+
 export function cleanMessage(raw: string): string {
   const [kept = ''] = raw.split(/^# -+ >8 -+$/m);
   return kept

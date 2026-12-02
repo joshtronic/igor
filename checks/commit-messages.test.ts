@@ -6,6 +6,7 @@ import {
   commitMessages,
   commitProblems,
   commitsSince,
+  isMerging,
 } from './commit-messages.ts';
 import { git, removeScratchRepos, scratchRepo } from './scratch-repo.ts';
 
@@ -98,4 +99,14 @@ test('cleanMessage drops comments and all past the scissors', () => {
   const scissors = '# ------------------------ >8 ------------------------';
   const raw = `feat: a thing\n# a comment\n\nbody\n${scissors}\ndiff --git`;
   expect(cleanMessage(raw)).toBe('feat: a thing\n\nbody');
+});
+
+test('isMerging is true only while a merge waits to be committed', () => {
+  const dir = scratchRepo();
+  git(dir, 'checkout', '-q', '-b', 'side');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'fix: a side commit');
+  git(dir, 'checkout', '-q', 'main');
+  expect(isMerging(dir)).toBe(false);
+  git(dir, 'merge', '-q', '--no-ff', '--no-commit', 'side');
+  expect(isMerging(dir)).toBe(true);
 });
