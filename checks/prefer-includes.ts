@@ -34,13 +34,13 @@ function comparedValue(
   return isLiteral(node.left) ? node.right.getText(source) : undefined;
 }
 
-function repeats(node: ts.BinaryExpression, source: ts.SourceFile): boolean {
+function hasRepeats(node: ts.BinaryExpression, source: ts.SourceFile): boolean {
   const values = operands(node).map((o) => comparedValue(o, source));
   return values.some((v, i) => v !== undefined && values.indexOf(v) !== i);
 }
 
 function isRepeatedChain(node: ts.Node, source: ts.SourceFile): boolean {
-  return isOr(node) && !isOr(node.parent) && repeats(node, source);
+  return isOr(node) && !isOr(node.parent) && hasRepeats(node, source);
 }
 
 export const preferIncludes = nodeCheck({

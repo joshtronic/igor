@@ -39,7 +39,7 @@ function ranges(source: ts.SourceFile): Ranges {
   return { bodies, texts };
 }
 
-function within(offset: number, list: Range[]): boolean {
+function isWithin(offset: number, list: Range[]): boolean {
   return list.some((r) => offset > r.start && offset < r.end);
 }
 
@@ -50,8 +50,8 @@ function blankLines(source: ts.SourceFile): Hit[] {
   for (const line of source.getFullText().split('\n')) {
     if (
       line.trim() === ''
-      && within(offset, bodies)
-      && !within(offset, texts)
+      && isWithin(offset, bodies)
+      && !isWithin(offset, texts)
     ) {
       found.push({
         message: 'blank line inside a function; split the function instead',
