@@ -40,7 +40,10 @@ test('coverage that rises more than half a point moves the baseline', () => {
   );
 });
 
-async function withFiles(baseline: string, fn: (files: Files) => unknown) {
+async function withFiles(
+  baseline: string,
+  fn: (files: Files) => unknown,
+): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'igor-coverage-'));
   const files = {
     baseline: join(dir, 'baseline.json'),

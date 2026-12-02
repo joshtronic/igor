@@ -38,7 +38,11 @@ function text(v: unknown, what: string): string {
   return v;
 }
 
-function onlyKeys(v: Record<string, unknown>, keys: string[], what: string) {
+function onlyKeys(
+  v: Record<string, unknown>,
+  keys: string[],
+  what: string,
+): void {
   const extra = Object.keys(v).filter((k) => !keys.includes(k));
   if (extra.length > 0) {
     fail(`${what} has unknown fields: ${extra.join(', ')}`);

@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import change from './change.json';
-import { loadWorkflow, nextStep } from './index.ts';
+import { loadWorkflow, nextStep, type Workflow } from './index.ts';
 
 const workflow = loadWorkflow(change);
 
-function minimal() {
+function minimal(): Workflow {
   return {
     first: 'a',
     name: 'w',
@@ -19,7 +19,7 @@ function minimal() {
   };
 }
 
-function patchStep(index: number, patch: Record<string, unknown>) {
+function patchStep(index: number, patch: Record<string, unknown>): unknown {
   const w = minimal();
   return {
     ...w,
