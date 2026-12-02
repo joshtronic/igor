@@ -23,9 +23,9 @@ const other = `export const greeting = 'hello';
 export const shout = greeting.toUpperCase();
 `;
 
-function spots(files: Record<string, string>, size = 20) {
+function spots(files: Record<string, string>, size = 20, exact = false) {
   const list = Object.entries(files).map(([file, text]) => ({ file, text }));
-  return findClones(list, size).map(({ a, b }) => [
+  return findClones(list, size, exact).map(({ a, b }) => [
     `${a.file}:${a.start}-${a.end}`,
     `${b.file}:${b.start}-${b.end}`,
   ]);
@@ -73,4 +73,22 @@ test('a whole-file clone spans every token in the file', () => {
     20,
   );
   expect(clone?.tokens).toBe(tokens(loop).length);
+});
+
+test('in exact mode renamed names are no clone', () => {
+  expect(spots({ 'a.ts': loop, 'b.ts': renamed }, 20, true)).toEqual([]);
+});
+
+test('in exact mode a true copy is a clone', () => {
+  expect(spots({ 'a.ts': loop, 'b.ts': loop }, 20, true)).toEqual([
+    ['a.ts:1-7', 'b.ts:1-7'],
+  ]);
+});
+
+test('each repeat in one file points back to the first', () => {
+  const twice = `${loop}${loop}${loop}`;
+  expect(spots({ 'a.ts': twice })).toEqual([
+    ['a.ts:1-7', 'a.ts:8-14'],
+    ['a.ts:1-7', 'a.ts:15-21'],
+  ]);
 });
