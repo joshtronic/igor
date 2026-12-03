@@ -1,4 +1,5 @@
-import { listed, panes, selected, type View } from './view.ts';
+import type { View } from './view.ts';
+import { listed, panes, selected } from './view.ts';
 
 export type Action =
   | { itemId: number; kind: 'approve' | 'open' }
