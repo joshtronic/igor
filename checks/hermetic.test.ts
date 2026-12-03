@@ -9,7 +9,7 @@ import {
   removeHermeticHomes,
   runGate,
 } from './hermetic.ts';
-import { git, scratchRepo } from './scratch-repo.ts';
+import { git, scratchRepo } from './testing/scratch-repo.ts';
 
 const realHome = process.env.HOME;
 
