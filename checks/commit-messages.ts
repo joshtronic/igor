@@ -1,4 +1,5 @@
 import { realpathSync } from 'node:fs';
+import { gitOutput } from '../src/git/index.ts';
 import type { Check, Finding } from './files.ts';
 
 type Problem = { line: number; message: string };
@@ -62,19 +63,14 @@ export function commitProblems(message: string): Problem[] {
   return found;
 }
 
-function git(root: string, args: string[]): string | undefined {
-  const run = Bun.spawnSync(['git', '-C', root, ...args]);
-  return run.exitCode === 0 ? run.stdout.toString() : undefined;
-}
-
 function isRepoRoot(root: string): boolean {
-  const top = git(root, ['rev-parse', '--show-toplevel'])?.trim();
+  const top = gitOutput(root, ['rev-parse', '--show-toplevel'])?.trim();
   return top !== undefined && realpathSync(top) === realpathSync(root);
 }
 
 export function commitsSince(root: string, base: string): Finding[] {
   const range = ['--no-merges', '--format=%h%x00%B%x01', `${base}..HEAD`];
-  const log = git(root, ['log', ...range]);
+  const log = gitOutput(root, ['log', ...range]);
   if (log === undefined) {
     return [
       {
@@ -99,7 +95,8 @@ export function commitsSince(root: string, base: string): Finding[] {
 
 export function isMerging(root: string): boolean {
   return (
-    git(root, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD']) !== undefined
+    gitOutput(root, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])
+    !== undefined
   );
 }
 
