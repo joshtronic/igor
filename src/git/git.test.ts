@@ -173,6 +173,6 @@ test('shipping works where git has no name or email set', () => {
     process.env.HOME = home;
   }
   expect(git(bare, 'log', '-1', '--format=%cn <%ce>', 'main')).toBe(
-    'Igor <igor@localhost>',
+    'Igor <noreply@igor.bot>',
   );
 });

@@ -127,7 +127,7 @@ function identity(repo: string): string[] {
   if (run(repo, ['config', 'user.email']).ok) {
     return [];
   }
-  return ['-c', 'user.name=Igor', '-c', 'user.email=igor@localhost'];
+  return ['-c', 'user.name=Igor', '-c', 'user.email=noreply@igor.bot'];
 }
 
 export function shipBranch(
