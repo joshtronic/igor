@@ -1,7 +1,13 @@
 import { afterAll, expect, test } from 'bun:test';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { evidence } from './evidence.ts';
-import { fixedAdd, gate, libRepo, section, stage } from './evidence-scratch.ts';
-import { git, removeScratchRepos, scratchRepo } from './scratch-repo.ts';
+import { fixedAdd, gate, libRepo, section, stage } from './testing/evidence.ts';
+import {
+  git,
+  removeScratchRepos,
+  scratchRepo,
+} from './testing/scratch-repo.ts';
 
 afterAll(removeScratchRepos);
 
@@ -75,4 +81,23 @@ test('red brings test helpers along, so tests reach the change', async () => {
   const red = section(await evidence(dir, base, gate), '🔴 Red');
   expect(red).toContain("SyntaxError: Export named 'b' not found");
   expect(red).not.toContain("Cannot find module './testing/index.ts'");
+});
+
+test('a helper moved into testing/ still comes along', async () => {
+  const { base, dir } = await libRepo();
+  await stage(dir, { 'old-helper.ts': 'export const helper = 1;\n' });
+  git(dir, 'commit', '-q', '-m', 'test: helper');
+  const before = git(dir, 'rev-parse', 'HEAD');
+  mkdirSync(join(dir, 'testing'));
+  git(dir, 'mv', 'old-helper.ts', 'testing/index.ts');
+  await stage(dir, {
+    'lib.test.ts':
+      "import { helper } from './testing/index.ts';\n"
+      + "import { test } from 'bun:test';\n"
+      + "test('h', () => helper);\n",
+  });
+  git(dir, 'commit', '-q', '-m', 'test: move helper');
+  const red = section(await evidence(dir, before, gate), '🔴 Red');
+  expect(red).not.toContain('Cannot find module');
+  expect(base).not.toBe(before);
 });
