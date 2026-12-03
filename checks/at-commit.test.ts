@@ -3,7 +3,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IgorError } from '../src/errors/index.ts';
 import { evidenceAt, prePush, pushedCommits, withCommit } from './at-commit.ts';
-import { git, removeScratchRepos, scratchRepo } from './scratch-repo.ts';
+import {
+  git,
+  removeScratchRepos,
+  scratchRepo,
+} from './testing/scratch-repo.ts';
 
 afterAll(removeScratchRepos);
 
