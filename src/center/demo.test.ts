@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { demoView, statusOf, tick } from './demo.ts';
+import { demoSource, demoView, statusOf, tick } from './demo.ts';
 import { running } from './view.ts';
 
 test('the demo has items in every state', () => {
@@ -30,4 +30,15 @@ test('an unknown status in the demo data is refused', () => {
   expect(() => statusOf('napping')).toThrow(
     '[center] demo card has an unknown status napping',
   );
+});
+
+test('the demo source answers every action with a TODO', () => {
+  const source = demoSource();
+  const view = source.view();
+  expect(view).toEqual(demoView());
+  expect(source.reload(view)).toBe(view);
+  expect(source.act({ itemId: 9, kind: 'approve' })).toBe(
+    'TODO: approving uses a real store: run igor',
+  );
+  expect(source.act({ kind: 'quit' })).toBe('');
 });

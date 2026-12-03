@@ -1,33 +1,30 @@
-import { demoView, tick } from './demo.ts';
-import { type Action, onKey, splitKeys } from './keys.ts';
+import { demoSource, tick } from './demo.ts';
+import { onKey, splitKeys } from './keys.ts';
 import { render } from './render.ts';
 import { paint } from './spans.ts';
+import { type Source, storeSource } from './store-source.ts';
 import { openScreen } from './term.ts';
 import type { View } from './view.ts';
 
-export { demoView };
+export { demoSource, type Source, storeSource, tick };
 
-const later: Record<string, string> = {
-  approve: 'approving lands with 4b (move)',
-  open: 'sessions open here once the session spike lands',
-  push: 'pushing back lands with 4c (pushbacks)',
-  retry: 'retrying lands with 4d (the inbox)',
-};
+type Ticker = (view: View) => View;
 
-function todo(action: Action | undefined): string | undefined {
-  if (!action || action.kind === 'quit') {
-    return undefined;
-  }
-  return `TODO: #${action.itemId}: ${later[action.kind]}`;
+function frameOnly(view: View): View {
+  return { ...view, frame: view.frame + 1 };
 }
 
-export function runCenter(start: View): Promise<void> {
+export function runCenter(
+  source: Source,
+  step: Ticker = frameOnly,
+): Promise<void> {
   const isColored = !process.env.NO_COLOR;
   return new Promise((done) => {
-    let view = start;
+    let view = source.view();
     const screen = openScreen(input, redraw);
     const timer = setInterval(() => {
-      view = tick(view);
+      view = step(view);
+      view = view.frame % 20 === 0 ? source.reload(view) : view;
       redraw();
     }, 100);
     function redraw(): void {
@@ -36,17 +33,15 @@ export function runCenter(start: View): Promise<void> {
     }
     function input(chunk: string): void {
       for (const key of splitKeys(chunk)) {
-        const result = onKey(view, key);
-        view = {
-          ...result.view,
-          message: todo(result.action) ?? result.view.message,
-        };
-        if (result.action?.kind === 'quit') {
+        const { action, view: next } = onKey(view, key);
+        if (action?.kind === 'quit') {
           clearInterval(timer);
           screen.close();
           done();
           return;
         }
+        const said = action ? source.act(action) : undefined;
+        view = action ? source.reload({ ...next, message: said }) : next;
       }
       redraw();
     }
