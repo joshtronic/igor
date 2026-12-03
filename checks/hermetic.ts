@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -32,6 +32,7 @@ export function hermeticEnv(home: string): Env {
 export function emptyHome(): string {
   const home = mkdtempSync(join(tmpdir(), 'igor-home-'));
   homes.push(home);
+  writeFileSync(join(home, '.gitconfig'), '[user]\n\tuseConfigOnly = true\n');
   return home;
 }
 
