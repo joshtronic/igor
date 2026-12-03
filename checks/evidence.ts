@@ -1,22 +1,16 @@
 import { IgorError } from '../src/errors/index.ts';
 import { isRecord, parseJson } from '../src/json/index.ts';
 import { coverage } from './evidence-coverage.ts';
-import {
-  type Added,
-  addedLines,
-  dependencyChanges,
-  diffSize,
-} from './evidence-diff.ts';
+import type { Added } from './evidence-diff.ts';
+import { addedLines, dependencyChanges, diffSize } from './evidence-diff.ts';
+import type { Case, Ran, TestRun } from './evidence-run.ts';
 import {
   atBase,
-  type Case,
   changedFiles,
   isTest,
-  type Ran,
   run,
   runTests,
   shortRef,
-  type TestRun,
 } from './evidence-run.ts';
 import { checks, runAll } from './index.ts';
 import { findSuppressions } from './suppressions.ts';
