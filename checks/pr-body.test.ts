@@ -44,3 +44,11 @@ test('failing CI is refused even on the right commit', () => {
 test('a full sha is compared by its short form', () => {
   expect(bodyProblems(body(sha, sha), `${sha}${'0'.repeat(33)}`)).toEqual([]);
 });
+
+test('a quoted evidence or CI line in the intro is not the real one', () => {
+  const quoted = body('def5678', 'def5678').replace('Intro.\n\n', '');
+  const real = body(sha, sha).replace('Intro.', `Intro.\n\n${quoted}`);
+  expect(bodyProblems(real, sha)).toEqual([]);
+  const wrong = body('def5678', 'def5678').replace('Intro.', body(sha, sha));
+  expect(bodyProblems(wrong, sha)).toHaveLength(2);
+});
