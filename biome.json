@@ -21,7 +21,13 @@
             "skipBlankLines": true
           }
         },
-        "noIncrementDecrement": "error"
+        "noIncrementDecrement": "error",
+        "useImportType": {
+          "level": "error",
+          "options": {
+            "style": "separatedType"
+          }
+        }
       },
       "nursery": {
         "useConsistentFunctionStyle": {

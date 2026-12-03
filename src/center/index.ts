@@ -2,7 +2,8 @@ import { demoSource, tick } from './demo.ts';
 import { onKey, splitKeys } from './keys.ts';
 import { render } from './render.ts';
 import { paint } from './spans.ts';
-import { type Source, storeSource } from './store-source.ts';
+import type { Source } from './store-source.ts';
+import { storeSource } from './store-source.ts';
 import { openScreen } from './term.ts';
 import type { View } from './view.ts';
 

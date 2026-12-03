@@ -4,7 +4,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
-import { type NewEvent, openStore, type Project, type Store } from './index.ts';
+import type { NewEvent, Project, Store } from './index.ts';
+import { openStore } from './index.ts';
 
 let dir: string;
 

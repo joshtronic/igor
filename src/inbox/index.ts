@@ -1,4 +1,5 @@
-import { type ItemState, itemState } from '../item/index.ts';
+import type { ItemState } from '../item/index.ts';
+import { itemState } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 
