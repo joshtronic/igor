@@ -1,17 +1,19 @@
+import { mainLines, mainTitle } from './main-pane.ts';
+import { cardLines } from './sidebar.ts';
+import { fit, type Line, span, spread } from './spans.ts';
 import {
-  isForOperator,
-  type Row,
-  sections,
+  type Card,
+  finished,
+  inbox,
+  running,
+  selected,
   type View,
-  visibleRows,
 } from './view.ts';
 
-const reverse = '\x1b[7m';
-
-const reset = '\x1b[0m';
-
 const keys = [
-  'tab section',
+  'j/k move',
+  '1-9 jump',
+  'tab now/done/score',
   '⏎ open',
   'a approve',
   'p push back',
@@ -20,99 +22,120 @@ const keys = [
   'q quit',
 ].join(' · ');
 
-function fit(text: string, cols: number): string {
-  return text.slice(0, cols).padEnd(cols);
+function strip(view: View, cols: number): Line {
+  const waiting = `needs you ${inbox(view).length}`;
+  const counts = `${waiting} · running ${running(view).length}`;
+  const right = view.filter ? `filter: ${view.filter} · ` : '';
+  return spread(
+    [span(' IGOR', 'accent'), span(` · ${view.instance}`)],
+    [span(`${right}${counts} · ${view.stats} `, 'dim')],
+    cols,
+  );
 }
 
-function strip(view: View): string {
-  const needs = view.rows.filter(isForOperator).length;
-  const running = view.rows.filter((r) => r.isRunning).length;
-  const counts = `needs you ${needs} · running ${running}`;
-  return ` IGOR · ${view.instance}   ${counts} · ${view.stats}`;
-}
-
-function tabs(view: View, cols: number): string {
-  const counts: Record<string, string> = {
-    inbox: ` ${view.rows.filter(isForOperator).length}`,
-    running: ` ${view.rows.filter((r) => r.isRunning).length}`,
-  };
-  const labels = sections.map((s) => {
-    const label = `${s[0]?.toUpperCase()}${s.slice(1)}${counts[s] ?? ''}`;
-    return s === view.section ? `[${label}]` : label;
-  });
-  const left = ` ${labels.join('  ')}`;
-  const right = view.filter ? `filter: ${view.filter} ` : '';
-  return `${left}${right.padStart(cols - left.length)}`;
-}
-
-function itemLine(row: Row, list: Row[], isCursor: boolean): string {
-  const projectWidth = Math.max(...list.map((r) => r.project.length));
-  const idWidth = Math.max(...list.map((r) => `#${r.id}`.length));
-  const stepWidth = Math.max(...list.map((r) => r.step.length));
-  const running = row.isRunning ? '  running' : '';
-  const stuck = row.isStuck ? '  ⚠ stuck' : '';
-  const project = `[${row.project}]`.padEnd(projectWidth + 2);
+function rule(left: string, title: string, right: string, width: number): Line {
+  const head = title ? `${left} ${title} ` : left;
   return [
-    ` ${isCursor ? '▸' : ' '} ${project}`,
-    `#${row.id}`.padStart(idWidth),
-    row.step.padEnd(stepWidth),
-    `tier: ${row.tier}${running}${stuck}`,
-  ].join('  ');
-}
-
-function listBody(view: View, height: number, cols: number): string[] {
-  if (view.section === 'score') {
-    return ['   TODO: the score lands in a later plan.'];
-  }
-  const list = visibleRows(view);
-  if (list.length === 0) {
-    return ['   Nothing here.'];
-  }
-  const start = Math.max(0, view.cursor - height + 1);
-  return list.slice(start, start + height).map((r, i) => {
-    const line = itemLine(r, list, start + i === view.cursor);
-    return start + i === view.cursor
-      ? `${reverse}${fit(line, cols)}${reset}`
-      : line;
-  });
-}
-
-function detailBody(view: View): string[] {
-  const row = view.rows.find((r) => r.id === view.detail);
-  if (!row) {
-    return [`   No item #${view.detail}.`];
-  }
-  return [
-    ` [${row.project}] #${row.id}`,
-    '',
-    `   step: ${row.step}`,
-    `   with: ${row.isWaitingOnOperator ? 'you' : 'an agent'}`,
-    `   tier: ${row.tier}`,
-    `   age: ${row.age}`,
-    '',
-    '   TODO: artifacts and pushbacks land with 4c.',
+    span(
+      `${head}${'─'.repeat(Math.max(0, width - head.length - 1))}${right}`,
+      'grey',
+    ),
   ];
 }
 
-function footer(view: View): string {
-  if (view.prompt) {
-    return ` ${view.prompt.label}: ${view.prompt.text}`;
+function cardBlock(
+  cards: Card[],
+  view: View,
+  width: number,
+  empty: string,
+): Line[] {
+  if (cards.length === 0) {
+    return [[span(`  ${empty}`, 'dim')]];
   }
-  if (view.message) {
-    return ` ${view.message}`;
-  }
-  return view.detail === undefined ? ` ${keys}` : ' q back';
+  const chosen = selected(view);
+  return cards.flatMap((c, i) => [
+    ...cardLines(c, c === chosen, view.frame, width),
+    ...(i < cards.length - 1 ? [[]] : []),
+  ]);
 }
 
-export function render(view: View, cols: number, rows: number): string[] {
-  const height = rows - 6;
-  const body =
-    view.detail === undefined ? listBody(view, height, cols) : detailBody(view);
-  const rule = '─'.repeat(cols);
-  const lines = [strip(view), rule, tabs(view, cols), rule];
-  for (let i = 0; i < height; i += 1) {
-    lines.push(body[i] ?? '');
+function sideContent(view: View, width: number): Line[] {
+  if (view.pane === 'score') {
+    return [[span('  TODO', 'dim')]];
   }
-  lines.push(rule, footer(view));
-  return lines.map((l) => (l.startsWith(reverse) ? l : fit(l, cols)));
+  if (view.pane === 'done') {
+    return cardBlock(finished(view), view, width, 'Nothing done yet.');
+  }
+  return [
+    ...cardBlock(inbox(view), view, width, 'Nothing needs you.'),
+    [],
+    rule('├', `Running ${running(view).length}`, '┤', width + 2),
+    ...cardBlock(running(view), view, width, 'Nothing running.'),
+  ];
+}
+
+function sideTitle(view: View): string {
+  if (view.pane === 'now') {
+    return `Inbox ${inbox(view).length}`;
+  }
+  return view.pane === 'done' ? `Done ${finished(view).length}` : 'Score';
+}
+
+function scrolled(view: View, content: Line[], height: number): Line[] {
+  const chosen = selected(view);
+  const at = content.findIndex((l) => l.some((s) => s.text === '▌'));
+  const end = at < 0 || !chosen ? 0 : at + 3;
+  const start = Math.max(0, end - height);
+  return content.slice(start, start + height);
+}
+
+function box(
+  title: string,
+  content: Line[],
+  width: number,
+  height: number,
+): Line[] {
+  const inner = height - 2;
+  const lines = content
+    .slice(0, inner)
+    .map((l) =>
+      l.length === 1 && l[0]?.text.startsWith('├')
+        ? l
+        : [span('│', 'grey'), ...fit(l, width - 2), span('│', 'grey')],
+    );
+  while (lines.length < inner) {
+    lines.push([
+      span('│', 'grey'),
+      span(' '.repeat(width - 2)),
+      span('│', 'grey'),
+    ]);
+  }
+  return [rule('┌', title, '┐', width), ...lines, rule('└', '', '┘', width)];
+}
+
+function mainBox(view: View, width: number, height: number): Line[] {
+  if (view.pane === 'score') {
+    const todo = [span(' TODO: the score lands in a later plan.', 'dim')];
+    return box('Score', [todo], width, height);
+  }
+  const card = selected(view);
+  return box(mainTitle(card), mainLines(card, height - 2), width, height);
+}
+
+function footer(view: View): Line {
+  if (view.prompt) {
+    return [span(` ${view.prompt.label}: ${view.prompt.text}`)];
+  }
+  return [span(` ${view.message ?? keys}`, view.message ? 'yellow' : 'dim')];
+}
+
+export function render(view: View, cols: number, rows: number): Line[] {
+  const height = rows - 2;
+  const isWide = cols >= 72;
+  const sideWidth = isWide ? Math.min(40, Math.floor(cols * 0.38)) : cols;
+  const content = scrolled(view, sideContent(view, sideWidth - 2), height - 2);
+  const side = box(sideTitle(view), content, sideWidth, height);
+  const main = isWide ? mainBox(view, cols - sideWidth, height) : [];
+  const body = side.map((l, i) => [...l, ...(main[i] ?? [])]);
+  return [strip(view, cols), ...body, footer(view)].map((l) => fit(l, cols));
 }

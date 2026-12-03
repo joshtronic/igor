@@ -1,46 +1,63 @@
-export type Section = 'inbox' | 'running' | 'all' | 'score';
+export type Status = 'done' | 'stuck' | 'waiting' | 'working';
 
-export const sections: Section[] = ['inbox', 'running', 'all', 'score'];
+export type Pane = 'now' | 'done' | 'score';
 
-export type Row = {
-  age: string;
+export const panes: Pane[] = ['now', 'done', 'score'];
+
+export type Card = {
+  added: number;
+  detail: string[];
   id: number;
-  isRunning: boolean;
-  isStuck: boolean;
-  isWaitingOnOperator: boolean;
+  note: string;
   project: string;
+  removed: number;
+  since: string;
+  status: Status;
   step: string;
+  steps: string[];
   tier: string;
+  title: string;
 };
 
 export type View = {
+  cards: Card[];
   cursor: number;
   filter: string;
+  frame: number;
   instance: string;
-  rows: Row[];
-  section: Section;
+  pane: Pane;
   stats: string;
-  detail?: number;
   message?: string;
   prompt?: { label: string; text: string };
 };
 
-export function isForOperator(row: Row): boolean {
-  return row.isWaitingOnOperator || row.isStuck;
+function shown(view: View): Card[] {
+  return view.cards.filter((c) => c.project.includes(view.filter));
 }
 
-function isInSection(row: Row, section: Section): boolean {
-  if (section === 'inbox') {
-    return isForOperator(row);
-  }
-  if (section === 'running') {
-    return row.isRunning;
-  }
-  return section === 'all';
+export function inbox(view: View): Card[] {
+  const cards = shown(view);
+  return [
+    ...cards.filter((c) => c.status === 'stuck'),
+    ...cards.filter((c) => c.status === 'waiting'),
+  ];
 }
 
-export function visibleRows(view: View): Row[] {
-  return view.rows.filter(
-    (r) => isInSection(r, view.section) && r.project.includes(view.filter),
-  );
+export function running(view: View): Card[] {
+  return shown(view).filter((c) => c.status === 'working');
+}
+
+export function finished(view: View): Card[] {
+  return shown(view).filter((c) => c.status === 'done');
+}
+
+export function listed(view: View): Card[] {
+  if (view.pane === 'now') {
+    return [...inbox(view), ...running(view)];
+  }
+  return view.pane === 'done' ? finished(view) : [];
+}
+
+export function selected(view: View): Card | undefined {
+  return listed(view)[view.cursor];
 }

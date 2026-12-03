@@ -1,7 +1,7 @@
-import { sections, type View, visibleRows } from './view.ts';
+import { listed, panes, selected, type View } from './view.ts';
 
 export type Action =
-  | { itemId: number; kind: 'approve' | 'show' }
+  | { itemId: number; kind: 'approve' | 'open' }
   | { itemId: number; kind: 'push' | 'retry'; text: string }
   | { kind: 'quit' };
 
@@ -15,6 +15,14 @@ const kinds: Record<string, 'push' | 'retry'> = {
   'push back': 'push',
   retry: 'retry',
 };
+
+const esc = String.fromCharCode(27);
+
+const keyPattern = new RegExp(`${esc}\\[[0-9;]*[A-Za-z~]|${esc}|[\\s\\S]`, 'g');
+
+export function splitKeys(chunk: string): string[] {
+  return chunk.match(keyPattern) ?? [];
+}
 
 function typed(text: string, key: string): string {
   if (key === '\x7f') {
@@ -31,14 +39,8 @@ function inFilter(view: View, key: string): Result {
     return { view: { ...view, prompt: undefined } };
   }
   const filter = typed(view.filter, key);
-  return {
-    view: {
-      ...view,
-      filter,
-      cursor: 0,
-      prompt: { label: 'filter', text: filter },
-    },
-  };
+  const prompt = { label: 'filter', text: filter };
+  return { view: { ...view, filter, prompt, cursor: 0 } };
 }
 
 function inPrompt(view: View, key: string): Result {
@@ -48,83 +50,70 @@ function inPrompt(view: View, key: string): Result {
   }
   const closed = { ...view, prompt: undefined };
   const kind = kinds[prompt.label];
-  const selected = visibleRows(view)[view.cursor];
-  if (key === '\r' && kind && selected) {
-    return {
-      action: { kind, itemId: selected.id, text: prompt.text },
-      view: closed,
-    };
+  const card = selected(view);
+  if (key === '\r' && kind && card) {
+    const action = { kind, itemId: card.id, text: prompt.text };
+    return { action, view: closed };
   }
   if (['\x1b', '\r'].includes(key)) {
     return { view: closed };
   }
-  return {
-    view: { ...view, prompt: { ...prompt, text: typed(prompt.text, key) } },
-  };
+  const text = typed(prompt.text, key);
+  return { view: { ...view, prompt: { ...prompt, text } } };
 }
 
 function onItem(view: View, key: string): Result {
-  const selected = visibleRows(view)[view.cursor];
-  if (!selected) {
+  const card = selected(view);
+  if (!card) {
     return { view: { ...view, message: 'Nothing selected' } };
   }
   if (key === '\r') {
-    return {
-      action: { itemId: selected.id, kind: 'show' },
-      view: { ...view, detail: selected.id },
-    };
+    return { view, action: { itemId: card.id, kind: 'open' } };
   }
   if (key === 'a') {
-    return selected.isWaitingOnOperator
-      ? { view, action: { itemId: selected.id, kind: 'approve' } }
-      : { view: { ...view, message: `#${selected.id} isn't waiting on you` } };
+    return card.status === 'waiting'
+      ? { view, action: { itemId: card.id, kind: 'approve' } }
+      : { view: { ...view, message: `#${card.id} isn't waiting on you` } };
   }
   const label = key === 'p' ? 'push back' : 'retry';
   return { view: { ...view, prompt: { label, text: '' } } };
 }
 
-function move(view: View, step: number): View {
-  const last = Math.max(0, visibleRows(view).length - 1);
-  return { ...view, cursor: Math.min(last, Math.max(0, view.cursor + step)) };
+function moveTo(view: View, cursor: number): View {
+  const last = Math.max(0, listed(view).length - 1);
+  return { ...view, cursor: Math.min(last, Math.max(0, cursor)) };
 }
 
-function nextSection(view: View): View {
-  const at = sections.indexOf(view.section);
-  const section = sections[(at + 1) % sections.length] ?? 'inbox';
-  return { ...view, section, cursor: 0 };
+function jump(view: View, key: string): View {
+  const at = Number(key) - 1;
+  return at < listed(view).length ? { ...view, cursor: at } : view;
+}
+
+function nextPane(view: View): View {
+  const pane = panes[(panes.indexOf(view.pane) + 1) % panes.length] ?? 'now';
+  return { ...view, pane, cursor: 0 };
 }
 
 export function onKey(current: View, key: string): Result {
   const view = { ...current, message: undefined };
+  if (key === '\x03' || (key === 'q' && !view.prompt)) {
+    return { view, action: { kind: 'quit' } };
+  }
   if (view.prompt) {
     return inPrompt(view, key);
   }
-  if (view.detail !== undefined) {
-    return ['q', '\x1b'].includes(key)
-      ? { view: { ...view, detail: undefined } }
-      : { view };
-  }
   if (up.has(key) || down.has(key)) {
-    return { view: move(view, up.has(key) ? -1 : 1) };
+    return { view: moveTo(view, view.cursor + (up.has(key) ? -1 : 1)) };
+  }
+  if (/^[1-9]$/.test(key)) {
+    return { view: jump(view, key) };
   }
   if (key === '\t') {
-    return { view: nextSection(view) };
+    return { view: nextPane(view) };
   }
   if (key === '/') {
-    return {
-      view: { ...view, prompt: { label: 'filter', text: view.filter } },
-    };
-  }
-  if (key === 'q') {
-    return { view, action: { kind: 'quit' } };
+    const prompt = { label: 'filter', text: view.filter };
+    return { view: { ...view, prompt } };
   }
   return ['\r', 'a', 'p', 'r'].includes(key) ? onItem(view, key) : { view };
-}
-
-const esc = String.fromCharCode(27);
-
-const keyPattern = new RegExp(`${esc}\\[[0-9;]*[A-Za-z~]|${esc}|[\\s\\S]`, 'g');
-
-export function splitKeys(chunk: string): string[] {
-  return chunk.match(keyPattern) ?? [];
 }
