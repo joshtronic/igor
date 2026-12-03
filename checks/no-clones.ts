@@ -1,6 +1,8 @@
 import { join } from 'node:path';
-import { type Clone, findClones } from './clones.ts';
-import { type Check, type Finding, listFiles } from './files.ts';
+import type { Clone } from './clones.ts';
+import { findClones } from './clones.ts';
+import type { Check, Finding } from './files.ts';
+import { listFiles } from './files.ts';
 
 const name = 'no-clones';
 
