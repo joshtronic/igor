@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 import ts from 'typescript';
-import { codeCheck, type Hit, walk } from './code.ts';
+import type { Hit } from './code.ts';
+import { codeCheck, walk } from './code.ts';
 
 function specifier(node: ts.Node): ts.Expression | undefined {
   if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {

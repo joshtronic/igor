@@ -1,5 +1,6 @@
 import ts from 'typescript';
-import { codeCheck, type Hit, walk } from './code.ts';
+import type { Hit } from './code.ts';
+import { codeCheck, walk } from './code.ts';
 
 type Range = { end: number; start: number };
 

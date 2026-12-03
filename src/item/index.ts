@@ -1,13 +1,8 @@
 import { IgorError } from '../errors/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
-import {
-  type Actor,
-  nextStep,
-  type Outcome,
-  outcomes,
-  type Workflow,
-} from '../workflow/index.ts';
+import type { Actor, Outcome, Workflow } from '../workflow/index.ts';
+import { nextStep, outcomes } from '../workflow/index.ts';
 
 export type ItemState = {
   id: number;
