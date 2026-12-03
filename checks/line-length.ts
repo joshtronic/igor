@@ -1,5 +1,6 @@
 import { join } from 'node:path';
-import { type Check, type Finding, listFiles } from './files.ts';
+import type { Check, Finding } from './files.ts';
+import { listFiles } from './files.ts';
 
 const name = 'line-length';
 

@@ -1,11 +1,8 @@
 import type { Store } from '../store/index.ts';
-import {
-  type Actor,
-  nextStep,
-  type Outcome,
-  type Workflow,
-} from '../workflow/index.ts';
-import { fail, type Pushback, replay } from './history.ts';
+import type { Actor, Outcome, Workflow } from '../workflow/index.ts';
+import { nextStep } from '../workflow/index.ts';
+import type { Pushback } from './history.ts';
+import { fail, replay } from './history.ts';
 
 export type { Pushback };
 

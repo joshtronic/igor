@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import ts from 'typescript';
-import { type Check, type Finding, lineOf, listFiles } from './files.ts';
+import type { Check, Finding } from './files.ts';
+import { lineOf, listFiles } from './files.ts';
 
 export type Hit = { message: string; offset: number };
 
