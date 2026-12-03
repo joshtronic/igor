@@ -166,6 +166,7 @@ export async function evidence(
   const added = addedLines(root, base);
   return [
     '## Evidence',
+    `On \`${shortRef(root, 'HEAD')}\`.`,
     `### Commits\n\n${log.out.trim()}`,
     await changes(root, base, added),
     `### Testing\n\n${redGreen(root, base)}`,

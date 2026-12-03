@@ -110,18 +110,27 @@ function copyInto(root: string, dir: string, file: string): void {
   run(root, ['sh', '-c', script, 'cp', file, join(dir, file)]);
 }
 
-export function atBase(root: string, base: string, files: string[]): TestRun {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'igor-evidence-')));
-  run(root, ['git', 'worktree', 'add', '-q', '--detach', dir, base]);
+export function addWorktree(root: string, ref: string): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'igor-commit-')));
+  run(root, ['git', 'worktree', 'add', '-q', '--detach', dir, ref]);
   if (existsSync(join(root, 'node_modules'))) {
     symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
   }
+  return dir;
+}
+
+export function removeWorktree(root: string, dir: string): void {
+  run(root, ['git', 'worktree', 'remove', '--force', dir]);
+  rmSync(dir, { force: true, recursive: true });
+}
+
+export function atBase(root: string, base: string, files: string[]): TestRun {
+  const dir = addWorktree(root, base);
   for (const file of files) {
     copyInto(root, dir, file);
   }
   const tested = runTests(dir, files.filter(isTest));
-  run(root, ['git', 'worktree', 'remove', '--force', dir]);
-  rmSync(dir, { force: true, recursive: true });
+  removeWorktree(root, dir);
   return { ...tested, out: tested.out.replaceAll(`${dir}/`, '') };
 }
 
