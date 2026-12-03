@@ -7,13 +7,13 @@ import {
   symlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 export type Ran = { code: number; out: string };
 
 export type Case = { file: string; name: string; passed: boolean };
 
-export type TestRun = Ran & { cases: Case[] };
+export type TestRun = Ran & { cases: Case[]; lcov: string };
 
 const testCase = new RegExp(
   '<testcase name="([^"]*)"[^>]*?file="([^"]*)"[^>]*?'
@@ -59,18 +59,38 @@ function cases(xml: string): Case[] {
   }));
 }
 
-export function runTests(cwd: string, tests: string[]): TestRun {
-  const report = join(mkdtempSync(join(tmpdir(), 'igor-junit-')), 'r.xml');
+function readIfThere(file: string): string {
+  return existsSync(file) ? readFileSync(file, 'utf8') : '';
+}
+
+function coverageFlags(dir: string, isWanted: boolean): string[] {
+  return isWanted
+    ? ['--coverage', '--coverage-reporter=lcov', `--coverage-dir=${dir}`]
+    : [];
+}
+
+export function runTests(
+  cwd: string,
+  tests: string[],
+  isCovered = false,
+): TestRun {
+  const dir = mkdtempSync(join(tmpdir(), 'igor-junit-'));
+  const report = join(dir, 'r.xml');
   const ran = run(cwd, [
     'bun',
     'test',
     '--reporter=junit',
     `--reporter-outfile=${report}`,
+    ...coverageFlags(dir, isCovered),
     ...tests,
   ]);
-  const xml = existsSync(report) ? readFileSync(report, 'utf8') : '';
-  rmSync(dirname(report), { force: true, recursive: true });
-  return { ...ran, cases: cases(xml) };
+  const result = {
+    ...ran,
+    cases: cases(readIfThere(report)),
+    lcov: readIfThere(join(dir, 'lcov.info')),
+  };
+  rmSync(dir, { force: true, recursive: true });
+  return result;
 }
 
 export function isTest(file: string): boolean {

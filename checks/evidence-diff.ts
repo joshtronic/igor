@@ -1,0 +1,81 @@
+import { isRecord, parseJson } from '../src/json/index.ts';
+import { isTest, run } from './evidence-run.ts';
+
+export type Added = Map<string, Set<number>>;
+
+const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
+
+export function addedLines(root: string, base: string): Added {
+  const diff = run(root, ['git', 'diff', '-U0', `${base}...HEAD`]).out;
+  const added: Added = new Map();
+  let file = '';
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('+++ ')) {
+      file = line.replace(/^\+\+\+ (b\/)?/, '');
+      continue;
+    }
+    const m = hunk.exec(line);
+    if (m) {
+      const start = Number(m[1]);
+      const lines = added.get(file) ?? new Set<number>();
+      for (let n = 0; n < Number(m[2] ?? 1); n += 1) {
+        lines.add(start + n);
+      }
+      added.set(file, lines);
+    }
+  }
+  return added;
+}
+
+export function diffSize(root: string, base: string): string {
+  const stat = run(root, ['git', 'diff', '--numstat', `${base}...HEAD`]).out;
+  const rows = stat
+    .split('\n')
+    .filter(Boolean)
+    .map((r) => r.split('\t'));
+  const plus = rows.reduce((sum, r) => sum + (Number(r[0]) || 0), 0);
+  const minus = rows.reduce((sum, r) => sum + (Number(r[1]) || 0), 0);
+  const tests = rows.filter((r) => isTest(r[2] ?? '')).length;
+  const noun = tests === 1 ? 'test file' : 'test files';
+  const lines = `+${plus} −${minus}`;
+  return `📏 ${rows.length} files changed, ${lines} (${tests} ${noun})`;
+}
+
+function dependencies(root: string, ref: string): Record<string, string> {
+  const shown = run(root, ['git', 'show', `${ref}:package.json`]);
+  if (shown.code !== 0) {
+    return {};
+  }
+  const json = parseJson(shown.out, `package.json at ${ref}`);
+  const out: Record<string, string> = {};
+  for (const field of ['dependencies', 'devDependencies']) {
+    const deps = isRecord(json) ? json[field] : undefined;
+    for (const [name, version] of Object.entries(isRecord(deps) ? deps : {})) {
+      out[name] = String(version);
+    }
+  }
+  return out;
+}
+
+function change(name: string, from?: string, to?: string): string {
+  if (from === undefined) {
+    return `- ➕ \`${name}\` ${to}`;
+  }
+  if (to === undefined) {
+    return `- ➖ \`${name}\` ${from}`;
+  }
+  return `- 🔁 \`${name}\` ${from} → ${to}`;
+}
+
+export function dependencyChanges(root: string, base: string): string {
+  const before = dependencies(root, base);
+  const after = dependencies(root, 'HEAD');
+  const names = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const lines = names
+    .sort()
+    .filter((n) => before[n] !== after[n])
+    .map((n) => change(n, before[n], after[n]));
+  return lines.length === 0
+    ? '📦 Dependencies: no changes'
+    : `📦 Dependencies:\n\n${lines.join('\n')}`;
+}
