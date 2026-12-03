@@ -16,7 +16,8 @@ import { preferIncludes } from './prefer-includes.ts';
 import { sortedObjectKeys } from './sorted-object-keys.ts';
 import { sortedTypeMembers } from './sorted-type-members.ts';
 import { sqlNamedParams } from './sql-named-params.ts';
-import { findSuppressions, type Suppression } from './suppressions.ts';
+import type { Suppression } from './suppressions.ts';
+import { findSuppressions } from './suppressions.ts';
 import { topLevelBlankLines } from './top-level-blank-lines.ts';
 
 export const checks: Check[] = [

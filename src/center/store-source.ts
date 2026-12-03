@@ -1,5 +1,6 @@
 import { IgorError } from '../errors/index.ts';
-import { type ItemState, itemState, move, retry } from '../item/index.ts';
+import type { ItemState } from '../item/index.ts';
+import { itemState, move, retry } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
 import type { Action } from './keys.ts';
