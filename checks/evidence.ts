@@ -30,12 +30,16 @@ function caseList(list: Case[]): string {
 
 function errors(ran: Ran): string {
   const kept = ran.out.split('\n').filter((l) => errorLine.test(l));
-  return kept.length > 0 ? `\n\n${fence}\n${kept.join('\n')}\n${fence}` : '';
+  return kept.length > 0 ? `${fence}\n${kept.join('\n')}\n${fence}` : '';
+}
+
+function paragraphs(parts: string[]): string {
+  return parts.filter(Boolean).join('\n\n');
 }
 
 function testBlock(parts: string[], ran: TestRun): string {
   const head = `${command(parts)} → exit ${ran.code} ${mark(ran.code)}`;
-  return `${head}\n\n${caseList(ran.cases)}${errors(ran)}`;
+  return paragraphs([head, caseList(ran.cases), errors(ran)]);
 }
 
 function redGreen(root: string, base: string): string {
@@ -73,7 +77,7 @@ function fullSuite(root: string): string {
   const all = `<details><summary>All tests</summary>\n\n${byFile(ran.cases)}`;
   return [
     '#### 🧪 Full suite',
-    `${count}${errors(ran)}`,
+    paragraphs([count, errors(ran)]),
     `${all}\n\n</details>`,
   ].join('\n\n');
 }

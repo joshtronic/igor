@@ -115,6 +115,7 @@ test('a new module fails red by name, with no temp paths', async () => {
   expect(out).toMatch(/before the change \(`[0-9a-f]{7}`\)/);
   expect(out).toContain("Cannot find module './fresh.ts' from 'fresh.test.ts'");
   expect(out).not.toContain('igor-evidence-');
+  expect(out).not.toContain('\n\n\n');
 });
 
 test('evidence says so when no test files changed', async () => {
