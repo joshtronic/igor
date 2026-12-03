@@ -13,14 +13,14 @@ export type Span = { text: string; bare?: string; style?: Style };
 export type Line = Span[];
 
 const codes: Record<Style, string> = {
-  accent: '1;38;5;141',
-  blue: '38;5;75',
+  accent: '1;35',
+  blue: '34',
   bold: '1',
   dim: '2',
-  green: '38;5;114',
-  grey: '38;5;240',
-  red: '38;5;203',
-  yellow: '38;5;221',
+  green: '32',
+  grey: '90',
+  red: '31',
+  yellow: '33',
 };
 
 export function span(text: string, style?: Style, bare?: string): Span {
