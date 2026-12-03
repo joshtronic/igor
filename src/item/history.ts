@@ -15,15 +15,19 @@ export type History = {
 
 type Data = Record<string, unknown>;
 
-type Apply = (h: History, data: Data, w: Workflow) => string | undefined;
+const malformed: unique symbol = Symbol('malformed');
 
-const malformed = 'malformed';
+type Malformed = typeof malformed;
+
+type Problem = Malformed | string | undefined;
+
+type Apply = (h: History, data: Data, w: Workflow) => Problem;
 
 export function fail(message: string): never {
   throw new IgorError('item', message);
 }
 
-function created(h: History, data: Data): string | undefined {
+function created(h: History, data: Data): Malformed | undefined {
   if (typeof data.idea !== 'string' || typeof data.title !== 'string') {
     return malformed;
   }
@@ -31,7 +35,7 @@ function created(h: History, data: Data): string | undefined {
   return undefined;
 }
 
-function moved(h: History, data: Data): string | undefined {
+function moved(h: History, data: Data): Problem {
   const { from, outcome, to } = data;
   const isOutcome = outcomes.some((o) => o === outcome);
   if (typeof from !== 'string' || typeof to !== 'string' || !isOutcome) {
@@ -44,7 +48,7 @@ function moved(h: History, data: Data): string | undefined {
   return undefined;
 }
 
-function settled(h: History, data: Data, w: Workflow): string | undefined {
+function settled(h: History, data: Data, w: Workflow): Malformed | undefined {
   const name = w.steps.find((s) => s.name === data.step)?.artifact;
   if (!name) {
     return malformed;
@@ -53,7 +57,7 @@ function settled(h: History, data: Data, w: Workflow): string | undefined {
   return undefined;
 }
 
-function opened(h: History, data: Data): string | undefined {
+function opened(h: History, data: Data): Malformed | undefined {
   const { note, pushbackId, step } = data;
   const isText = typeof note === 'string' && typeof step === 'string';
   if (typeof pushbackId !== 'number' || !isText) {
@@ -63,7 +67,7 @@ function opened(h: History, data: Data): string | undefined {
   return undefined;
 }
 
-function resolved(h: History, data: Data): string | undefined {
+function resolved(h: History, data: Data): Problem {
   const id = data.pushbackId;
   if (typeof id !== 'number') {
     return malformed;
