@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import { withoutGitVars } from '../git/index.ts';
-import { openStore, type Store } from '../store/index.ts';
+import type { Store } from '../store/index.ts';
+import { openStore } from '../store/index.ts';
 
 export type Scratch = {
   projectId: () => number;

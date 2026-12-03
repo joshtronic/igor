@@ -1,5 +1,6 @@
 import ts from 'typescript';
-import { codeCheck, type Hit } from './code.ts';
+import type { Hit } from './code.ts';
+import { codeCheck } from './code.ts';
 import { isAllowComment } from './suppressions.ts';
 
 function commentRanges(node: ts.Node, text: string): ts.CommentRange[] {

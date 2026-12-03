@@ -1,5 +1,6 @@
 import type ts from 'typescript';
-import { codeCheck, type Hit, walk } from './code.ts';
+import type { Hit } from './code.ts';
+import { codeCheck, walk } from './code.ts';
 import type { Check } from './files.ts';
 
 export type Entry = { group: number; label: string; name: string };

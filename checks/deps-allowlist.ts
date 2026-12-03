@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 import { parseJson } from '../src/json/index.ts';
 import approved from './approved-deps.json';
-import { type Check, type Finding, lineOf } from './files.ts';
+import type { Check, Finding } from './files.ts';
+import { lineOf } from './files.ts';
 
 const name = 'deps-allowlist';
 

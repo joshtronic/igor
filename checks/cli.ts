@@ -8,7 +8,8 @@ import {
 } from './commit-messages.ts';
 import { coverageReport } from './coverage.ts';
 import { gateSteps } from './evidence.ts';
-import { type Finding, listFiles, type Report } from './files.ts';
+import type { Finding, Report } from './files.ts';
+import { listFiles } from './files.ts';
 import { fixFiles, fixStaged } from './fix.ts';
 import { runGate } from './hermetic.ts';
 import { report, runAll } from './index.ts';

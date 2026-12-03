@@ -1,5 +1,6 @@
 import ts from 'typescript';
-import { codeCheck, type Hit } from './code.ts';
+import type { Hit } from './code.ts';
+import { codeCheck } from './code.ts';
 
 function touching(source: ts.SourceFile): Hit[] {
   const text = source.getFullText();
