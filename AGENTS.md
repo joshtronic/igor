@@ -13,10 +13,11 @@
 
 ## Stacks
 
-- Merge upward. Never rebase or force-push a pushed branch.
-- After merging up, push every branch. The pre-push hook gates each
-  pushed commit in its own worktree.
-- Then regenerate every PR's evidence and description, bottom first.
+- Work one PR at a time: the one under review. Fix it, push it,
+  regenerate its evidence and description, then stop.
+- Merge a fix into the next PR only when review reaches that PR, never
+  ahead of it. Merge upward; never rebase or force-push a pushed branch.
+- The pre-push hook gates each pushed commit in its own worktree.
 
 ## Evidence
 

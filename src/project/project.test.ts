@@ -26,16 +26,16 @@ test('init writes the config and registers the repo by folder name', () => {
     gates,
     allowHosts: [],
     checks: [],
-    mainBranch: 'main',
+    defaultBranch: 'main',
     ship: 'merge',
     workflow: 'change',
   });
 });
 
-test('the main branch is the branch the repo is on', () => {
+test('the default branch is the branch the repo is on', () => {
   const repo = scratchRepo('trunk');
   initProject(scratch.store(), repo, gates);
-  expect(readConfig(repo).mainBranch).toBe('trunk');
+  expect(readConfig(repo).defaultBranch).toBe('trunk');
 });
 
 test('init again returns the same project and keeps the config', () => {
@@ -82,7 +82,7 @@ test('each bad field is named, with the file', () => {
     gates,
     allowHosts: [],
     checks: [],
-    mainBranch: 'main',
+    defaultBranch: 'main',
     ship: 'merge',
     workflow: 'change',
   };
@@ -92,7 +92,7 @@ test('each bad field is named, with the file', () => {
     ['checks', 'lint'],
     ['allowHosts', [1]],
     ['ship', 'yolo'],
-    ['mainBranch', ''],
+    ['defaultBranch', ''],
   ];
   for (const [field, value] of bad) {
     writeConfig(repo, JSON.stringify({ ...good, [field]: value }));
