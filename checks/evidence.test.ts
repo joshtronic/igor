@@ -73,3 +73,19 @@ test('a failing gate shows the end of its output, not a summary', async () => {
     '→ exit 1\n\n```\nsrc/a.ts:3:1 broken\n```',
   );
 });
+
+test('a named base shows as a commit, and temp paths are dropped', async () => {
+  const dir = scratchRepo();
+  await stage(dir, {
+    'fresh.test.ts':
+      "import { fresh } from './fresh.ts';\n"
+      + "import { test } from 'bun:test';\n"
+      + "test('fresh', () => fresh());\n",
+    'fresh.ts': 'export function fresh(): void {}\n',
+  });
+  git(dir, 'commit', '-q', '-m', 'feat: fresh');
+  const out = evidence(dir, 'HEAD~1', gate);
+  expect(out).toMatch(/### Red: changed tests on [0-9a-f]{7}\n/);
+  expect(out).toContain("Cannot find module './fresh.ts' from 'fresh.test.ts'");
+  expect(out).not.toContain('igor-evidence-');
+});
