@@ -23,8 +23,8 @@ function config(over: Partial<ProjectConfig>): ProjectConfig {
   return {
     allowHosts: [],
     checks: [],
+    defaultBranch: 'main',
     gates: [],
-    mainBranch: 'main',
     ship: 'merge',
     workflow: 'change',
     ...over,

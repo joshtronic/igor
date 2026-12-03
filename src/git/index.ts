@@ -39,6 +39,7 @@ export function createWorktree(
   repo: string,
   stateDir: string,
   itemId: number,
+  base: string,
 ): { branch: string; path: string } {
   const branch = `igor/${itemId}`;
   const path = join(stateDir, 'worktrees', String(itemId));
@@ -49,7 +50,7 @@ export function createWorktree(
       '--quiet',
       branch,
     ]).ok;
-    const add = hasBranch ? [path, branch] : ['-b', branch, path];
+    const add = hasBranch ? [path, branch] : ['-b', branch, path, base];
     run(repo, ['worktree', 'add', '-q', ...add]);
   }
   return { branch, path };
@@ -126,7 +127,7 @@ function identity(repo: string): string[] {
   if (run(repo, ['config', 'user.email']).ok) {
     return [];
   }
-  return ['-c', 'user.name=Igor', '-c', 'user.email=igor@localhost'];
+  return ['-c', 'user.name=Igor', '-c', 'user.email=noreply@igor.bot'];
 }
 
 export function shipBranch(
