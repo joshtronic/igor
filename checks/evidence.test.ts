@@ -1,13 +1,7 @@
-import { afterAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
+import { git, scratchRepo } from '../src/testing/index.ts';
 import { evidence, gateSteps } from './evidence.ts';
 import { fixedAdd, gate, section, stage } from './testing/evidence.ts';
-import {
-  git,
-  removeScratchRepos,
-  scratchRepo,
-} from './testing/scratch-repo.ts';
-
-afterAll(removeScratchRepos);
 
 test('evidence opens with its heading, then the commits', async () => {
   const { base, dir } = await fixedAdd();

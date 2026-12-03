@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withoutGitVars } from '../src/git/index.ts';
 
 export type Ran = { code: number; out: string };
 
@@ -29,14 +30,8 @@ const entities: Record<string, string> = {
   quot: '"',
 };
 
-export function withoutGit(): Record<string, string | undefined> {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
-  );
-}
-
 export function run(cwd: string, command: string[]): Ran {
-  const env = withoutGit();
+  const env = withoutGitVars();
   const ran = Bun.spawnSync(command, {
     cwd,
     env,
