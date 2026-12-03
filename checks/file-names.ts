@@ -1,4 +1,5 @@
-import { type Check, listFiles } from './files.ts';
+import type { Check } from './files.ts';
+import { listFiles } from './files.ts';
 
 const name = 'file-names';
 

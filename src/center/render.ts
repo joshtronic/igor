@@ -1,14 +1,9 @@
 import { mainLines, mainTitle } from './main-pane.ts';
 import { cardLines } from './sidebar.ts';
-import { fit, type Line, span, spread } from './spans.ts';
-import {
-  type Card,
-  finished,
-  inbox,
-  running,
-  selected,
-  type View,
-} from './view.ts';
+import type { Line } from './spans.ts';
+import { fit, span, spread } from './spans.ts';
+import type { Card, View } from './view.ts';
+import { finished, inbox, running, selected } from './view.ts';
 
 const keys = [
   'j/k move',
