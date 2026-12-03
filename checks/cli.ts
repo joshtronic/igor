@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { evidenceAt, prePush } from './at-commit.ts';
 import {
   cleanMessage,
   commitProblems,
@@ -6,11 +7,12 @@ import {
   isMerging,
 } from './commit-messages.ts';
 import { coverageReport } from './coverage.ts';
-import { evidence, gateSteps } from './evidence.ts';
+import { gateSteps } from './evidence.ts';
 import { type Finding, listFiles, type Report } from './files.ts';
 import { fixFiles, fixStaged } from './fix.ts';
 import { runGate } from './hermetic.ts';
 import { report, runAll } from './index.ts';
+import { bodyProblems } from './pr-body.ts';
 
 const root = join(import.meta.dir, '..');
 
@@ -19,7 +21,7 @@ const files = {
   lcov: join(root, 'coverage', 'lcov.info'),
 };
 
-const [command = 'checks', arg = ''] = process.argv.slice(2);
+const [command = 'checks', arg = '', ref = 'HEAD'] = process.argv.slice(2);
 
 function fixed(list: string[]): Report {
   return { code: 0, stderr: [], stdout: list.map((f) => `fixed ${f}`) };
@@ -38,6 +40,11 @@ async function message(file: string): Promise<Report> {
   return report({ findings, suppressions: [] });
 }
 
+async function prBody(file: string, sha: string): Promise<Report> {
+  const problems = bodyProblems(await Bun.file(file).text(), sha);
+  return { code: problems.length > 0 ? 1 : 0, stderr: problems, stdout: [] };
+}
+
 async function packageJson(): Promise<string> {
   return Bun.file(join(root, 'package.json')).text();
 }
@@ -50,13 +57,7 @@ async function run(): Promise<Report> {
       return {
         code: 0,
         stderr: [],
-        stdout: [
-          await evidence(
-            root,
-            arg || 'origin/main',
-            gateSteps(await packageJson()),
-          ),
-        ],
+        stdout: [await evidenceAt(root, arg || 'origin/main', ref)],
       };
     case 'gate':
       return {
@@ -64,6 +65,14 @@ async function run(): Promise<Report> {
         stderr: [],
         stdout: [],
       };
+    case 'pre-push':
+      return {
+        code: await prePush(root, await Bun.stdin.text()),
+        stderr: [],
+        stdout: [],
+      };
+    case 'pr-body':
+      return prBody(arg, ref);
     case 'fix':
       return fixed(fixFiles(root, await listFiles(root)));
     case 'fix-staged':
