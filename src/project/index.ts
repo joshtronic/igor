@@ -10,8 +10,8 @@ export type Command = { cmd: string[]; name: string };
 export type ProjectConfig = {
   allowHosts: string[];
   checks: Command[];
+  defaultBranch: string;
   gates: Command[];
-  mainBranch: string;
   ship: 'merge' | 'pr';
   workflow: 'change';
 };
@@ -74,8 +74,8 @@ export function readConfig(repo: string): ProjectConfig {
   return {
     allowHosts: need(strings(data.allowHosts), 'allowHosts'),
     checks: need(commands(data.checks), 'checks'),
+    defaultBranch: need(branch(data.defaultBranch), 'defaultBranch'),
     gates: need(commands(data.gates), 'gates'),
-    mainBranch: need(branch(data.mainBranch), 'mainBranch'),
     ship: need(ship(data.ship), 'ship'),
     workflow: need(
       data.workflow === 'change' ? 'change' : undefined,
@@ -90,11 +90,11 @@ export function initProject(s: Store, path: string, gates: Command[]): Project {
     fail(`not a git repository: ${path}`);
   }
   if (!existsSync(configPath(repo))) {
-    const mainBranch =
+    const defaultBranch =
       gitOutput(repo, ['symbolic-ref', '--short', 'HEAD'])?.trim() ?? 'main';
     const config: ProjectConfig = {
+      defaultBranch,
       gates,
-      mainBranch,
       allowHosts: [],
       checks: [],
       ship: 'merge',
