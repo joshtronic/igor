@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
 } from 'node:fs';
@@ -97,7 +98,11 @@ function atBase(root: string, base: string, files: string[]): Ran {
       join(dir, file),
     ]);
   }
-  const ran = runTests(dir, files.filter(isTest));
+  const tested = runTests(dir, files.filter(isTest));
+  const ran = {
+    ...tested,
+    out: tested.out.replaceAll(`${realpathSync(dir)}/`, ''),
+  };
   run(root, ['git', 'worktree', 'remove', '--force', dir]);
   rmSync(dir, { force: true, recursive: true });
   return ran;
@@ -130,6 +135,10 @@ function runTests(cwd: string, tests: string[]): Ran {
   return { code: ran.code, out: `${cases(xml)}\n${ran.out}` };
 }
 
+function short(root: string, ref: string): string {
+  return run(root, ['git', 'rev-parse', '--short=7', ref]).out.trim();
+}
+
 function isTest(file: string): boolean {
   return file.endsWith('.test.ts');
 }
@@ -144,7 +153,7 @@ function testSections(root: string, base: string): string {
   const red = testBlock(command, atBase(root, base, files));
   const green = testBlock(command, runTests(root, tests));
   return [
-    `### Red: changed tests on ${base.slice(0, 7)}\n\n${red}`,
+    `### Red: changed tests on ${short(root, base)}\n\n${red}`,
     `### Green: the same tests on this branch\n\n${green}`,
   ].join('\n\n');
 }
