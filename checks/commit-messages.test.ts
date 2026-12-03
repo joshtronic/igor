@@ -8,7 +8,11 @@ import {
   commitsSince,
   isMerging,
 } from './commit-messages.ts';
-import { git, removeScratchRepos, scratchRepo } from './scratch-repo.ts';
+import {
+  git,
+  removeScratchRepos,
+  scratchRepo,
+} from './testing/scratch-repo.ts';
 
 afterAll(removeScratchRepos);
 
