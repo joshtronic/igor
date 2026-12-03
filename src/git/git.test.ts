@@ -48,13 +48,22 @@ function withOrigin(repo: string): string {
 test('createWorktree makes igor/<id> under the state dir, once', () => {
   const repo = scratchRepo();
   const state = stateDir();
-  const first = createWorktree(repo, state, 7);
+  const first = createWorktree(repo, state, 7, 'main');
   expect(first).toEqual({
     branch: 'igor/7',
     path: join(state, 'worktrees', '7'),
   });
   expect(git(first.path, 'branch', '--show-current')).toBe('igor/7');
-  expect(createWorktree(repo, state, 7)).toEqual(first);
+  expect(createWorktree(repo, state, 7, 'main')).toEqual(first);
+});
+
+test('createWorktree branches from the base, not the checkout', () => {
+  const repo = scratchRepo();
+  const main = git(repo, 'rev-parse', 'main');
+  git(repo, 'checkout', '-q', '-b', 'elsewhere');
+  commit(repo, { 'x.txt': 'x\n' }, 'elsewhere');
+  const { path } = createWorktree(repo, stateDir(), 8, 'main');
+  expect(git(path, 'rev-parse', 'HEAD')).toBe(main);
 });
 
 test('diffStat counts the change and names the test files', () => {
@@ -164,6 +173,6 @@ test('shipping works where git has no name or email set', () => {
     process.env.HOME = home;
   }
   expect(git(bare, 'log', '-1', '--format=%cn <%ce>', 'main')).toBe(
-    'Igor <igor@localhost>',
+    'Igor <noreply@igor.bot>',
   );
 });
