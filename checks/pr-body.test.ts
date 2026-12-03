@@ -1,0 +1,46 @@
+import { expect, test } from 'bun:test';
+import { bodyProblems } from './pr-body.ts';
+
+const sha = 'abc1234';
+
+function body(evidenceSha: string, ciSha: string): string {
+  return [
+    'Intro.',
+    '## Evidence',
+    `On \`${evidenceSha}\`.`,
+    '### CI',
+    `✅ \`check\` pass on \`${ciSha}\`: https://example.com/run`,
+  ].join('\n\n');
+}
+
+test('a body whose evidence and CI name the pushed commit passes', () => {
+  expect(bodyProblems(body(sha, sha), sha)).toEqual([]);
+});
+
+test('evidence from another commit is refused', () => {
+  expect(bodyProblems(body('def5678', sha), sha)).toEqual([
+    'evidence ran on def5678, but the branch is at abc1234',
+  ]);
+});
+
+test('CI from another commit is refused', () => {
+  expect(bodyProblems(body(sha, 'def5678'), sha)).toEqual([
+    'CI ran on def5678, but the branch is at abc1234',
+  ]);
+});
+
+test('a body without evidence or CI is refused', () => {
+  expect(bodyProblems('Intro only.', sha)).toEqual([
+    'the body has no evidence line',
+    'the body has no CI line',
+  ]);
+});
+
+test('failing CI is refused even on the right commit', () => {
+  const failed = body(sha, sha).replace('✅ `check` pass', '❌ `check` fail');
+  expect(bodyProblems(failed, sha)).toEqual(['CI did not pass']);
+});
+
+test('a full sha is compared by its short form', () => {
+  expect(bodyProblems(body(sha, sha), `${sha}${'0'.repeat(33)}`)).toEqual([]);
+});

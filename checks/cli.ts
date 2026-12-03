@@ -12,6 +12,7 @@ import { type Finding, listFiles, type Report } from './files.ts';
 import { fixFiles, fixStaged } from './fix.ts';
 import { runGate } from './hermetic.ts';
 import { report, runAll } from './index.ts';
+import { bodyProblems } from './pr-body.ts';
 
 const root = join(import.meta.dir, '..');
 
@@ -37,6 +38,11 @@ async function message(file: string): Promise<Report> {
     file: 'message',
   }));
   return report({ findings, suppressions: [] });
+}
+
+async function prBody(file: string, sha: string): Promise<Report> {
+  const problems = bodyProblems(await Bun.file(file).text(), sha);
+  return { code: problems.length > 0 ? 1 : 0, stderr: problems, stdout: [] };
 }
 
 async function packageJson(): Promise<string> {
@@ -65,6 +71,8 @@ async function run(): Promise<Report> {
         stderr: [],
         stdout: [],
       };
+    case 'pr-body':
+      return prBody(arg, ref);
     case 'fix':
       return fixed(fixFiles(root, await listFiles(root)));
     case 'fix-staged':
