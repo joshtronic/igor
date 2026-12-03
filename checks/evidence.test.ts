@@ -7,7 +7,7 @@ test('evidence opens with its heading, then the commits', async () => {
   const { base, dir } = await fixedAdd();
   expect(await evidence(dir, base, gate)).toMatch(
     new RegExp(
-      '^## Evidence\\n\\n'
+      '^## Evidence\\n\\nOn `[0-9a-f]{7}`\\.\\n\\n'
         + '### Commits\\n\\n- `[0-9a-f]{7}` fix: add sums\\n',
     ),
   );
