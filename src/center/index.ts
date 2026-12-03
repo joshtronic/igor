@@ -1,5 +1,6 @@
 import { demoView, tick } from './demo.ts';
-import { type Action, onKey, splitKeys } from './keys.ts';
+import type { Action } from './keys.ts';
+import { onKey, splitKeys } from './keys.ts';
 import { render } from './render.ts';
 import { paint } from './spans.ts';
 import { openScreen } from './term.ts';
