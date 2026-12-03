@@ -39,7 +39,7 @@ test('deps-allowlist passes the approved packages', async () => {
   expect(await run('deps-allowlist', 'deps-allowlist/good')).toEqual([]);
 });
 
-test('no-new-markdown finds any markdown but the README', async () => {
+test('no-new-markdown finds any markdown but README and AGENTS', async () => {
   expect(await lines('no-new-markdown')).toEqual([
     'docs/spec.md:1',
     'src/notes.md:1',
