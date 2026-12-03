@@ -8,7 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { withoutGitVars } from '../src/git/index.ts';
+import { sharedHermeticEnv } from './hermetic.ts';
 
 export type Ran = { code: number; out: string };
 
@@ -31,7 +31,7 @@ const entities: Record<string, string> = {
 };
 
 export function run(cwd: string, command: string[]): Ran {
-  const env = withoutGitVars();
+  const env = sharedHermeticEnv();
   const ran = Bun.spawnSync(command, {
     cwd,
     env,
