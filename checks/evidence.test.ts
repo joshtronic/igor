@@ -1,7 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
 import { evidence, gateSteps } from './evidence.ts';
-import { fixedAdd, gate, section, stage } from './evidence-scratch.ts';
-import { git, removeScratchRepos, scratchRepo } from './scratch-repo.ts';
+import { fixedAdd, gate, section, stage } from './testing/evidence.ts';
+import {
+  git,
+  removeScratchRepos,
+  scratchRepo,
+} from './testing/scratch-repo.ts';
 
 afterAll(removeScratchRepos);
 
