@@ -23,7 +23,7 @@ import { findSuppressions } from './suppressions.ts';
 
 const fence = '```';
 
-const errorLine = /^error: |^Expected|^Received/;
+const errorLine = /^error: |^\w*Error: |^Expected|^Received/;
 
 function mark(code: number): string {
   return code === 0 ? '✅' : '❌';
