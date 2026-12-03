@@ -4,6 +4,9 @@
   "private": true,
   "license": "GPL-3.0-only",
   "type": "module",
+  "bin": {
+    "igor": "src/cli/main.ts"
+  },
   "scripts": {
     "test": "bun test --coverage && bun run coverage",
     "types": "tsc --noEmit",
@@ -11,6 +14,7 @@
     "checks": "bun checks/cli.ts checks",
     "coverage": "bun checks/cli.ts coverage",
     "check": "bun run types && bun run lint && bun run checks && bun run test",
+    "demo": "bun src/cli/main.ts demo",
     "fix": "bun checks/cli.ts fix",
     "prepare": "git config core.hooksPath .githooks"
   },
