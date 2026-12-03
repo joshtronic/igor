@@ -151,3 +151,19 @@ test('a second ship reuses Igor’s worktree and builds on the first', () => {
   const files = git(bare, 'ls-tree', '--name-only', 'main').split('\n');
   expect(files).toEqual(expect.arrayContaining(['b.ts', 'c.ts']));
 });
+
+test('shipping works where git has no name or email set', () => {
+  const repo = scratchRepo();
+  const bare = withOrigin(repo);
+  feature(repo, { 'b.ts': 'b\n' });
+  const home = process.env.HOME;
+  process.env.HOME = stateDir();
+  try {
+    expect(shipBranch(repo, stateDir(), 'feature', 'main').ok).toBe(true);
+  } finally {
+    process.env.HOME = home;
+  }
+  expect(git(bare, 'log', '-1', '--format=%cn <%ce>', 'main')).toBe(
+    'Igor <igor@localhost>',
+  );
+});
