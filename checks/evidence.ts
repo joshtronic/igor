@@ -1,174 +1,128 @@
+import { IgorError } from '../src/errors/index.ts';
+import { isRecord, parseJson } from '../src/json/index.ts';
 import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-
-type Ran = { code: number; out: string };
+  atBase,
+  type Case,
+  changedFiles,
+  isTest,
+  type Ran,
+  run,
+  runTests,
+  shortRef,
+  type TestRun,
+} from './evidence-run.ts';
 
 const fence = '```';
 
-const testLine = /^\((pass|fail)\) |^\s*\d+ (pass|fail)$|^error: /;
+const errorLine = /^error: |^Expected|^Received/;
 
-const testCase =
-  /<testcase name="([^"]*)"[^>]*?(?:\/>|>([\s\S]*?)<\/testcase>)/g;
-
-const entities: Record<string, string> = {
-  amp: '&',
-  apos: "'",
-  gt: '>',
-  lt: '<',
-  quot: '"',
-};
-
-const gateLine = /^\s*\d+ (pass|fail)$|line coverage|^\S+:\d+ \S+: |^error: /;
-
-export function withoutGit(): Record<string, string | undefined> {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
-  );
+function mark(code: number): string {
+  return code === 0 ? '✅' : '❌';
 }
 
-function run(cwd: string, command: string[]): Ran {
-  const env = withoutGit();
-  const ran = Bun.spawnSync(command, {
-    cwd,
-    env,
-    stderr: 'pipe',
-    stdout: 'pipe',
-  });
-  const out = `${ran.stdout.toString()}${ran.stderr.toString()}`;
-  return { out, code: ran.exitCode };
+function command(parts: string[]): string {
+  return `\`${parts.join(' ')}\``;
 }
 
-function lines(text: string, keep: RegExp): string {
-  return text
-    .split('\n')
-    .filter((l) => keep.test(l))
-    .map((l) => l.replace(/ \[[\d.]+ms\]$/, ''))
-    .join('\n');
+function caseList(list: Case[]): string {
+  return list.map((c) => `- ${c.passed ? '✅' : '❌'} ${c.name}`).join('\n');
 }
 
-function tail(text: string): string {
-  return text.trimEnd().split('\n').slice(-40).join('\n');
+function errors(ran: Ran): string {
+  const kept = ran.out.split('\n').filter((l) => errorLine.test(l));
+  return kept.length > 0 ? `\n\n${fence}\n${kept.join('\n')}\n${fence}` : '';
 }
 
-function block(command: string[], ran: Ran, shown: string): string {
-  const label = `\`${command.join(' ')}\` → exit ${ran.code}`;
-  return `${label}\n\n${fence}\n${shown}\n${fence}`;
+function testBlock(parts: string[], ran: TestRun): string {
+  const head = `${command(parts)} → exit ${ran.code} ${mark(ran.code)}`;
+  return `${head}\n\n${caseList(ran.cases)}${errors(ran)}`;
 }
 
-function testBlock(command: string[], ran: Ran): string {
-  return block(command, ran, lines(ran.out, testLine));
-}
-
-function gateBlock(gate: string[], ran: Ran): string {
-  return block(
-    gate,
-    ran,
-    ran.code === 0 ? lines(ran.out, gateLine) : tail(ran.out),
-  );
-}
-
-function changed(root: string, base: string): string[] {
-  const range = ['diff', '--name-only', '--diff-filter=AM', `${base}...HEAD`];
-  return run(root, ['git', ...range])
-    .out.split('\n')
-    .filter((f) => /\.test\.ts$|(^|\/)fixtures\//.test(f));
-}
-
-function atBase(root: string, base: string, files: string[]): Ran {
-  const dir = mkdtempSync(join(tmpdir(), 'igor-evidence-'));
-  run(root, ['git', 'worktree', 'add', '-q', '--detach', dir, base]);
-  if (existsSync(join(root, 'node_modules'))) {
-    symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
-  }
-  for (const file of files) {
-    run(root, [
-      'sh',
-      '-c',
-      'mkdir -p "$(dirname "$2")" && cp "$1" "$2"',
-      'cp',
-      file,
-      join(dir, file),
-    ]);
-  }
-  const tested = runTests(dir, files.filter(isTest));
-  const ran = {
-    ...tested,
-    out: tested.out.replaceAll(`${realpathSync(dir)}/`, ''),
-  };
-  run(root, ['git', 'worktree', 'remove', '--force', dir]);
-  rmSync(dir, { force: true, recursive: true });
-  return ran;
-}
-
-function decodeEntities(text: string): string {
-  return text.replace(/&(\w+);/g, (all, name: string) => entities[name] ?? all);
-}
-
-function cases(xml: string): string {
-  return [...xml.matchAll(testCase)]
-    .map((m) => {
-      const failed = (m[2] ?? '').includes('<failure');
-      return `(${failed ? 'fail' : 'pass'}) ${decodeEntities(m[1] ?? '')}`;
-    })
-    .join('\n');
-}
-
-function runTests(cwd: string, tests: string[]): Ran {
-  const report = join(mkdtempSync(join(tmpdir(), 'igor-junit-')), 'r.xml');
-  const ran = run(cwd, [
-    'bun',
-    'test',
-    '--reporter=junit',
-    `--reporter-outfile=${report}`,
-    ...tests,
-  ]);
-  const xml = existsSync(report) ? readFileSync(report, 'utf8') : '';
-  rmSync(dirname(report), { force: true, recursive: true });
-  return { code: ran.code, out: `${cases(xml)}\n${ran.out}` };
-}
-
-function short(root: string, ref: string): string {
-  return run(root, ['git', 'rev-parse', '--short=7', ref]).out.trim();
-}
-
-function isTest(file: string): boolean {
-  return file.endsWith('.test.ts');
-}
-
-function testSections(root: string, base: string): string {
-  const files = changed(root, base);
+function redGreen(root: string, base: string): string {
+  const files = changedFiles(root, base);
   const tests = files.filter(isTest);
   if (tests.length === 0) {
-    return '### Red and green\n\nNo test files changed.';
+    return 'No test files changed.';
   }
-  const command = ['bun', 'test', ...tests];
-  const red = testBlock(command, atBase(root, base, files));
-  const green = testBlock(command, runTests(root, tests));
+  const parts = ['bun', 'test', ...tests];
+  const red = atBase(root, base, files);
+  const warning =
+    red.code === 0
+      ? "\n\n⚠️ These tests pass without the change, so they don't show it."
+      : '';
   return [
-    `### Red: changed tests on ${short(root, base)}\n\n${red}`,
-    `### Green: the same tests on this branch\n\n${green}`,
+    `#### 🔴 Red: before the change (\`${shortRef(root, base)}\`)`,
+    `${testBlock(parts, red)}${warning}`,
+    '#### 🟢 Green: on this branch',
+    testBlock(parts, runTests(root, tests)),
   ].join('\n\n');
 }
 
-export function evidence(root: string, base: string, gate: string[]): string {
+function byFile(list: Case[]): string {
+  const files = [...new Set(list.map((c) => c.file))];
+  return files
+    .map((f) => `**${f}**\n\n${caseList(list.filter((c) => c.file === f))}`)
+    .join('\n\n');
+}
+
+function fullSuite(root: string): string {
+  const ran = runTests(root, []);
+  const failed = ran.cases.filter((c) => !c.passed).length;
+  const passed = ran.cases.length - failed;
+  const count = `${mark(failed)} ${passed} passed, ${failed} failed`;
+  const all = `<details><summary>All tests</summary>\n\n${byFile(ran.cases)}`;
+  return [
+    '#### 🧪 Full suite',
+    `${count}${errors(ran)}`,
+    `${all}\n\n</details>`,
+  ].join('\n\n');
+}
+
+function gate(root: string, steps: string[][]): string {
+  const rows: string[] = [];
+  const failures: string[] = [];
+  for (const step of steps) {
+    const ran = run(root, step);
+    rows.push(
+      `| ${command(step)} | ${ran.code === 0 ? '✅' : `❌ exit ${ran.code}`} |`,
+    );
+    if (ran.code !== 0) {
+      const tail = ran.out.trimEnd().split('\n').slice(-40).join('\n');
+      failures.push(`**${command(step)}**\n\n${fence}\n${tail}\n${fence}`);
+    }
+  }
+  const table = ['| Step | Result |', '| --- | --- |', ...rows].join('\n');
+  return ['### Gate', table, ...failures].join('\n\n');
+}
+
+export function gateSteps(packageJson: string): string[][] {
+  const parsed = parseJson(packageJson, 'package.json');
+  const scripts = isRecord(parsed) ? parsed.scripts : undefined;
+  const check = isRecord(scripts) ? scripts.check : undefined;
+  if (typeof check !== 'string') {
+    throw new IgorError('checks', 'package.json has no check script');
+  }
+  return check.split(' && ').map((step) => step.split(' '));
+}
+
+export function evidence(
+  root: string,
+  base: string,
+  steps: string[][],
+): string {
   const log = run(root, [
     'git',
     'log',
-    '--oneline',
+    '--format=- `%h` %s',
     '--no-merges',
     `${base}..HEAD`,
   ]);
   return [
-    `### Commits\n\n${fence}\n${log.out.trim()}\n${fence}`,
-    testSections(root, base),
-    `### Gate\n\n${gateBlock(gate, run(root, gate))}`,
+    '---',
+    '## Evidence',
+    `### Commits\n\n${log.out.trim()}`,
+    `### Testing\n\n${redGreen(root, base)}`,
+    fullSuite(root),
+    gate(root, steps),
   ].join('\n\n');
 }

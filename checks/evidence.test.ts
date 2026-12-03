@@ -1,11 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { evidence } from './evidence.ts';
+import { evidence, gateSteps } from './evidence.ts';
 import { git, removeScratchRepos, scratchRepo } from './scratch-repo.ts';
 
 afterAll(removeScratchRepos);
 
-const gate = ['sh', '-c', 'echo " 9 pass"; echo noise'];
+const gate = [['sh', '-c', 'echo fine']];
 
 async function stage(
   dir: string,
@@ -17,13 +17,16 @@ async function stage(
   git(dir, 'add', '.');
 }
 
+function addSource(sign: string): string {
+  return (
+    'export function add(a: number, b: number): number {\n'
+    + `  return a ${sign} b;\n}\n`
+  );
+}
+
 async function fixedAdd(): Promise<{ base: string; dir: string }> {
   const dir = scratchRepo();
-  await stage(dir, {
-    'math.ts':
-      'export function add(a: number, b: number): number {\n'
-      + '  return a - b;\n}\n',
-  });
+  await stage(dir, { 'math.ts': addSource('-') });
   git(dir, 'commit', '-q', '-m', 'feat: add');
   const base = git(dir, 'rev-parse', 'HEAD');
   await stage(dir, {
@@ -31,50 +34,74 @@ async function fixedAdd(): Promise<{ base: string; dir: string }> {
       "import { expect, test } from 'bun:test';\n"
       + "import { add } from './math.ts';\n"
       + "test('add <sums>', () => expect(add(1, 2)).toBe(3));\n",
-    'math.ts':
-      'export function add(a: number, b: number): number {\n'
-      + '  return a + b;\n}\n',
+    'math.ts': addSource('+'),
   });
   git(dir, 'commit', '-q', '-m', 'fix: add sums');
   return { base, dir };
 }
 
-test('evidence runs new tests at the base, then on the branch', async () => {
-  const { base, dir } = await fixedAdd();
-  const [, , red = '', green = ''] = evidence(dir, base, gate).split(/^### /m);
-  expect(red).toContain('bun test math.test.ts` → exit 1');
-  expect(red).toContain('(fail) add <sums>');
-  expect(green).toContain('bun test math.test.ts` → exit 0');
-  expect(green).toContain('(pass) add <sums>');
-  expect(green).not.toMatch(/\[[\d.]+ms\]/);
-});
+function section(out: string, heading: string): string {
+  return out.split(/^#+ /m).find((s) => s.startsWith(heading)) ?? '';
+}
 
-test('evidence lists the commits and keeps the gate summary', async () => {
+test('evidence opens with a rule, a heading and the commits', async () => {
   const { base, dir } = await fixedAdd();
-  const out = evidence(dir, base, gate);
-  expect(out).toMatch(/^### Commits\n\n```\n[0-9a-f]{7,} fix: add sums\n```/);
-  expect(out).toContain('`sh -c echo " 9 pass"; echo noise` → exit 0');
-  expect(out).toContain(' 9 pass');
-  expect(out).not.toContain('noise\n');
-});
-
-test('evidence says so when no test files changed', async () => {
-  const dir = scratchRepo();
-  const base = git(dir, 'rev-parse', 'HEAD');
-  await stage(dir, { 'notes.txt': 'hi\n' });
-  git(dir, 'commit', '-q', '-m', 'docs: notes');
-  expect(evidence(dir, base, gate)).toContain('No test files changed.');
-});
-
-test('a failing gate shows the end of its output, not a summary', async () => {
-  const { base, dir } = await fixedAdd();
-  const failing = ['sh', '-c', 'echo "src/a.ts:3:1 broken"; exit 1'];
-  expect(evidence(dir, base, failing)).toContain(
-    '→ exit 1\n\n```\nsrc/a.ts:3:1 broken\n```',
+  expect(evidence(dir, base, gate)).toMatch(
+    /^---\n\n## Evidence\n\n### Commits\n\n- `[0-9a-f]{7}` fix: add sums\n/,
   );
 });
 
-test('a named base shows as a commit, and temp paths are dropped', async () => {
+test('red runs the changed tests on the base, showing why', async () => {
+  const { base, dir } = await fixedAdd();
+  const red = section(evidence(dir, base, gate), '🔴 Red');
+  expect(red).toContain(`before the change (\`${base.slice(0, 7)}\`)`);
+  expect(red).toContain('`bun test math.test.ts` → exit 1 ❌');
+  expect(red).toContain('- ❌ add <sums>');
+  expect(red).toContain('Expected: 3');
+});
+
+test('green runs them on the branch', async () => {
+  const { base, dir } = await fixedAdd();
+  const green = section(evidence(dir, base, gate), '🟢 Green');
+  expect(green).toContain('`bun test math.test.ts` → exit 0 ✅');
+  expect(green).toContain('- ✅ add <sums>');
+});
+
+test('the full suite gives a count and every test by file', async () => {
+  const { base, dir } = await fixedAdd();
+  const full = section(evidence(dir, base, gate), '🧪 Full suite');
+  expect(full).toContain('✅ 1 passed, 0 failed');
+  expect(full).toContain('<details><summary>All tests</summary>');
+  expect(full).toContain('**math.test.ts**\n\n- ✅ add <sums>');
+});
+
+test('the gate is a table with a row per step', async () => {
+  const { base, dir } = await fixedAdd();
+  const steps = [
+    ['sh', '-c', 'echo fine'],
+    ['sh', '-c', 'echo broke; exit 1'],
+  ];
+  const out = section(evidence(dir, base, steps), 'Gate');
+  expect(out).toContain('| Step | Result |');
+  expect(out).toContain('| `sh -c echo fine` | ✅ |');
+  expect(out).toContain('| `sh -c echo broke; exit 1` | ❌ exit 1 |');
+  expect(out).toContain('```\nbroke\n```');
+});
+
+test('red that passes at the base gets a warning', async () => {
+  const dir = scratchRepo();
+  const base = git(dir, 'rev-parse', 'HEAD');
+  await stage(dir, {
+    'same.test.ts':
+      "import { test } from 'bun:test';\ntest('same', () => {});\n",
+  });
+  git(dir, 'commit', '-q', '-m', 'test: same');
+  expect(section(evidence(dir, base, gate), '🔴 Red')).toContain(
+    "⚠️ These tests pass without the change, so they don't show it.",
+  );
+});
+
+test('a new module fails red by name, with no temp paths', async () => {
   const dir = scratchRepo();
   await stage(dir, {
     'fresh.test.ts':
@@ -85,7 +112,24 @@ test('a named base shows as a commit, and temp paths are dropped', async () => {
   });
   git(dir, 'commit', '-q', '-m', 'feat: fresh');
   const out = evidence(dir, 'HEAD~1', gate);
-  expect(out).toMatch(/### Red: changed tests on [0-9a-f]{7}\n/);
+  expect(out).toMatch(/before the change \(`[0-9a-f]{7}`\)/);
   expect(out).toContain("Cannot find module './fresh.ts' from 'fresh.test.ts'");
   expect(out).not.toContain('igor-evidence-');
+});
+
+test('evidence says so when no test files changed', async () => {
+  const dir = scratchRepo();
+  const base = git(dir, 'rev-parse', 'HEAD');
+  await stage(dir, { 'notes.txt': 'hi\n' });
+  git(dir, 'commit', '-q', '-m', 'docs: notes');
+  expect(evidence(dir, base, gate)).toContain('No test files changed.');
+});
+
+test('gateSteps reads the check script from package.json', () => {
+  const json = JSON.stringify({ scripts: { check: 'bun run a && bun run b' } });
+  expect(gateSteps(json)).toEqual([
+    ['bun', 'run', 'a'],
+    ['bun', 'run', 'b'],
+  ]);
+  expect(() => gateSteps('{}')).toThrow('package.json has no check script');
 });
