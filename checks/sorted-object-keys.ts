@@ -1,5 +1,6 @@
 import ts from 'typescript';
-import { type Entry, orderCheck } from './order.ts';
+import type { Entry } from './order.ts';
+import { orderCheck } from './order.ts';
 
 function key(node: ts.ObjectLiteralElementLike): Entry | undefined {
   const name = node.name;

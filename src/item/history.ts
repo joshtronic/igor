@@ -1,7 +1,8 @@
 import { IgorError } from '../errors/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Event } from '../store/index.ts';
-import { outcomes, type Workflow } from '../workflow/index.ts';
+import type { Workflow } from '../workflow/index.ts';
+import { outcomes } from '../workflow/index.ts';
 
 export type Pushback = { id: number; note: string; step: string };
 
