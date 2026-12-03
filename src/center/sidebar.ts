@@ -1,4 +1,5 @@
-import { type Line, type Span, span, spread } from './spans.ts';
+import type { Line, Span } from './spans.ts';
+import { span, spread } from './spans.ts';
 import type { Card } from './view.ts';
 
 const spinner = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
