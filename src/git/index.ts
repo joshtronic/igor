@@ -122,6 +122,13 @@ function base(
   };
 }
 
+function identity(repo: string): string[] {
+  if (run(repo, ['config', 'user.email']).ok) {
+    return [];
+  }
+  return ['-c', 'user.name=Igor', '-c', 'user.email=igor@localhost'];
+}
+
 export function shipBranch(
   repo: string,
   stateDir: string,
@@ -138,14 +145,8 @@ export function shipBranch(
     return { ok: false, output: wt.out };
   }
   const message = `Merge ${branch} into ${into}`;
-  const merged = run(wt.path, [
-    'merge',
-    '--no-ff',
-    '--no-edit',
-    '-m',
-    message,
-    branch,
-  ]);
+  const merge = ['merge', '--no-ff', '--no-edit', '-m', message, branch];
+  const merged = run(wt.path, [...identity(repo), ...merge]);
   if (!merged.ok) {
     run(wt.path, ['merge', '--abort']);
     return { ok: false, output: merged.out };
