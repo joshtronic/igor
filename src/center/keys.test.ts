@@ -1,26 +1,31 @@
 import { expect, test } from 'bun:test';
 import { onKey, splitKeys } from './keys.ts';
-import type { Row, View } from './view.ts';
+import type { Card, View } from './view.ts';
 
-function row(id: number, isWaitingOnOperator = true): Row {
+function card(id: number, status: Card['status']): Card {
   return {
     id,
-    isWaitingOnOperator,
-    age: '1h',
-    isRunning: !isWaitingOnOperator,
-    isStuck: false,
-    project: id > 5 ? 'owner/site' : 'owner/repo',
+    status,
+    added: 0,
+    detail: [],
+    note: '',
+    project: id > 5 ? 'acme/site' : 'acme/api',
+    removed: 0,
+    since: '1h',
     step: 'shape',
+    steps: ['shape'],
     tier: 'low',
+    title: '',
   };
 }
 
 const start: View = {
+  cards: [card(1, 'waiting'), card(2, 'waiting'), card(9, 'working')],
   cursor: 0,
   filter: '',
+  frame: 0,
   instance: 'demo',
-  rows: [row(1), row(2), row(9, false)],
-  section: 'all',
+  pane: 'now',
   stats: '',
 };
 
@@ -32,16 +37,20 @@ function press(view: View, ...keys: string[]): ReturnType<typeof onKey> {
   return result;
 }
 
-test('j, k and the arrows move the cursor and stop at the ends', () => {
+test('j, k and the arrows move through inbox then running', () => {
   expect(press(start, 'j', 'j', 'j', 'j').view.cursor).toBe(2);
   expect(press(start, '\x1b[B', '\x1b[A', 'k', 'k').view.cursor).toBe(0);
 });
 
-test('tab cycles the sections and puts the cursor at the top', () => {
+test('number keys jump to a card', () => {
+  expect(press(start, '3').view.cursor).toBe(2);
+  expect(press(start, '8').view.cursor).toBe(0);
+});
+
+test('tab cycles now, done and score, and resets the cursor', () => {
   const once = press(start, 'j', '\t').view;
-  expect(once.section).toBe('score');
-  expect(once.cursor).toBe(0);
-  expect(press(once, '\t').view.section).toBe('inbox');
+  expect(once).toMatchObject({ cursor: 0, pane: 'done' });
+  expect(press(once, '\t', '\t').view.pane).toBe('now');
 });
 
 test('a approves an item that waits on the operator', () => {
@@ -49,9 +58,13 @@ test('a approves an item that waits on the operator', () => {
 });
 
 test('a on an item not waiting on the operator says so instead', () => {
-  const result = press(start, 'j', 'j', 'a');
+  const result = press(start, '3', 'a');
   expect(result.action).toBeUndefined();
   expect(result.view.message).toBe("#9 isn't waiting on you");
+});
+
+test('enter asks to open the item’s session', () => {
+  expect(press(start, 'j', '\r').action).toEqual({ itemId: 2, kind: 'open' });
 });
 
 test('p opens a prompt; typing and enter push back with the text', () => {
@@ -73,35 +86,24 @@ test('esc in a prompt cancels with no action', () => {
 
 test('/ filters by project as you type; esc clears it', () => {
   const typed = press(start, 'j', '/', 's', 'i', 't', 'e').view;
-  expect(typed.filter).toBe('site');
-  expect(typed.cursor).toBe(0);
-  expect(press(typed, '\r').view).toMatchObject({ filter: 'site' });
+  expect(typed).toMatchObject({ cursor: 0, filter: 'site' });
   expect(press(typed, '\r').view.prompt).toBeUndefined();
+  expect(press(typed, '\r').view.filter).toBe('site');
   expect(press(typed, '\x1b').view.filter).toBe('');
 });
 
-test('enter opens the item; q goes back, then quits', () => {
-  const opened = press(start, 'j', '\r');
-  expect(opened.view.detail).toBe(2);
-  expect(opened.action).toEqual({ itemId: 2, kind: 'show' });
-  const back = press(opened.view, 'q');
-  expect(back.view.detail).toBeUndefined();
-  expect(back.action).toBeUndefined();
-  expect(press(back.view, 'q').action).toEqual({ kind: 'quit' });
-});
-
-test('esc also leaves an open item', () => {
-  expect(press(start, '\r', '\x1b').view.detail).toBeUndefined();
+test('q quits, and so does ctrl-c', () => {
+  expect(press(start, 'q').action).toEqual({ kind: 'quit' });
+  expect(press(start, '\x03').action).toEqual({ kind: 'quit' });
 });
 
 test('item keys on an empty list say nothing is selected', () => {
-  const empty = { ...start, rows: [] };
+  const empty = { ...start, cards: [] };
   expect(press(empty, 'a').view.message).toBe('Nothing selected');
-  expect(press(empty, '\r').view.detail).toBeUndefined();
 });
 
 test('any key clears the last message', () => {
-  const noted = press(start, 'j', 'j', 'a').view;
+  const noted = press(start, '3', 'a').view;
   expect(press(noted, 'k').view.message).toBeUndefined();
 });
 
