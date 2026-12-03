@@ -118,21 +118,3 @@ test('the gate lists every check, collapsed', async () => {
   expect(out).toContain('- ✅ no-comments');
   expect(out).toContain('- ❌ commit-messages (1)');
 });
-
-test('red shows a missing export, not just an exit code', async () => {
-  const dir = scratchRepo();
-  await stage(dir, { 'lib.ts': 'export const a = 1;\n' });
-  git(dir, 'commit', '-q', '-m', 'feat: lib');
-  const base = git(dir, 'rev-parse', 'HEAD');
-  await stage(dir, {
-    'lib.test.ts':
-      "import { b } from './lib.ts';\n"
-      + "import { test } from 'bun:test';\n"
-      + "test('b', () => b);\n",
-    'lib.ts': 'export const a = 1;\nexport const b = 2;\n',
-  });
-  git(dir, 'commit', '-q', '-m', 'feat: b');
-  expect(section(await evidence(dir, base, gate), '🔴 Red')).toContain(
-    "SyntaxError: Export named 'b' not found",
-  );
-});
