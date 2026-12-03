@@ -46,7 +46,7 @@ async function run(): Promise<Report> {
         code: 0,
         stderr: [],
         stdout: [
-          evidence(
+          await evidence(
             root,
             arg || 'origin/main',
             gateSteps(await Bun.file(join(root, 'package.json')).text()),
