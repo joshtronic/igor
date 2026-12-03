@@ -1,0 +1,129 @@
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+export type Ran = { code: number; out: string };
+
+export type Case = { file: string; name: string; passed: boolean };
+
+export type TestRun = Ran & { cases: Case[]; lcov: string };
+
+const testCase = new RegExp(
+  '<testcase name="([^"]*)"[^>]*?file="([^"]*)"[^>]*?'
+    + '(?:/>|>([\\s\\S]*?)</testcase>)',
+  'g',
+);
+
+const entities: Record<string, string> = {
+  amp: '&',
+  apos: "'",
+  gt: '>',
+  lt: '<',
+  quot: '"',
+};
+
+export function withoutGit(): Record<string, string | undefined> {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+  );
+}
+
+export function run(cwd: string, command: string[]): Ran {
+  const env = withoutGit();
+  const ran = Bun.spawnSync(command, {
+    cwd,
+    env,
+    stderr: 'pipe',
+    stdout: 'pipe',
+  });
+  const out = `${ran.stdout.toString()}${ran.stderr.toString()}`;
+  return { out, code: ran.exitCode };
+}
+
+function decodeEntities(text: string): string {
+  return text.replace(/&(\w+);/g, (all, name: string) => entities[name] ?? all);
+}
+
+function cases(xml: string): Case[] {
+  return [...xml.matchAll(testCase)].map((m) => ({
+    file: decodeEntities(m[2] ?? ''),
+    name: decodeEntities(m[1] ?? ''),
+    passed: !(m[3] ?? '').includes('<failure'),
+  }));
+}
+
+function readIfThere(file: string): string {
+  return existsSync(file) ? readFileSync(file, 'utf8') : '';
+}
+
+function coverageFlags(dir: string, isWanted: boolean): string[] {
+  return isWanted
+    ? ['--coverage', '--coverage-reporter=lcov', `--coverage-dir=${dir}`]
+    : [];
+}
+
+export function runTests(
+  cwd: string,
+  tests: string[],
+  isCovered = false,
+): TestRun {
+  const dir = mkdtempSync(join(tmpdir(), 'igor-junit-'));
+  const report = join(dir, 'r.xml');
+  const ran = run(cwd, [
+    'bun',
+    'test',
+    '--reporter=junit',
+    `--reporter-outfile=${report}`,
+    ...coverageFlags(dir, isCovered),
+    ...tests,
+  ]);
+  const result = {
+    ...ran,
+    cases: cases(readIfThere(report)),
+    lcov: readIfThere(join(dir, 'lcov.info')),
+  };
+  rmSync(dir, { force: true, recursive: true });
+  return result;
+}
+
+export function isTest(file: string): boolean {
+  return file.endsWith('.test.ts');
+}
+
+export function changedFiles(root: string, base: string): string[] {
+  const range = ['diff', '--name-only', '--diff-filter=AM', `${base}...HEAD`];
+  return run(root, ['git', ...range])
+    .out.split('\n')
+    .filter((f) => isTest(f) || /(^|\/)fixtures\//.test(f));
+}
+
+function copyInto(root: string, dir: string, file: string): void {
+  const script = 'mkdir -p "$(dirname "$2")" && cp "$1" "$2"';
+  run(root, ['sh', '-c', script, 'cp', file, join(dir, file)]);
+}
+
+export function atBase(root: string, base: string, files: string[]): TestRun {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'igor-evidence-')));
+  run(root, ['git', 'worktree', 'add', '-q', '--detach', dir, base]);
+  if (existsSync(join(root, 'node_modules'))) {
+    symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
+  }
+  for (const file of files) {
+    copyInto(root, dir, file);
+  }
+  const tested = runTests(dir, files.filter(isTest));
+  run(root, ['git', 'worktree', 'remove', '--force', dir]);
+  rmSync(dir, { force: true, recursive: true });
+  return { ...tested, out: tested.out.replaceAll(`${dir}/`, '') };
+}
+
+export function shortRef(root: string, ref: string): string {
+  return run(root, ['git', 'rev-parse', '--short=7', ref]).out.trim();
+}

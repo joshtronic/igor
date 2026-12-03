@@ -6,6 +6,7 @@ import {
   isMerging,
 } from './commit-messages.ts';
 import { coverageReport } from './coverage.ts';
+import { evidence, gateSteps } from './evidence.ts';
 import { type Finding, listFiles, type Report } from './files.ts';
 import { fixFiles, fixStaged } from './fix.ts';
 import { report, runAll } from './index.ts';
@@ -40,6 +41,18 @@ async function run(): Promise<Report> {
   switch (command) {
     case 'coverage':
       return coverageReport(files, process.argv.includes('--update'));
+    case 'evidence':
+      return {
+        code: 0,
+        stderr: [],
+        stdout: [
+          await evidence(
+            root,
+            arg || 'origin/main',
+            gateSteps(await Bun.file(join(root, 'package.json')).text()),
+          ),
+        ],
+      };
     case 'fix':
       return fixed(fixFiles(root, await listFiles(root)));
     case 'fix-staged':

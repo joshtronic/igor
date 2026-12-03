@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withoutGit } from './evidence-run.ts';
 
 const made: string[] = [];
 
@@ -13,7 +14,9 @@ const settings = [
 ].flatMap((s) => ['-c', s]);
 
 export function git(dir: string, ...args: string[]): string {
-  const run = Bun.spawnSync(['git', '-C', dir, ...settings, ...args]);
+  const run = Bun.spawnSync(['git', '-C', dir, ...settings, ...args], {
+    env: withoutGit(),
+  });
   return run.stdout.toString().trim();
 }
 
