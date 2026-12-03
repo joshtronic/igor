@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { withoutGit } from './evidence-run.ts';
+import { withoutGit } from '../evidence-run.ts';
 
 const made: string[] = [];
 
