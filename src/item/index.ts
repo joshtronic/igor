@@ -1,17 +1,25 @@
 import { IgorError } from '../errors/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
-import type { Actor, Workflow } from '../workflow/index.ts';
+import {
+  type Actor,
+  nextStep,
+  type Outcome,
+  outcomes,
+  type Workflow,
+} from '../workflow/index.ts';
 
 export type ItemState = {
   id: number;
   projectId: number;
   step: string;
   title: string;
-  with: Actor;
+  with: Actor | null;
 };
 
 type Created = { idea: string; title: string };
+
+type Moved = { from: string; outcome: Outcome; to: string };
 
 const titleLength = 50;
 
@@ -39,7 +47,40 @@ function created(data: unknown, itemId: number): Created {
   return { idea: data.idea, title: data.title };
 }
 
-function actorAt(w: Workflow, step: string): Actor {
+function moved(data: unknown, itemId: number): Moved {
+  const outcome = isRecord(data)
+    ? outcomes.find((o) => o === data.outcome)
+    : undefined;
+  if (
+    !isRecord(data)
+    || typeof data.from !== 'string'
+    || typeof data.to !== 'string'
+    || !outcome
+  ) {
+    fail(`item #${itemId} has a malformed item.moved event`);
+  }
+  return { outcome, from: data.from, to: data.to };
+}
+
+function stepOf(s: Store, w: Workflow, itemId: number): string {
+  let step = w.first;
+  for (const event of s.events({ itemId })) {
+    if (event.type !== 'item.moved') {
+      continue;
+    }
+    const { from, to } = moved(event.data, itemId);
+    if (from !== step) {
+      fail(`item #${itemId} moved from ${from}, but it was at ${step}`);
+    }
+    step = to;
+  }
+  return step;
+}
+
+function actorAt(w: Workflow, step: string): Actor | null {
+  if (step === 'done') {
+    return null;
+  }
   const found = w.steps.find((s) => s.name === step);
   if (!found) {
     fail(`workflow ${w.name} has no step ${step}`);
@@ -69,11 +110,33 @@ export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
     fail(`item #${itemId} has no item.created event`);
   }
   const { title } = created(first.data, itemId);
+  const step = stepOf(s, w, itemId);
   return {
+    step,
     title,
     id: item.id,
     projectId: item.projectId,
-    step: w.first,
-    with: actorAt(w, w.first),
+    with: actorAt(w, step),
   };
+}
+
+export function move(
+  s: Store,
+  w: Workflow,
+  itemId: number,
+  outcome: Outcome,
+): ItemState {
+  return s.transaction(() => {
+    const { step } = itemState(s, w, itemId);
+    if (step === 'done') {
+      fail(`item #${itemId} is done`);
+    }
+    const to = nextStep(w, step, outcome);
+    if (to === null) {
+      fail(`item #${itemId} at ${step} has no ${outcome} edge`);
+    }
+    const data = { outcome, to, from: step };
+    s.append({ data, itemId, type: 'item.moved' });
+    return itemState(s, w, itemId);
+  });
 }
