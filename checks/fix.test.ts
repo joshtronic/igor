@@ -1,7 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { fixStaged } from './fix.ts';
-import { git, removeScratchRepos, scratchRepo } from './scratch-repo.ts';
+import {
+  git,
+  removeScratchRepos,
+  scratchRepo,
+} from './testing/scratch-repo.ts';
 
 afterAll(removeScratchRepos);
 

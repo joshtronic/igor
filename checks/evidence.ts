@@ -23,7 +23,7 @@ import { findSuppressions } from './suppressions.ts';
 
 const fence = '```';
 
-const errorLine = /^error: |^Expected|^Received/;
+const errorLine = /^error: |^\w*Error: |^Expected|^Received/;
 
 function mark(code: number): string {
   return code === 0 ? '✅' : '❌';
@@ -166,6 +166,7 @@ export async function evidence(
   const added = addedLines(root, base);
   return [
     '## Evidence',
+    `On \`${shortRef(root, 'HEAD')}\`.`,
     `### Commits\n\n${log.out.trim()}`,
     await changes(root, base, added),
     `### Testing\n\n${redGreen(root, base)}`,
