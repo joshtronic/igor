@@ -1,0 +1,61 @@
+import { type Line, type Span, span, spread } from './spans.ts';
+import type { Card } from './view.ts';
+
+const spinner = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+
+function icon(card: Card, frame: number): Span {
+  if (card.status === 'working') {
+    return span(spinner[frame % spinner.length] ?? '⠋', 'blue');
+  }
+  const icons = {
+    done: span('✓', 'green'),
+    stuck: span('✗', 'red'),
+    waiting: span('◆', 'yellow'),
+  };
+  return icons[card.status];
+}
+
+export function squares(card: Card): Span[] {
+  const at = card.steps.indexOf(card.step);
+  return card.steps.map((_, i) => {
+    if (i < at || card.status === 'done') {
+      return span('■', 'green', '■');
+    }
+    if (i > at) {
+      return span('■', 'grey', '□');
+    }
+    return card.status === 'stuck'
+      ? span('■', 'red', '✕')
+      : span('■', 'blue', '▣');
+  });
+}
+
+export function cardLines(
+  card: Card,
+  isSelected: boolean,
+  frame: number,
+  width: number,
+): Line[] {
+  const bar = isSelected ? span('▌', 'accent') : span(' ');
+  const inner = width - 1;
+  const id = span(`#${card.id}`.padEnd(4), isSelected ? 'bold' : undefined);
+  return [
+    [
+      bar,
+      ...spread(
+        [icon(card, frame), span(' '), id, span(card.project)],
+        [span(card.since, 'dim')],
+        inner,
+      ),
+    ],
+    [
+      bar,
+      ...spread(
+        [span('  '), ...squares(card), span(` ${card.step}`)],
+        [span(card.tier, 'dim')],
+        inner,
+      ),
+    ],
+    [bar, ...spread([span(`  ${card.note}`, 'dim')], [], inner)],
+  ];
+}
