@@ -5,7 +5,7 @@ import {
   type Outcome,
   type Workflow,
 } from '../workflow/index.ts';
-import { fail, type Pushback, replay } from './history.ts';
+import { fail, type Pushback, replay, stuckReason } from './history.ts';
 
 export type { Pushback };
 
@@ -15,6 +15,7 @@ export type ItemState = {
   openPushbacks: Pushback[];
   projectId: number;
   step: string;
+  stuck: string | null;
   title: string;
   with: Actor | null;
 };
@@ -68,6 +69,7 @@ export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
     openPushbacks: h.open,
     projectId: item.projectId,
     step: h.step,
+    stuck: stuckReason(h),
     title: h.title,
     with: actorAt(w, h.step),
   };
@@ -119,5 +121,22 @@ export function settle(
       fail(`step ${step} makes no artifact`);
     }
     s.append({ itemId, data: { artifact, step }, type: 'artifact.settled' });
+  });
+}
+
+export function retry(
+  s: Store,
+  w: Workflow,
+  itemId: number,
+  reason: string,
+): void {
+  s.transaction(() => {
+    if (itemState(s, w, itemId).stuck === null) {
+      fail(`item #${itemId} is not stuck`);
+    }
+    if (reason.trim() === '') {
+      fail('a retry needs a reason');
+    }
+    s.append({ itemId, data: { reason }, type: 'item.retried' });
   });
 }

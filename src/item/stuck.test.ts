@@ -1,0 +1,97 @@
+import { expect, test } from 'bun:test';
+import { scratchStore } from '../testing/index.ts';
+import { changeWorkflow, type Outcome } from '../workflow/index.ts';
+import { createItem, itemState, move, retry } from './index.ts';
+
+const scratch = scratchStore();
+
+const w = changeWorkflow;
+
+function create(): number {
+  return createItem(scratch.store(), scratch.projectId(), 'Add a dark mode');
+}
+
+function walk(id: number, ...outcomes: Outcome[]): void {
+  for (const outcome of outcomes) {
+    move(scratch.store(), w, id, outcome);
+  }
+}
+
+function stuck(id: number): string | null {
+  return itemState(scratch.store(), w, id).stuck;
+}
+
+function ran(id: number, step: string, result: unknown): void {
+  const data = { result, step };
+  scratch.store().append({ data, itemId: id, type: 'run.recorded' });
+}
+
+const toGates: Outcome[] = ['success', 'approve', 'success'];
+
+test('a new item is not stuck', () => {
+  expect(stuck(create())).toBeNull();
+});
+
+test('one gate failure is not stuck; two in a row are', () => {
+  const id = create();
+  walk(id, ...toGates, 'fail');
+  expect(stuck(id)).toBeNull();
+  walk(id, 'success', 'fail');
+  expect(stuck(id)).toBe('gates failed twice in a row');
+});
+
+test('a success between failures resets the count', () => {
+  const id = create();
+  walk(id, ...toGates, 'fail', 'success', 'success', 'success');
+  walk(id, 'pushback', 'success', 'fail');
+  expect(stuck(id)).toBeNull();
+});
+
+test('a run of the current step that ended in an error is stuck', () => {
+  const id = create();
+  ran(id, 'shape', { ok: false, reason: 'timed out after 20m' });
+  expect(stuck(id)).toBe('shape run failed: timed out after 20m');
+});
+
+test('a failed run of an earlier step does not count', () => {
+  const id = create();
+  ran(id, 'shape', { ok: false, reason: 'crashed' });
+  walk(id, 'success');
+  expect(stuck(id)).toBeNull();
+});
+
+test('a later good run clears a failed one', () => {
+  const id = create();
+  ran(id, 'shape', { ok: false, reason: 'crashed' });
+  ran(id, 'shape', { ok: true });
+  expect(stuck(id)).toBeNull();
+});
+
+test('retry clears stuck and records why', () => {
+  const id = create();
+  walk(id, ...toGates, 'fail', 'success', 'fail');
+  retry(scratch.store(), w, id, 'lint config was wrong; fixed');
+  expect(stuck(id)).toBeNull();
+  const last = scratch.store().events({ itemId: id }).at(-1);
+  expect(last).toMatchObject({
+    data: { reason: 'lint config was wrong; fixed' },
+    type: 'item.retried',
+  });
+});
+
+test('retry refuses an item that is not stuck, and needs a reason', () => {
+  const id = create();
+  expect(() => retry(scratch.store(), w, id, 'why not')).toThrow(
+    /^\[item\] item #1 is not stuck$/,
+  );
+  walk(id, ...toGates, 'fail', 'success', 'fail');
+  expect(() => retry(scratch.store(), w, id, ' ')).toThrow(
+    /^\[item\] a retry needs a reason$/,
+  );
+});
+
+test('a malformed run.recorded event throws', () => {
+  const id = create();
+  ran(id, 'shape', 'oops');
+  expect(() => stuck(id)).toThrow('has a malformed run.recorded event');
+});

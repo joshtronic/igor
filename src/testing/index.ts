@@ -17,7 +17,7 @@ export function scratchStore(): Scratch {
   let projectId = 0;
   function current(): Store {
     if (!store) {
-      throw new IgorError('item', 'the scratch store is not open');
+      throw new IgorError('store', 'the scratch store is not open');
     }
     return store;
   }
