@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import change from './change.json';
-import { loadWorkflow, nextStep, type Workflow } from './index.ts';
+import type { Workflow } from './index.ts';
+import { loadWorkflow, nextStep } from './index.ts';
 
 const workflow = loadWorkflow(change);
 
