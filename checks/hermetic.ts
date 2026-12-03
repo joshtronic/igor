@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withoutGitVars } from '../src/git/index.ts';
 
 export type Env = Record<string, string | undefined>;
 
@@ -18,11 +19,8 @@ export function removeHermeticHomes(): void {
 process.on('exit', removeHermeticHomes);
 
 export function hermeticEnv(home: string): Env {
-  const kept = Object.entries(process.env).filter(
-    ([key]) => !key.startsWith('GIT_'),
-  );
   return {
-    ...Object.fromEntries(kept),
+    ...withoutGitVars(),
     GIT_CONFIG_NOSYSTEM: '1',
     HOME: home,
     XDG_CONFIG_HOME: join(home, '.config'),
