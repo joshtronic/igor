@@ -1,31 +1,25 @@
-import { IgorError } from '../errors/index.ts';
-import { isRecord } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import {
   type Actor,
   nextStep,
   type Outcome,
-  outcomes,
   type Workflow,
 } from '../workflow/index.ts';
+import { fail, type Pushback, replay } from './history.ts';
+
+export type { Pushback };
 
 export type ItemState = {
+  artifacts: Record<string, unknown>;
   id: number;
+  openPushbacks: Pushback[];
   projectId: number;
   step: string;
   title: string;
   with: Actor | null;
 };
 
-type Created = { idea: string; title: string };
-
-type Moved = { from: string; outcome: Outcome; to: string };
-
 const titleLength = 50;
-
-function fail(message: string): never {
-  throw new IgorError('item', message);
-}
 
 function titleOf(idea: string): string {
   const first = (idea.trim().split('\n')[0] ?? '').trim();
@@ -34,47 +28,6 @@ function titleOf(idea: string): string {
   }
   const space = first.slice(0, titleLength + 1).lastIndexOf(' ');
   return first.slice(0, space > 0 ? space : titleLength).trimEnd();
-}
-
-function created(data: unknown, itemId: number): Created {
-  if (
-    !isRecord(data)
-    || typeof data.idea !== 'string'
-    || typeof data.title !== 'string'
-  ) {
-    fail(`item #${itemId} has a malformed item.created event`);
-  }
-  return { idea: data.idea, title: data.title };
-}
-
-function moved(data: unknown, itemId: number): Moved {
-  const outcome = isRecord(data)
-    ? outcomes.find((o) => o === data.outcome)
-    : undefined;
-  if (
-    !isRecord(data)
-    || typeof data.from !== 'string'
-    || typeof data.to !== 'string'
-    || !outcome
-  ) {
-    fail(`item #${itemId} has a malformed item.moved event`);
-  }
-  return { outcome, from: data.from, to: data.to };
-}
-
-function stepOf(s: Store, w: Workflow, itemId: number): string {
-  let step = w.first;
-  for (const event of s.events({ itemId })) {
-    if (event.type !== 'item.moved') {
-      continue;
-    }
-    const { from, to } = moved(event.data, itemId);
-    if (from !== step) {
-      fail(`item #${itemId} moved from ${from}, but it was at ${step}`);
-    }
-    step = to;
-  }
-  return step;
 }
 
 function actorAt(w: Workflow, step: string): Actor | null {
@@ -105,19 +58,31 @@ export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
   if (!item) {
     fail(`no item #${itemId}`);
   }
-  const first = s.events({ itemId }).find((e) => e.type === 'item.created');
-  if (!first) {
+  const h = replay(s.events({ itemId }), w);
+  if (h.title === undefined) {
     fail(`item #${itemId} has no item.created event`);
   }
-  const { title } = created(first.data, itemId);
-  const step = stepOf(s, w, itemId);
   return {
-    step,
-    title,
+    artifacts: h.artifacts,
     id: item.id,
+    openPushbacks: h.open,
     projectId: item.projectId,
-    with: actorAt(w, step),
+    step: h.step,
+    title: h.title,
+    with: actorAt(w, h.step),
   };
+}
+
+function refusal(state: ItemState, outcome: Outcome): string | undefined {
+  if (state.step === 'done') {
+    return `item #${state.id} is done`;
+  }
+  const isBlocked = outcome === 'approve' && state.step === 'review';
+  if (isBlocked && state.openPushbacks.length > 0) {
+    const ids = state.openPushbacks.map((p) => `#${p.id}`).join(', ');
+    return `item #${state.id} has open pushbacks: ${ids}`;
+  }
+  return undefined;
 }
 
 export function move(
@@ -127,16 +92,32 @@ export function move(
   outcome: Outcome,
 ): ItemState {
   return s.transaction(() => {
-    const { step } = itemState(s, w, itemId);
-    if (step === 'done') {
-      fail(`item #${itemId} is done`);
+    const state = itemState(s, w, itemId);
+    const refused = refusal(state, outcome);
+    if (refused) {
+      fail(refused);
     }
-    const to = nextStep(w, step, outcome);
+    const to = nextStep(w, state.step, outcome);
     if (to === null) {
-      fail(`item #${itemId} at ${step} has no ${outcome} edge`);
+      fail(`item #${itemId} at ${state.step} has no ${outcome} edge`);
     }
-    const data = { outcome, to, from: step };
+    const data = { outcome, to, from: state.step };
     s.append({ data, itemId, type: 'item.moved' });
     return itemState(s, w, itemId);
+  });
+}
+
+export function settle(
+  s: Store,
+  w: Workflow,
+  itemId: number,
+  artifact: unknown,
+): void {
+  s.transaction(() => {
+    const { step } = itemState(s, w, itemId);
+    if (!w.steps.find((x) => x.name === step)?.artifact) {
+      fail(`step ${step} makes no artifact`);
+    }
+    s.append({ itemId, data: { artifact, step }, type: 'artifact.settled' });
   });
 }
