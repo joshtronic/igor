@@ -9,6 +9,7 @@ import { coverageReport } from './coverage.ts';
 import { evidence, gateSteps } from './evidence.ts';
 import { type Finding, listFiles, type Report } from './files.ts';
 import { fixFiles, fixStaged } from './fix.ts';
+import { runGate } from './hermetic.ts';
 import { report, runAll } from './index.ts';
 
 const root = join(import.meta.dir, '..');
@@ -37,6 +38,10 @@ async function message(file: string): Promise<Report> {
   return report({ findings, suppressions: [] });
 }
 
+async function packageJson(): Promise<string> {
+  return Bun.file(join(root, 'package.json')).text();
+}
+
 async function run(): Promise<Report> {
   switch (command) {
     case 'coverage':
@@ -49,9 +54,15 @@ async function run(): Promise<Report> {
           await evidence(
             root,
             arg || 'origin/main',
-            gateSteps(await Bun.file(join(root, 'package.json')).text()),
+            gateSteps(await packageJson()),
           ),
         ],
+      };
+    case 'gate':
+      return {
+        code: runGate(root, gateSteps(await packageJson())),
+        stderr: [],
+        stdout: [],
       };
     case 'fix':
       return fixed(fixFiles(root, await listFiles(root)));
