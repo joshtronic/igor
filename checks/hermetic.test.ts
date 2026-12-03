@@ -106,3 +106,15 @@ test('the empty homes are removed afterwards', () => {
   removeHermeticHomes();
   expect(Bun.spawnSync(['test', '-d', home]).exitCode).toBe(1);
 });
+
+test('in the gate’s home, git refuses to guess an identity', () => {
+  const env = hermeticEnv(emptyHome());
+  const dir = temp();
+  Bun.spawnSync(['git', 'init', '-q', dir], { env });
+  const commit = Bun.spawnSync(
+    ['git', '-C', dir, 'commit', '-q', '--allow-empty', '-m', 'x'],
+    { env, stderr: 'pipe' },
+  );
+  expect(commit.exitCode).not.toBe(0);
+  expect(commit.stderr.toString()).toContain('auto-detection is disabled');
+});
