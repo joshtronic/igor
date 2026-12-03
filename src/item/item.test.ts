@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
+import { scratchStore } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { createItem, itemState } from './index.ts';
-import { scratchStore } from './scratch.ts';
 
 const scratch = scratchStore();
 

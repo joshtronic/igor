@@ -99,10 +99,16 @@ export function isTest(file: string): boolean {
 }
 
 export function changedFiles(root: string, base: string): string[] {
-  const range = ['diff', '--name-only', '--diff-filter=AM', `${base}...HEAD`];
+  const range = [
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '--diff-filter=AM',
+    `${base}...HEAD`,
+  ];
   return run(root, ['git', ...range])
     .out.split('\n')
-    .filter((f) => isTest(f) || /(^|\/)fixtures\//.test(f));
+    .filter((f) => isTest(f) || /(^|\/)(fixtures|testing)\//.test(f));
 }
 
 function copyInto(root: string, dir: string, file: string): void {
