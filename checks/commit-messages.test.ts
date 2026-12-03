@@ -1,6 +1,7 @@
-import { afterAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { git, scratchRepo } from '../src/testing/index.ts';
 import {
   cleanMessage,
   commitMessages,
@@ -8,13 +9,6 @@ import {
   commitsSince,
   isMerging,
 } from './commit-messages.ts';
-import {
-  git,
-  removeScratchRepos,
-  scratchRepo,
-} from './testing/scratch-repo.ts';
-
-afterAll(removeScratchRepos);
 
 function problems(message: string): string[] {
   return commitProblems(message).map((p) => `${p.line} ${p.message}`);

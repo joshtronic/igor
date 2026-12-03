@@ -1,0 +1,65 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { withoutGitVars } from '../git/index.ts';
+import type { Command, ProjectConfig } from '../project/index.ts';
+
+export type GateResult = {
+  exitCode: number | null;
+  log: string;
+  name: string;
+  ok: boolean;
+  timedOut: boolean;
+};
+
+function logPath(logDir: string, index: number, name: string): string {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return join(logDir, `${index + 1}-${slug}.log`);
+}
+
+function runOne(
+  gate: Command,
+  worktree: string,
+  log: string,
+  timeout: number,
+): GateResult {
+  const result = {
+    log,
+    exitCode: null,
+    name: gate.name,
+    ok: false,
+    timedOut: false,
+  };
+  try {
+    const ran = Bun.spawnSync(gate.cmd, {
+      timeout,
+      cwd: worktree,
+      env: withoutGitVars(),
+      stderr: 'pipe',
+      stdout: 'pipe',
+    });
+    writeFileSync(log, `${ran.stdout.toString()}${ran.stderr.toString()}`);
+    const timedOut = ran.exitedDueToTimeout === true;
+    return {
+      ...result,
+      timedOut,
+      exitCode: ran.exitCode,
+      ok: ran.exitCode === 0,
+    };
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    writeFileSync(log, `not found: ${gate.cmd[0]}\n${why}\n`);
+    return result;
+  }
+}
+
+export function runGates(
+  cfg: ProjectConfig,
+  worktree: string,
+  logDir: string,
+  timeoutMs = 600000,
+): GateResult[] {
+  mkdirSync(logDir, { recursive: true });
+  return [...cfg.gates, ...cfg.checks].map((gate, i) =>
+    runOne(gate, worktree, logPath(logDir, i, gate.name), timeoutMs),
+  );
+}

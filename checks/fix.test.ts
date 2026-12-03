@@ -1,13 +1,7 @@
-import { afterAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { git, scratchRepo } from '../src/testing/index.ts';
 import { fixStaged } from './fix.ts';
-import {
-  git,
-  removeScratchRepos,
-  scratchRepo,
-} from './testing/scratch-repo.ts';
-
-afterAll(removeScratchRepos);
 
 async function write(dir: string, file: string, text: string): Promise<void> {
   await Bun.write(join(dir, file), text);

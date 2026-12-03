@@ -1,15 +1,9 @@
-import { afterAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { git, scratchRepo } from '../src/testing/index.ts';
 import { evidence } from './evidence.ts';
 import { fixedAdd, gate, libRepo, section, stage } from './testing/evidence.ts';
-import {
-  git,
-  removeScratchRepos,
-  scratchRepo,
-} from './testing/scratch-repo.ts';
-
-afterAll(removeScratchRepos);
 
 test('red runs the changed tests on the base, showing why', async () => {
   const { base, dir } = await fixedAdd();
