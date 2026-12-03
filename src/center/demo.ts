@@ -1,5 +1,6 @@
 import { IgorError } from '../errors/index.ts';
 import data from './demo.json';
+import type { Source } from './store-source.ts';
 import type { Card, Status, View } from './view.ts';
 
 const every = 12;
@@ -44,4 +45,20 @@ export function tick(view: View): View {
     return { ...view, frame };
   }
   return { ...view, frame, cards: view.cards.map((c) => grow(c, frame)) };
+}
+
+const later: Record<string, string> = {
+  approve: 'approving uses a real store: run igor',
+  open: 'sessions open here once the session spike lands',
+  push: 'pushing back lands with Task 9',
+  retry: 'retrying uses a real store: run igor',
+};
+
+export function demoSource(): Source {
+  return {
+    act: (action): string =>
+      action.kind === 'quit' ? '' : `TODO: ${later[action.kind]}`,
+    reload: (view): View => view,
+    view: demoView,
+  };
 }
