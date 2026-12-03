@@ -1,4 +1,5 @@
-import { afterEach, beforeEach } from 'bun:test';
+import { afterAll, afterEach, beforeEach } from 'bun:test';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -41,3 +42,36 @@ export function scratchStore(): Scratch {
     store: current,
   };
 }
+
+const repos: string[] = [];
+
+const gitSettings = [
+  'commit.gpgsign=false',
+  'core.hooksPath=/dev/null',
+  'user.email=test@example.com',
+  'user.name=test',
+].flatMap((s) => ['-c', s]);
+
+export function git(dir: string, ...args: string[]): string {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+  );
+  const run = Bun.spawnSync(['git', '-C', dir, ...gitSettings, ...args], {
+    env,
+  });
+  return run.stdout.toString().trim();
+}
+
+export function scratchRepo(branch = 'main'): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'igor-repo-')));
+  repos.push(dir);
+  git(dir, 'init', '-q', '-b', branch);
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'start');
+  return dir;
+}
+
+afterAll(() => {
+  for (const dir of repos.splice(0)) {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
