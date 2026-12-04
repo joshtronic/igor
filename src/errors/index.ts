@@ -5,6 +5,7 @@ export const areas = [
   'item',
   'json',
   'project',
+  'pushback',
   'runner',
   'session',
   'store',
