@@ -76,6 +76,15 @@ test('a config that is not JSON names the file', () => {
   expect(() => readConfig(repo)).toThrow(configFile(repo));
 });
 
+const badFields: Record<string, unknown> = {
+  allowHosts: [1],
+  checks: 'lint',
+  defaultBranch: '',
+  gates: [{ cmd: [], name: 'empty' }],
+  ship: 'yolo',
+  workflow: 'other',
+};
+
 test('each bad field is named, with the file', () => {
   const repo = scratchRepo();
   const good = {
@@ -86,15 +95,7 @@ test('each bad field is named, with the file', () => {
     ship: 'merge',
     workflow: 'change',
   };
-  const bad: [string, unknown][] = [
-    ['workflow', 'other'],
-    ['gates', [{ cmd: [], name: 'empty' }]],
-    ['checks', 'lint'],
-    ['allowHosts', [1]],
-    ['ship', 'yolo'],
-    ['defaultBranch', ''],
-  ];
-  for (const [field, value] of bad) {
+  for (const [field, value] of Object.entries(badFields)) {
     writeConfig(repo, JSON.stringify({ ...good, [field]: value }));
     expect(() => readConfig(repo)).toThrow(
       `[project] ${configFile(repo)}: bad ${field}`,
