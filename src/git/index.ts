@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Ran } from './run.ts';
 import { gitOutput, run, withoutGitVars } from './run.ts';
 import type { Shipped } from './ship.ts';
-import { shipBranch } from './ship.ts';
+import { identity, shipBranch } from './ship.ts';
 
 export type { Shipped };
 
@@ -90,4 +91,29 @@ export function writtenFiles(dir: string): string[] {
     .filter(Boolean)
     .map((line) => line.replace(/^[ !?ACDMRTU]{1,2} /, ''))
     .sort();
+}
+
+export function commitWork(dir: string, message: string): Ran {
+  run(dir, [
+    'add',
+    '-A',
+  ]);
+  const staged = run(dir, [
+    'diff',
+    '--cached',
+    '--quiet',
+  ]);
+  if (staged.ok) {
+    return {
+      ok: true,
+      out: '',
+    };
+  }
+  return run(dir, [
+    ...identity(dir),
+    'commit',
+    '-q',
+    '-m',
+    message,
+  ]);
 }

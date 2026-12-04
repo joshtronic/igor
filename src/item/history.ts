@@ -71,12 +71,13 @@ function ran(h: History, data: Data): Malformed | undefined {
   }
   const reason =
     typeof result.reason === 'string' ? result.reason : 'no reason';
-  h.failedRun = result.ok
-    ? undefined
-    : {
-        reason,
-        step,
-      };
+  h.failedRun =
+    result.ok || typeof result.waitUntil === 'string'
+      ? undefined
+      : {
+          reason,
+          step,
+        };
   return undefined;
 }
 

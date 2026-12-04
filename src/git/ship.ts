@@ -100,7 +100,7 @@ function base(
   };
 }
 
-function identity(repo: string): string[] {
+export function identity(repo: string): string[] {
   if (
     run(repo, [
       'config',

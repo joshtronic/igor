@@ -1,0 +1,73 @@
+import { existsSync, readFileSync } from 'node:fs';
+import type { RunResult } from '../engine/index.ts';
+import type { ItemState } from '../item/index.ts';
+import { isRecord } from '../json/index.ts';
+import type { Store } from '../store/index.ts';
+import { recorded, runsAt } from './record.ts';
+import type { Ctx, Worked } from './types.ts';
+
+const tailLines = 40;
+
+function tail(text: string): string {
+  return text.trimEnd().split('\n').slice(-tailLines).join('\n');
+}
+
+function gateNotes(item: ItemState): string[] {
+  const gates = item.artifacts.gates;
+  const failing = (Array.isArray(gates) ? gates : [])
+    .filter(isRecord)
+    .filter((g) => g.ok !== true);
+  if (item.step !== 'build' || failing.length === 0) {
+    return [];
+  }
+  return [
+    '',
+    'The gates failed on your last build:',
+    ...failing.flatMap((g) => {
+      const log = String(g.log ?? '');
+      const out = existsSync(log) ? tail(readFileSync(log, 'utf8')) : '';
+      return [
+        `- ${String(g.name)} (exit ${String(g.exitCode)}):`,
+        out,
+      ];
+    }),
+  ];
+}
+
+function hookNote(s: Store, item: ItemState): string[] {
+  const last = runsAt(s, item).at(-1);
+  if (last?.outcome !== 'hook_failed') {
+    return [];
+  }
+  return [
+    '',
+    "The repo's commit hooks refused your last build:",
+    String(last.reason ?? ''),
+  ];
+}
+
+export function failureNotes(s: Store, item: ItemState): string[] {
+  return [
+    ...gateNotes(item),
+    ...hookNote(s, item),
+  ];
+}
+
+export function hookFailed(ctx: Ctx, ran: RunResult, out: string): Worked {
+  const isRepeat =
+    runsAt(ctx.deps.store, ctx.item).at(-1)?.outcome === 'hook_failed';
+  const reason = isRepeat
+    ? `the commit hooks failed twice in a row: ${tail(out)}`
+    : tail(out);
+  return recorded(ctx, {
+    reason,
+    log: ran.log,
+    ok: false,
+    outcome: 'hook_failed',
+    ...(isRepeat
+      ? {}
+      : {
+          waitUntil: ctx.now.toISOString(),
+        }),
+  });
+}
