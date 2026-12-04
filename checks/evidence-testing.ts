@@ -10,7 +10,7 @@ import {
   shortRef,
 } from './evidence-run.ts';
 import type { Listed, TestChanges } from './evidence-tests.ts';
-import { listed, testCount, testList } from './evidence-tests.ts';
+import { listed, movedList, testCount, testList } from './evidence-tests.ts';
 import {
   caseList,
   command,
@@ -67,6 +67,7 @@ function testsPart(t: TestChanges): Part {
       '### Testing',
       `🧮 Tests: ${testCount(t)}`,
       testList(t),
+      movedList(t),
     ]),
   };
 }
