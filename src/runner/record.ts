@@ -1,0 +1,109 @@
+import type { RunResult } from '../engine/index.ts';
+import type { ItemState } from '../item/index.ts';
+import { move } from '../item/index.ts';
+import { isRecord } from '../json/index.ts';
+import type { Store } from '../store/index.ts';
+import type { Outcome } from '../workflow/index.ts';
+import type { Ctx, Worked } from './types.ts';
+
+export type RunNote = {
+  ok: boolean;
+  outcome: string;
+  log?: string;
+  reason?: string;
+  waitUntil?: string;
+};
+
+const outageWaits = [
+  1,
+  5,
+  15,
+];
+
+const minute = 60 * 1000;
+
+export function record(ctx: Ctx, note: RunNote): void {
+  ctx.deps.store.append({
+    data: {
+      result: note,
+      step: ctx.item.step,
+    },
+    itemId: ctx.item.id,
+    type: 'run.recorded',
+  });
+}
+
+function runsAt(s: Store, item: ItemState): Record<string, unknown>[] {
+  return s
+    .events({
+      itemId: item.id,
+    })
+    .filter((e) => e.type === 'run.recorded')
+    .map((e) => (isRecord(e.data) ? e.data : {}))
+    .filter((d) => d.step === item.step)
+    .map((d) => (isRecord(d.result) ? d.result : {}));
+}
+
+export function runCount(s: Store, itemId: number): number {
+  return s
+    .events({
+      itemId,
+    })
+    .filter((e) => e.type === 'run.recorded').length;
+}
+
+export function isWaiting(s: Store, item: ItemState, now: Date): boolean {
+  const until = runsAt(s, item).at(-1)?.waitUntil;
+  return typeof until === 'string' && Date.parse(until) > now.getTime();
+}
+
+function outagesInRow(s: Store, item: ItemState): number {
+  const runs = runsAt(s, item);
+  const last = runs.findLastIndex((r) => r.outcome !== 'api_unavailable');
+  return runs.length - last - 1;
+}
+
+export function moved(ctx: Ctx, outcome: Outcome): Worked {
+  move(ctx.deps.store, ctx.w, ctx.item.id, outcome);
+  return {
+    outcome,
+    itemId: ctx.item.id,
+    step: ctx.item.step,
+  };
+}
+
+export function recorded(ctx: Ctx, note: RunNote): Worked {
+  record(ctx, note);
+  return {
+    itemId: ctx.item.id,
+    outcome: 'recorded',
+    step: ctx.item.step,
+  };
+}
+
+function waitFor(ctx: Ctx, ran: RunResult): number | undefined {
+  if (ran.result === 'usage_limit') {
+    const at = ran.retryAt ? Date.parse(ran.retryAt) : Number.NaN;
+    return Number.isNaN(at) ? ctx.now.getTime() + 60 * minute : at;
+  }
+  const waits = outageWaits[outagesInRow(ctx.deps.store, ctx.item)];
+  return ran.result === 'api_unavailable' && waits !== undefined
+    ? ctx.now.getTime() + waits * minute
+    : undefined;
+}
+
+export function failed(ctx: Ctx, ran: RunResult): Worked {
+  const until = waitFor(ctx, ran);
+  const reason = `${ran.result}: ${ran.reason ?? 'no reason given'}`;
+  return recorded(ctx, {
+    reason,
+    log: ran.log,
+    ok: false,
+    outcome: ran.result,
+    ...(until === undefined
+      ? {}
+      : {
+          waitUntil: new Date(until).toISOString(),
+        }),
+  });
+}

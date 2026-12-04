@@ -1,0 +1,137 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import type { RunResult } from '../engine/index.ts';
+import { createWorktree, didCommit } from '../git/index.ts';
+import type { ItemState } from '../item/index.ts';
+import { settle } from '../item/index.ts';
+import { isRecord } from '../json/index.ts';
+import type { Store } from '../store/index.ts';
+import { failed, moved, record, recorded, runCount } from './record.ts';
+import { formatProblem, schemaFor } from './schemas.ts';
+import { scratchWorktree } from './scratch.ts';
+import type { Ctx, Worked } from './types.ts';
+
+const summaryCap = 600;
+
+const roleTimeoutMs = 30 * 60 * 1000;
+
+const roleMaxTurns = 60;
+
+function ideaOf(s: Store, itemId: number): string {
+  const created = s
+    .events({
+      itemId,
+    })
+    .find((e) => e.type === 'item.created');
+  const idea = isRecord(created?.data) ? created.data.idea : undefined;
+  return typeof idea === 'string' ? idea : '';
+}
+
+export function contextFor(s: Store, item: ItemState): string {
+  const spec = item.artifacts.spec;
+  const open = item.openPushbacks.map(
+    (p) => `- #${p.id} at ${p.step}: ${p.note}`,
+  );
+  return [
+    `Item #${item.id}: ${item.title}`,
+    '',
+    'The idea:',
+    ideaOf(s, item.id),
+    ...(spec === undefined
+      ? []
+      : [
+          '',
+          'The approved spec:',
+          JSON.stringify(spec, null, 2),
+        ]),
+    ...(open.length === 0
+      ? []
+      : [
+          '',
+          'Open pushbacks:',
+          ...open,
+        ]),
+  ].join('\n');
+}
+
+function capped(artifact: unknown): unknown {
+  if (!isRecord(artifact) || typeof artifact.summary !== 'string') {
+    return artifact;
+  }
+  const summary = artifact.summary;
+  return summary.length > summaryCap
+    ? {
+        ...artifact,
+        summary: `${summary.slice(0, summaryCap)}…`,
+      }
+    : artifact;
+}
+
+function workdir(ctx: Ctx, artifact: string, seq: number): string {
+  const { cfg, deps, item, project } = ctx;
+  return artifact === 'spec'
+    ? scratchWorktree(
+        project.path,
+        deps.stateDir,
+        item.id,
+        seq,
+        cfg.defaultBranch,
+      )
+    : createWorktree(project.path, deps.stateDir, item.id, cfg.defaultBranch)
+        .path;
+}
+
+function settled(
+  ctx: Ctx,
+  ran: RunResult,
+  artifact: string,
+  cwd: string,
+): Worked {
+  const problem = formatProblem(artifact, ran.artifact);
+  if (problem) {
+    return recorded(ctx, {
+      log: ran.log,
+      ok: false,
+      outcome: 'bad_artifact',
+      reason: `artifact failed its format check: ${problem}`,
+    });
+  }
+  if (artifact === 'build') {
+    didCommit(cwd, `igor: #${ctx.item.id} ${ctx.item.title}`);
+  }
+  settle(ctx.deps.store, ctx.w, ctx.item.id, capped(ran.artifact));
+  record(ctx, {
+    log: ran.log,
+    ok: true,
+    outcome: 'success',
+  });
+  return moved(ctx, 'success');
+}
+
+export async function runRole(
+  ctx: Ctx,
+  role: string,
+  artifact: string,
+): Promise<Worked> {
+  const { cfg, deps, item } = ctx;
+  const seq = runCount(deps.store, item.id) + 1;
+  const cwd = workdir(ctx, artifact, seq);
+  const logDir = join(deps.stateDir, 'logs', String(item.id));
+  mkdirSync(logDir, {
+    recursive: true,
+  });
+  const ran = await deps.engine.run({
+    cwd,
+    role,
+    allowHosts: cfg.allowHosts,
+    context: contextFor(deps.store, item),
+    logPath: join(logDir, `${seq}-${role}.jsonl`),
+    maxTurns: roleMaxTurns,
+    prompt: deps.roles[role] ?? '',
+    schema: schemaFor(artifact) ?? {},
+    timeoutMs: roleTimeoutMs,
+  });
+  return ran.result === 'success'
+    ? settled(ctx, ran, artifact, cwd)
+    : failed(ctx, ran);
+}
