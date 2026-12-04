@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { operatorInbox } from '../inbox/index.ts';
 import { itemState, move } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import { git } from '../testing/index.ts';
+import type { World } from './world.ts';
 import { fails, happy, ok, step, stuck, toBuild, w, world } from './world.ts';
 
 test('a crash stops the item at build, in the inbox', async () => {
@@ -64,7 +65,7 @@ test('an artifact failing its format check stops the item', async () => {
   const x = world();
   await x.work({
     ...happy,
-    pm: ok('Banana.'),
+    shape: ok('Banana.'),
   });
   expect(step(x)).toBe('shape');
   expect(stuck(x)).toContain('spec should be an object');
@@ -89,7 +90,7 @@ test('a ship that conflicts goes back to review with git output', async () => {
   ).toContain('CONFLICT');
 });
 
-test('the builder is told every open pushback', async () => {
+test('the build run is told every open pushback', async () => {
   const x = world();
   await toBuild(x);
   x.store.append({
@@ -121,12 +122,12 @@ test('ship "pr" is refused until plan 4, and says so', async () => {
   expect(stuck(x)).toContain('arrives in plan 4');
 });
 
-test("the builder's summary is capped at 600 characters", async () => {
+test("the build run's summary is capped at 600 characters", async () => {
   const x = world();
   await toBuild(x);
   await x.work({
     ...happy,
-    builder: ok({
+    build: ok({
       pushbacks: [],
       summary: 'x'.repeat(700),
     }),
@@ -144,7 +145,7 @@ test('a build closes the pushbacks it says it resolved', async () => {
   const id = pushBack(x.store, w, x.itemId, 'Add a test for the toggle');
   await x.work({
     ...happy,
-    builder: ok({
+    build: ok({
       pushbacks: [
         {
           id,
@@ -157,4 +158,59 @@ test('a build closes the pushbacks it says it resolved', async () => {
     }),
   });
   expect(itemState(x.store, w, x.itemId).openPushbacks).toEqual([]);
+});
+
+function hook(x: World, script: string): void {
+  const file = join(x.repo, '.git', 'hooks', 'pre-commit');
+  writeFileSync(file, `#!/bin/sh\n${script}\n`);
+  chmodSync(file, 0o755);
+}
+
+test('a failing commit hook sends the build back with its output', async () => {
+  const x = world();
+  hook(
+    x,
+    [
+      'f="$(git rev-parse --git-common-dir)/hooked"',
+      '[ -e "$f" ] && exit 0',
+      'touch "$f"',
+      'echo no secrets please >&2',
+      'exit 1',
+    ].join('\n'),
+  );
+  await toBuild(x);
+  await x.work();
+  expect(step(x)).toBe('build');
+  expect(stuck(x)).toBeNull();
+  await x.work();
+  expect(x.seen.at(-1)?.context).toContain('no secrets please');
+  expect(step(x)).toBe('gates');
+});
+
+test('commit hooks failing twice in a row stop the item', async () => {
+  const x = world();
+  hook(x, 'echo no secrets please >&2\nexit 1');
+  await toBuild(x);
+  await x.work();
+  await x.work();
+  expect(stuck(x)).toContain('no secrets please');
+  expect(stuck(x)).toContain('twice in a row');
+});
+
+test("a gate failure is in the next build run's context", async () => {
+  const x = world();
+  const file = join(x.repo, '.igor', 'config.json');
+  const cfg = readFileSync(file, 'utf8').replace(
+    '"true"',
+    '"sh", "-c", "echo broken thing; exit 1"',
+  );
+  writeFileSync(file, cfg);
+  await toBuild(x);
+  await x.work();
+  await x.work();
+  expect(step(x)).toBe('build');
+  await x.work();
+  const context = x.seen.at(-1)?.context ?? '';
+  expect(context).toContain('The gates failed');
+  expect(context).toContain('broken thing');
 });

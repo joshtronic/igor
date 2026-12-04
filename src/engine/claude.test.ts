@@ -7,23 +7,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parseJson } from '../json/index.ts';
-import {
-  claudeArgs,
-  claudeEngine,
-  engineSettings,
-  parseStream,
-} from './claude.ts';
+import { claudeArgs, claudeEngine, engineSettings } from './claude.ts';
 import type { RunRequest } from './index.ts';
 
 const fixtures = join(import.meta.dir, 'fixtures');
-
-function fixture(name: string): string[] {
-  return readFileSync(join(fixtures, `${name}.jsonl`), 'utf8')
-    .split('\n')
-    .filter(Boolean);
-}
 
 function request(over: Partial<RunRequest> = {}): RunRequest {
   const dir = mkdtempSync(join(tmpdir(), 'igor-engine-'));
@@ -31,15 +20,15 @@ function request(over: Partial<RunRequest> = {}): RunRequest {
     allowHosts: [
       'registry.npmjs.org',
     ],
+    brief: 'You answer questions.',
     context: 'What is 2 + 2?',
     cwd: dir,
     logPath: join(dir, 'run.log'),
     maxTurns: 3,
-    prompt: 'You answer questions.',
-    role: 'pm',
     schema: {
       type: 'object',
     },
+    step: 'shape',
     timeoutMs: 5000,
     ...over,
   };
@@ -50,7 +39,7 @@ function after(args: string[], flag: string): string | undefined {
 }
 
 const files = {
-  prompt: '/tmp/prompt.md',
+  brief: '/tmp/brief.md',
   settings: '/tmp/settings.json',
 };
 
@@ -65,7 +54,7 @@ test('claudeArgs asks for stream-json under igor-only settings', () => {
   }
   expect(after(args, '--output-format')).toBe('stream-json');
   expect(after(args, '--settings')).toBe(files.settings);
-  expect(after(args, '--append-system-prompt-file')).toBe(files.prompt);
+  expect(after(args, '--append-system-prompt-file')).toBe(files.brief);
   expect(after(args, '--setting-sources')).toBe('project');
   expect(after(args, '--max-turns')).toBe('3');
   expect(parseJson(after(args, '--json-schema') ?? '', 'schema')).toEqual({
@@ -73,16 +62,16 @@ test('claudeArgs asks for stream-json under igor-only settings', () => {
   });
 });
 
-test('claudeArgs never carries the prompt or the context', () => {
+test('claudeArgs never carries the brief or the context', () => {
   const context = 'x'.repeat(300 * 1024);
   const args = claudeArgs(
     request({
       context,
-      prompt: 'a secret role prompt',
+      brief: 'a secret brief',
     }),
     files,
   );
-  expect(args.join(' ')).not.toContain('a secret role prompt');
+  expect(args.join(' ')).not.toContain('a secret brief');
   expect(args.every((a) => Buffer.byteLength(a) < 4096)).toBe(true);
 });
 
@@ -104,70 +93,6 @@ test('the settings sandbox the run to its worktree and hosts', () => {
   });
   expect(settings.permissions.blockWritesOutsideWorkingDirectories).toBe(true);
   expect(settings.autoMemoryEnabled).toBe(false);
-});
-
-test('a recorded success carries the structured artifact and usage', () => {
-  expect(parseStream(fixture('success'))).toEqual({
-    artifact: {
-      answer: '4',
-    },
-    result: 'success',
-    usage: {
-      inputTokens: 2,
-      outputTokens: 52,
-    },
-  });
-});
-
-test('a recorded turn limit is turn_limit with its reason', () => {
-  expect(parseStream(fixture('turn-limit'))).toMatchObject({
-    reason: 'Reached maximum number of turns (1)',
-    result: 'turn_limit',
-  });
-});
-
-test('an artifact that ignored the schema still comes back as success', () => {
-  const parsed = parseStream(fixture('bad-artifact'));
-  expect(parsed.result).toBe('success');
-  expect(typeof parsed.artifact).toBe('string');
-});
-
-test('a recorded outage is api_unavailable with the error', () => {
-  expect(parseStream(fixture('api-unavailable'))).toMatchObject({
-    reason: expect.stringContaining('ECONNREFUSED'),
-    result: 'api_unavailable',
-  });
-});
-
-test('a rejected rate limit is usage_limit with when it resets', () => {
-  expect(parseStream(fixture('usage-limit.synthetic'))).toMatchObject({
-    result: 'usage_limit',
-    retryAt: '2026-12-06T07:00:00.000Z',
-  });
-});
-
-test('a stream with no result is a crash', () => {
-  expect(
-    parseStream([
-      '{"type":"system","subtype":"init"}',
-      'not json',
-    ]),
-  ).toEqual({
-    reason: 'no result event',
-    result: 'crash',
-  });
-});
-
-test('any other error result is a crash with its text', () => {
-  expect(
-    parseStream([
-      '[1]',
-      '{"type":"result","is_error":true,"result":"Something else broke"}',
-    ]),
-  ).toMatchObject({
-    reason: 'Something else broke',
-    result: 'crash',
-  });
 });
 
 const made: string[] = [];
@@ -246,4 +171,29 @@ test('a token file not mode 600 stops the run before claude', async () => {
   });
   await expect(engine.run(req)).rejects.toThrow('mode 600');
   expect(existsSync(marker)).toBe(false);
+});
+
+test('the run log notes each stream line igor could not read', async () => {
+  const req = request();
+  await claudeEngine({
+    claudeBin: bin(
+      `echo 'half a line'; cat '${join(fixtures, 'success.jsonl')}'`,
+    ),
+    tokenFile: token(),
+  }).run(req);
+  const log = readFileSync(req.logPath, 'utf8');
+  expect(log).toStartWith('half a line\n');
+  expect(log).toContain('igor: stream line 1 is not JSON');
+});
+
+test('the run removes its scratch folder when it is done', async () => {
+  const req = request();
+  const args = join(req.cwd, 'args');
+  await claudeEngine({
+    claudeBin: bin(`printf '%s\\n' "$@" > '${args}'`),
+    tokenFile: token(),
+  }).run(req);
+  const settings = after(readFileSync(args, 'utf8').split('\n'), '--settings');
+  expect(settings).toContain('igor-run-');
+  expect(existsSync(dirname(settings ?? ''))).toBe(false);
 });

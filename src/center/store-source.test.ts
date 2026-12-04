@@ -54,7 +54,7 @@ test('status follows who has the item, done and stuck', () => {
   expect(all).toEqual([
     [
       'working',
-      'with the pm',
+      'Igor is shaping',
     ],
     [
       'stuck',
