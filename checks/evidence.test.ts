@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { git, scratchRepo } from '../src/testing/index.ts';
 import { evidence, gateSteps } from './evidence.ts';
+import { checks } from './index.ts';
 import { fixedAdd, gate, section, stage } from './testing/evidence.ts';
 
 test('evidence opens with its heading, then an overview', async () => {
@@ -13,6 +14,7 @@ test('evidence opens with its heading, then an overview', async () => {
 });
 
 test('the overview has a row per section, linked to it', async () => {
+  const n = checks.length;
   const { base, dir } = await fixedAdd();
   const out = await evidence(dir, base, gate);
   for (const row of [
@@ -27,7 +29,7 @@ test('the overview has a row per section, linked to it', async () => {
     '| [Green](#evidence-green) | ✅ 1 of 1 pass, 0 skipped |',
     '| [Full suite](#evidence-full-suite) | ✅ 1 passed, 0 failed, 0 skipped |',
     '| [Gate](#evidence-gate) | ✅ 1 of 1 steps pass |',
-    '| [Checks](#evidence-checks) | ❌ 16 of 18 pass, 2 findings |',
+    `| [Checks](#evidence-checks) | ❌ ${n - 2} of ${n} pass, 2 findings |`,
   ]) {
     expect(out).toContain(row);
   }

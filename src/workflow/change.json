@@ -5,8 +5,7 @@
     {
       "name": "shape",
       "actor": {
-        "type": "role",
-        "role": "pm"
+        "type": "igor"
       },
       "artifact": "spec",
       "next": {
@@ -26,8 +25,7 @@
     {
       "name": "build",
       "actor": {
-        "type": "role",
-        "role": "builder"
+        "type": "igor"
       },
       "artifact": "build",
       "next": {

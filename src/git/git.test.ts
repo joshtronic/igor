@@ -248,11 +248,13 @@ test('shipping works where git has no name or email set', () => {
     'b.ts': 'b\n',
   });
   const home = process.env.HOME;
-  process.env.HOME = stateDir();
-  try {
+  {
+    using restore = new DisposableStack();
+    restore.defer(() => {
+      process.env.HOME = home;
+    });
+    process.env.HOME = stateDir();
     expect(shipBranch(repo, stateDir(), 'feature', 'main').ok).toBe(true);
-  } finally {
-    process.env.HOME = home;
   }
   expect(git(bare, 'log', '-1', '--format=%cn <%ce>', 'main')).toBe(
     'Igor <noreply@igor.bot>',
