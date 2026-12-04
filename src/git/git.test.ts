@@ -66,6 +66,16 @@ test('createWorktree branches from the base, not the checkout', () => {
   expect(git(path, 'rev-parse', 'HEAD')).toBe(main);
 });
 
+test('createWorktree reuses an existing igor/<id> branch', () => {
+  const repo = scratchRepo();
+  git(repo, 'branch', 'igor/9');
+  commit(repo, { 'later.txt': 'later\n' }, 'main moves on');
+  const kept = git(repo, 'rev-parse', 'igor/9');
+  const { path } = createWorktree(repo, stateDir(), 9, 'main');
+  expect(git(path, 'branch', '--show-current')).toBe('igor/9');
+  expect(git(path, 'rev-parse', 'HEAD')).toBe(kept);
+});
+
 test('diffStat counts the change and names the test files', () => {
   const repo = scratchRepo();
   commit(repo, { 'a.ts': 'one\ntwo\n' }, 'base');
