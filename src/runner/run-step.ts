@@ -1,12 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunResult } from '../engine/index.ts';
-import { createWorktree, didCommit } from '../git/index.ts';
+import { commitWork, createWorktree } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
+import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { scratchWorktree } from './scratch.ts';
 import type { Ctx, Worked } from './types.ts';
@@ -51,6 +52,7 @@ export function contextFor(s: Store, item: ItemState): string {
           'Open pushbacks:',
           ...open,
         ]),
+    ...failureNotes(s, item),
   ].join('\n');
 }
 
@@ -97,7 +99,10 @@ function settled(
     });
   }
   if (artifact === 'build') {
-    didCommit(cwd, `igor: #${ctx.item.id} ${ctx.item.title}`);
+    const commit = commitWork(cwd, `igor: #${ctx.item.id} ${ctx.item.title}`);
+    if (!commit.ok) {
+      return hookFailed(ctx, ran, commit.out);
+    }
   }
   settle(ctx.deps.store, ctx.w, ctx.item.id, capped(ran.artifact));
   record(ctx, {
