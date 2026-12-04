@@ -41,12 +41,10 @@ function event(itemId: number, data: unknown = {}): NewEvent {
 
 function raw(fn: (db: Database) => void): void {
   store.close();
+  using cleanup = new DisposableStack();
   const db = new Database(join(dir, 'igor.db'));
-  try {
-    fn(db);
-  } finally {
-    db.close();
-  }
+  cleanup.defer(() => db.close());
+  fn(db);
 }
 
 test('opening a new folder creates igor.db', async () => {

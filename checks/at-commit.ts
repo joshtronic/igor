@@ -10,12 +10,10 @@ export async function withCommit<T>(
   ref: string,
   use: (dir: string) => T | Promise<T>,
 ): Promise<T> {
+  using cleanup = new DisposableStack();
   const dir = addWorktree(root, ref);
-  try {
-    return await use(dir);
-  } finally {
-    removeWorktree(root, dir);
-  }
+  cleanup.defer(() => removeWorktree(root, dir));
+  return await use(dir);
 }
 
 async function stepsAt(dir: string): Promise<string[][]> {

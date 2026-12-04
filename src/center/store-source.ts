@@ -42,12 +42,17 @@ function statusOf(item: ItemState): Status {
   return item.with?.type === 'operator' ? 'waiting' : 'working';
 }
 
-function holder(actor: Actor | null): string {
+const doing: Record<string, string> = {
+  build: 'building',
+  shape: 'shaping',
+};
+
+function holder(actor: Actor | null, step: string): string {
   if (!actor) {
     return 'Done';
   }
-  return actor.type === 'role'
-    ? `with the ${actor.role}`
+  return actor.type === 'igor'
+    ? `Igor is ${doing[step] ?? `on ${step}`}`
     : `with ${actor.type}`;
 }
 
@@ -89,7 +94,7 @@ export function cardOf(s: Store, w: Workflow, id: number, now: Date): Card {
     added: 0,
     detail: details(item),
     id: item.id,
-    note: item.stuck ?? notes[item.step] ?? holder(item.with),
+    note: item.stuck ?? notes[item.step] ?? holder(item.with, item.step),
     project: project?.name ?? '?',
     removed: 0,
     since: age(

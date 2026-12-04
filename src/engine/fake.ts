@@ -5,13 +5,13 @@ export function fakeEngine(
 ): Engine {
   return {
     run: (req): Promise<RunResult> => {
-      const play = script[req.role];
+      const play = script[req.step];
       return Promise.resolve(
         play
           ? play(req)
           : {
               log: req.logPath,
-              reason: `the fake engine has no script for ${req.role}`,
+              reason: `the fake engine has no script for ${req.step}`,
               result: 'crash',
             },
       );

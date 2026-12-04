@@ -63,7 +63,7 @@ test('an artifact failing its format check stops the item', async () => {
   const x = world();
   await x.work({
     ...happy,
-    pm: ok('Banana.'),
+    shape: ok('Banana.'),
   });
   expect(step(x)).toBe('shape');
   expect(stuck(x)).toContain('spec should be an object');
@@ -88,7 +88,7 @@ test('a ship that conflicts goes back to review with git output', async () => {
   ).toContain('CONFLICT');
 });
 
-test('the builder is told every open pushback', async () => {
+test('the build run is told every open pushback', async () => {
   const x = world();
   await toBuild(x);
   x.store.append({
@@ -120,12 +120,12 @@ test('ship "pr" is refused until plan 4, and says so', async () => {
   expect(stuck(x)).toContain('arrives in plan 4');
 });
 
-test("the builder's summary is capped at 600 characters", async () => {
+test("the build run's summary is capped at 600 characters", async () => {
   const x = world();
   await toBuild(x);
   await x.work({
     ...happy,
-    builder: ok({
+    build: ok({
       pushbacks: [],
       summary: 'x'.repeat(700),
     }),

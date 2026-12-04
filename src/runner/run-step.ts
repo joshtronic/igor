@@ -13,9 +13,9 @@ import type { Ctx, Worked } from './types.ts';
 
 const summaryCap = 600;
 
-const roleTimeoutMs = 30 * 60 * 1000;
+const runTimeoutMs = 30 * 60 * 1000;
 
-const roleMaxTurns = 60;
+const runMaxTurns = 60;
 
 function ideaOf(s: Store, itemId: number): string {
   const created = s
@@ -108,9 +108,9 @@ function settled(
   return moved(ctx, 'success');
 }
 
-export async function runRole(
+export async function runStep(
   ctx: Ctx,
-  role: string,
+  step: string,
   artifact: string,
 ): Promise<Worked> {
   const { cfg, deps, item } = ctx;
@@ -122,14 +122,14 @@ export async function runRole(
   });
   const ran = await deps.engine.run({
     cwd,
-    role,
+    step,
     allowHosts: cfg.allowHosts,
+    brief: deps.briefs[step] ?? '',
     context: contextFor(deps.store, item),
-    logPath: join(logDir, `${seq}-${role}.jsonl`),
-    maxTurns: roleMaxTurns,
-    prompt: deps.roles[role] ?? '',
+    logPath: join(logDir, `${seq}-${step}.jsonl`),
+    maxTurns: runMaxTurns,
     schema: schemaFor(artifact) ?? {},
-    timeoutMs: roleTimeoutMs,
+    timeoutMs: runTimeoutMs,
   });
   return ran.result === 'success'
     ? settled(ctx, ran, artifact, cwd)
