@@ -4,7 +4,7 @@ import { changeWorkflow } from '../workflow/index.ts';
 import { withLock } from './lock.ts';
 import { gatesStep, proofStep, shipStep } from './machine.ts';
 import { isWaiting } from './record.ts';
-import { runRole } from './roles.ts';
+import { runStep } from './run-step.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { removeScratch } from './scratch.ts';
 import type { Ctx, RunnerDeps, Worked } from './types.ts';
@@ -17,8 +17,8 @@ function stepFor(ctx: Ctx): Promise<Worked> | Worked {
   const actor = ctx.item.with;
   const artifact =
     ctx.w.steps.find((s) => s.name === ctx.item.step)?.artifact ?? '';
-  if (actor?.type === 'role') {
-    return runRole(ctx, actor.role, artifact);
+  if (actor?.type === 'igor') {
+    return runStep(ctx, ctx.item.step, artifact);
   }
   if (actor?.type === 'gates') {
     return gatesStep(ctx);

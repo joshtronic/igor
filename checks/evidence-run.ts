@@ -19,6 +19,7 @@ export type Case = {
   file: string;
   name: string;
   passed: boolean;
+  skipped: boolean;
 };
 
 export type TestRun = Ran & {
@@ -65,7 +66,8 @@ function cases(xml: string): Case[] {
   ].map((m) => ({
     file: decodeEntities(m[2] ?? ''),
     name: decodeEntities(m[1] ?? ''),
-    passed: !(m[3] ?? '').includes('<failure'),
+    passed: !/<failure|<skipped/.test(m[3] ?? ''),
+    skipped: (m[3] ?? '').includes('<skipped'),
   }));
 }
 

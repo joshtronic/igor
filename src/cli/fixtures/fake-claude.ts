@@ -11,7 +11,7 @@ const prompt = readFileSync(promptFile ?? '', 'utf8');
 
 const context = await Bun.stdin.text();
 
-const isBuilder = prompt.includes("Igor's builder");
+const isBuild = prompt.startsWith('This run builds');
 
 const opened = [
   ...context.matchAll(/^- #(\d+) at /gm),
@@ -41,7 +41,7 @@ const build = {
   summary: 'Added dark.txt.',
 };
 
-if (isBuilder) {
+if (isBuild) {
   writeFileSync('dark.txt', `dark mode, round ${opened.length + 1}\n`);
 }
 
@@ -54,7 +54,7 @@ for (const line of readFileSync(recorded, 'utf8').split('\n')) {
       event.type === 'result'
         ? {
             ...event,
-            structured_output: isBuilder ? build : spec,
+            structured_output: isBuild ? build : spec,
           }
         : event;
     console.log(JSON.stringify(out));

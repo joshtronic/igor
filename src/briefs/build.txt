@@ -1,4 +1,4 @@
-You are Igor's builder. You implement an approved spec.
+This run builds an approved spec.
 
 You are working in the item's own worktree, on its own branch. The
 approved spec and any open pushbacks are in the context you were given.

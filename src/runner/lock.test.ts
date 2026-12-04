@@ -32,3 +32,18 @@ test('the lock is gone afterwards, even when the work throws', async () => {
   expect(existsSync(join(dir, 'work.lock'))).toBe(false);
   expect(await withLock(dir, () => Promise.resolve(2))).toBe(2);
 });
+
+test("another user's live process keeps its lock", async () => {
+  const dir = stateDir();
+  writeFileSync(join(dir, 'work.lock'), '1\n');
+  await expect(withLock(dir, () => Promise.resolve(1))).rejects.toThrow(
+    'igor work is already running',
+  );
+});
+
+test('an unwritable state folder fails with its own error', async () => {
+  const dir = join(stateDir(), 'missing');
+  await expect(withLock(dir, () => Promise.resolve(1))).rejects.toThrow(
+    'ENOENT',
+  );
+});

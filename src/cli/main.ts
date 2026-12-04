@@ -2,8 +2,18 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { demoSource, runCenter, tick } from '../center/index.ts';
+import { logError } from '../log/index.ts';
 import { attach, dashboard, session, sidebar, stateDir } from './app.ts';
 import { runCommand } from './commands.ts';
+
+function fail(e: unknown): void {
+  console.error(logError(stateDir(), e));
+  process.exit(1);
+}
+
+process.on('uncaughtException', fail);
+
+process.on('unhandledRejection', fail);
 
 const [command, arg] = process.argv.slice(2);
 
