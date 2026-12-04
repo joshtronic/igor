@@ -13,7 +13,7 @@ import { noCasts } from './no-casts.ts';
 import { noClones } from './no-clones.ts';
 import { noComments } from './no-comments.ts';
 import { noFinally } from './no-finally.ts';
-import { noNewMarkdown } from './no-new-markdown.ts';
+import { noNewProse } from './no-new-prose.ts';
 import { noRawError } from './no-raw-error.ts';
 import { preferIncludes } from './prefer-includes.ts';
 import { sortedObjectKeys } from './sorted-object-keys.ts';
@@ -26,7 +26,7 @@ import { topLevelBlankLines } from './top-level-blank-lines.ts';
 export const checks: Check[] = [
   noComments,
   depsAllowlist,
-  noNewMarkdown,
+  noNewProse,
   importBoundaries,
   lineLength,
   noBareJsonParse,
