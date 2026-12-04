@@ -68,3 +68,22 @@ export async function libRepo(): Promise<{
     base: git(dir, 'rev-parse', 'HEAD'),
   };
 }
+
+export async function change(
+  before: Record<string, string>,
+  after: Record<string, string>,
+): Promise<{
+  base: string;
+  dir: string;
+}> {
+  const dir = scratchRepo();
+  await stage(dir, before);
+  git(dir, 'commit', '-q', '-m', 'feat: before');
+  const base = git(dir, 'rev-parse', 'HEAD');
+  await stage(dir, after);
+  git(dir, 'commit', '-q', '-m', 'feat: after');
+  return {
+    base,
+    dir,
+  };
+}
