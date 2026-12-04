@@ -28,6 +28,12 @@
           }
         },
         "noIncrementDecrement": "error",
+        "useExportType": {
+          "level": "error",
+          "options": {
+            "style": "separatedType"
+          }
+        },
         "useImportType": {
           "level": "error",
           "options": {

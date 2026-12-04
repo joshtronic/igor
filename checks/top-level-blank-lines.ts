@@ -9,6 +9,7 @@ function touching(source: ts.SourceFile): Hit[] {
     if (
       !prev
       || (ts.isImportDeclaration(prev) && ts.isImportDeclaration(next))
+      || (ts.isExportDeclaration(prev) && ts.isExportDeclaration(next))
       || /\n[ \t]*\n/.test(text.slice(prev.getEnd(), next.getStart(source)))
     ) {
       return [];
