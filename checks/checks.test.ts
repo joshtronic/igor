@@ -72,6 +72,14 @@ test('sql-named-params finds a ? placeholder in SQL only', async () => {
   ]);
 });
 
+test('filler-test-names finds filler words in test names', async () => {
+  expect(await lines('filler-test-names')).toEqual([
+    'names.ts:3',
+    'names.ts:5',
+    'names.ts:7',
+  ]);
+});
+
 test('no-raw-error finds new Error outside src/errors', async () => {
   expect(await lines('no-raw-error')).toEqual([
     'src/a/raw-error.ts:2',
