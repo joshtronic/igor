@@ -24,7 +24,7 @@ test('the overview has a row per section, linked to it', async () => {
     '| [Callers of changed exports](#evidence-callers) | '
       + '1 export, 0 callers outside the diff |',
     '| [Suppressions added](#evidence-suppressions) | none |',
-    '| [Tests](#evidence-tests) | 1 added, 0 changed, 0 removed |',
+    '| [Tests](#evidence-tests) | 1 added, 0 changed, 0 renamed, 0 removed |',
     '| [Red](#evidence-red) | ❌ 1 of 1 fail before the change, 0 skipped |',
     '| [Green](#evidence-green) | ✅ 1 of 1 pass, 0 skipped |',
     '| [Full suite](#evidence-full-suite) | ✅ 1 passed, 0 failed, 0 skipped |',
