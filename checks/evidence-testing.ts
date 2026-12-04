@@ -78,10 +78,11 @@ function redPart(heading: string, block: string, shown: Listed): Part {
       ? "\n\n⚠️ These tests pass without the change, so they don't show it."
       : '';
   const of = `${n} of ${shown.lines.length}`;
+  const skipped = `${shown.skipped} skipped`;
   return {
     id: 'red',
     label: 'Red',
-    summary: `${n > 0 ? '❌' : '⚠️'} ${of} fail before the change`,
+    summary: `${n > 0 ? '❌' : '⚠️'} ${of} fail before the change, ${skipped}`,
     text: `${heading}\n\n${block}${warning}`,
   };
 }
@@ -94,7 +95,7 @@ function greenPart(block: string, shown: Listed): Part {
   return {
     id: 'green',
     label: 'Green',
-    summary: `${flag} ${passed} of ${total} pass`,
+    summary: `${flag} ${passed} of ${total} pass, ${shown.skipped} skipped`,
     text: `#### 🟢 Green: on this branch\n\n${block}`,
   };
 }
@@ -137,8 +138,8 @@ export function fullSuite(root: string, added: Added): Part {
   const failed = ran.cases.filter((c) => !(c.passed || c.skipped)).length;
   const skipped = ran.cases.filter((c) => c.skipped).length;
   const passed = ran.cases.length - failed - skipped;
-  const also = skipped > 0 ? `, ${skipped} skipped` : '';
-  const count = `${mark(failed)} ${passed} passed, ${failed} failed${also}`;
+  const counts = `${passed} passed, ${failed} failed, ${skipped} skipped`;
+  const count = `${mark(failed)} ${counts}`;
   const all = `<details><summary>All tests</summary>\n\n${byFile(ran.cases)}`;
   return {
     id: 'full-suite',

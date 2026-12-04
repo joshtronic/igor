@@ -23,9 +23,9 @@ test('the overview has a row per section, linked to it', async () => {
       + '1 export, 0 callers outside the diff |',
     '| [Suppressions added](#evidence-suppressions) | none |',
     '| [Tests](#evidence-tests) | 1 added, 0 changed, 0 removed |',
-    '| [Red](#evidence-red) | ❌ 1 of 1 fail before the change |',
-    '| [Green](#evidence-green) | ✅ 1 of 1 pass |',
-    '| [Full suite](#evidence-full-suite) | ✅ 1 passed, 0 failed |',
+    '| [Red](#evidence-red) | ❌ 1 of 1 fail before the change, 0 skipped |',
+    '| [Green](#evidence-green) | ✅ 1 of 1 pass, 0 skipped |',
+    '| [Full suite](#evidence-full-suite) | ✅ 1 passed, 0 failed, 0 skipped |',
     '| [Gate](#evidence-gate) | ✅ 1 of 1 steps pass |',
     '| [Checks](#evidence-checks) | ❌ 2 findings |',
   ]) {
@@ -60,7 +60,7 @@ test('green runs them on the branch', async () => {
 test('the full suite gives a count and every test by file', async () => {
   const { base, dir } = await fixedAdd();
   const full = section(await evidence(dir, base, gate), '🧪 Full suite');
-  expect(full).toContain('✅ 1 passed, 0 failed');
+  expect(full).toContain('✅ 1 passed, 0 failed, 0 skipped');
   expect(full).toContain('<details><summary>All tests</summary>');
   expect(full).toContain('**math.test.ts**\n\n- ✅ add <sums>');
 });
