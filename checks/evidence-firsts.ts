@@ -1,7 +1,7 @@
 import { builtinModules } from 'node:module';
 import ts from 'typescript';
 import { parse, walk } from './code.ts';
-import { isTest, run } from './evidence-run.ts';
+import { run } from './evidence-run.ts';
 import { syntaxLabel } from './first-labels.ts';
 
 type Uses = Map<string, string>;
@@ -138,7 +138,7 @@ function usesAt(root: string, ref: string): Uses {
   ]).out;
   const files = listed
     .split('\n')
-    .filter((f) => /\.tsx?$/.test(f) && !isTest(f) && !f.includes('fixtures/'));
+    .filter((f) => /\.tsx?$/.test(f) && !f.includes('fixtures/'));
   const uses: Uses = new Map();
   for (const file of files) {
     record(
