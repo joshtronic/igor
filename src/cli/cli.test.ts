@@ -22,8 +22,8 @@ function cli(bin = fake): Cli {
   const root = mkdtempSync(join(tmpdir(), 'igor-cli-'));
   const configDir = join(root, 'config');
   mkdirSync(configDir);
-  writeFileSync(join(configDir, 'token'), 'tok\n');
-  chmodSync(join(configDir, 'token'), 0o600);
+  writeFileSync(join(configDir, 'claude-token'), 'tok\n');
+  chmodSync(join(configDir, 'claude-token'), 0o600);
   const repo = scratchRepo();
   const env = {
     configDir,
@@ -212,7 +212,10 @@ test('work without a token says where to put one', async () => {
       stateDir: join(root, 'state'),
     },
     {
-      err: (line) => expect(line).toContain('claude setup-token'),
+      err: (line) =>
+        expect(line).toContain(
+          'claude-token; save one from claude setup-token',
+        ),
       out: () => undefined,
       stdin: () => Promise.resolve(''),
     },
