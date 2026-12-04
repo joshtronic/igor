@@ -180,3 +180,27 @@ test('each repeat in one file points back to the first', () => {
     ],
   ]);
 });
+
+function imports(prefix: string): string {
+  return [
+    'a',
+    'b',
+    'c',
+    'd',
+    'e',
+    'f',
+    'g',
+    'h',
+  ]
+    .map((n) => `import { ${prefix}${n} } from './${prefix}${n}.ts';`)
+    .join('\n');
+}
+
+test('import lists are no clone', () => {
+  expect(
+    spots({
+      'a.ts': imports('x'),
+      'b.ts': imports('y'),
+    }),
+  ).toEqual([]);
+});
