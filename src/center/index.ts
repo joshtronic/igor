@@ -10,13 +10,13 @@ import { openScreen } from './term.ts';
 import type { View } from './view.ts';
 import { selected } from './view.ts';
 
+export type { Source };
 export {
   cardOf,
   dashboardOf,
   demoSource,
   keyHelp,
   renderDashboard,
-  type Source,
   storeSource,
   tick,
 };
