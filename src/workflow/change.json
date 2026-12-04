@@ -40,7 +40,8 @@
       "next": {
         "success": "proof",
         "fail": "build"
-      }
+      },
+      "artifact": "gates"
     },
     {
       "name": "proof",
@@ -49,7 +50,8 @@
       },
       "next": {
         "success": "review"
-      }
+      },
+      "artifact": "proof"
     },
     {
       "name": "review",
@@ -69,7 +71,8 @@
       "next": {
         "success": "done",
         "fail": "review"
-      }
+      },
+      "artifact": "ship"
     }
   ]
 }

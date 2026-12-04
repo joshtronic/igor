@@ -125,3 +125,13 @@ test('a malformed run.recorded event throws', () => {
   ran(id, 'shape', 'oops');
   expect(() => stuck(id)).toThrow('has a malformed run.recorded event');
 });
+
+test('a run that waits to retry does not make the item stuck', () => {
+  const id = create();
+  ran(id, 'shape', {
+    ok: false,
+    reason: 'API Error: overloaded',
+    waitUntil: '2026-12-04T07:00:00.000Z',
+  });
+  expect(stuck(id)).toBeNull();
+});

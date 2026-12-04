@@ -1,0 +1,58 @@
+import { itemState } from '../item/index.ts';
+import { readConfig } from '../project/index.ts';
+import { changeWorkflow } from '../workflow/index.ts';
+import { withLock } from './lock.ts';
+import { gatesStep, proofStep, shipStep } from './machine.ts';
+import { isWaiting } from './record.ts';
+import { runStep } from './run-step.ts';
+import { formatProblem, schemaFor } from './schemas.ts';
+import { removeScratch } from './scratch.ts';
+import type { Ctx, RunnerDeps, Worked } from './types.ts';
+
+export type { RunnerDeps, Worked };
+
+export { formatProblem, removeScratch, schemaFor, withLock };
+
+function stepFor(ctx: Ctx): Promise<Worked> | Worked {
+  const actor = ctx.item.with;
+  const artifact =
+    ctx.w.steps.find((s) => s.name === ctx.item.step)?.artifact ?? '';
+  if (actor?.type === 'igor') {
+    return runStep(ctx, ctx.item.step, artifact);
+  }
+  if (actor?.type === 'gates') {
+    return gatesStep(ctx);
+  }
+  return actor?.type === 'proof' ? proofStep(ctx) : shipStep(ctx);
+}
+
+function ctxFor(deps: RunnerDeps, itemId: number, now: Date): Ctx | undefined {
+  const w = changeWorkflow;
+  const item = itemState(deps.store, w, itemId);
+  const isMine = item.with !== null && item.with.type !== 'operator';
+  if (!isMine || item.stuck !== null || isWaiting(deps.store, item, now)) {
+    return undefined;
+  }
+  const project = deps.store.projects().find((p) => p.id === item.projectId);
+  return project
+    ? {
+        deps,
+        item,
+        now,
+        project,
+        w,
+        cfg: readConfig(project.path),
+      }
+    : undefined;
+}
+
+export async function workOnce(deps: RunnerDeps): Promise<Worked | null> {
+  const now = deps.now?.() ?? new Date();
+  for (const { id } of deps.store.items()) {
+    const ctx = ctxFor(deps, id, now);
+    if (ctx) {
+      return await stepFor(ctx);
+    }
+  }
+  return null;
+}
