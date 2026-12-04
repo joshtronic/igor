@@ -38,17 +38,17 @@ test('testing opens with the tests added, changed and removed', async () => {
   const { base, dir } = await change(
     {
       'a.test.ts':
-        `${head}test('gone', () => {});\n`
+        `${head}test('gone', () => expect([1]).toHaveLength(1));\n`
         + "test('kept', () => expect(1).toBe(1));\n",
     },
     {
       'a.test.ts':
         `${head}test('kept', () => expect(2).toBe(2));\n`
-        + "test('new', () => {});\n",
+        + "test('new', () => expect('a').toMatch(/a/));\n",
     },
   );
   expect(section(await evidence(dir, base, gate), 'Testing')).toContain(
-    '🧮 Tests: 1 added, 1 changed, 1 removed\n\n'
+    '🧮 Tests: 1 added, 1 changed, 0 renamed, 1 removed\n\n'
       + '**a.test.ts**\n\n- kept (changed)\n- new\n- gone (removed)',
   );
 });
@@ -139,4 +139,70 @@ test('a new test that never registers shows it did not run', async () => {
   expect(section(await evidence(dir, base, gate), '🟢 Green')).toContain(
     '- ❌ hidden (did not run)',
   );
+});
+
+const sums = '() => {\n  expect(1 + 2).toBe(3);\n  expect(2 + 2).toBe(4);\n}';
+
+function testOf(name: string, ...checks: string[]): string {
+  const body = checks.map((c) => `  ${c}\n`).join('');
+  return `test('${name}', () => {\n${body}});\n`;
+}
+
+async function testing(before: string, after: string): Promise<string> {
+  const { base, dir } = await change(
+    {
+      'a.test.ts': `${head}${before}`,
+    },
+    {
+      'a.test.ts': `${head}${after}`,
+    },
+  );
+  return section(await evidence(dir, base, gate), 'Testing');
+}
+
+test('a renamed test is listed as renamed, not added and removed', async () => {
+  const out = await testing(
+    `test('old name', ${sums});\n`,
+    `test('new name', ${sums});\n`,
+  );
+  expect(out).toContain('🧮 Tests: 0 added, 0 changed, 1 renamed, 0 removed');
+  expect(out).toContain('- new name (renamed from "old name")');
+});
+
+test('unrelated tests are not taken for a rename', async () => {
+  const out = await testing(
+    `test('old name', ${sums});\n`,
+    "test('new name', () => expect('a').toMatch(/a/));\n",
+  );
+  expect(out).toContain('1 added, 0 changed, 0 renamed, 1 removed');
+});
+
+test('a check that moved into another test is called out', async () => {
+  const out = await testing(
+    testOf('one', 'expect(1).toBe(1);', 'expect(2).toBe(2);')
+      + testOf('two', 'expect(3).toBe(3);'),
+    testOf('one', 'expect(1).toBe(1);')
+      + testOf('two', 'expect(3).toBe(3);', 'expect(2).toBe(2);'),
+  );
+  expect(out).toContain(
+    '↪ Checks that moved to another test:\n\n'
+      + '- `expect(2).toBe(2);` from "one" into "two"',
+  );
+});
+
+test('tests that share setup but not checks are not a rename', async () => {
+  const out = await testing(
+    testOf('old name', "expect(source().act('push')).toBe('TODO');"),
+    testOf('new name', "expect(source().act('open')).toBe('elsewhere');"),
+  );
+  expect(out).toContain('1 added, 0 changed, 0 renamed, 1 removed');
+});
+
+test('a test that keeps only half its checks is not a rename', async () => {
+  const out = await testing(
+    testOf('both', 'expect(1).toBe(1);', 'expect(2).toBe(2);'),
+    testOf('first', 'expect(1).toBe(1);', 'expect(9).toBe(9);'),
+  );
+  expect(out).toContain('1 added, 0 changed, 0 renamed, 1 removed');
+  expect(out).toContain('- `expect(1).toBe(1);` from "both" into "first"');
 });
