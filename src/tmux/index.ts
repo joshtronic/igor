@@ -1,4 +1,13 @@
 import { join } from 'node:path';
+import {
+  liveWindow,
+  selectedItem,
+  selectItem,
+  showOverview,
+  stampWindows,
+} from './windows.ts';
+
+export { liveWindow, selectedItem, selectItem, showOverview, stampWindows };
 
 export type Ran = {
   ok: boolean;
@@ -15,12 +24,6 @@ export type Shown = {
   sidebar: string;
 };
 
-type Window = {
-  id: string;
-  item: string;
-  role: string;
-};
-
 export const sessionName = 'igor';
 
 export const configFile = join(import.meta.dir, 'igor.conf');
@@ -30,6 +33,12 @@ function withoutTmux(): Record<string, string | undefined> {
     Object.entries(process.env).filter(([k]) => k !== 'TMUX'),
   );
 }
+
+export type Overview = {
+  cwd: string;
+  main: string;
+  sidebar: string;
+};
 
 export function tmuxOn(socket?: string): Tmux {
   const server = socket
@@ -60,32 +69,7 @@ export function tmuxOn(socket?: string): Tmux {
   };
 }
 
-function windowsOf(t: Tmux, session: string): Window[] {
-  return t([
-    'list-windows',
-    '-t',
-    `=${session}`,
-    '-F',
-    '#{window_id}\t#{@igor-role}\t#{@igor-item}',
-  ])
-    .out.split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      const [id = '', role = '', item = ''] = line.split('\t');
-      return {
-        id,
-        item,
-        role,
-      };
-    });
-}
-
-export function ensureSession(
-  t: Tmux,
-  session: string,
-  command: string,
-  cwd: string,
-): void {
+export function ensureSession(t: Tmux, session: string, o: Overview): void {
   if (
     t([
       'has-session',
@@ -95,7 +79,7 @@ export function ensureSession(
   ) {
     return;
   }
-  const window = t([
+  const [window = '', pane = ''] = t([
     'new-session',
     '-d',
     '-s',
@@ -103,19 +87,24 @@ export function ensureSession(
     '-n',
     'overview',
     '-c',
-    cwd,
+    o.cwd,
     '-P',
     '-F',
-    '#{window_id}',
-    command,
-  ]).out;
+    '#{window_id} #{pane_id}',
+    o.main,
+  ]).out.split(' ');
   t([
     'set-option',
     '-w',
     '-t',
     window,
-    '@igor-role',
+    '@igor-window',
     'overview',
+  ]);
+  t([
+    'select-pane',
+    '-t',
+    addSidebar(t, window, pane, o.sidebar),
   ]);
 }
 
@@ -124,25 +113,6 @@ export function applyConfig(t: Tmux, file: string): void {
     'source-file',
     file,
   ]);
-}
-
-export function liveWindow(
-  t: Tmux,
-  session: string,
-  itemId: number,
-): string | undefined {
-  return windowsOf(t, session).find((w) => w.item === String(itemId))?.id;
-}
-
-export function showOverview(t: Tmux, session: string): void {
-  const overview = windowsOf(t, session).find((w) => w.role === 'overview');
-  if (overview) {
-    t([
-      'select-window',
-      '-t',
-      overview.id,
-    ]);
-  }
 }
 
 function sidebarWidth(t: Tmux, window: string): string {
@@ -161,6 +131,7 @@ function sidebarWidth(t: Tmux, window: string): string {
 function newWindow(t: Tmux, session: string, shown: Shown): void {
   const [window = '', pane = ''] = t([
     'new-window',
+    '-d',
     '-t',
     `=${session}:`,
     '-n',
@@ -181,6 +152,11 @@ function newWindow(t: Tmux, session: string, shown: Shown): void {
     String(shown.itemId),
   ]);
   addSidebar(t, window, pane, shown.sidebar);
+  t([
+    'select-window',
+    '-t',
+    window,
+  ]);
 }
 
 function addSidebar(
@@ -188,7 +164,7 @@ function addSidebar(
   window: string,
   pane: string,
   command: string,
-): void {
+): string {
   const sidebar = t([
     'split-window',
     '-h',
@@ -211,6 +187,7 @@ function addSidebar(
     '@igor-role',
     'sidebar',
   ]);
+  return sidebar;
 }
 
 function sessionPane(t: Tmux, window: string): string {
@@ -241,35 +218,4 @@ export function openItem(t: Tmux, session: string, shown: Shown): void {
     return;
   }
   newWindow(t, session, shown);
-}
-
-export function askFocus(t: Tmux, session: string, itemId: number): void {
-  t([
-    'set-option',
-    '-t',
-    `=${session}:`,
-    '@igor-focus',
-    String(itemId),
-  ]);
-}
-
-export function takeFocus(t: Tmux, session: string): number | undefined {
-  const asked = t([
-    'show-options',
-    '-v',
-    '-t',
-    `=${session}:`,
-    '@igor-focus',
-  ]).out;
-  if (asked === '') {
-    return undefined;
-  }
-  t([
-    'set-option',
-    '-u',
-    '-t',
-    `=${session}:`,
-    '@igor-focus',
-  ]);
-  return Number(asked);
 }

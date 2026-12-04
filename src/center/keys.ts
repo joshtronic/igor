@@ -13,6 +13,9 @@ export type Action =
       text: string;
     }
   | {
+      kind: 'help';
+    }
+  | {
       kind: 'idea';
       text: string;
     }
@@ -34,6 +37,15 @@ const down = new Set([
   'j',
   '\x1b[B',
 ]);
+
+const direct: Record<string, Action> = {
+  '?': {
+    kind: 'help',
+  },
+  q: {
+    kind: 'quit',
+  },
+};
 
 const promptKeys: Record<string, string> = {
   '/': 'filter',
@@ -122,36 +134,15 @@ function nextPane(view: View): View {
   };
 }
 
-export function onKey(current: View, key: string): Result {
-  const view = {
-    ...current,
-    message: undefined,
-  };
-  if (key === '\x03' || (key === 'q' && !view.prompt)) {
-    return {
-      view,
-      action: {
-        kind: 'quit',
-      },
-    };
-  }
-  if (view.prompt) {
-    return inPrompt(view, key);
-  }
+function navigate(view: View, key: string): View | undefined {
   if (up.has(key) || down.has(key)) {
-    return {
-      view: moveTo(view, view.cursor + (up.has(key) ? -1 : 1)),
-    };
+    return moveTo(view, view.cursor + (up.has(key) ? -1 : 1));
   }
   if (/^[1-9]$/.test(key)) {
-    return {
-      view: jump(view, key),
-    };
+    return jump(view, key);
   }
   if (key === '\t') {
-    return {
-      view: nextPane(view),
-    };
+    return nextPane(view);
   }
   const label = promptKeys[key];
   if (label) {
@@ -160,10 +151,37 @@ export function onKey(current: View, key: string): Result {
       text: label === 'filter' ? view.filter : '',
     };
     return {
-      view: {
-        ...view,
-        prompt,
-      },
+      ...view,
+      prompt,
+    };
+  }
+  return undefined;
+}
+
+export function onKey(current: View, key: string): Result {
+  const view = {
+    ...current,
+    message: undefined,
+  };
+  const action = key === '\x03' ? direct.q : undefined;
+  if (action || view.prompt) {
+    return action
+      ? {
+          action,
+          view,
+        }
+      : inPrompt(view, key);
+  }
+  if (direct[key]) {
+    return {
+      view,
+      action: direct[key],
+    };
+  }
+  const moved = navigate(view, key);
+  if (moved) {
+    return {
+      view: moved,
     };
   }
   return [
