@@ -10,9 +10,14 @@ type Touched = {
   name: string;
 };
 
+type Named = {
+  file: string;
+  name: string;
+};
+
 export type TestChanges = {
   existing: Set<string>;
-  removed: number;
+  removed: Named[];
   touched: Touched[];
 };
 
@@ -67,7 +72,7 @@ export function testChanges(root: string, base: string): TestChanges {
     .filter(isTest);
   const result: TestChanges = {
     existing: new Set(),
-    removed: 0,
+    removed: [],
     touched: [],
   };
   for (const file of files) {
@@ -108,9 +113,14 @@ function tally(
       });
     }
   }
-  result.removed += [
-    ...before.keys(),
-  ].filter((name) => !after.has(name)).length;
+  for (const name of before.keys()) {
+    if (!after.has(name)) {
+      result.removed.push({
+        file,
+        name,
+      });
+    }
+  }
 }
 
 export function testCount(t: TestChanges): string {
@@ -118,7 +128,7 @@ export function testCount(t: TestChanges): string {
   const counts = [
     `${t.touched.length - changed} added`,
     `${changed} changed`,
-    `${t.removed} removed`,
+    `${t.removed.length} removed`,
   ];
   return counts.join(', ');
 }
@@ -127,14 +137,28 @@ function label(x: Touched): string {
   return x.isChanged ? `${x.name} (changed)` : x.name;
 }
 
+function namesIn(t: TestChanges, file: string): string[] {
+  return [
+    ...t.touched.filter((x) => x.file === file).map(label),
+    ...t.removed
+      .filter((x) => x.file === file)
+      .map((x) => `${x.name} (removed)`),
+  ];
+}
+
 export function testList(t: TestChanges): string {
   const files = [
-    ...new Set(t.touched.map((x) => x.file)),
+    ...new Set(
+      [
+        ...t.touched,
+        ...t.removed,
+      ].map((x) => x.file),
+    ),
   ];
   return files
     .map((f) => {
-      const names = t.touched.filter((x) => x.file === f).map(label);
-      return `**${f}**\n\n${names.map((n) => `- ${n}`).join('\n')}`;
+      const names = namesIn(t, f).map((n) => `- ${n}`);
+      return `**${f}**\n\n${names.join('\n')}`;
     })
     .join('\n\n');
 }
