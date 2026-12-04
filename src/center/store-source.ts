@@ -1,15 +1,18 @@
 import { IgorError } from '../errors/index.ts';
 import type { ItemState } from '../item/index.ts';
-import { itemState, move, retry } from '../item/index.ts';
+import { createItem, itemState, move, retry } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
 import type { Action } from './keys.ts';
+import { keyHelp } from './render.ts';
 import type { Card, Status, View } from './view.ts';
+import { listed } from './view.ts';
 
 export type Source = {
   act: (action: Action) => string | undefined;
   reload: (view: View) => View;
   view: () => View;
+  select?: (itemId: number) => void;
 };
 
 const notes: Record<string, string> = {
@@ -77,7 +80,7 @@ function tierOf(item: ItemState): string {
   return typeof tier === 'string' ? tier : '?';
 }
 
-function cardOf(s: Store, w: Workflow, id: number, now: Date): Card {
+export function cardOf(s: Store, w: Workflow, id: number, now: Date): Card {
   const item = itemState(s, w, id);
   const project = s.projects().find((p) => p.id === item.projectId);
   const status = statusOf(item);
@@ -115,21 +118,51 @@ function attempt(run: () => string): string {
   }
 }
 
-export function storeSource(
+export type SourceOptions = {
+  help?: () => string;
+  now?: () => Date;
+  open?: (itemId: number) => string;
+  projectId?: number;
+  selection?: {
+    get: () => number | undefined;
+    set: (itemId: number) => void;
+  };
+};
+
+function focused(view: View, itemId: number | undefined): View {
+  const at = listed(view).findIndex((c) => c.id === itemId);
+  return at < 0
+    ? view
+    : {
+        ...view,
+        cursor: at,
+      };
+}
+
+function handlersFor(
   s: Store,
   w: Workflow,
-  now: () => Date = (): Date => new Date(),
-): Source {
-  function cards(): Card[] {
-    return s.items().map((i) => cardOf(s, w, i.id, now()));
-  }
-  const handlers: Record<Action['kind'], (a: Action) => string> = {
+  options: SourceOptions,
+): Record<Action['kind'], (a: Action) => string> {
+  const { open, projectId } = options;
+  return {
     approve: (a) =>
       attempt(() => {
         const id = 'itemId' in a ? a.itemId : 0;
         return `#${id} approved; now at ${move(s, w, id, 'approve').step}`;
       }),
-    open: () => 'TODO: sessions open here once the session spike lands',
+    help: () => (options.help ? options.help() : keyHelp.join(' · ')),
+    idea: (a): string => {
+      if (projectId === undefined) {
+        return 'run igor init in a repo to add ideas there';
+      }
+      const id = createItem(s, projectId, 'text' in a ? a.text : '');
+      return open ? open(id) : `#${id} added`;
+    },
+    open: (a) =>
+      open && 'itemId' in a
+        ? open(a.itemId)
+        : 'sessions open only in the real command center',
     push: () => 'TODO: pushing back lands with Task 9',
     quit: () => '',
     retry: (a) =>
@@ -139,12 +172,29 @@ export function storeSource(
         return `#${id} retried`;
       }),
   };
+}
+
+export function storeSource(
+  s: Store,
+  w: Workflow,
+  options: SourceOptions = {},
+): Source {
+  const now = options.now ?? ((): Date => new Date());
+  function cards(): Card[] {
+    return s.items().map((i) => cardOf(s, w, i.id, now()));
+  }
+  const handlers = handlersFor(s, w, options);
   return {
     act: (action): string => handlers[action.kind](action),
-    reload: (view): View => ({
-      ...view,
-      cards: cards(),
-    }),
+    reload: (view): View =>
+      focused(
+        {
+          ...view,
+          cards: cards(),
+        },
+        options.selection?.get(),
+      ),
+    select: options.selection?.set,
     view: (): View => ({
       cards: cards(),
       cursor: 0,

@@ -22,7 +22,9 @@ function create(...outcomes: Outcome[]): number {
 }
 
 function source(): ReturnType<typeof storeSource> {
-  return storeSource(scratch.store(), w, now);
+  return storeSource(scratch.store(), w, {
+    now,
+  });
 }
 
 function cards(): ReturnType<ReturnType<typeof storeSource>['view']>['cards'] {
@@ -135,7 +137,7 @@ test('a refused action comes back as the message', () => {
   expect(said).toBe(`item #${id} is not stuck`);
 });
 
-test('push back and open are not built yet', () => {
+test('push back is not built yet, and the demo opens no sessions', () => {
   const id = create('success');
   expect(
     source().act({
@@ -149,7 +151,7 @@ test('push back and open are not built yet', () => {
       itemId: id,
       kind: 'open',
     }),
-  ).toBe('TODO: sessions open here once the session spike lands');
+  ).toBe('sessions open only in the real command center');
 });
 
 test('the view keeps the operator’s place when it reloads', () => {
@@ -173,7 +175,9 @@ test('ages read as now, minutes, hours and days', () => {
     function later(): Date {
       return new Date(Date.now() + ms);
     }
-    return storeSource(scratch.store(), w, later).view().cards[0]?.since;
+    return storeSource(scratch.store(), w, {
+      now: later,
+    }).view().cards[0]?.since;
   }
   expect(at(0)).toBe('now');
   expect(storeSource(scratch.store(), w).view().cards[0]?.since).toBe('now');

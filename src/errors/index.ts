@@ -4,6 +4,7 @@ export const areas = [
   'item',
   'json',
   'project',
+  'session',
   'store',
   'workflow',
 ] as const;
