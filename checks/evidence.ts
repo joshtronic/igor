@@ -1,118 +1,23 @@
 import { IgorError } from '../src/errors/index.ts';
 import { isRecord, parseJson } from '../src/json/index.ts';
 import { callers } from './evidence-callers.ts';
-import { coverage } from './evidence-coverage.ts';
 import type { Added } from './evidence-diff.ts';
 import { addedLines, dependencyChanges, diffSize } from './evidence-diff.ts';
 import { firstUses } from './evidence-firsts.ts';
-import type { Case, Ran, TestRun } from './evidence-run.ts';
+import type { Part } from './evidence-overview.ts';
 import {
-  atBase,
-  changedFiles,
-  isTest,
-  run,
-  runTests,
-  shortRef,
-} from './evidence-run.ts';
-import type { TestChanges } from './evidence-tests.ts';
-import { shown, testChanges, testCount } from './evidence-tests.ts';
+  anchored,
+  callerSummary,
+  counted,
+  overview,
+  plural,
+} from './evidence-overview.ts';
+import { run, shortRef } from './evidence-run.ts';
+import { fullSuite, redGreen } from './evidence-testing.ts';
+import { testChanges } from './evidence-tests.ts';
+import { command, fence, mark } from './evidence-text.ts';
 import { checks, runAll } from './index.ts';
 import { findSuppressions } from './suppressions.ts';
-
-const fence = '```';
-
-const errorLine = /^error: |^\w*Error: |^Expected|^Received/;
-
-function mark(code: number): string {
-  return code === 0 ? '✅' : '❌';
-}
-
-function command(parts: string[]): string {
-  return `\`${parts.join(' ')}\``;
-}
-
-function caseList(list: Case[]): string {
-  return list.map((c) => `- ${c.passed ? '✅' : '❌'} ${c.name}`).join('\n');
-}
-
-function errors(ran: Ran): string {
-  const kept = ran.out.split('\n').filter((l) => errorLine.test(l));
-  return kept.length > 0 ? `${fence}\n${kept.join('\n')}\n${fence}` : '';
-}
-
-function paragraphs(parts: string[]): string {
-  return parts.filter(Boolean).join('\n\n');
-}
-
-function testBlock(
-  parts: string[],
-  ran: TestRun,
-  changes: TestChanges,
-): string {
-  const head = `${command(parts)} → exit ${ran.code} ${mark(ran.code)}`;
-  const { hidden, listed } = shown(changes, ran.cases);
-  const noun = hidden === 1 ? 'test' : 'tests';
-  return paragraphs([
-    head,
-    caseList(listed),
-    hidden > 0 ? `${hidden} existing ${noun} passed, not listed.` : '',
-    errors(ran),
-  ]);
-}
-
-function redGreen(root: string, base: string): string {
-  const files = changedFiles(root, base);
-  const tests = files.filter(isTest);
-  if (tests.length === 0) {
-    return 'No test files changed.';
-  }
-  const parts = [
-    'bun',
-    'test',
-    ...tests,
-  ];
-  const changes = testChanges(root, base);
-  const red = atBase(root, base, files);
-  const warning =
-    red.code === 0
-      ? "\n\n⚠️ These tests pass without the change, so they don't show it."
-      : '';
-  return [
-    testCount(changes),
-    `#### 🔴 Red: before the change (\`${shortRef(root, base)}\`)`,
-    `${testBlock(parts, red, changes)}${warning}`,
-    '#### 🟢 Green: on this branch',
-    testBlock(parts, runTests(root, tests), changes),
-  ].join('\n\n');
-}
-
-function byFile(list: Case[]): string {
-  const files = [
-    ...new Set(list.map((c) => c.file)),
-  ];
-  return files
-    .map((f) => `**${f}**\n\n${caseList(list.filter((c) => c.file === f))}`)
-    .join('\n\n');
-}
-
-function fullSuite(root: string, added: Added): string {
-  const ran = runTests(root, [], true);
-  const failed = ran.cases.filter((c) => !c.passed).length;
-  const passed = ran.cases.length - failed;
-  const count = `${mark(failed)} ${passed} passed, ${failed} failed`;
-  const all = `<details><summary>All tests</summary>\n\n${byFile(ran.cases)}`;
-  return [
-    '#### 🧪 Full suite',
-    paragraphs([
-      [
-        count,
-        ...coverage(root, ran.lcov, added),
-      ].join('\n'),
-      errors(ran),
-    ]),
-    `${all}\n\n</details>`,
-  ].join('\n\n');
-}
 
 async function suppressionsAdded(root: string, added: Added): Promise<string> {
   const found = (await findSuppressions(root)).filter((s) =>
@@ -127,17 +32,23 @@ async function suppressionsAdded(root: string, added: Added): Promise<string> {
   return `🙈 Suppressions added:\n\n${lines.join('\n')}`;
 }
 
-async function checkList(root: string): Promise<string> {
+async function checkList(root: string): Promise<Part> {
   const { findings } = await runAll(root);
   const lines = checks.map((c) => {
     const count = findings.filter((f) => f.check === c.name).length;
     return count === 0 ? `- ✅ ${c.name}` : `- ❌ ${c.name} (${count})`;
   });
   const list = lines.join('\n');
-  return `<details><summary>Checks</summary>\n\n${list}\n\n</details>`;
+  const n = findings.length;
+  return {
+    id: 'checks',
+    label: 'Checks',
+    summary: n === 0 ? '✅ none' : `❌ ${plural(n, 'finding')}`,
+    text: `<details><summary>Checks</summary>\n\n${list}\n\n</details>`,
+  };
 }
 
-function gate(root: string, steps: string[][]): string {
+function gate(root: string, steps: string[][]): Part {
   const rows: string[] = [];
   const failures: string[] = [];
   for (const step of steps) {
@@ -155,28 +66,61 @@ function gate(root: string, steps: string[][]): string {
     '| --- | --- |',
     ...rows,
   ].join('\n');
-  return [
-    '### Gate',
-    table,
-    ...failures,
-  ].join('\n\n');
+  const passed = steps.length - failures.length;
+  return {
+    id: 'gate',
+    label: 'Gate',
+    summary: `${mark(failures.length)} ${passed} of ${steps.length} steps pass`,
+    text: [
+      '### Gate',
+      table,
+      ...failures,
+    ].join('\n\n'),
+  };
 }
 
 async function changes(
   root: string,
   base: string,
   added: Added,
-): Promise<string> {
+): Promise<Part[]> {
+  const deps = dependencyChanges(root, base);
+  const firsts = firstUses(root, base);
+  const calls = callers(root, base);
+  const suppressed = await suppressionsAdded(root, added);
+  const size = diffSize(root, base);
   return [
-    '### Changes',
-    [
-      diffSize(root, base),
-      dependencyChanges(root, base),
-    ].join('\n\n'),
-    firstUses(root, base),
-    callers(root, base),
-    await suppressionsAdded(root, added),
-  ].join('\n\n');
+    {
+      id: 'size',
+      label: 'Size',
+      summary: size.replace(/^📏 /, ''),
+      text: `### Changes\n\n${size}`,
+    },
+    {
+      id: 'dependencies',
+      label: 'Dependencies',
+      summary: deps.endsWith('no changes') ? 'no changes' : counted(deps),
+      text: deps,
+    },
+    {
+      id: 'first-uses',
+      label: 'First uses',
+      summary: counted(firsts),
+      text: firsts,
+    },
+    {
+      id: 'callers',
+      label: 'Callers of changed exports',
+      summary: callerSummary(calls),
+      text: calls,
+    },
+    {
+      id: 'suppressions',
+      label: 'Suppressions added',
+      summary: counted(suppressed),
+      text: suppressed,
+    },
+  ];
 }
 
 export function gateSteps(packageJson: string): string[][] {
@@ -189,30 +133,43 @@ export function gateSteps(packageJson: string): string[][] {
   return check.split(' && ').map((step) => step.split(' '));
 }
 
+function commits(root: string, base: string): Part {
+  const log = run(root, [
+    'git',
+    'log',
+    '--format=- `%h` %s',
+    '--no-merges',
+    `${base}..HEAD`,
+  ]).out.trim();
+  return {
+    id: 'commits',
+    label: 'Commits',
+    summary: plural(log.split('\n').filter(Boolean).length, 'commit'),
+    text: `### Commits\n\n${log}`,
+  };
+}
+
 export async function evidence(
   root: string,
   base: string,
   steps: string[][],
 ): Promise<string> {
-  const format = [
-    '--format=- `%h` %s',
-    '--no-merges',
-    `${base}..HEAD`,
-  ];
-  const log = run(root, [
-    'git',
-    'log',
-    ...format,
-  ]);
   const added = addedLines(root, base);
-  return [
-    '## Evidence',
-    `On \`${shortRef(root, 'HEAD')}\`.`,
-    `### Commits\n\n${log.out.trim()}`,
-    await changes(root, base, added),
-    `### Testing\n\n${redGreen(root, base)}`,
+  const { green, red, tests } = redGreen(root, base, testChanges(root, base));
+  const parts = [
+    commits(root, base),
+    ...(await changes(root, base, added)),
+    tests,
+    red,
+    green,
     fullSuite(root, added),
     gate(root, steps),
     await checkList(root),
+  ];
+  return [
+    '## Evidence',
+    `On \`${shortRef(root, 'HEAD')}\`.`,
+    overview(parts),
+    ...parts.map(anchored),
   ].join('\n\n');
 }

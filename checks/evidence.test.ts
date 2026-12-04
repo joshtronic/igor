@@ -3,14 +3,51 @@ import { git, scratchRepo } from '../src/testing/index.ts';
 import { evidence, gateSteps } from './evidence.ts';
 import { fixedAdd, gate, section, stage } from './testing/evidence.ts';
 
-test('evidence opens with its heading, then the commits', async () => {
+test('evidence opens with its heading, then an overview', async () => {
   const { base, dir } = await fixedAdd();
-  expect(await evidence(dir, base, gate)).toMatch(
-    new RegExp(
-      '^## Evidence\\n\\nOn `[0-9a-f]{7}`\\.\\n\\n'
-        + '### Commits\\n\\n- `[0-9a-f]{7}` fix: add sums\\n',
-    ),
+  const out = await evidence(dir, base, gate);
+  expect(out).toMatch(
+    /^## Evidence\n\nOn `[0-9a-f]{7}`\.\n\n\| Section \| Result \|\n/,
   );
+  expect(section(out, 'Commits')).toMatch(/^Commits\n\n- `[0-9a-f]{7}` fix: /);
+});
+
+test('the overview has a row per section, linked to it', async () => {
+  const { base, dir } = await fixedAdd();
+  const out = await evidence(dir, base, gate);
+  for (const row of [
+    '| [Commits](#evidence-commits) | 1 commit |',
+    '| [Size](#evidence-size) | 2 files changed, +4 −1 (1 test file) |',
+    '| [Dependencies](#evidence-dependencies) | no changes |',
+    '| [Callers of changed exports](#evidence-callers) | '
+      + '1 export, 0 callers outside the diff |',
+    '| [Suppressions added](#evidence-suppressions) | none |',
+    '| [Tests](#evidence-tests) | 1 added, 0 changed, 0 removed |',
+    '| [Red](#evidence-red) | ❌ 1 of 1 fail before the change |',
+    '| [Green](#evidence-green) | ✅ 1 of 1 pass |',
+    '| [Full suite](#evidence-full-suite) | ✅ 1 passed, 0 failed |',
+    '| [Gate](#evidence-gate) | ✅ 1 of 1 steps pass |',
+    '| [Checks](#evidence-checks) | ❌ 2 findings |',
+  ]) {
+    expect(out).toContain(row);
+  }
+  expect(out).toMatch(/\| \[First uses\]\(#evidence-first-uses\) \| \d+ \|/);
+  for (const anchor of [
+    'commits',
+    'size',
+    'dependencies',
+    'first-uses',
+    'callers',
+    'suppressions',
+    'tests',
+    'red',
+    'green',
+    'full-suite',
+    'gate',
+    'checks',
+  ]) {
+    expect(out).toContain(`<a name="evidence-${anchor}"></a>`);
+  }
 });
 
 test('green runs them on the branch', async () => {
