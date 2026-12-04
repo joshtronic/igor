@@ -5,8 +5,8 @@ import type { Project, Store } from '../store/index.ts';
 import type { Outcome, Workflow } from '../workflow/index.ts';
 
 export type RunnerDeps = {
+  briefs: Record<string, string>;
   engine: Engine;
-  roles: Record<string, string>;
   stateDir: string;
   store: Store;
   now?: () => Date;
