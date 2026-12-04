@@ -5,6 +5,7 @@ import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
 import type { Action } from './keys.ts';
 import type { Card, Status, View } from './view.ts';
+import { listed } from './view.ts';
 
 export type Source = {
   act: (action: Action) => string | undefined;
@@ -115,26 +116,46 @@ function attempt(run: () => string): string {
   }
 }
 
-export function storeSource(
+export type SourceOptions = {
+  focus?: () => number | undefined;
+  now?: () => Date;
+  open?: (itemId: number) => string;
+  projectId?: number;
+};
+
+function focused(view: View, itemId: number | undefined): View {
+  const at = listed(view).findIndex((c) => c.id === itemId);
+  return at < 0
+    ? view
+    : {
+        ...view,
+        cursor: at,
+      };
+}
+
+function handlersFor(
   s: Store,
   w: Workflow,
-  now: () => Date = (): Date => new Date(),
-  projectId?: number,
-): Source {
-  function cards(): Card[] {
-    return s.items().map((i) => cardOf(s, w, i.id, now()));
-  }
-  const handlers: Record<Action['kind'], (a: Action) => string> = {
+  options: SourceOptions,
+): Record<Action['kind'], (a: Action) => string> {
+  const { open, projectId } = options;
+  return {
     approve: (a) =>
       attempt(() => {
         const id = 'itemId' in a ? a.itemId : 0;
         return `#${id} approved; now at ${move(s, w, id, 'approve').step}`;
       }),
-    idea: (a) =>
-      projectId === undefined
-        ? 'run igor init in a repo to add ideas there'
-        : `#${createItem(s, projectId, 'text' in a ? a.text : '')} added`,
-    open: () => 'sessions open only in the real command center',
+    idea: (a): string => {
+      if (projectId === undefined) {
+        return 'run igor init in a repo to add ideas there';
+      }
+      const id = createItem(s, projectId, 'text' in a ? a.text : '');
+      return open ? open(id) : `#${id} added`;
+    },
+    open: (a) =>
+      open && 'itemId' in a
+        ? open(a.itemId)
+        : 'sessions open only in the real command center',
     push: () => 'TODO: pushing back lands with Task 9',
     quit: () => '',
     retry: (a) =>
@@ -144,12 +165,28 @@ export function storeSource(
         return `#${id} retried`;
       }),
   };
+}
+
+export function storeSource(
+  s: Store,
+  w: Workflow,
+  options: SourceOptions = {},
+): Source {
+  const now = options.now ?? ((): Date => new Date());
+  function cards(): Card[] {
+    return s.items().map((i) => cardOf(s, w, i.id, now()));
+  }
+  const handlers = handlersFor(s, w, options);
   return {
     act: (action): string => handlers[action.kind](action),
-    reload: (view): View => ({
-      ...view,
-      cards: cards(),
-    }),
+    reload: (view): View =>
+      focused(
+        {
+          ...view,
+          cards: cards(),
+        },
+        options.focus?.(),
+      ),
     view: (): View => ({
       cards: cards(),
       cursor: 0,

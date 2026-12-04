@@ -22,7 +22,9 @@ function create(...outcomes: Outcome[]): number {
 }
 
 function source(): ReturnType<typeof storeSource> {
-  return storeSource(scratch.store(), w, now);
+  return storeSource(scratch.store(), w, {
+    now,
+  });
 }
 
 function cards(): ReturnType<ReturnType<typeof storeSource>['view']>['cards'] {
@@ -152,8 +154,24 @@ test('push back is not built yet, and the demo opens no sessions', () => {
   ).toBe('sessions open only in the real command center');
 });
 
+test('enter opens the item with the given opener', () => {
+  const id = create();
+  const opens = storeSource(scratch.store(), w, {
+    open: (itemId) => `#${itemId} open on the right`,
+  });
+  expect(
+    opens.act({
+      itemId: id,
+      kind: 'open',
+    }),
+  ).toBe(`#${id} open on the right`);
+});
+
 test('an idea is added to the project igor runs in', () => {
-  const inRepo = storeSource(scratch.store(), w, now, scratch.projectId());
+  const inRepo = storeSource(scratch.store(), w, {
+    now,
+    projectId: scratch.projectId(),
+  });
   expect(
     inRepo.act({
       kind: 'idea',
@@ -163,6 +181,36 @@ test('an idea is added to the project igor runs in', () => {
   expect(cards().map((c) => c.title)).toEqual([
     'Reminders',
   ]);
+});
+
+test('a new idea opens its session straight away', () => {
+  const opened: number[] = [];
+  const opens = storeSource(scratch.store(), w, {
+    open: (itemId) => {
+      opened.push(itemId);
+      return `#${itemId} open`;
+    },
+    projectId: scratch.projectId(),
+  });
+  const said = opens.act({
+    kind: 'idea',
+    text: 'Reminders',
+  });
+  expect(said).toBe(`#${opened[0]} open`);
+  expect(opened).toHaveLength(1);
+});
+
+test('a focus request selects that item when the view reloads', () => {
+  create();
+  const wanted = create();
+  const asked = [
+    wanted,
+  ];
+  const focused = storeSource(scratch.store(), w, {
+    focus: () => asked.pop(),
+  });
+  const view = focused.reload(focused.view());
+  expect(view.cards[view.cursor]?.id).toBe(wanted);
 });
 
 test('outside a registered repo, an idea says how to add one', () => {
@@ -195,7 +243,9 @@ test('ages read as now, minutes, hours and days', () => {
     function later(): Date {
       return new Date(Date.now() + ms);
     }
-    return storeSource(scratch.store(), w, later).view().cards[0]?.since;
+    return storeSource(scratch.store(), w, {
+      now: later,
+    }).view().cards[0]?.since;
   }
   expect(at(0)).toBe('now');
   expect(storeSource(scratch.store(), w).view().cards[0]?.since).toBe('now');
