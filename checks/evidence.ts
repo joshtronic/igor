@@ -1,5 +1,6 @@
 import { IgorError } from '../src/errors/index.ts';
 import { isRecord, parseJson } from '../src/json/index.ts';
+import { callers } from './evidence-callers.ts';
 import { coverage } from './evidence-coverage.ts';
 import type { Added } from './evidence-diff.ts';
 import { addedLines, dependencyChanges, diffSize } from './evidence-diff.ts';
@@ -13,6 +14,8 @@ import {
   runTests,
   shortRef,
 } from './evidence-run.ts';
+import type { TestChanges } from './evidence-tests.ts';
+import { shown, testChanges, testCount } from './evidence-tests.ts';
 import { checks, runAll } from './index.ts';
 import { findSuppressions } from './suppressions.ts';
 
@@ -41,11 +44,18 @@ function paragraphs(parts: string[]): string {
   return parts.filter(Boolean).join('\n\n');
 }
 
-function testBlock(parts: string[], ran: TestRun): string {
+function testBlock(
+  parts: string[],
+  ran: TestRun,
+  changes: TestChanges,
+): string {
   const head = `${command(parts)} → exit ${ran.code} ${mark(ran.code)}`;
+  const { hidden, listed } = shown(changes, ran.cases);
+  const noun = hidden === 1 ? 'test' : 'tests';
   return paragraphs([
     head,
-    caseList(ran.cases),
+    caseList(listed),
+    hidden > 0 ? `${hidden} existing ${noun} passed, not listed.` : '',
     errors(ran),
   ]);
 }
@@ -61,16 +71,18 @@ function redGreen(root: string, base: string): string {
     'test',
     ...tests,
   ];
+  const changes = testChanges(root, base);
   const red = atBase(root, base, files);
   const warning =
     red.code === 0
       ? "\n\n⚠️ These tests pass without the change, so they don't show it."
       : '';
   return [
+    testCount(changes),
     `#### 🔴 Red: before the change (\`${shortRef(root, base)}\`)`,
-    `${testBlock(parts, red)}${warning}`,
+    `${testBlock(parts, red, changes)}${warning}`,
     '#### 🟢 Green: on this branch',
-    testBlock(parts, runTests(root, tests)),
+    testBlock(parts, runTests(root, tests), changes),
   ].join('\n\n');
 }
 
@@ -162,6 +174,7 @@ async function changes(
       dependencyChanges(root, base),
     ].join('\n\n'),
     firstUses(root, base),
+    callers(root, base),
     await suppressionsAdded(root, added),
   ].join('\n\n');
 }

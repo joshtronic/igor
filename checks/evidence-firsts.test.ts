@@ -1,27 +1,7 @@
 import { expect, test } from 'bun:test';
-import { git, scratchRepo } from '../src/testing/index.ts';
 import { evidence } from './evidence.ts';
 import { firstUses } from './evidence-firsts.ts';
-import { gate, section, stage } from './testing/evidence.ts';
-
-async function change(
-  before: Record<string, string>,
-  after: Record<string, string>,
-): Promise<{
-  base: string;
-  dir: string;
-}> {
-  const dir = scratchRepo();
-  await stage(dir, before);
-  git(dir, 'commit', '-q', '-m', 'feat: before');
-  const base = git(dir, 'rev-parse', 'HEAD');
-  await stage(dir, after);
-  git(dir, 'commit', '-q', '-m', 'feat: after');
-  return {
-    base,
-    dir,
-  };
-}
+import { change, gate, section } from './testing/evidence.ts';
 
 async function firsts(
   before: Record<string, string>,
