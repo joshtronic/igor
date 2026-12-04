@@ -8,7 +8,11 @@ export type Style =
   | 'red'
   | 'yellow';
 
-export type Span = { text: string; bare?: string; style?: Style };
+export type Span = {
+  text: string;
+  bare?: string;
+  style?: Style;
+};
 
 export type Line = Span[];
 
@@ -24,7 +28,11 @@ const codes: Record<Style, string> = {
 };
 
 export function span(text: string, style?: Style, bare?: string): Span {
-  return { bare, style, text };
+  return {
+    bare,
+    style,
+    text,
+  };
 }
 
 function cut(s: Span, length: number): Span {
@@ -52,7 +60,10 @@ export function fit(line: Line, width: number): Line {
     out.push(span('…', 'dim'));
     used += 1;
   }
-  return [...out, span(' '.repeat(Math.max(0, width - used)))];
+  return [
+    ...out,
+    span(' '.repeat(Math.max(0, width - used))),
+  ];
 }
 
 export function paint(line: Line, isColored: boolean): string {
@@ -71,9 +82,16 @@ export function plain(line: Line): string {
 }
 
 export function spread(left: Line, right: Line, width: number): Line {
-  const used = [...left, ...right].reduce((n, s) => n + s.text.length, 0);
+  const used = [
+    ...left,
+    ...right,
+  ].reduce((n, s) => n + s.text.length, 0);
   if (used >= width) {
     return fit(left, width);
   }
-  return [...left, span(' '.repeat(width - used)), ...right];
+  return [
+    ...left,
+    span(' '.repeat(width - used)),
+    ...right,
+  ];
 }

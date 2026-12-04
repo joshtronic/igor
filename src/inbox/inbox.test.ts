@@ -18,7 +18,10 @@ function create(projectId: number, ...outcomes: Outcome[]): number {
 }
 
 function site(): number {
-  return scratch.store().addProject({ name: 'site', path: '/repos/site' }).id;
+  return scratch.store().addProject({
+    name: 'site',
+    path: '/repos/site',
+  }).id;
 }
 
 function ids(filter?: { projects?: string[] }): number[] {
@@ -31,7 +34,10 @@ test('the inbox holds items with the operator, across projects', () => {
   const approve = create(scratch.projectId(), 'success');
   const review = create(other, 'success', 'approve', 'success', 'success');
   move(scratch.store(), w, review, 'success');
-  expect(ids()).toEqual([approve, review]);
+  expect(ids()).toEqual([
+    approve,
+    review,
+  ]);
   expect(ids()).not.toContain(shaping);
 });
 
@@ -41,20 +47,39 @@ test('stuck items come first, even when an agent has them', () => {
   move(scratch.store(), w, stuck, 'fail');
   move(scratch.store(), w, stuck, 'success');
   move(scratch.store(), w, stuck, 'fail');
-  expect(ids()).toEqual([stuck, waiting]);
+  expect(ids()).toEqual([
+    stuck,
+    waiting,
+  ]);
 });
 
 test('a project filter keeps only those projects', () => {
   const other = site();
   create(scratch.projectId(), 'success');
   const mine = create(other, 'success');
-  expect(ids({ projects: ['site'] })).toEqual([mine]);
-  expect(ids({ projects: [] })).toEqual([]);
+  expect(
+    ids({
+      projects: [
+        'site',
+      ],
+    }),
+  ).toEqual([
+    mine,
+  ]);
+  expect(
+    ids({
+      projects: [],
+    }),
+  ).toEqual([]);
 });
 
 test('done items are not in the inbox', () => {
   const id = create(scratch.projectId(), 'success', 'approve', 'success');
-  for (const outcome of ['success', 'success', 'approve'] as const) {
+  for (const outcome of [
+    'success',
+    'success',
+    'approve',
+  ] as const) {
     move(scratch.store(), w, id, outcome);
   }
   move(scratch.store(), w, id, 'success');

@@ -2,7 +2,18 @@ import type { Line, Span } from './spans.ts';
 import { span, spread } from './spans.ts';
 import type { Card } from './view.ts';
 
-const spinner = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+const spinner = [
+  '⠋',
+  '⠙',
+  '⠹',
+  '⠸',
+  '⠼',
+  '⠴',
+  '⠦',
+  '⠧',
+  '⠇',
+  '⠏',
+];
 
 function icon(card: Card, frame: number): Span {
   if (card.status === 'working') {
@@ -40,16 +51,40 @@ export function cardLines(
   const bar = isSelected ? span('▌', 'accent') : span(' ');
   const inner = width - 1;
   const id = span(`#${card.id}`.padEnd(4), isSelected ? 'bold' : undefined);
-  const rows: [Line, Line][] = [
+  const rows: [
+    Line,
+    Line,
+  ][] = [
     [
-      [icon(card, frame), span(' '), id, span(card.project)],
-      [span(card.since, 'dim')],
+      [
+        icon(card, frame),
+        span(' '),
+        id,
+        span(card.project),
+      ],
+      [
+        span(card.since, 'dim'),
+      ],
     ],
     [
-      [span('  '), ...squares(card), span(` ${card.step}`)],
-      [span(card.tier, 'dim')],
+      [
+        span('  '),
+        ...squares(card),
+        span(` ${card.step}`),
+      ],
+      [
+        span(card.tier, 'dim'),
+      ],
     ],
-    [[span(`  ${card.note}`, 'dim')], []],
+    [
+      [
+        span(`  ${card.note}`, 'dim'),
+      ],
+      [],
+    ],
   ];
-  return rows.map(([left, right]) => [bar, ...spread(left, right, inner)]);
+  return rows.map(([left, right]) => [
+    bar,
+    ...spread(left, right, inner),
+  ]);
 }

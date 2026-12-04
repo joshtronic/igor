@@ -54,7 +54,10 @@ async function withFiles(
   try {
     await fn(files);
   } finally {
-    await rm(dir, { force: true, recursive: true });
+    await rm(dir, {
+      force: true,
+      recursive: true,
+    });
   }
 }
 
@@ -63,7 +66,9 @@ test('the coverage report passes when there is no drift', async () => {
     expect(await coverageReport(files, false)).toEqual({
       code: 0,
       stderr: [],
-      stdout: ['line coverage 97.5% (baseline 97.5%)'],
+      stdout: [
+        'line coverage 97.5% (baseline 97.5%)',
+      ],
     });
   });
 });
@@ -72,7 +77,9 @@ test('the coverage report fails on drift', async () => {
   await withFiles('{"lines": 99}', async (files) => {
     const report = await coverageReport(files, false);
     expect(report.code).toBe(1);
-    expect(report.stderr).toEqual(['line coverage fell from 99% to 97.5%']);
+    expect(report.stderr).toEqual([
+      'line coverage fell from 99% to 97.5%',
+    ]);
   });
 });
 

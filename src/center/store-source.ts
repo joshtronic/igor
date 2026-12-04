@@ -60,7 +60,11 @@ function details(item: ItemState): string[] {
     (p) => `  #${p.id} at ${p.step}: ${p.note}`,
   );
   return open.length > 0
-    ? [...artifacts, 'Open pushbacks', ...open]
+    ? [
+        ...artifacts,
+        'Open pushbacks',
+        ...open,
+      ]
     : artifacts;
 }
 
@@ -85,7 +89,14 @@ function cardOf(s: Store, w: Workflow, id: number, now: Date): Card {
     note: item.stuck ?? notes[item.step] ?? holder(item.with),
     project: project?.name ?? '?',
     removed: 0,
-    since: age(s.events({ itemId: id }).at(-1)?.createdAt, now),
+    since: age(
+      s
+        .events({
+          itemId: id,
+        })
+        .at(-1)?.createdAt,
+      now,
+    ),
     step: item.step,
     steps: w.steps.map((x) => x.name),
     tier: tierOf(item),
@@ -130,7 +141,10 @@ export function storeSource(
   };
   return {
     act: (action): string => handlers[action.kind](action),
-    reload: (view): View => ({ ...view, cards: cards() }),
+    reload: (view): View => ({
+      ...view,
+      cards: cards(),
+    }),
     view: (): View => ({
       cards: cards(),
       cursor: 0,

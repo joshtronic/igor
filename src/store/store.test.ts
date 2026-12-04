@@ -18,15 +18,25 @@ beforeEach(async () => {
 
 afterEach(async () => {
   store.close();
-  await rm(dir, { force: true, recursive: true });
+  await rm(dir, {
+    force: true,
+    recursive: true,
+  });
 });
 
 function project(path = '/repos/igor'): Project {
-  return store.addProject({ path, name: 'igor' });
+  return store.addProject({
+    path,
+    name: 'igor',
+  });
 }
 
 function event(itemId: number, data: unknown = {}): NewEvent {
-  return { data, itemId, type: 'test.event' };
+  return {
+    data,
+    itemId,
+    type: 'test.event',
+  };
 }
 
 function raw(fn: (db: Database) => void): void {
@@ -48,7 +58,9 @@ test('reopening keeps the data', () => {
   store.append(event(store.addItem(p.id)));
   store.close();
   store = openStore(dir);
-  expect(store.projects().map((x) => x.name)).toEqual(['igor']);
+  expect(store.projects().map((x) => x.name)).toEqual([
+    'igor',
+  ]);
   expect(store.events()).toHaveLength(1);
 });
 
@@ -65,17 +77,47 @@ test('events for one item come back in order', () => {
   const p = project();
   const one = store.addItem(p.id);
   const two = store.addItem(p.id);
-  store.append(event(one, { n: 1 }));
-  store.append(event(two, { n: 2 }));
-  store.append(event(two, { n: 3 }));
-  const found = store.events({ itemId: two });
-  expect(found.map((e) => e.data)).toEqual([{ n: 2 }, { n: 3 }]);
+  store.append(
+    event(one, {
+      n: 1,
+    }),
+  );
+  store.append(
+    event(two, {
+      n: 2,
+    }),
+  );
+  store.append(
+    event(two, {
+      n: 3,
+    }),
+  );
+  const found = store.events({
+    itemId: two,
+  });
+  expect(found.map((e) => e.data)).toEqual([
+    {
+      n: 2,
+    },
+    {
+      n: 3,
+    },
+  ]);
 });
 
 test('data round-trips a nested object and a 300KB string', () => {
   const p = project();
   const big = 'x'.repeat(300_000);
-  const data = { big, nested: { list: [1, 'two', null] } };
+  const data = {
+    big,
+    nested: {
+      list: [
+        1,
+        'two',
+        null,
+      ],
+    },
+  };
   store.append(event(store.addItem(p.id), data));
   expect(store.events()[0]?.data).toEqual(data);
 });
@@ -118,7 +160,9 @@ test('an item knows its project', () => {
     projectId: a.id,
   });
   expect(store.item(999)).toBeNull();
-  expect(store.items().map((i) => i.id)).toEqual([id]);
+  expect(store.items().map((i) => i.id)).toEqual([
+    id,
+  ]);
 });
 
 test('item ids are one counter across all projects', () => {
@@ -159,19 +203,38 @@ test('an event with unreadable data says which event', () => {
 test('every table names its primary key after itself', () => {
   raw((db) => {
     const tables = db
-      .query<{ name: string }, []>(
+      .query<
+        {
+          name: string;
+        },
+        []
+      >(
         `SELECT name FROM sqlite_master
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
       )
       .all();
     for (const { name } of tables) {
       const pk = db
-        .query<{ name: string; pk: number }, []>(`PRAGMA table_info(${name})`)
+        .query<
+          {
+            name: string;
+            pk: number;
+          },
+          []
+        >(`PRAGMA table_info(${name})`)
         .all()
         .filter((c) => c.pk > 0)
         .map((c) => c.name);
       const own = `${name.replace(/s$/, '')}_id`;
-      expect({ name, pk }).toEqual({ name, pk: [own] });
+      expect({
+        name,
+        pk,
+      }).toEqual({
+        name,
+        pk: [
+          own,
+        ],
+      });
     }
   });
   store = openStore(dir);
@@ -181,7 +244,11 @@ test('times must be exact UTC ISO timestamps', () => {
   const p = project();
   const item = store.addItem(p.id);
   raw((db) => {
-    for (const bad of ['yesterday', '2026-11-30', '2026-13-01T00:00:00.000Z']) {
+    for (const bad of [
+      'yesterday',
+      '2026-11-30',
+      '2026-13-01T00:00:00.000Z',
+    ]) {
       expect(() =>
         db.run(
           `INSERT INTO events (created_at, item_id, type, data)

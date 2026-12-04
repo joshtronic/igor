@@ -4,11 +4,16 @@ import { join } from 'node:path';
 const biome = join(import.meta.dir, '..', 'node_modules', '.bin', 'biome');
 
 function run(root: string, command: string[]): string {
-  return Bun.spawnSync(command, { cwd: root }).stdout.toString();
+  return Bun.spawnSync(command, {
+    cwd: root,
+  }).stdout.toString();
 }
 
 function names(root: string, args: string[]): string[] {
-  return run(root, ['git', ...args])
+  return run(root, [
+    'git',
+    ...args,
+  ])
     .split('\n')
     .filter(Boolean);
 }
@@ -40,13 +45,23 @@ export function fixStaged(root: string): string[] {
     '--name-only',
     '--diff-filter=ACMR',
   ]);
-  const unstaged = new Set(names(root, ['diff', '--name-only']));
+  const unstaged = new Set(
+    names(root, [
+      'diff',
+      '--name-only',
+    ]),
+  );
   const fixed = fixFiles(
     root,
     staged.filter((f) => !unstaged.has(f)),
   );
   if (fixed.length > 0) {
-    run(root, ['git', 'add', '--', ...fixed]);
+    run(root, [
+      'git',
+      'add',
+      '--',
+      ...fixed,
+    ]);
   }
   return fixed;
 }

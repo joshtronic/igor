@@ -58,8 +58,13 @@ export function runGates(
   logDir: string,
   timeoutMs = 600000,
 ): GateResult[] {
-  mkdirSync(logDir, { recursive: true });
-  return [...cfg.gates, ...cfg.checks].map((gate, i) =>
+  mkdirSync(logDir, {
+    recursive: true,
+  });
+  return [
+    ...cfg.gates,
+    ...cfg.checks,
+  ].map((gate, i) =>
     runOne(gate, worktree, logPath(logDir, i, gate.name), timeoutMs),
   );
 }

@@ -4,11 +4,20 @@ import type { Event } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 import { outcomes } from '../workflow/index.ts';
 
-export type Pushback = { id: number; note: string; step: string };
+export type Pushback = {
+  id: number;
+  note: string;
+  step: string;
+};
 
 export type History = {
   artifacts: Record<string, unknown>;
-  failedRun: { reason: string; step: string } | undefined;
+  failedRun:
+    | {
+        reason: string;
+        step: string;
+      }
+    | undefined;
   failures: Record<string, number>;
   open: Pushback[];
   step: string;
@@ -62,7 +71,12 @@ function ran(h: History, data: Data): Malformed | undefined {
   }
   const reason =
     typeof result.reason === 'string' ? result.reason : 'no reason';
-  h.failedRun = result.ok ? undefined : { reason, step };
+  h.failedRun = result.ok
+    ? undefined
+    : {
+        reason,
+        step,
+      };
   return undefined;
 }
 
@@ -98,7 +112,11 @@ function opened(h: History, data: Data): Malformed | undefined {
   if (typeof pushbackId !== 'number' || !isText) {
     return malformed;
   }
-  h.open.push({ note, step, id: pushbackId });
+  h.open.push({
+    note,
+    step,
+    id: pushbackId,
+  });
   return undefined;
 }
 

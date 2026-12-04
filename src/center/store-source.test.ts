@@ -49,19 +49,42 @@ test('status follows who has the item, done and stuck', () => {
   create();
   create('success', 'approve', 'success', 'fail', 'success', 'fail');
   create('success', 'approve', 'success', 'success', 'success', 'approve');
-  const all = cards().map((c) => [c.status, c.note]);
+  const all = cards().map((c) => [
+    c.status,
+    c.note,
+  ]);
   expect(all).toEqual([
-    ['working', 'with the pm'],
-    ['stuck', 'gates failed twice in a row'],
-    ['working', 'with ship'],
+    [
+      'working',
+      'with the pm',
+    ],
+    [
+      'stuck',
+      'gates failed twice in a row',
+    ],
+    [
+      'working',
+      'with ship',
+    ],
   ]);
 });
 
 test('details list the artifacts and open pushbacks', () => {
   const id = create();
-  settle(scratch.store(), w, id, { goal: 'dark mode', tier: 'medium' });
-  const data = { note: 'too big', pushbackId: 1, step: 'approve' };
-  scratch.store().append({ data, itemId: id, type: 'pushback.opened' });
+  settle(scratch.store(), w, id, {
+    goal: 'dark mode',
+    tier: 'medium',
+  });
+  const data = {
+    note: 'too big',
+    pushbackId: 1,
+    step: 'approve',
+  };
+  scratch.store().append({
+    data,
+    itemId: id,
+    type: 'pushback.opened',
+  });
   const [card] = cards();
   expect(card?.tier).toBe('medium');
   expect(card?.detail).toEqual([
@@ -83,39 +106,65 @@ test('without a spec the tier is unknown', () => {
 
 test('a approves for real and says where the item went', () => {
   const id = create('success');
-  const said = source().act({ itemId: id, kind: 'approve' });
+  const said = source().act({
+    itemId: id,
+    kind: 'approve',
+  });
   expect(said).toBe(`#${id} approved; now at build`);
   expect(itemState(scratch.store(), w, id).step).toBe('build');
 });
 
 test('r retries a stuck item for real', () => {
   const id = create('success', 'approve', 'success', 'fail', 'success', 'fail');
-  const said = source().act({ itemId: id, kind: 'retry', text: 'fixed lint' });
+  const said = source().act({
+    itemId: id,
+    kind: 'retry',
+    text: 'fixed lint',
+  });
   expect(said).toBe(`#${id} retried`);
   expect(itemState(scratch.store(), w, id).stuck).toBeNull();
 });
 
 test('a refused action comes back as the message', () => {
   const id = create();
-  const said = source().act({ itemId: id, kind: 'retry', text: 'x' });
+  const said = source().act({
+    itemId: id,
+    kind: 'retry',
+    text: 'x',
+  });
   expect(said).toBe(`item #${id} is not stuck`);
 });
 
 test('push back and open are not built yet', () => {
   const id = create('success');
-  expect(source().act({ itemId: id, kind: 'push', text: 'no' })).toBe(
-    'TODO: pushing back lands with Task 9',
-  );
-  expect(source().act({ itemId: id, kind: 'open' })).toBe(
-    'TODO: sessions open here once the session spike lands',
-  );
+  expect(
+    source().act({
+      itemId: id,
+      kind: 'push',
+      text: 'no',
+    }),
+  ).toBe('TODO: pushing back lands with Task 9');
+  expect(
+    source().act({
+      itemId: id,
+      kind: 'open',
+    }),
+  ).toBe('TODO: sessions open here once the session spike lands');
 });
 
 test('the view keeps the operator’s place when it reloads', () => {
   create('success');
   const s = source();
-  const moved = { ...s.view(), cursor: 0, filter: 'ig', pane: 'done' as const };
-  expect(s.reload(moved)).toMatchObject({ filter: 'ig', pane: 'done' });
+  const moved = {
+    ...s.view(),
+    cursor: 0,
+    filter: 'ig',
+    pane: 'done' as const,
+  };
+  expect(s.reload(moved)).toMatchObject({
+    filter: 'ig',
+    pane: 'done',
+  });
 });
 
 test('ages read as now, minutes, hours and days', () => {
@@ -142,6 +191,13 @@ test('a done item reads as done', () => {
     'approve',
     'success',
   );
-  expect(cards()[0]).toMatchObject({ note: 'Done', status: 'done' });
-  expect(source().act({ kind: 'quit' })).toBe('');
+  expect(cards()[0]).toMatchObject({
+    note: 'Done',
+    status: 'done',
+  });
+  expect(
+    source().act({
+      kind: 'quit',
+    }),
+  ).toBe('');
 });

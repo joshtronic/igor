@@ -16,7 +16,10 @@ test('a new item is at shape, with the pm', () => {
     create('Add a dark mode'),
   );
   expect(state.step).toBe('shape');
-  expect(state.with).toEqual({ role: 'pm', type: 'role' });
+  expect(state.with).toEqual({
+    role: 'pm',
+    type: 'role',
+  });
   expect(state.projectId).toBe(scratch.projectId());
 });
 
@@ -68,9 +71,13 @@ test('an item without its item.created event throws', () => {
 
 test('a malformed item.created event throws', () => {
   const id = scratch.store().addItem(scratch.projectId());
-  scratch
-    .store()
-    .append({ data: { idea: 1 }, itemId: id, type: 'item.created' });
+  scratch.store().append({
+    data: {
+      idea: 1,
+    },
+    itemId: id,
+    type: 'item.created',
+  });
   expect(() => itemState(scratch.store(), changeWorkflow, id)).toThrow(
     /item #1 has a malformed item.created event/,
   );
@@ -78,7 +85,11 @@ test('a malformed item.created event throws', () => {
 
 test('a workflow missing its first step throws', () => {
   const id = create('Add a dark mode');
-  const broken = { first: 'shape', name: 'broken', steps: [] };
+  const broken = {
+    first: 'shape',
+    name: 'broken',
+    steps: [],
+  };
   expect(() => itemState(scratch.store(), broken, id)).toThrow(
     /workflow broken has no step shape/,
   );

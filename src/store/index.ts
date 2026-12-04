@@ -5,9 +5,17 @@ import { IgorError } from '../errors/index.ts';
 import { parseJson } from '../json/index.ts';
 import { migrate } from './migrations.ts';
 
-export type Project = { id: number; name: string; path: string };
+export type Project = {
+  id: number;
+  name: string;
+  path: string;
+};
 
-export type Item = { createdAt: string; id: number; projectId: number };
+export type Item = {
+  createdAt: string;
+  id: number;
+  projectId: number;
+};
 
 export type Event = {
   createdAt: string;
@@ -19,9 +27,14 @@ export type Event = {
 
 export type NewEvent = Omit<Event, 'createdAt' | 'id'>;
 
-type NewProject = { name: string; path: string };
+type NewProject = {
+  name: string;
+  path: string;
+};
 
-type EventFilter = { itemId?: number };
+type EventFilter = {
+  itemId?: number;
+};
 
 export type Store = {
   addItem: (projectId: number) => number;
@@ -35,9 +48,17 @@ export type Store = {
   transaction: <T>(fn: () => T) => T;
 };
 
-type ProjectRow = { name: string; path: string; project_id: number };
+type ProjectRow = {
+  name: string;
+  path: string;
+  project_id: number;
+};
 
-type ItemRow = { created_at: string; item_id: number; project_id: number };
+type ItemRow = {
+  created_at: string;
+  item_id: number;
+  project_id: number;
+};
 
 type EventRow = {
   created_at: string;
@@ -48,7 +69,11 @@ type EventRow = {
 };
 
 function toProject(row: ProjectRow): Project {
-  return { id: row.project_id, name: row.name, path: row.path };
+  return {
+    id: row.project_id,
+    name: row.name,
+    path: row.path,
+  };
 }
 
 function toItem(row: ItemRow): Item {
@@ -83,7 +108,10 @@ function addProject(db: Database, p: NewProject): Project {
        VALUES (:name, :path)
        RETURNING *`,
     )
-    .get({ name: p.name, path: p.path });
+    .get({
+      name: p.name,
+      path: p.path,
+    });
   return toProject(one(row, 'addProject'));
 }
 
@@ -101,16 +129,24 @@ function addItem(db: Database, projectId: number): number {
        VALUES (:project_id, :created_at)
        RETURNING *`,
     )
-    .get({ created_at: new Date().toISOString(), project_id: projectId });
+    .get({
+      created_at: new Date().toISOString(),
+      project_id: projectId,
+    });
   return one(row, 'addItem').item_id;
 }
 
 function item(db: Database, id: number): Item | null {
   const row = db
-    .query<ItemRow, { item_id: number }>(
-      'SELECT * FROM items WHERE item_id = :item_id',
-    )
-    .get({ item_id: id });
+    .query<
+      ItemRow,
+      {
+        item_id: number;
+      }
+    >('SELECT * FROM items WHERE item_id = :item_id')
+    .get({
+      item_id: id,
+    });
   return row ? toItem(row) : null;
 }
 
@@ -145,18 +181,29 @@ function events(db: Database, filter: EventFilter): Event[] {
       .map(toEvent);
   }
   return db
-    .query<EventRow, { item_id: number }>(
+    .query<
+      EventRow,
+      {
+        item_id: number;
+      }
+    >(
       `SELECT * FROM events
        WHERE item_id = :item_id
        ORDER BY event_id`,
     )
-    .all({ item_id: filter.itemId })
+    .all({
+      item_id: filter.itemId,
+    })
     .map(toEvent);
 }
 
 function openDatabase(dir: string): Database {
-  mkdirSync(dir, { recursive: true });
-  const db = new Database(join(dir, 'igor.db'), { strict: true });
+  mkdirSync(dir, {
+    recursive: true,
+  });
+  const db = new Database(join(dir, 'igor.db'), {
+    strict: true,
+  });
   db.run('PRAGMA journal_mode = WAL');
   db.run('PRAGMA busy_timeout = 5000');
   db.run('PRAGMA foreign_keys = ON');

@@ -1,7 +1,14 @@
 import ts from 'typescript';
 import { nodeCheck } from './code.ts';
 
-const prefixes = ['is', 'has', 'can', 'should', 'did', 'will'];
+const prefixes = [
+  'is',
+  'has',
+  'can',
+  'should',
+  'did',
+  'will',
+];
 
 const prefixed = new RegExp(`^(${prefixes.join('|')})[A-Z]`);
 

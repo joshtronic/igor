@@ -5,7 +5,10 @@ import { gitOutput } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import type { Project, Store } from '../store/index.ts';
 
-export type Command = { cmd: string[]; name: string };
+export type Command = {
+  cmd: string[];
+  name: string;
+};
 
 export type ProjectConfig = {
   allowHosts: string[];
@@ -31,7 +34,12 @@ function command(v: unknown): Command | undefined {
     return undefined;
   }
   const cmd = strings(v.cmd);
-  return cmd && cmd.length > 0 ? { cmd, name: v.name } : undefined;
+  return cmd && cmd.length > 0
+    ? {
+        cmd,
+        name: v.name,
+      }
+    : undefined;
 }
 
 function commands(v: unknown): Command[] | undefined {
@@ -39,7 +47,10 @@ function commands(v: unknown): Command[] | undefined {
   return list?.every((c) => c !== undefined) ? list : undefined;
 }
 
-const ships = ['merge', 'pr'] as const;
+const ships = [
+  'merge',
+  'pr',
+] as const;
 
 function ship(v: unknown): 'merge' | 'pr' | undefined {
   return ships.find((s) => s === v);
@@ -85,13 +96,20 @@ export function readConfig(repo: string): ProjectConfig {
 }
 
 export function initProject(s: Store, path: string, gates: Command[]): Project {
-  const repo = gitOutput(path, ['rev-parse', '--show-toplevel'])?.trim();
+  const repo = gitOutput(path, [
+    'rev-parse',
+    '--show-toplevel',
+  ])?.trim();
   if (!repo) {
     fail(`not a git repository: ${path}`);
   }
   if (!existsSync(configPath(repo))) {
     const defaultBranch =
-      gitOutput(repo, ['symbolic-ref', '--short', 'HEAD'])?.trim() ?? 'main';
+      gitOutput(repo, [
+        'symbolic-ref',
+        '--short',
+        'HEAD',
+      ])?.trim() ?? 'main';
     const config: ProjectConfig = {
       defaultBranch,
       gates,
@@ -100,11 +118,17 @@ export function initProject(s: Store, path: string, gates: Command[]): Project {
       ship: 'merge',
       workflow: 'change',
     };
-    mkdirSync(join(repo, '.igor'), { recursive: true });
+    mkdirSync(join(repo, '.igor'), {
+      recursive: true,
+    });
     writeFileSync(configPath(repo), `${JSON.stringify(config, null, 2)}\n`);
   }
   const known = s.projects().find((p) => p.path === repo);
   return (
-    known ?? s.addProject({ name: repo.split('/').at(-1) ?? repo, path: repo })
+    known
+    ?? s.addProject({
+      name: repo.split('/').at(-1) ?? repo,
+      path: repo,
+    })
   );
 }

@@ -1,9 +1,15 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["src/**", "checks/**", "*.json", "!**/checks/fixtures"]
+    "includes": [
+      "src/**",
+      "checks/**",
+      "*.json",
+      "!**/checks/fixtures"
+    ]
   },
   "formatter": {
+    "expand": "always",
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 80
