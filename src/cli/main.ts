@@ -15,6 +15,7 @@ import {
 } from '../center/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
+import { logError } from '../log/index.ts';
 import { initProject } from '../project/index.ts';
 import { openSession } from '../session/index.ts';
 import type { Store } from '../store/index.ts';
@@ -34,6 +35,15 @@ import {
   tmuxOn,
 } from '../tmux/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
+
+function fail(e: unknown): void {
+  console.error(logError(stateDir(), e));
+  process.exit(1);
+}
+
+process.on('uncaughtException', fail);
+
+process.on('unhandledRejection', fail);
 
 const [command, arg] = process.argv.slice(2);
 

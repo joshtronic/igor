@@ -1,6 +1,7 @@
 export const areas = [
   'center',
   'checks',
+  'engine',
   'item',
   'json',
   'project',

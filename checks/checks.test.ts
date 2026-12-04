@@ -78,6 +78,19 @@ test('no-raw-error finds new Error outside src/errors', async () => {
   ]);
 });
 
+test('caught-errors finds a catch that drops its error', async () => {
+  expect(await lines('caught-errors')).toEqual([
+    'swallowed.ts:12',
+    'swallowed.ts:4',
+  ]);
+});
+
+test('no-finally finds finally, not using', async () => {
+  expect(await lines('no-finally')).toEqual([
+    'cleanup.ts:2',
+  ]);
+});
+
 test('no-casts finds both cast forms, not as const', async () => {
   expect(await lines('no-casts')).toEqual([
     'angle-bracket.ts:1',
