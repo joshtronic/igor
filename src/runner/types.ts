@@ -1,0 +1,28 @@
+import type { Engine } from '../engine/index.ts';
+import type { ItemState } from '../item/index.ts';
+import type { ProjectConfig } from '../project/index.ts';
+import type { Project, Store } from '../store/index.ts';
+import type { Outcome, Workflow } from '../workflow/index.ts';
+
+export type RunnerDeps = {
+  engine: Engine;
+  roles: Record<string, string>;
+  stateDir: string;
+  store: Store;
+  now?: () => Date;
+};
+
+export type Worked = {
+  itemId: number;
+  outcome: Outcome | 'recorded';
+  step: string;
+};
+
+export type Ctx = {
+  cfg: ProjectConfig;
+  deps: RunnerDeps;
+  item: ItemState;
+  now: Date;
+  project: Project;
+  w: Workflow;
+};
