@@ -4,6 +4,7 @@ import { commitMessages } from './commit-messages.ts';
 import { depsAllowlist } from './deps-allowlist.ts';
 import { fileNames } from './file-names.ts';
 import type { Check, Finding, Report } from './files.ts';
+import { fillerTestNames } from './filler-test-names.ts';
 import { functionBlankLines } from './function-blank-lines.ts';
 import { importBoundaries } from './import-boundaries.ts';
 import { lineLength } from './line-length.ts';
@@ -42,6 +43,7 @@ export const checks: Check[] = [
   booleanNames,
   caughtErrors,
   noFinally,
+  fillerTestNames,
   commitMessages,
 ];
 

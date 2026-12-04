@@ -102,7 +102,7 @@ test('without a spec the tier is unknown', () => {
   expect(cards()[0]?.tier).toBe('?');
 });
 
-test('a approves for real and says where the item went', () => {
+test('a approves and says where the item went', () => {
   const id = create('success');
   const said = source().act({
     itemId: id,
@@ -112,7 +112,7 @@ test('a approves for real and says where the item went', () => {
   expect(itemState(scratch.store(), w, id).step).toBe('build');
 });
 
-test('r retries a stuck item for real', () => {
+test('r retries a stuck item', () => {
   const id = create('success', 'approve', 'success', 'fail', 'success', 'fail');
   const said = source().act({
     itemId: id,
@@ -133,7 +133,7 @@ test('a refused action comes back as the message', () => {
   expect(said).toBe(`item #${id} is not stuck`);
 });
 
-test('p pushes back for real and says where the item went', () => {
+test('p pushes back and says where the item went', () => {
   const id = create('success');
   expect(
     source().act({

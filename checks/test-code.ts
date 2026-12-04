@@ -6,7 +6,7 @@ export type TestCode = {
   text: string;
 };
 
-function isTestCall(node: ts.CallExpression): boolean {
+export function isTestCall(node: ts.CallExpression): boolean {
   const callee = ts.isPropertyAccessExpression(node.expression)
     ? node.expression.expression
     : node.expression;
