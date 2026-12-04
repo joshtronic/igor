@@ -12,8 +12,7 @@ function minimal(): Workflow {
     steps: [
       {
         actor: {
-          role: 'pm',
-          type: 'role',
+          type: 'igor',
         },
         name: 'a',
         next: {
@@ -83,9 +82,9 @@ test('an outcome with no edge gives null', () => {
 
 test('every actor in the change workflow has a type', () => {
   expect(workflow.steps.map((s) => s.actor.type)).toEqual([
-    'role',
+    'igor',
     'operator',
-    'role',
+    'igor',
     'gates',
     'proof',
     'operator',
@@ -93,27 +92,24 @@ test('every actor in the change workflow has a type', () => {
   ]);
 });
 
-test('the change workflow roles and their artifacts', () => {
-  const roles = workflow.steps.flatMap((s) =>
-    s.actor.type === 'role'
+test('the steps igor works and their artifacts', () => {
+  const igors = workflow.steps.flatMap((s) =>
+    s.actor.type === 'igor'
       ? [
           [
             s.name,
-            s.actor.role,
             s.artifact,
           ],
         ]
       : [],
   );
-  expect(roles).toEqual([
+  expect(igors).toEqual([
     [
       'shape',
-      'pm',
       'spec',
     ],
     [
       'build',
-      'builder',
       'build',
     ],
   ]);
@@ -160,13 +156,14 @@ test('loading refuses an actor that is a bare string', () => {
   expect(() => loadWorkflow(w)).toThrow(/actor/);
 });
 
-test('loading refuses a role actor without a role', () => {
+test('loading refuses the old role actor', () => {
   const w = patchStep(0, {
     actor: {
+      role: 'pm',
       type: 'role',
     },
   });
-  expect(() => loadWorkflow(w)).toThrow(/role/);
+  expect(() => loadWorkflow(w)).toThrow(/unknown type "role"/);
 });
 
 test('loading refuses an actor with extra fields', () => {

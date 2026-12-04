@@ -20,15 +20,15 @@ function request(over: Partial<RunRequest> = {}): RunRequest {
     allowHosts: [
       'registry.npmjs.org',
     ],
+    brief: 'You answer questions.',
     context: 'What is 2 + 2?',
     cwd: dir,
     logPath: join(dir, 'run.log'),
     maxTurns: 3,
-    prompt: 'You answer questions.',
-    role: 'pm',
     schema: {
       type: 'object',
     },
+    step: 'shape',
     timeoutMs: 5000,
     ...over,
   };
@@ -39,7 +39,7 @@ function after(args: string[], flag: string): string | undefined {
 }
 
 const files = {
-  prompt: '/tmp/prompt.md',
+  brief: '/tmp/brief.md',
   settings: '/tmp/settings.json',
 };
 
@@ -54,7 +54,7 @@ test('claudeArgs asks for stream-json under igor-only settings', () => {
   }
   expect(after(args, '--output-format')).toBe('stream-json');
   expect(after(args, '--settings')).toBe(files.settings);
-  expect(after(args, '--append-system-prompt-file')).toBe(files.prompt);
+  expect(after(args, '--append-system-prompt-file')).toBe(files.brief);
   expect(after(args, '--setting-sources')).toBe('project');
   expect(after(args, '--max-turns')).toBe('3');
   expect(parseJson(after(args, '--json-schema') ?? '', 'schema')).toEqual({
@@ -62,16 +62,16 @@ test('claudeArgs asks for stream-json under igor-only settings', () => {
   });
 });
 
-test('claudeArgs never carries the prompt or the context', () => {
+test('claudeArgs never carries the brief or the context', () => {
   const context = 'x'.repeat(300 * 1024);
   const args = claudeArgs(
     request({
       context,
-      prompt: 'a secret role prompt',
+      brief: 'a secret brief',
     }),
     files,
   );
-  expect(args.join(' ')).not.toContain('a secret role prompt');
+  expect(args.join(' ')).not.toContain('a secret brief');
   expect(args.every((a) => Buffer.byteLength(a) < 4096)).toBe(true);
 });
 

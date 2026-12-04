@@ -65,7 +65,7 @@
         "  src/images/resize.ts:41 lint/complexity/noForEach",
         "  src/images/resize.ts:88 lint/style/useBlockStatements",
         "",
-        "The builder fixed line 88 and broke line 41 on the retry.",
+        "Igor fixed line 88 and broke line 41 on the retry.",
         "r retry sends it back to build with your note."
       ],
       "id": 7,
