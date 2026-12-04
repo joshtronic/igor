@@ -117,7 +117,12 @@ test('a new test that is skipped shows as skipped, not passed', async () => {
   );
   const out = await evidence(dir, base, gate);
   expect(section(out, '🟢 Green')).toContain('- ⏭️ not yet (skipped)');
-  expect(out).toContain('| [Green](#evidence-green) | ⚠️ 0 of 1 pass |');
+  expect(out).toContain(
+    '| [Green](#evidence-green) | ⚠️ 0 of 1 pass, 1 skipped |',
+  );
+  expect(section(out, '🧪 Full suite')).toContain(
+    '✅ 1 passed, 0 failed, 1 skipped',
+  );
 });
 
 test('a new test that never registers shows it did not run', async () => {
