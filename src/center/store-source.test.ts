@@ -135,7 +135,7 @@ test('a refused action comes back as the message', () => {
   expect(said).toBe(`item #${id} is not stuck`);
 });
 
-test('push back and open are not built yet', () => {
+test('push back is not built yet, and the demo opens no sessions', () => {
   const id = create('success');
   expect(
     source().act({
@@ -149,7 +149,29 @@ test('push back and open are not built yet', () => {
       itemId: id,
       kind: 'open',
     }),
-  ).toBe('TODO: sessions open here once the session spike lands');
+  ).toBe('sessions open only in the real command center');
+});
+
+test('an idea is added to the project igor runs in', () => {
+  const inRepo = storeSource(scratch.store(), w, now, scratch.projectId());
+  expect(
+    inRepo.act({
+      kind: 'idea',
+      text: 'Reminders',
+    }),
+  ).toMatch(/^#\d+ added$/);
+  expect(cards().map((c) => c.title)).toEqual([
+    'Reminders',
+  ]);
+});
+
+test('outside a registered repo, an idea says how to add one', () => {
+  expect(
+    source().act({
+      kind: 'idea',
+      text: 'Reminders',
+    }),
+  ).toBe('run igor init in a repo to add ideas there');
 });
 
 test('the view keeps the operator’s place when it reloads', () => {

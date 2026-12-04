@@ -94,6 +94,19 @@ test('p opens a prompt; typing and enter push back with the text', () => {
   expect(result.view.prompt).toBeUndefined();
 });
 
+test('n asks for an idea; enter adds it', () => {
+  const result = press(start, 'n', 'h', 'i', '\r');
+  expect(result.action).toEqual({
+    kind: 'idea',
+    text: 'hi',
+  });
+  expect(result.view.prompt).toBeUndefined();
+});
+
+test('an empty idea adds nothing', () => {
+  expect(press(start, 'n', ' ', '\r').action).toBeUndefined();
+});
+
 test('r asks for a reason and retries', () => {
   const result = press(start, 'r', 'o', 'k', '\r');
   expect(result.action).toEqual({

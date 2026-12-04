@@ -13,6 +13,10 @@ export type Action =
       text: string;
     }
   | {
+      kind: 'idea';
+      text: string;
+    }
+  | {
       kind: 'quit';
     };
 
@@ -30,6 +34,11 @@ const down = new Set([
   'j',
   '\x1b[B',
 ]);
+
+const promptKeys: Record<string, string> = {
+  '/': 'filter',
+  n: 'new idea',
+};
 
 const esc = String.fromCharCode(27);
 
@@ -144,10 +153,11 @@ export function onKey(current: View, key: string): Result {
       view: nextPane(view),
     };
   }
-  if (key === '/') {
+  const label = promptKeys[key];
+  if (label) {
     const prompt = {
-      label: 'filter',
-      text: view.filter,
+      label,
+      text: label === 'filter' ? view.filter : '',
     };
     return {
       view: {

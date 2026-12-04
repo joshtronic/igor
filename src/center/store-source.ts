@@ -1,6 +1,6 @@
 import { IgorError } from '../errors/index.ts';
 import type { ItemState } from '../item/index.ts';
-import { itemState, move, retry } from '../item/index.ts';
+import { createItem, itemState, move, retry } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
 import type { Action } from './keys.ts';
@@ -119,6 +119,7 @@ export function storeSource(
   s: Store,
   w: Workflow,
   now: () => Date = (): Date => new Date(),
+  projectId?: number,
 ): Source {
   function cards(): Card[] {
     return s.items().map((i) => cardOf(s, w, i.id, now()));
@@ -129,7 +130,11 @@ export function storeSource(
         const id = 'itemId' in a ? a.itemId : 0;
         return `#${id} approved; now at ${move(s, w, id, 'approve').step}`;
       }),
-    open: () => 'TODO: sessions open here once the session spike lands',
+    idea: (a) =>
+      projectId === undefined
+        ? 'run igor init in a repo to add ideas there'
+        : `#${createItem(s, projectId, 'text' in a ? a.text : '')} added`,
+    open: () => 'sessions open only in the real command center',
     push: () => 'TODO: pushing back lands with Task 9',
     quit: () => '',
     retry: (a) =>
