@@ -154,9 +154,12 @@ test('a refused push back comes back as the message', () => {
       text: 'no',
     }),
   ).toBe(`item #${id} at shape is not waiting on you`);
+});
+
+test('opening a session needs the real command center, and says so', () => {
   expect(
     source().act({
-      itemId: id,
+      itemId: create(),
       kind: 'open',
     }),
   ).toBe('sessions open only in the real command center');
