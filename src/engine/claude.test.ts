@@ -244,6 +244,6 @@ test('a token file not mode 600 stops the run before claude', async () => {
     claudeBin: bin(`touch '${marker}'`),
     tokenFile: token(0o644),
   });
-  expect(engine.run(req)).rejects.toThrow('mode 600');
+  await expect(engine.run(req)).rejects.toThrow('mode 600');
   expect(existsSync(marker)).toBe(false);
 });
