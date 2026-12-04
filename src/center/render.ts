@@ -10,6 +10,7 @@ const keys = [
   '1-9 jump',
   'tab now/done/score',
   '⏎ open',
+  'n new idea',
   'a approve',
   'p push back',
   'r retry',

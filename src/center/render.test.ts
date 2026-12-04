@@ -206,3 +206,7 @@ test('the main pane ends with the keys for that item', () => {
   ).join('\n');
   expect(text).toContain('a approve · p push back · ⏎ open session');
 });
+
+test('the footer lists the key for a new idea', () => {
+  expect(screen(view({})).join('\n')).toContain('n new idea');
+});
