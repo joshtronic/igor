@@ -1,0 +1,129 @@
+import { expect, test } from 'bun:test';
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createItem, itemState } from '../item/index.ts';
+import { initProject } from '../project/index.ts';
+import type { Store } from '../store/index.ts';
+import { openStore } from '../store/index.ts';
+import { scratchRepo } from '../testing/index.ts';
+import { changeWorkflow } from '../workflow/index.ts';
+import { openSession } from './index.ts';
+
+type Setup = {
+  bin: string;
+  calls: () => string[][];
+  itemId: number;
+  stateDir: string;
+  store: Store;
+};
+
+function callsIn(log: string): string[][] {
+  return readFileSync(log, 'utf8')
+    .split('--\n')
+    .filter(Boolean)
+    .map((c) => c.trimEnd().split('\n'));
+}
+
+function setup(script: string): Setup {
+  const dir = mkdtempSync(join(tmpdir(), 'igor-session-'));
+  const stateDir = join(dir, 'state');
+  const store = openStore(stateDir);
+  const project = initProject(store, scratchRepo(), []);
+  const itemId = createItem(store, project.id, 'Reminders\n\nNudge me later.');
+  const log = join(dir, 'calls');
+  const bin = join(dir, 'claude');
+  writeFileSync(
+    bin,
+    `#!/bin/sh\nprintf '%s\\n' "$(pwd -P)" "$@" "--" >> '${log}'\n${script}\n`,
+  );
+  chmodSync(bin, 0o755);
+  return {
+    bin,
+    itemId,
+    stateDir,
+    store,
+    calls: (): string[][] => callsIn(log),
+  };
+}
+
+function open(s: Setup): Promise<string> {
+  return openSession(
+    {
+      bin: s.bin,
+      stateDir: s.stateDir,
+      store: s.store,
+      workflow: changeWorkflow,
+    },
+    s.itemId,
+  );
+}
+
+const writesPlan = 'mkdir -p docs && printf "# Plan\\n" > docs/plan.md';
+
+test('a first session opens claude in the item worktree', async () => {
+  const s = setup('true');
+  await open(s);
+  const [call] = s.calls();
+  const [cwd, flag, id, name, label, prompt] = call ?? [];
+  expect(cwd).toBe(
+    realpathSync(join(s.stateDir, 'worktrees', String(s.itemId))),
+  );
+  expect(flag).toBe('--session-id');
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
+  expect([
+    name,
+    label,
+  ]).toEqual([
+    '-n',
+    `#${s.itemId} shape`,
+  ]);
+  expect(prompt).toContain('Reminders');
+});
+
+test('a second session resumes the first', async () => {
+  const s = setup('true');
+  await open(s);
+  await open(s);
+  const [first, second] = s.calls();
+  expect(second?.slice(1)).toEqual([
+    '--resume',
+    first?.[2] ?? '',
+  ]);
+});
+
+test('markdown written in a shaping session settles the spec', async () => {
+  const s = setup(writesPlan);
+  const said = await open(s);
+  const state = itemState(s.store, changeWorkflow, s.itemId);
+  expect(said).toBe(`#${s.itemId} spec settled from 1 file; now at approve`);
+  expect(state.step).toBe('approve');
+  expect(state.artifacts.spec).toMatchObject({
+    files: {
+      'docs/plan.md': '# Plan\n',
+    },
+  });
+});
+
+test('a session that writes no markdown settles nothing', async () => {
+  const s = setup('printf "x" > notes.txt');
+  const said = await open(s);
+  expect(said).toBe(
+    `#${s.itemId} has no plan yet; enter picks the session back up`,
+  );
+  expect(itemState(s.store, changeWorkflow, s.itemId).step).toBe('shape');
+});
+
+test('a session past shaping leaves the item where it is', async () => {
+  const s = setup(writesPlan);
+  await open(s);
+  const said = await open(s);
+  expect(said).toBe(`#${s.itemId} session closed; still at approve`);
+  expect(itemState(s.store, changeWorkflow, s.itemId).step).toBe('approve');
+});

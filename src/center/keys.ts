@@ -1,3 +1,4 @@
+import { inPrompt } from './prompt.ts';
 import type { View } from './view.ts';
 import { listed, panes, selected } from './view.ts';
 
@@ -12,10 +13,17 @@ export type Action =
       text: string;
     }
   | {
+      kind: 'help';
+    }
+  | {
+      kind: 'idea';
+      text: string;
+    }
+  | {
       kind: 'quit';
     };
 
-type Result = {
+export type Result = {
   view: View;
   action?: Action;
 };
@@ -30,9 +38,18 @@ const down = new Set([
   '\x1b[B',
 ]);
 
-const kinds: Record<string, 'push' | 'retry'> = {
-  'push back': 'push',
-  retry: 'retry',
+const direct: Record<string, Action> = {
+  '?': {
+    kind: 'help',
+  },
+  q: {
+    kind: 'quit',
+  },
+};
+
+const promptKeys: Record<string, string> = {
+  '/': 'filter',
+  n: 'new idea',
 };
 
 const esc = String.fromCharCode(27);
@@ -41,94 +58,6 @@ const keyPattern = new RegExp(`${esc}\\[[0-9;]*[A-Za-z~]|${esc}|[\\s\\S]`, 'g');
 
 export function splitKeys(chunk: string): string[] {
   return chunk.match(keyPattern) ?? [];
-}
-
-function typed(text: string, key: string): string {
-  if (key === '\x7f') {
-    return text.slice(0, -1);
-  }
-  return key.length === 1 && key >= ' ' ? `${text}${key}` : text;
-}
-
-function inFilter(view: View, key: string): Result {
-  if (key === '\x1b') {
-    return {
-      view: {
-        ...view,
-        cursor: 0,
-        filter: '',
-        prompt: undefined,
-      },
-    };
-  }
-  if (key === '\r') {
-    return {
-      view: {
-        ...view,
-        prompt: undefined,
-      },
-    };
-  }
-  const filter = typed(view.filter, key);
-  const prompt = {
-    label: 'filter',
-    text: filter,
-  };
-  return {
-    view: {
-      ...view,
-      filter,
-      prompt,
-      cursor: 0,
-    },
-  };
-}
-
-function inPrompt(view: View, key: string): Result {
-  const prompt = view.prompt ?? {
-    label: '',
-    text: '',
-  };
-  if (prompt.label === 'filter') {
-    return inFilter(view, key);
-  }
-  const closed = {
-    ...view,
-    prompt: undefined,
-  };
-  const kind = kinds[prompt.label];
-  const card = selected(view);
-  if (key === '\r' && kind && card) {
-    const action = {
-      kind,
-      itemId: card.id,
-      text: prompt.text,
-    };
-    return {
-      action,
-      view: closed,
-    };
-  }
-  if (
-    [
-      '\x1b',
-      '\r',
-    ].includes(key)
-  ) {
-    return {
-      view: closed,
-    };
-  }
-  const text = typed(prompt.text, key);
-  return {
-    view: {
-      ...view,
-      prompt: {
-        ...prompt,
-        text,
-      },
-    },
-  };
 }
 
 function onItem(view: View, key: string): Result {
@@ -205,47 +134,54 @@ function nextPane(view: View): View {
   };
 }
 
+function navigate(view: View, key: string): View | undefined {
+  if (up.has(key) || down.has(key)) {
+    return moveTo(view, view.cursor + (up.has(key) ? -1 : 1));
+  }
+  if (/^[1-9]$/.test(key)) {
+    return jump(view, key);
+  }
+  if (key === '\t') {
+    return nextPane(view);
+  }
+  const label = promptKeys[key];
+  if (label) {
+    const prompt = {
+      label,
+      text: label === 'filter' ? view.filter : '',
+    };
+    return {
+      ...view,
+      prompt,
+    };
+  }
+  return undefined;
+}
+
 export function onKey(current: View, key: string): Result {
   const view = {
     ...current,
     message: undefined,
   };
-  if (key === '\x03' || (key === 'q' && !view.prompt)) {
+  const action = key === '\x03' ? direct.q : undefined;
+  if (action || view.prompt) {
+    return action
+      ? {
+          action,
+          view,
+        }
+      : inPrompt(view, key);
+  }
+  if (direct[key]) {
     return {
       view,
-      action: {
-        kind: 'quit',
-      },
+      action: direct[key],
     };
   }
-  if (view.prompt) {
-    return inPrompt(view, key);
-  }
-  if (up.has(key) || down.has(key)) {
+  const moved = navigate(view, key);
+  if (moved) {
     return {
-      view: moveTo(view, view.cursor + (up.has(key) ? -1 : 1)),
-    };
-  }
-  if (/^[1-9]$/.test(key)) {
-    return {
-      view: jump(view, key),
-    };
-  }
-  if (key === '\t') {
-    return {
-      view: nextPane(view),
-    };
-  }
-  if (key === '/') {
-    const prompt = {
-      label: 'filter',
-      text: view.filter,
-    };
-    return {
-      view: {
-        ...view,
-        prompt,
-      },
+      view: moved,
     };
   }
   return [
