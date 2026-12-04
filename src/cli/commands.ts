@@ -155,7 +155,7 @@ function approve(c: Ctx, id: number): string {
 }
 
 async function work(c: Ctx): Promise<number> {
-  const tokenFile = join(c.env.configDir, 'token');
+  const tokenFile = join(c.env.configDir, 'claude-token');
   if (!existsSync(tokenFile)) {
     refuse(
       [
