@@ -27,7 +27,7 @@ test('the overview has a row per section, linked to it', async () => {
     '| [Green](#evidence-green) | ✅ 1 of 1 pass, 0 skipped |',
     '| [Full suite](#evidence-full-suite) | ✅ 1 passed, 0 failed, 0 skipped |',
     '| [Gate](#evidence-gate) | ✅ 1 of 1 steps pass |',
-    '| [Checks](#evidence-checks) | ❌ 2 findings |',
+    '| [Checks](#evidence-checks) | ❌ 16 of 18 pass, 2 findings |',
   ]) {
     expect(out).toContain(row);
   }
