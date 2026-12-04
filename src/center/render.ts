@@ -5,7 +5,7 @@ import { fit, span, spread } from './spans.ts';
 import type { Card, View } from './view.ts';
 import { finished, inbox, running, selected } from './view.ts';
 
-const keys = [
+export const keyHelp = [
   'j/k move',
   '1-9 jump',
   'tab now/done/score',
@@ -15,8 +15,9 @@ const keys = [
   'p push back',
   'r retry',
   '/ filter',
+  '? keys',
   'q quit',
-].join(' · ');
+];
 
 function strip(view: View, cols: number): Line {
   const waiting = `needs you ${inbox(view).length}`;
@@ -102,7 +103,7 @@ function scrolled(view: View, content: Line[], height: number): Line[] {
   return content.slice(start, start + height);
 }
 
-function box(
+export function box(
   title: string,
   content: Line[],
   width: number,
@@ -157,13 +158,13 @@ function footer(view: View): Line {
     ];
   }
   return [
-    span(` ${view.message ?? keys}`, view.message ? 'yellow' : 'dim'),
+    span(` ${view.message ?? '? keys'}`, view.message ? 'yellow' : 'dim'),
   ];
 }
 
 export function render(view: View, cols: number, rows: number): Line[] {
-  const height = rows - 2;
   const isWide = cols >= 72;
+  const height = isWide ? rows - 2 : rows - 1;
   const sideWidth = isWide ? Math.min(40, Math.floor(cols * 0.38)) : cols;
   const content = scrolled(view, sideContent(view, sideWidth - 2), height - 2);
   const side = box(sideTitle(view), content, sideWidth, height);
@@ -173,7 +174,11 @@ export function render(view: View, cols: number, rows: number): Line[] {
     ...(main[i] ?? []),
   ]);
   return [
-    strip(view, cols),
+    ...(isWide
+      ? [
+          strip(view, cols),
+        ]
+      : []),
     ...body,
     footer(view),
   ].map((l) => fit(l, cols));

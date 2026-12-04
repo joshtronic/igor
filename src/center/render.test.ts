@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { render } from './render.ts';
+import { keyHelp, render } from './render.ts';
 import { plain } from './spans.ts';
 import type { Card, View } from './view.ts';
 
@@ -177,7 +177,7 @@ test('a long list scrolls to keep the selected card in view', () => {
 });
 
 test('the key line, or a prompt or message in its place', () => {
-  expect(screen(view()).at(-1)).toStartWith(' j/k move · 1-9 jump');
+  expect(screen(view()).at(-1)).toStartWith(' ? keys');
   const prompt = {
     label: 'push back',
     text: 'too big',
@@ -207,6 +207,7 @@ test('the main pane ends with the keys for that item', () => {
   expect(text).toContain('a approve · p push back · ⏎ open session');
 });
 
-test('the footer lists the key for a new idea', () => {
-  expect(screen(view({})).join('\n')).toContain('n new idea');
+test('the footer points to the key list, which has every key', () => {
+  expect(screen(view({})).at(-1)).toContain('? keys');
+  expect(keyHelp).toContain('n new idea');
 });

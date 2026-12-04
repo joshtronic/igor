@@ -103,6 +103,12 @@ test('n asks for an idea; enter adds it', () => {
   expect(result.view.prompt).toBeUndefined();
 });
 
+test('? asks for help', () => {
+  expect(press(start, '?').action).toEqual({
+    kind: 'help',
+  });
+});
+
 test('an empty idea adds nothing', () => {
   expect(press(start, 'n', ' ', '\r').action).toBeUndefined();
 });

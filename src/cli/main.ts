@@ -2,7 +2,17 @@
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { demoSource, runCenter, storeSource, tick } from '../center/index.ts';
+import {
+  cardOf,
+  dashboardOf,
+  demoSource,
+  keyHelp,
+  renderDashboard,
+  runCenter,
+  runPanel,
+  storeSource,
+  tick,
+} from '../center/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
 import { initProject } from '../project/index.ts';
@@ -11,14 +21,15 @@ import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import {
   applyConfig,
-  askFocus,
   configFile,
   ensureSession,
   liveWindow,
   openItem,
+  selectedItem,
+  selectItem,
   sessionName,
   showOverview,
-  takeFocus,
+  stampWindows,
   tmuxOn,
 } from '../tmux/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -28,6 +39,8 @@ const [command, arg] = process.argv.slice(2);
 const socket = process.env.IGOR_TMUX_SOCKET;
 
 const t = tmuxOn(socket);
+
+const w = changeWorkflow;
 
 function stateDir(): string {
   return (
@@ -73,39 +86,80 @@ function igor(...args: string[]): string {
 }
 
 function openInWindow(s: Store, itemId: number): string {
-  const { step } = itemState(s, changeWorkflow, itemId);
+  const { step, title } = itemState(s, w, itemId);
   openItem(t, sessionName, {
     itemId,
     command: igor('session', String(itemId)),
     cwd: process.cwd(),
-    name: `#${itemId} ${step}`,
+    name: `#${itemId} ${title.slice(0, 24)}`,
     sidebar: igor('sidebar'),
   });
-  return `#${itemId} open in its own window`;
+  return `#${itemId} open at ${step}`;
 }
 
 function openFromSidebar(s: Store, itemId: number): string {
   if (liveWindow(t, sessionName, itemId)) {
     return openInWindow(s, itemId);
   }
-  askFocus(t, sessionName, itemId);
   showOverview(t, sessionName);
   return `#${itemId} is in the overview`;
 }
 
-async function center(isOverview: boolean): Promise<void> {
+function help(): string {
+  const lines = keyHelp.map((k) => `  ${k}`);
+  const shown = [
+    'printf',
+    quoted('%s\\n'),
+    ...lines.map(quoted),
+  ].join(' ');
+  t([
+    'display-popup',
+    '-E',
+    '-T',
+    ' igor keys ',
+    '-w',
+    '32',
+    '-h',
+    String(lines.length + 3),
+    `${shown}; stty -echo -icanon; dd bs=1 count=1 >/dev/null 2>&1`,
+  ]);
+  return '';
+}
+
+async function sidebar(isOverview: boolean): Promise<void> {
   const s = store();
   await runCenter(
-    storeSource(s, changeWorkflow, {
-      focus: isOverview
-        ? (): number | undefined => takeFocus(t, sessionName)
-        : undefined,
+    storeSource(s, w, {
+      help,
       open: (itemId) =>
         isOverview ? openInWindow(s, itemId) : openFromSidebar(s, itemId),
       projectId: here(s),
+      selection: {
+        get: () => selectedItem(t, sessionName),
+        set: (itemId) => selectItem(t, sessionName, itemId),
+      },
     }),
   );
   s.close();
+}
+
+function dashboard(): void {
+  const s = store();
+  runPanel((cols, rows) => {
+    const now = new Date();
+    const steps = Object.fromEntries(
+      s.items().map((i) => {
+        const card = cardOf(s, w, i.id, now);
+        return [
+          i.id,
+          card.status === 'stuck' ? 'stuck' : card.step,
+        ];
+      }),
+    );
+    stampWindows(t, sessionName, steps);
+    const d = dashboardOf(s, w, now, selectedItem(t, sessionName));
+    return renderDashboard(d, cols, rows);
+  });
 }
 
 async function session(itemId: number): Promise<void> {
@@ -114,7 +168,7 @@ async function session(itemId: number): Promise<void> {
     {
       stateDir: stateDir(),
       store: s,
-      workflow: changeWorkflow,
+      workflow: w,
     },
     itemId,
   );
@@ -134,7 +188,11 @@ async function session(itemId: number): Promise<void> {
 }
 
 async function attach(): Promise<number> {
-  ensureSession(t, sessionName, igor('overview'), process.cwd());
+  ensureSession(t, sessionName, {
+    cwd: process.cwd(),
+    main: igor('dashboard'),
+    sidebar: igor('sidebar', 'overview'),
+  });
   applyConfig(t, configFile);
   const isInside = process.env.TMUX !== undefined && socket === undefined;
   const server = socket
@@ -176,14 +234,8 @@ if (command === 'init') {
   process.exit(0);
 }
 
-if (
-  command !== undefined
-  && [
-    'overview',
-    'sidebar',
-  ].includes(command)
-) {
-  await center(command === 'overview');
+if (command === 'sidebar') {
+  await sidebar(arg === 'overview');
   process.exit(0);
 }
 
@@ -196,8 +248,10 @@ if (command === undefined) {
   process.exit(await attach());
 }
 
-console.error('usage: igor [init | demo]');
-
-console.error('the other commands arrive with Task 10');
-
-process.exit(2);
+if (command === 'dashboard') {
+  dashboard();
+} else {
+  console.error('usage: igor [init | demo]');
+  console.error('the other commands arrive with Task 10');
+  process.exit(2);
+}

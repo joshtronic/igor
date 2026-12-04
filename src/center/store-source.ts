@@ -4,6 +4,7 @@ import { createItem, itemState, move, retry } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
 import type { Action } from './keys.ts';
+import { keyHelp } from './render.ts';
 import type { Card, Status, View } from './view.ts';
 import { listed } from './view.ts';
 
@@ -11,6 +12,7 @@ export type Source = {
   act: (action: Action) => string | undefined;
   reload: (view: View) => View;
   view: () => View;
+  select?: (itemId: number) => void;
 };
 
 const notes: Record<string, string> = {
@@ -78,7 +80,7 @@ function tierOf(item: ItemState): string {
   return typeof tier === 'string' ? tier : '?';
 }
 
-function cardOf(s: Store, w: Workflow, id: number, now: Date): Card {
+export function cardOf(s: Store, w: Workflow, id: number, now: Date): Card {
   const item = itemState(s, w, id);
   const project = s.projects().find((p) => p.id === item.projectId);
   const status = statusOf(item);
@@ -117,10 +119,14 @@ function attempt(run: () => string): string {
 }
 
 export type SourceOptions = {
-  focus?: () => number | undefined;
+  help?: () => string;
   now?: () => Date;
   open?: (itemId: number) => string;
   projectId?: number;
+  selection?: {
+    get: () => number | undefined;
+    set: (itemId: number) => void;
+  };
 };
 
 function focused(view: View, itemId: number | undefined): View {
@@ -145,6 +151,7 @@ function handlersFor(
         const id = 'itemId' in a ? a.itemId : 0;
         return `#${id} approved; now at ${move(s, w, id, 'approve').step}`;
       }),
+    help: () => (options.help ? options.help() : keyHelp.join(' · ')),
     idea: (a): string => {
       if (projectId === undefined) {
         return 'run igor init in a repo to add ideas there';
@@ -185,8 +192,9 @@ export function storeSource(
           ...view,
           cards: cards(),
         },
-        options.focus?.(),
+        options.selection?.get(),
       ),
+    select: options.selection?.set,
     view: (): View => ({
       cards: cards(),
       cursor: 0,
