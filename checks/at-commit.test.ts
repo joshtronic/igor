@@ -1,15 +1,9 @@
-import { afterAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IgorError } from '../src/errors/index.ts';
+import { git, scratchRepo } from '../src/testing/index.ts';
 import { evidenceAt, prePush, pushedCommits, withCommit } from './at-commit.ts';
-import {
-  git,
-  removeScratchRepos,
-  scratchRepo,
-} from './testing/scratch-repo.ts';
-
-afterAll(removeScratchRepos);
 
 const zero = '0'.repeat(40);
 

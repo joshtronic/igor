@@ -12,7 +12,7 @@ export type DiffStat = {
 
 type Ran = { ok: boolean; out: string };
 
-function withoutGitVars(): Record<string, string | undefined> {
+export function withoutGitVars(): Record<string, string | undefined> {
   return Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
   );

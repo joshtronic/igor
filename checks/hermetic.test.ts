@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { git, scratchRepo } from '../src/testing/index.ts';
 import { evidence } from './evidence.ts';
 import {
   emptyHome,
@@ -9,7 +10,6 @@ import {
   removeHermeticHomes,
   runGate,
 } from './hermetic.ts';
-import { git, scratchRepo } from './testing/scratch-repo.ts';
 
 const realHome = process.env.HOME;
 

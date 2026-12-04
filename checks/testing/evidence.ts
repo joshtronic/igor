@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { git, scratchRepo } from './scratch-repo.ts';
+import { git, scratchRepo } from '../../src/testing/index.ts';
 
 export const gate = [['sh', '-c', 'echo fine']];
 
