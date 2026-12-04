@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { gitOutput, run, withoutGitVars } from './run.ts';
 import type { Shipped } from './ship.ts';
-import { shipBranch } from './ship.ts';
+import { identity, shipBranch } from './ship.ts';
 
 export type { Shipped };
 
@@ -90,4 +90,19 @@ export function writtenFiles(dir: string): string[] {
     .filter(Boolean)
     .map((line) => line.replace(/^[ !?ACDMRTU]{1,2} /, ''))
     .sort();
+}
+
+export function didCommit(dir: string, message: string): boolean {
+  run(dir, [
+    'add',
+    '-A',
+  ]);
+  return run(dir, [
+    ...identity(dir),
+    'commit',
+    '-q',
+    '--no-verify',
+    '-m',
+    message,
+  ]).ok;
 }
