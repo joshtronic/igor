@@ -2,12 +2,24 @@ import ts from 'typescript';
 import { parse, walk } from './code.ts';
 import type { Case } from './evidence-run.ts';
 import { isTest, run } from './evidence-run.ts';
+import { caseLine } from './evidence-text.ts';
+
+type Touched = {
+  file: string;
+  isChanged: boolean;
+  name: string;
+};
 
 export type TestChanges = {
-  added: number;
-  changed: number;
   existing: Set<string>;
   removed: number;
+  touched: Touched[];
+};
+
+export type Listed = {
+  failed: number;
+  lines: string[];
+  skipped: number;
 };
 
 function isTestCall(node: ts.CallExpression): boolean {
@@ -54,10 +66,9 @@ export function testChanges(root: string, base: string): TestChanges {
     .out.split('\n')
     .filter(isTest);
   const result: TestChanges = {
-    added: 0,
-    changed: 0,
     existing: new Set(),
     removed: 0,
+    touched: [],
   };
   for (const file of files) {
     const before = titles(
@@ -87,12 +98,14 @@ function tally(
 ): void {
   for (const [name, text] of after) {
     const was = before.get(name);
-    if (was === undefined) {
-      result.added += 1;
-    } else if (was === text) {
+    if (was === text) {
       result.existing.add(keyOf(file, name));
     } else {
-      result.changed += 1;
+      result.touched.push({
+        file,
+        name,
+        isChanged: was !== undefined,
+      });
     }
   }
   result.removed += [
@@ -101,26 +114,66 @@ function tally(
 }
 
 export function testCount(t: TestChanges): string {
+  const changed = t.touched.filter((x) => x.isChanged).length;
   const counts = [
-    `${t.added} added`,
-    `${t.changed} changed`,
+    `${t.touched.length - changed} added`,
+    `${changed} changed`,
     `${t.removed} removed`,
   ];
-  return `🧮 Tests: ${counts.join(', ')}`;
+  return counts.join(', ');
 }
 
-export function shown(
-  t: TestChanges,
-  cases: Case[],
-): {
-  hidden: number;
-  listed: Case[];
-} {
-  function isHidden(c: Case): boolean {
-    return c.passed && t.existing.has(keyOf(c.file, c.name));
-  }
+function label(x: Touched): string {
+  return x.isChanged ? `${x.name} (changed)` : x.name;
+}
+
+export function testList(t: TestChanges): string {
+  const files = [
+    ...new Set(t.touched.map((x) => x.file)),
+  ];
+  return files
+    .map((f) => {
+      const names = t.touched.filter((x) => x.file === f).map(label);
+      return `**${f}**\n\n${names.map((n) => `- ${n}`).join('\n')}`;
+    })
+    .join('\n\n');
+}
+
+function missing(t: TestChanges, cases: Case[], ran: Set<string>): string[] {
+  return t.touched
+    .filter((x) => !ran.has(keyOf(x.file, x.name)))
+    .map((x) => {
+      const hasRun = cases.some((c) => c.file === x.file);
+      const why = hasRun
+        ? 'did not run'
+        : 'did not run: its file failed to load';
+      return `- ❌ ${label(x)} (${why})`;
+    });
+}
+
+export function listed(t: TestChanges, cases: Case[]): Listed {
+  const byKey = new Map(
+    t.touched.map((x) => [
+      keyOf(x.file, x.name),
+      x,
+    ]),
+  );
+  const shown = cases.filter(
+    (c) => !(c.passed && t.existing.has(keyOf(c.file, c.name))),
+  );
+  const lines = shown.map((c) => {
+    const x = byKey.get(keyOf(c.file, c.name));
+    const name = x ? label(x) : c.name;
+    return caseLine(c, name);
+  });
+  const ran = new Set(cases.map((c) => keyOf(c.file, c.name)));
+  const all = [
+    ...lines,
+    ...missing(t, cases, ran),
+  ];
   return {
-    hidden: cases.filter(isHidden).length,
-    listed: cases.filter((c) => !isHidden(c)),
+    failed: all.filter((l) => l.startsWith('- ❌')).length,
+    lines: all,
+    skipped: all.filter((l) => l.startsWith('- ⏭️')).length,
   };
 }

@@ -1,0 +1,33 @@
+import type { Case, Ran } from './evidence-run.ts';
+
+export const fence = '```';
+
+const errorLine = /^error: |^\w*Error: |^Expected|^Received/;
+
+export function mark(code: number): string {
+  return code === 0 ? '✅' : '❌';
+}
+
+export function command(parts: string[]): string {
+  return `\`${parts.join(' ')}\``;
+}
+
+export function caseLine(c: Case, name = c.name): string {
+  if (c.skipped) {
+    return `- ⏭️ ${name} (skipped)`;
+  }
+  return `- ${c.passed ? '✅' : '❌'} ${name}`;
+}
+
+export function caseList(list: Case[]): string {
+  return list.map((c) => caseLine(c)).join('\n');
+}
+
+export function errors(ran: Ran): string {
+  const kept = ran.out.split('\n').filter((l) => errorLine.test(l));
+  return kept.length > 0 ? `${fence}\n${kept.join('\n')}\n${fence}` : '';
+}
+
+export function paragraphs(parts: string[]): string {
+  return parts.filter(Boolean).join('\n\n');
+}
