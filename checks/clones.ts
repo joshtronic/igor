@@ -59,7 +59,11 @@ export function tokens(text: string, exact = false): Token[] {
   const source = parse(text);
   const out: Token[] = [];
   function visit(node: ts.Node): void {
-    if (ts.isJSDoc(node) || node.kind === ts.SyntaxKind.EndOfFileToken) {
+    if (
+      ts.isJSDoc(node)
+      || ts.isImportDeclaration(node)
+      || node.kind === ts.SyntaxKind.EndOfFileToken
+    ) {
       return;
     }
     const children = node.getChildren(source);
