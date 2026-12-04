@@ -6,7 +6,12 @@ export type Added = Map<string, Set<number>>;
 const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
 
 export function addedLines(root: string, base: string): Added {
-  const diff = run(root, ['git', 'diff', '-U0', `${base}...HEAD`]).out;
+  const diff = run(root, [
+    'git',
+    'diff',
+    '-U0',
+    `${base}...HEAD`,
+  ]).out;
   const added: Added = new Map();
   let file = '';
   for (const line of diff.split('\n')) {
@@ -28,7 +33,12 @@ export function addedLines(root: string, base: string): Added {
 }
 
 export function diffSize(root: string, base: string): string {
-  const stat = run(root, ['git', 'diff', '--numstat', `${base}...HEAD`]).out;
+  const stat = run(root, [
+    'git',
+    'diff',
+    '--numstat',
+    `${base}...HEAD`,
+  ]).out;
   const rows = stat
     .split('\n')
     .filter(Boolean)
@@ -42,13 +52,20 @@ export function diffSize(root: string, base: string): string {
 }
 
 function dependencies(root: string, ref: string): Record<string, string> {
-  const shown = run(root, ['git', 'show', `${ref}:package.json`]);
+  const shown = run(root, [
+    'git',
+    'show',
+    `${ref}:package.json`,
+  ]);
   if (shown.code !== 0) {
     return {};
   }
   const json = parseJson(shown.out, `package.json at ${ref}`);
   const out: Record<string, string> = {};
-  for (const field of ['dependencies', 'devDependencies']) {
+  for (const field of [
+    'dependencies',
+    'devDependencies',
+  ]) {
     const deps = isRecord(json) ? json[field] : undefined;
     for (const [name, version] of Object.entries(isRecord(deps) ? deps : {})) {
       out[name] = String(version);
@@ -70,7 +87,12 @@ function change(name: string, from?: string, to?: string): string {
 export function dependencyChanges(root: string, base: string): string {
   const before = dependencies(root, base);
   const after = dependencies(root, 'HEAD');
-  const names = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const names = [
+    ...new Set([
+      ...Object.keys(before),
+      ...Object.keys(after),
+    ]),
+  ];
   const lines = names
     .sort()
     .filter((n) => before[n] !== after[n])

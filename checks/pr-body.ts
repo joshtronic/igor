@@ -3,7 +3,9 @@ const evidenceLine = /^## Evidence\n\nOn `([0-9a-f]{7})`\.$/gm;
 const ciLine = /^(✅|❌) `check` (\w+) on `([0-9a-f]{7})`/gm;
 
 function last(pattern: RegExp, body: string): RegExpExecArray | undefined {
-  return [...body.matchAll(pattern)].at(-1);
+  return [
+    ...body.matchAll(pattern),
+  ].at(-1);
 }
 
 export function bodyProblems(body: string, branchSha: string): string[] {

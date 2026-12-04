@@ -23,11 +23,22 @@ function stuck(id: number): string | null {
 }
 
 function ran(id: number, step: string, result: unknown): void {
-  const data = { result, step };
-  scratch.store().append({ data, itemId: id, type: 'run.recorded' });
+  const data = {
+    result,
+    step,
+  };
+  scratch.store().append({
+    data,
+    itemId: id,
+    type: 'run.recorded',
+  });
 }
 
-const toGates: Outcome[] = ['success', 'approve', 'success'];
+const toGates: Outcome[] = [
+  'success',
+  'approve',
+  'success',
+];
 
 test('a new item is not stuck', () => {
   expect(stuck(create())).toBeNull();
@@ -50,21 +61,32 @@ test('a success between failures resets the count', () => {
 
 test('a run of the current step that ended in an error is stuck', () => {
   const id = create();
-  ran(id, 'shape', { ok: false, reason: 'timed out after 20m' });
+  ran(id, 'shape', {
+    ok: false,
+    reason: 'timed out after 20m',
+  });
   expect(stuck(id)).toBe('shape run failed: timed out after 20m');
 });
 
 test('a failed run of an earlier step does not count', () => {
   const id = create();
-  ran(id, 'shape', { ok: false, reason: 'crashed' });
+  ran(id, 'shape', {
+    ok: false,
+    reason: 'crashed',
+  });
   walk(id, 'success');
   expect(stuck(id)).toBeNull();
 });
 
 test('a later good run clears a failed one', () => {
   const id = create();
-  ran(id, 'shape', { ok: false, reason: 'crashed' });
-  ran(id, 'shape', { ok: true });
+  ran(id, 'shape', {
+    ok: false,
+    reason: 'crashed',
+  });
+  ran(id, 'shape', {
+    ok: true,
+  });
   expect(stuck(id)).toBeNull();
 });
 
@@ -73,9 +95,16 @@ test('retry clears stuck and records why', () => {
   walk(id, ...toGates, 'fail', 'success', 'fail');
   retry(scratch.store(), w, id, 'lint config was wrong; fixed');
   expect(stuck(id)).toBeNull();
-  const last = scratch.store().events({ itemId: id }).at(-1);
+  const last = scratch
+    .store()
+    .events({
+      itemId: id,
+    })
+    .at(-1);
   expect(last).toMatchObject({
-    data: { reason: 'lint config was wrong; fixed' },
+    data: {
+      reason: 'lint config was wrong; fixed',
+    },
     type: 'item.retried',
   });
 });

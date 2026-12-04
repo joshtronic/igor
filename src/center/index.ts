@@ -12,7 +12,10 @@ export { demoSource, type Source, storeSource, tick };
 type Ticker = (view: View) => View;
 
 function frameOnly(view: View): View {
-  return { ...view, frame: view.frame + 1 };
+  return {
+    ...view,
+    frame: view.frame + 1,
+  };
 }
 
 export function runCenter(
@@ -42,7 +45,12 @@ export function runCenter(
           return;
         }
         const said = action ? source.act(action) : undefined;
-        view = action ? source.reload({ ...next, message: said }) : next;
+        view = action
+          ? source.reload({
+              ...next,
+              message: said,
+            })
+          : next;
       }
       redraw();
     }

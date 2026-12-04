@@ -3,7 +3,10 @@ import ts from 'typescript';
 import type { Check, Finding } from './files.ts';
 import { lineOf, listFiles } from './files.ts';
 
-export type Hit = { message: string; offset: number };
+export type Hit = {
+  message: string;
+  offset: number;
+};
 
 type CodeCheck = {
   find: (source: ts.SourceFile, file: string) => Hit[];
@@ -56,10 +59,17 @@ export function nodeCheck({ matches, message, name, skip }: NodeCheck): Check {
     const found: Hit[] = [];
     walk(source, (node) => {
       if (matches(node, source)) {
-        found.push({ message, offset: node.getStart(source) });
+        found.push({
+          message,
+          offset: node.getStart(source),
+        });
       }
     });
     return found;
   }
-  return codeCheck({ find, name, skip });
+  return codeCheck({
+    find,
+    name,
+    skip,
+  });
 }

@@ -2,9 +2,15 @@ import ts from 'typescript';
 import type { Hit } from './code.ts';
 import { codeCheck, walk } from './code.ts';
 
-type Range = { end: number; start: number };
+type Range = {
+  end: number;
+  start: number;
+};
 
-type Ranges = { bodies: Range[]; texts: Range[] };
+type Ranges = {
+  bodies: Range[];
+  texts: Range[];
+};
 
 function body(node: ts.Node): ts.Block | undefined {
   const fn =
@@ -31,13 +37,22 @@ function ranges(source: ts.SourceFile): Ranges {
   walk(source, (node) => {
     const block = body(node);
     if (block) {
-      bodies.push({ end: block.getEnd(), start: block.getStart(source) });
+      bodies.push({
+        end: block.getEnd(),
+        start: block.getStart(source),
+      });
     }
     if (isText(node)) {
-      texts.push({ end: node.getEnd(), start: node.getStart(source) });
+      texts.push({
+        end: node.getEnd(),
+        start: node.getStart(source),
+      });
     }
   });
-  return { bodies, texts };
+  return {
+    bodies,
+    texts,
+  };
 }
 
 function isWithin(offset: number, list: Range[]): boolean {

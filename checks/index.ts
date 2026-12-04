@@ -41,7 +41,10 @@ export const checks: Check[] = [
   commitMessages,
 ];
 
-type Result = { findings: Finding[]; suppressions: Suppression[] };
+type Result = {
+  findings: Finding[];
+  suppressions: Suppression[];
+};
 
 export async function runAll(root: string): Promise<Result> {
   const raw = (await Promise.all(checks.map((c) => c.run(root)))).flat();
@@ -61,7 +64,13 @@ export async function runAll(root: string): Promise<Result> {
       line: s.line - 1,
       message: `allow ${s.check} suppresses nothing; remove it`,
     }));
-  return { findings: [...findings, ...unused], suppressions: used };
+  return {
+    findings: [
+      ...findings,
+      ...unused,
+    ],
+    suppressions: used,
+  };
 }
 
 export function report({ findings, suppressions }: Result): Report {

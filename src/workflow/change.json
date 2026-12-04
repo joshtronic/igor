@@ -4,40 +4,74 @@
   "steps": [
     {
       "name": "shape",
-      "actor": { "type": "role", "role": "pm" },
+      "actor": {
+        "type": "role",
+        "role": "pm"
+      },
       "artifact": "spec",
-      "next": { "success": "approve" }
+      "next": {
+        "success": "approve"
+      }
     },
     {
       "name": "approve",
-      "actor": { "type": "operator" },
-      "next": { "approve": "build", "pushback": "shape" }
+      "actor": {
+        "type": "operator"
+      },
+      "next": {
+        "approve": "build",
+        "pushback": "shape"
+      }
     },
     {
       "name": "build",
-      "actor": { "type": "role", "role": "builder" },
+      "actor": {
+        "type": "role",
+        "role": "builder"
+      },
       "artifact": "build",
-      "next": { "success": "gates" }
+      "next": {
+        "success": "gates"
+      }
     },
     {
       "name": "gates",
-      "actor": { "type": "gates" },
-      "next": { "success": "proof", "fail": "build" }
+      "actor": {
+        "type": "gates"
+      },
+      "next": {
+        "success": "proof",
+        "fail": "build"
+      }
     },
     {
       "name": "proof",
-      "actor": { "type": "proof" },
-      "next": { "success": "review" }
+      "actor": {
+        "type": "proof"
+      },
+      "next": {
+        "success": "review"
+      }
     },
     {
       "name": "review",
-      "actor": { "type": "operator" },
-      "next": { "approve": "ship", "pushback": "build" }
+      "actor": {
+        "type": "operator"
+      },
+      "next": {
+        "approve": "ship",
+        "pushback": "build"
+      }
     },
     {
       "name": "ship",
-      "actor": { "type": "ship" },
-      "next": { "success": "done", "fail": "review" }
+      "actor": {
+        "type": "ship"
+      },
+      "next": {
+        "success": "done",
+        "fail": "review"
+      }
     }
   ]
 }

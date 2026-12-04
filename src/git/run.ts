@@ -1,4 +1,7 @@
-export type Ran = { ok: boolean; out: string };
+export type Ran = {
+  ok: boolean;
+  out: string;
+};
 
 export function withoutGitVars(): Record<string, string | undefined> {
   return Object.fromEntries(
@@ -7,18 +10,37 @@ export function withoutGitVars(): Record<string, string | undefined> {
 }
 
 export function run(dir: string, args: string[]): Ran {
-  const ran = Bun.spawnSync(['git', '-C', dir, ...args], {
-    env: withoutGitVars(),
-    stderr: 'pipe',
-    stdout: 'pipe',
-  });
+  const ran = Bun.spawnSync(
+    [
+      'git',
+      '-C',
+      dir,
+      ...args,
+    ],
+    {
+      env: withoutGitVars(),
+      stderr: 'pipe',
+      stdout: 'pipe',
+    },
+  );
   const out = `${ran.stdout.toString()}${ran.stderr.toString()}`.trim();
-  return { out, ok: ran.exitCode === 0 };
+  return {
+    out,
+    ok: ran.exitCode === 0,
+  };
 }
 
 export function gitOutput(dir: string, args: string[]): string | undefined {
-  const ran = Bun.spawnSync(['git', '-C', dir, ...args], {
-    env: withoutGitVars(),
-  });
+  const ran = Bun.spawnSync(
+    [
+      'git',
+      '-C',
+      dir,
+      ...args,
+    ],
+    {
+      env: withoutGitVars(),
+    },
+  );
   return ran.exitCode === 0 ? ran.stdout.toString() : undefined;
 }

@@ -12,7 +12,9 @@ test('fixStaged fixes fully staged files and stages the fix', async () => {
   await write(dir, 'messy.ts', 'export const a = {b:1}\n');
   await write(dir, 'notes.txt', 'left   alone\n');
   git(dir, 'add', '.');
-  expect(fixStaged(dir)).toEqual(['messy.ts']);
+  expect(fixStaged(dir)).toEqual([
+    'messy.ts',
+  ]);
   expect(git(dir, 'diff', '--name-only')).toBe('');
   expect(git(dir, 'show', ':messy.ts')).not.toContain('{b:1}');
   expect(fixStaged(dir)).toEqual([]);

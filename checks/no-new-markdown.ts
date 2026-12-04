@@ -3,7 +3,10 @@ import { listFiles } from './files.ts';
 
 const name = 'no-new-markdown';
 
-const allowed = ['AGENTS.md', 'README.md'];
+const allowed = [
+  'AGENTS.md',
+  'README.md',
+];
 
 export const noNewMarkdown: Check = {
   name,

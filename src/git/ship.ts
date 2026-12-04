@@ -3,12 +3,22 @@ import { join } from 'node:path';
 import type { Ran } from './run.ts';
 import { run } from './run.ts';
 
-export type Shipped = { ok: true; sha: string } | { ok: false; output: string };
+export type Shipped =
+  | {
+      ok: true;
+      sha: string;
+    }
+  | {
+      ok: false;
+      output: string;
+    };
 
 function checkedOutAt(repo: string, branch: string): string | undefined {
-  const blocks = run(repo, ['worktree', 'list', '--porcelain']).out.split(
-    '\n\n',
-  );
+  const blocks = run(repo, [
+    'worktree',
+    'list',
+    '--porcelain',
+  ]).out.split('\n\n');
   const found = blocks.find((b) =>
     b.split('\n').includes(`branch refs/heads/${branch}`),
   );
@@ -19,46 +29,99 @@ function shipWorktree(
   repo: string,
   stateDir: string,
   base: string,
-): Ran & { path: string } {
+): Ran & {
+  path: string;
+} {
   const path = join(
     stateDir,
     'worktrees',
     `ship-${Bun.hash(repo).toString(16)}`,
   );
   const ran = existsSync(path)
-    ? run(path, ['checkout', '-q', '--detach', base])
-    : run(repo, ['worktree', 'add', '-q', '--detach', path, base]);
-  return { ...ran, path };
+    ? run(path, [
+        'checkout',
+        '-q',
+        '--detach',
+        base,
+      ])
+    : run(repo, [
+        'worktree',
+        'add',
+        '-q',
+        '--detach',
+        path,
+        base,
+      ]);
+  return {
+    ...ran,
+    path,
+  };
 }
 
 function base(
   repo: string,
   into: string,
-): { hasOrigin: boolean; ran: Ran; ref: string } {
-  const hasOrigin = run(repo, ['remote', 'get-url', 'origin']).ok;
+): {
+  hasOrigin: boolean;
+  ran: Ran;
+  ref: string;
+} {
+  const hasOrigin = run(repo, [
+    'remote',
+    'get-url',
+    'origin',
+  ]).ok;
   if (!hasOrigin) {
     const at = checkedOutAt(repo, into);
     const ran = at
-      ? { ok: false, out: `${into} is checked out at ${at}` }
-      : { ok: true, out: '' };
-    return { hasOrigin, ran, ref: into };
+      ? {
+          ok: false,
+          out: `${into} is checked out at ${at}`,
+        }
+      : {
+          ok: true,
+          out: '',
+        };
+    return {
+      hasOrigin,
+      ran,
+      ref: into,
+    };
   }
   return {
     hasOrigin,
-    ran: run(repo, ['fetch', '-q', 'origin', into]),
+    ran: run(repo, [
+      'fetch',
+      '-q',
+      'origin',
+      into,
+    ]),
     ref: `origin/${into}`,
   };
 }
 
 function identity(repo: string): string[] {
-  if (run(repo, ['config', 'user.email']).ok) {
+  if (
+    run(repo, [
+      'config',
+      'user.email',
+    ]).ok
+  ) {
     return [];
   }
-  return ['-c', 'user.name=Igor', '-c', 'user.email=noreply@igor.bot'];
+  return [
+    '-c',
+    'user.name=Igor',
+    '-c',
+    'user.email=noreply@igor.bot',
+  ];
 }
 
 function failed(output: string): Shipped {
-  return { output, ok: false };
+  return {
+    output,
+    ok: false,
+  };
 }
 
 function mergeIn(
@@ -77,7 +140,10 @@ function mergeIn(
     branch,
   ]);
   if (!merged.ok) {
-    run(path, ['merge', '--abort']);
+    run(path, [
+      'merge',
+      '--abort',
+    ]);
   }
   return merged;
 }
@@ -88,12 +154,30 @@ function publish(
   into: string,
   hasOrigin: boolean,
   old: string,
-): Ran & { sha: string } {
-  const sha = run(path, ['rev-parse', 'HEAD']).out;
+): Ran & {
+  sha: string;
+} {
+  const sha = run(path, [
+    'rev-parse',
+    'HEAD',
+  ]).out;
   const ran = hasOrigin
-    ? run(path, ['push', '-q', 'origin', `HEAD:refs/heads/${into}`])
-    : run(repo, ['update-ref', `refs/heads/${into}`, sha, old]);
-  return { ...ran, sha };
+    ? run(path, [
+        'push',
+        '-q',
+        'origin',
+        `HEAD:refs/heads/${into}`,
+      ])
+    : run(repo, [
+        'update-ref',
+        `refs/heads/${into}`,
+        sha,
+        old,
+      ]);
+  return {
+    ...ran,
+    sha,
+  };
 }
 
 export function shipBranch(
@@ -103,7 +187,10 @@ export function shipBranch(
   into: string,
 ): Shipped {
   const from = base(repo, into);
-  const old = run(repo, ['rev-parse', from.ref]).out;
+  const old = run(repo, [
+    'rev-parse',
+    from.ref,
+  ]).out;
   if (!from.ran.ok) {
     return failed(from.ran.out);
   }
@@ -117,6 +204,9 @@ export function shipBranch(
   }
   const published = publish(repo, wt.path, into, from.hasOrigin, old);
   return published.ok
-    ? { ok: true, sha: published.sha }
+    ? {
+        ok: true,
+        sha: published.sha,
+      }
     : failed(published.out);
 }

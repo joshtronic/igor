@@ -20,7 +20,10 @@ export function createWorktree(
   stateDir: string,
   itemId: number,
   base: string,
-): { branch: string; path: string } {
+): {
+  branch: string;
+  path: string;
+} {
   const branch = `igor/${itemId}`;
   const path = join(stateDir, 'worktrees', String(itemId));
   if (!existsSync(path)) {
@@ -30,10 +33,28 @@ export function createWorktree(
       '--quiet',
       branch,
     ]).ok;
-    const add = hasBranch ? [path, branch] : ['-b', branch, path, base];
-    run(repo, ['worktree', 'add', '-q', ...add]);
+    const add = hasBranch
+      ? [
+          path,
+          branch,
+        ]
+      : [
+          '-b',
+          branch,
+          path,
+          base,
+        ];
+    run(repo, [
+      'worktree',
+      'add',
+      '-q',
+      ...add,
+    ]);
   }
-  return { branch, path };
+  return {
+    branch,
+    path,
+  };
 }
 
 function isTestFile(file: string): boolean {

@@ -19,7 +19,9 @@ function member(node: ts.TypeElement): Entry[] {
 
 function lists(node: ts.Node): Entry[][] {
   return ts.isTypeLiteralNode(node) || ts.isInterfaceDeclaration(node)
-    ? [node.members.flatMap(member)]
+    ? [
+        node.members.flatMap(member),
+      ]
     : [];
 }
 

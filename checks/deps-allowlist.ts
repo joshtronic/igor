@@ -15,7 +15,10 @@ const sections = [
 
 const direct = new Set(approved.direct);
 
-const anywhere = new Set([...approved.direct, ...approved.transitive]);
+const anywhere = new Set([
+  ...approved.direct,
+  ...approved.transitive,
+]);
 
 function unapproved(file: string, line: number, dep: string): Finding {
   return {
@@ -49,12 +52,16 @@ function packageFindings(text: string): Finding[] {
 }
 
 function lockFindings(text: string): Finding[] {
-  return [...text.matchAll(/^ {4}"([^"]+)": \[/gm)].flatMap((match) => {
+  return [
+    ...text.matchAll(/^ {4}"([^"]+)": \[/gm),
+  ].flatMap((match) => {
     const dep = match[1];
     if (dep === undefined || anywhere.has(dep)) {
       return [];
     }
-    return [unapproved('bun.lock', lineOf(text, match.index ?? 0), dep)];
+    return [
+      unapproved('bun.lock', lineOf(text, match.index ?? 0), dep),
+    ];
   });
 }
 

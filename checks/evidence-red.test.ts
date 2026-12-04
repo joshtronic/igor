@@ -79,7 +79,9 @@ test('red brings test helpers along, so tests reach the change', async () => {
 
 test('a helper moved into testing/ still comes along', async () => {
   const { base, dir } = await libRepo();
-  await stage(dir, { 'old-helper.ts': 'export const helper = 1;\n' });
+  await stage(dir, {
+    'old-helper.ts': 'export const helper = 1;\n',
+  });
   git(dir, 'commit', '-q', '-m', 'test: helper');
   const before = git(dir, 'rev-parse', 'HEAD');
   mkdirSync(join(dir, 'testing'));

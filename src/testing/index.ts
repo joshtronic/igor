@@ -27,12 +27,18 @@ export function scratchStore(): Scratch {
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'igor-item-'));
     store = openStore(dir);
-    projectId = store.addProject({ name: 'igor', path: '/repos/igor' }).id;
+    projectId = store.addProject({
+      name: 'igor',
+      path: '/repos/igor',
+    }).id;
   });
   afterEach(async () => {
     current().close();
     store = undefined;
-    await rm(dir, { force: true, recursive: true });
+    await rm(dir, {
+      force: true,
+      recursive: true,
+    });
   });
   return {
     projectId: (): number => projectId,
@@ -51,12 +57,24 @@ const gitSettings = [
   'core.hooksPath=/dev/null',
   'user.email=test@example.com',
   'user.name=test',
-].flatMap((s) => ['-c', s]);
+].flatMap((s) => [
+  '-c',
+  s,
+]);
 
 export function git(dir: string, ...args: string[]): string {
-  const run = Bun.spawnSync(['git', '-C', dir, ...gitSettings, ...args], {
-    env: withoutGitVars(),
-  });
+  const run = Bun.spawnSync(
+    [
+      'git',
+      '-C',
+      dir,
+      ...gitSettings,
+      ...args,
+    ],
+    {
+      env: withoutGitVars(),
+    },
+  );
   return run.stdout.toString().trim();
 }
 
@@ -70,6 +88,9 @@ export function scratchRepo(branch = 'main'): string {
 
 afterAll(() => {
   for (const dir of repos.splice(0)) {
-    rmSync(dir, { force: true, recursive: true });
+    rmSync(dir, {
+      force: true,
+      recursive: true,
+    });
   }
 });

@@ -42,7 +42,11 @@ function paragraphs(parts: string[]): string {
 
 function testBlock(parts: string[], ran: TestRun): string {
   const head = `${command(parts)} → exit ${ran.code} ${mark(ran.code)}`;
-  return paragraphs([head, caseList(ran.cases), errors(ran)]);
+  return paragraphs([
+    head,
+    caseList(ran.cases),
+    errors(ran),
+  ]);
 }
 
 function redGreen(root: string, base: string): string {
@@ -51,7 +55,11 @@ function redGreen(root: string, base: string): string {
   if (tests.length === 0) {
     return 'No test files changed.';
   }
-  const parts = ['bun', 'test', ...tests];
+  const parts = [
+    'bun',
+    'test',
+    ...tests,
+  ];
   const red = atBase(root, base, files);
   const warning =
     red.code === 0
@@ -66,7 +74,9 @@ function redGreen(root: string, base: string): string {
 }
 
 function byFile(list: Case[]): string {
-  const files = [...new Set(list.map((c) => c.file))];
+  const files = [
+    ...new Set(list.map((c) => c.file)),
+  ];
   return files
     .map((f) => `**${f}**\n\n${caseList(list.filter((c) => c.file === f))}`)
     .join('\n\n');
@@ -81,7 +91,10 @@ function fullSuite(root: string, added: Added): string {
   return [
     '#### 🧪 Full suite',
     paragraphs([
-      [count, ...coverage(root, ran.lcov, added)].join('\n'),
+      [
+        count,
+        ...coverage(root, ran.lcov, added),
+      ].join('\n'),
       errors(ran),
     ]),
     `${all}\n\n</details>`,
@@ -124,8 +137,16 @@ function gate(root: string, steps: string[][]): string {
       failures.push(`**${command(step)}**\n\n${fence}\n${tail}\n${fence}`);
     }
   }
-  const table = ['| Step | Result |', '| --- | --- |', ...rows].join('\n');
-  return ['### Gate', table, ...failures].join('\n\n');
+  const table = [
+    '| Step | Result |',
+    '| --- | --- |',
+    ...rows,
+  ].join('\n');
+  return [
+    '### Gate',
+    table,
+    ...failures,
+  ].join('\n\n');
 }
 
 async function changes(
@@ -135,7 +156,10 @@ async function changes(
 ): Promise<string> {
   return [
     '### Changes',
-    [diffSize(root, base), dependencyChanges(root, base)].join('\n\n'),
+    [
+      diffSize(root, base),
+      dependencyChanges(root, base),
+    ].join('\n\n'),
     await suppressionsAdded(root, added),
   ].join('\n\n');
 }
@@ -155,8 +179,16 @@ export async function evidence(
   base: string,
   steps: string[][],
 ): Promise<string> {
-  const format = ['--format=- `%h` %s', '--no-merges', `${base}..HEAD`];
-  const log = run(root, ['git', 'log', ...format]);
+  const format = [
+    '--format=- `%h` %s',
+    '--no-merges',
+    `${base}..HEAD`,
+  ];
+  const log = run(root, [
+    'git',
+    'log',
+    ...format,
+  ]);
   const added = addedLines(root, base);
   return [
     '## Evidence',
