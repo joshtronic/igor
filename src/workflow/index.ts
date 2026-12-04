@@ -2,15 +2,31 @@ import { IgorError } from '../errors/index.ts';
 import { isRecord } from '../json/index.ts';
 import change from './change.json';
 
-export const outcomes = ['success', 'fail', 'approve', 'pushback'] as const;
+export const outcomes = [
+  'success',
+  'fail',
+  'approve',
+  'pushback',
+] as const;
 
 export type Outcome = (typeof outcomes)[number];
 
-const actorTypes = ['role', 'operator', 'gates', 'proof', 'ship'] as const;
+const actorTypes = [
+  'role',
+  'operator',
+  'gates',
+  'proof',
+  'ship',
+] as const;
 
 export type Actor =
-  | { role: string; type: 'role' }
-  | { type: Exclude<(typeof actorTypes)[number], 'role'> };
+  | {
+      role: string;
+      type: 'role';
+    }
+  | {
+      type: Exclude<(typeof actorTypes)[number], 'role'>;
+    };
 
 export type Step = {
   actor: Actor;
@@ -19,7 +35,11 @@ export type Step = {
   artifact?: string;
 };
 
-export type Workflow = { first: string; name: string; steps: Step[] };
+export type Workflow = {
+  first: string;
+  name: string;
+  steps: Step[];
+};
 
 function fail(message: string): never {
   throw new IgorError('workflow', message);
@@ -57,11 +77,29 @@ function actor(v: unknown, step: string): Actor {
     fail(`${what} has unknown type ${JSON.stringify(v.type)}`);
   }
   if (type === 'role') {
-    onlyKeys(v, ['type', 'role'], what);
-    return { type, role: text(v.role, `${what} role`) };
+    onlyKeys(
+      v,
+      [
+        'type',
+        'role',
+      ],
+      what,
+    );
+    return {
+      type,
+      role: text(v.role, `${what} role`),
+    };
   }
-  onlyKeys(v, ['type'], what);
-  return { type };
+  onlyKeys(
+    v,
+    [
+      'type',
+    ],
+    what,
+  );
+  return {
+    type,
+  };
 }
 
 function edges(v: unknown, step: string): Partial<Record<Outcome, string>> {

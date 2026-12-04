@@ -38,7 +38,9 @@ test('a body without evidence or CI is refused', () => {
 
 test('failing CI is refused even on the right commit', () => {
   const failed = body(sha, sha).replace('✅ `check` pass', '❌ `check` fail');
-  expect(bodyProblems(failed, sha)).toEqual(['CI did not pass']);
+  expect(bodyProblems(failed, sha)).toEqual([
+    'CI did not pass',
+  ]);
 });
 
 test('a full sha is compared by its short form', () => {

@@ -25,12 +25,20 @@ const files = {
 const [command = 'checks', arg = '', ref = 'HEAD'] = process.argv.slice(2);
 
 function fixed(list: string[]): Report {
-  return { code: 0, stderr: [], stdout: list.map((f) => `fixed ${f}`) };
+  return {
+    code: 0,
+    stderr: [],
+    stdout: list.map((f) => `fixed ${f}`),
+  };
 }
 
 async function message(file: string): Promise<Report> {
   if (isMerging(root)) {
-    return { code: 0, stderr: [], stdout: [] };
+    return {
+      code: 0,
+      stderr: [],
+      stdout: [],
+    };
   }
   const text = cleanMessage(await Bun.file(file).text());
   const findings: Finding[] = commitProblems(text).map((p) => ({
@@ -38,12 +46,19 @@ async function message(file: string): Promise<Report> {
     check: 'commit-messages',
     file: 'message',
   }));
-  return report({ findings, suppressions: [] });
+  return report({
+    findings,
+    suppressions: [],
+  });
 }
 
 async function prBody(file: string, sha: string): Promise<Report> {
   const problems = bodyProblems(await Bun.file(file).text(), sha);
-  return { code: problems.length > 0 ? 1 : 0, stderr: problems, stdout: [] };
+  return {
+    code: problems.length > 0 ? 1 : 0,
+    stderr: problems,
+    stdout: [],
+  };
 }
 
 async function packageJson(): Promise<string> {
@@ -58,7 +73,9 @@ async function run(): Promise<Report> {
       return {
         code: 0,
         stderr: [],
-        stdout: [await evidenceAt(root, arg || 'origin/main', ref)],
+        stdout: [
+          await evidenceAt(root, arg || 'origin/main', ref),
+        ],
       };
     case 'gate':
       return {
@@ -81,7 +98,10 @@ async function run(): Promise<Report> {
     case 'commit-msg':
       return message(arg);
     case 'commits':
-      return report({ findings: commitsSince(root, arg), suppressions: [] });
+      return report({
+        findings: commitsSince(root, arg),
+        suppressions: [],
+      });
     default:
       return report(await runAll(root));
   }

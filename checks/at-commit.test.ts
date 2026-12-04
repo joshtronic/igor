@@ -25,12 +25,22 @@ function pushOf(sha: string): string {
 }
 
 function checkScript(script: string): string {
-  return JSON.stringify({ scripts: { check: script } });
+  return JSON.stringify({
+    scripts: {
+      check: script,
+    },
+  });
 }
 
 test('withCommit sees the commit, not uncommitted changes', async () => {
   const dir = scratchRepo();
-  commit(dir, { 'note.txt': 'committed\n' }, 'feat: note');
+  commit(
+    dir,
+    {
+      'note.txt': 'committed\n',
+    },
+    'feat: note',
+  );
   writeFileSync(join(dir, 'note.txt'), 'uncommitted\n');
   const seen = await withCommit(dir, 'HEAD', (at) =>
     readFileSync(join(at, 'note.txt'), 'utf8'),
@@ -40,8 +50,20 @@ test('withCommit sees the commit, not uncommitted changes', async () => {
 
 test('withCommit can check out a commit other than HEAD', async () => {
   const dir = scratchRepo();
-  const old = commit(dir, { 'note.txt': 'old\n' }, 'feat: old');
-  commit(dir, { 'note.txt': 'new\n' }, 'feat: new');
+  const old = commit(
+    dir,
+    {
+      'note.txt': 'old\n',
+    },
+    'feat: old',
+  );
+  commit(
+    dir,
+    {
+      'note.txt': 'new\n',
+    },
+    'feat: new',
+  );
   const seen = await withCommit(dir, old, (at) =>
     readFileSync(join(at, 'note.txt'), 'utf8'),
   );
@@ -81,14 +103,20 @@ test('pushedCommits lists each pushed commit once, skipping deletes', () => {
     `(delete) ${zero} refs/heads/gone ${b}`,
     '',
   ].join('\n');
-  expect(pushedCommits(stdin)).toEqual([a, b]);
+  expect(pushedCommits(stdin)).toEqual([
+    a,
+    b,
+  ]);
 });
 
 test('pre-push gates the pushed commit, not the checked-out one', async () => {
   const dir = scratchRepo();
   const good = commit(
     dir,
-    { 'ok.txt': 'ok\n', 'package.json': checkScript('test -f ok.txt') },
+    {
+      'ok.txt': 'ok\n',
+      'package.json': checkScript('test -f ok.txt'),
+    },
     'feat: good',
   );
   git(dir, 'checkout', '-q', '-b', 'bad');
@@ -104,7 +132,10 @@ test('pre-push gates the commit even when the work tree is dirty', async () => {
   const dir = scratchRepo();
   const sha = commit(
     dir,
-    { 'ok.txt': 'ok\n', 'package.json': checkScript('test -f ok.txt') },
+    {
+      'ok.txt': 'ok\n',
+      'package.json': checkScript('test -f ok.txt'),
+    },
     'feat: good',
   );
   writeFileSync(join(dir, 'package.json'), checkScript('false'));
@@ -119,10 +150,18 @@ test('evidence names its commit and ignores the work tree', async () => {
   const dir = scratchRepo();
   const base = commit(
     dir,
-    { 'package.json': checkScript('test ! -f b.txt') },
+    {
+      'package.json': checkScript('test ! -f b.txt'),
+    },
     'chore: package',
   );
-  const head = commit(dir, { 'a.txt': 'a\n' }, 'feat: a');
+  const head = commit(
+    dir,
+    {
+      'a.txt': 'a\n',
+    },
+    'feat: a',
+  );
   git(dir, 'checkout', '-q', base);
   writeFileSync(join(dir, 'b.txt'), 'uncommitted\n');
   const out = await evidenceAt(dir, base, head);

@@ -14,24 +14,78 @@ function go(id: number, outcome: Outcome): string {
   return move(scratch.store(), changeWorkflow, id, outcome).step;
 }
 
-const everyEdge: [Outcome, string][] = [
-  ['success', 'approve'],
-  ['pushback', 'shape'],
-  ['success', 'approve'],
-  ['approve', 'build'],
-  ['success', 'gates'],
-  ['fail', 'build'],
-  ['success', 'gates'],
-  ['success', 'proof'],
-  ['success', 'review'],
-  ['pushback', 'build'],
-  ['success', 'gates'],
-  ['success', 'proof'],
-  ['success', 'review'],
-  ['approve', 'ship'],
-  ['fail', 'review'],
-  ['approve', 'ship'],
-  ['success', 'done'],
+const everyEdge: [
+  Outcome,
+  string,
+][] = [
+  [
+    'success',
+    'approve',
+  ],
+  [
+    'pushback',
+    'shape',
+  ],
+  [
+    'success',
+    'approve',
+  ],
+  [
+    'approve',
+    'build',
+  ],
+  [
+    'success',
+    'gates',
+  ],
+  [
+    'fail',
+    'build',
+  ],
+  [
+    'success',
+    'gates',
+  ],
+  [
+    'success',
+    'proof',
+  ],
+  [
+    'success',
+    'review',
+  ],
+  [
+    'pushback',
+    'build',
+  ],
+  [
+    'success',
+    'gates',
+  ],
+  [
+    'success',
+    'proof',
+  ],
+  [
+    'success',
+    'review',
+  ],
+  [
+    'approve',
+    'ship',
+  ],
+  [
+    'fail',
+    'review',
+  ],
+  [
+    'approve',
+    'ship',
+  ],
+  [
+    'success',
+    'done',
+  ],
 ];
 
 test('moving through every edge of change reaches done', () => {
@@ -60,11 +114,17 @@ test('a done item is with nobody, and cannot move', () => {
 
 test('an outcome with no edge is refused, and nothing is written', () => {
   const id = create();
-  const before = scratch.store().events({ itemId: id }).length;
+  const before = scratch.store().events({
+    itemId: id,
+  }).length;
   expect(() => go(id, 'approve')).toThrow(
     /^\[item\] item #1 at shape has no approve edge$/,
   );
-  expect(scratch.store().events({ itemId: id })).toHaveLength(before);
+  expect(
+    scratch.store().events({
+      itemId: id,
+    }),
+  ).toHaveLength(before);
 });
 
 test('the step survives reopening the store', () => {
@@ -77,8 +137,14 @@ test('the step survives reopening the store', () => {
 
 test('a malformed item.moved event throws', () => {
   const id = create();
-  const data = { to: 7 };
-  scratch.store().append({ data, itemId: id, type: 'item.moved' });
+  const data = {
+    to: 7,
+  };
+  scratch.store().append({
+    data,
+    itemId: id,
+    type: 'item.moved',
+  });
   expect(() => itemState(scratch.store(), changeWorkflow, id)).toThrow(
     /item #1 has a malformed item.moved event/,
   );
@@ -86,8 +152,16 @@ test('a malformed item.moved event throws', () => {
 
 test('a move that does not start where the item was throws', () => {
   const id = create();
-  const data = { from: 'review', outcome: 'approve', to: 'ship' };
-  scratch.store().append({ data, itemId: id, type: 'item.moved' });
+  const data = {
+    from: 'review',
+    outcome: 'approve',
+    to: 'ship',
+  };
+  scratch.store().append({
+    data,
+    itemId: id,
+    type: 'item.moved',
+  });
   expect(() => itemState(scratch.store(), changeWorkflow, id)).toThrow(
     /item #1 moved from review, but it was at shape/,
   );

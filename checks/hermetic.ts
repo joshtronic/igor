@@ -11,7 +11,10 @@ const homes: string[] = [];
 
 export function removeHermeticHomes(): void {
   for (const home of homes.splice(0)) {
-    rmSync(home, { force: true, recursive: true });
+    rmSync(home, {
+      force: true,
+      recursive: true,
+    });
   }
   shared = undefined;
 }

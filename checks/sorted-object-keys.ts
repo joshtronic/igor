@@ -12,14 +12,20 @@ function key(node: ts.ObjectLiteralElementLike): Entry | undefined {
     return undefined;
   }
   const shorthand = ts.isShorthandPropertyAssignment(node);
-  return { group: shorthand ? 0 : 1, label: name.text, name: name.text };
+  return {
+    group: shorthand ? 0 : 1,
+    label: name.text,
+    name: name.text,
+  };
 }
 
 function lists(node: ts.Node): Entry[][] {
   if (!ts.isObjectLiteralExpression(node)) {
     return [];
   }
-  const out: Entry[][] = [[]];
+  const out: Entry[][] = [
+    [],
+  ];
   for (const property of node.properties) {
     const found = key(property);
     if (found) {

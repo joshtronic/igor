@@ -20,7 +20,9 @@ if (command === 'demo') {
 }
 
 if (command === undefined) {
-  mkdirSync(stateDir(), { recursive: true });
+  mkdirSync(stateDir(), {
+    recursive: true,
+  });
   const store = openStore(stateDir());
   await runCenter(storeSource(store, changeWorkflow));
   store.close();

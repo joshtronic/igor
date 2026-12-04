@@ -1,7 +1,14 @@
 import { expect, test } from 'bun:test';
 import { buildProof } from './index.ts';
 
-const diff = { added: 40, files: 3, removed: 2, testFiles: ['a.test.ts'] };
+const diff = {
+  added: 40,
+  files: 3,
+  removed: 2,
+  testFiles: [
+    'a.test.ts',
+  ],
+};
 
 function gate(
   name: string,
@@ -23,19 +30,37 @@ function gate(
 }
 
 test('low-tier proof copies the diff numbers and the gates', () => {
-  expect(buildProof('low', [gate('tests', true)], diff)).toEqual({
+  expect(
+    buildProof(
+      'low',
+      [
+        gate('tests', true),
+      ],
+      diff,
+    ),
+  ).toEqual({
     added: 40,
     files: 3,
-    gates: [{ name: 'tests', ok: true }],
+    gates: [
+      {
+        name: 'tests',
+        ok: true,
+      },
+    ],
     gatesPassed: true,
     removed: 2,
-    testFiles: ['a.test.ts'],
+    testFiles: [
+      'a.test.ts',
+    ],
     tier: 'low',
   });
 });
 
 test('any failed gate means the gates did not pass', () => {
-  const gates = [gate('tests', true), gate('lint', false)];
+  const gates = [
+    gate('tests', true),
+    gate('lint', false),
+  ];
   expect(buildProof('low', gates, diff).gatesPassed).toBe(false);
 });
 

@@ -2,7 +2,11 @@ export type Status = 'done' | 'stuck' | 'waiting' | 'working';
 
 export type Pane = 'now' | 'done' | 'score';
 
-export const panes: Pane[] = ['now', 'done', 'score'];
+export const panes: Pane[] = [
+  'now',
+  'done',
+  'score',
+];
 
 export type Card = {
   added: number;
@@ -28,7 +32,10 @@ export type View = {
   pane: Pane;
   stats: string;
   message?: string;
-  prompt?: { label: string; text: string };
+  prompt?: {
+    label: string;
+    text: string;
+  };
 };
 
 function shown(view: View): Card[] {
@@ -53,7 +60,10 @@ export function finished(view: View): Card[] {
 
 export function listed(view: View): Card[] {
   if (view.pane === 'now') {
-    return [...inbox(view), ...running(view)];
+    return [
+      ...inbox(view),
+      ...running(view),
+    ];
   }
   return view.pane === 'done' ? finished(view) : [];
 }

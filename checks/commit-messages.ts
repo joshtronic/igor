@@ -2,7 +2,10 @@ import { realpathSync } from 'node:fs';
 import { gitOutput } from '../src/git/index.ts';
 import type { Check, Finding } from './files.ts';
 
-type Problem = { line: number; message: string };
+type Problem = {
+  line: number;
+  message: string;
+};
 
 const name = 'commit-messages';
 
@@ -31,13 +34,22 @@ function subjectProblems(subject: string): string[] {
       `subject should read type(scope): summary; types are ${types.join(', ')}`,
     ];
   }
-  const rules: [boolean, string][] = [
+  const rules: [
+    boolean,
+    string,
+  ][] = [
     [
       subject.length > 50,
       `subject is ${subject.length} characters; the limit is 50`,
     ],
-    [/^[A-Z]/.test(summary), 'summary starts with a capital letter'],
-    [summary.endsWith('.'), 'summary ends with a period'],
+    [
+      /^[A-Z]/.test(summary),
+      'summary starts with a capital letter',
+    ],
+    [
+      summary.endsWith('.'),
+      'summary ends with a period',
+    ],
   ];
   return rules.filter(([broken]) => broken).map(([, message]) => message);
 }
@@ -48,9 +60,15 @@ function isTooLong(text: string): boolean {
 
 export function commitProblems(message: string): Problem[] {
   const [subject = '', ...body] = message.trimEnd().split('\n');
-  const found = subjectProblems(subject).map((m) => ({ line: 1, message: m }));
+  const found = subjectProblems(subject).map((m) => ({
+    line: 1,
+    message: m,
+  }));
   if (body.length > 0 && body[0] !== '') {
-    found.push({ line: 2, message: 'leave a blank line after the subject' });
+    found.push({
+      line: 2,
+      message: 'leave a blank line after the subject',
+    });
   }
   body.forEach((text, i) => {
     if (isTooLong(text)) {
@@ -64,13 +82,23 @@ export function commitProblems(message: string): Problem[] {
 }
 
 function isRepoRoot(root: string): boolean {
-  const top = gitOutput(root, ['rev-parse', '--show-toplevel'])?.trim();
+  const top = gitOutput(root, [
+    'rev-parse',
+    '--show-toplevel',
+  ])?.trim();
   return top !== undefined && realpathSync(top) === realpathSync(root);
 }
 
 export function commitsSince(root: string, base: string): Finding[] {
-  const range = ['--no-merges', '--format=%h%x00%B%x01', `${base}..HEAD`];
-  const log = gitOutput(root, ['log', ...range]);
+  const range = [
+    '--no-merges',
+    '--format=%h%x00%B%x01',
+    `${base}..HEAD`,
+  ];
+  const log = gitOutput(root, [
+    'log',
+    ...range,
+  ]);
   if (log === undefined) {
     return [
       {
@@ -95,8 +123,12 @@ export function commitsSince(root: string, base: string): Finding[] {
 
 export function isMerging(root: string): boolean {
   return (
-    gitOutput(root, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])
-    !== undefined
+    gitOutput(root, [
+      'rev-parse',
+      '--quiet',
+      '--verify',
+      'MERGE_HEAD',
+    ]) !== undefined
   );
 }
 

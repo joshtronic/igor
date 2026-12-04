@@ -10,8 +10,13 @@ function isOr(node: ts.Node): node is ts.BinaryExpression {
 
 function operands(node: ts.Expression): ts.Expression[] {
   return isOr(node)
-    ? [...operands(node.left), ...operands(node.right)]
-    : [node];
+    ? [
+        ...operands(node.left),
+        ...operands(node.right),
+      ]
+    : [
+        node,
+      ];
 }
 
 function isLiteral(node: ts.Expression): boolean {

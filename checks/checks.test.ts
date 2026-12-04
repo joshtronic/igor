@@ -54,7 +54,9 @@ test("import-boundaries finds imports past a feature's index", async () => {
 });
 
 test('line-length finds a line over 80 characters', async () => {
-  expect(await lines('line-length')).toEqual(['over-80.ts:1']);
+  expect(await lines('line-length')).toEqual([
+    'over-80.ts:1',
+  ]);
 });
 
 test('no-bare-json-parse allows JSON.parse in src/json only', async () => {
@@ -65,11 +67,15 @@ test('no-bare-json-parse allows JSON.parse in src/json only', async () => {
 });
 
 test('sql-named-params finds a ? placeholder in SQL only', async () => {
-  expect(await lines('sql-named-params')).toEqual(['question-mark.ts:1']);
+  expect(await lines('sql-named-params')).toEqual([
+    'question-mark.ts:1',
+  ]);
 });
 
 test('no-raw-error finds new Error outside src/errors', async () => {
-  expect(await lines('no-raw-error')).toEqual(['src/a/raw-error.ts:2']);
+  expect(await lines('no-raw-error')).toEqual([
+    'src/a/raw-error.ts:2',
+  ]);
 });
 
 test('no-casts finds both cast forms, not as const', async () => {
@@ -103,7 +109,10 @@ test('top-level-blank-lines finds statements that touch', async () => {
 });
 
 test('file-names finds names under three characters', async () => {
-  expect(await lines('file-names')).toEqual(['src/ab.ts:1', 'x.ts:1']);
+  expect(await lines('file-names')).toEqual([
+    'src/ab.ts:1',
+    'x.ts:1',
+  ]);
 });
 
 test('no-clones finds copies, and only exact ones in tests', async () => {
@@ -164,15 +173,43 @@ test('allow comments suppress with a reason, and must suppress', async () => {
 });
 
 test('the report prints allows, fails on findings', () => {
-  const finding = { check: 'c', file: 'f.ts', line: 1, message: 'm' };
-  const allowed = { check: 'c', file: 'f.ts', line: 3, reason: 'r' };
-  expect(report({ findings: [finding], suppressions: [allowed] })).toEqual({
+  const finding = {
+    check: 'c',
+    file: 'f.ts',
+    line: 1,
+    message: 'm',
+  };
+  const allowed = {
+    check: 'c',
+    file: 'f.ts',
+    line: 3,
+    reason: 'r',
+  };
+  expect(
+    report({
+      findings: [
+        finding,
+      ],
+      suppressions: [
+        allowed,
+      ],
+    }),
+  ).toEqual({
     code: 1,
-    stderr: ['f.ts:1 c: m'],
-    stdout: ['allowed f.ts:3 c: r'],
+    stderr: [
+      'f.ts:1 c: m',
+    ],
+    stdout: [
+      'allowed f.ts:3 c: r',
+    ],
   });
 });
 
 test('the report passes when nothing is found', () => {
-  expect(report({ findings: [], suppressions: [] }).code).toBe(0);
+  expect(
+    report({
+      findings: [],
+      suppressions: [],
+    }).code,
+  ).toBe(0);
 });

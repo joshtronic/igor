@@ -5,7 +5,10 @@ const leave = '\x1b[?25h\x1b[?1049l';
 export type Screen = {
   close: () => void;
   draw: (lines: string[]) => void;
-  size: () => { cols: number; rows: number };
+  size: () => {
+    cols: number;
+    rows: number;
+  };
 };
 
 export function openScreen(
@@ -38,7 +41,10 @@ export function openScreen(
     draw: (lines): void => {
       stdout.write(`\x1b[H${lines.join('\r\n')}`);
     },
-    size: (): { cols: number; rows: number } => ({
+    size: (): {
+      cols: number;
+      rows: number;
+    } => ({
       cols: stdout.columns,
       rows: stdout.rows,
     }),

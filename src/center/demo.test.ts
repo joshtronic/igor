@@ -4,7 +4,16 @@ import { running } from './view.ts';
 
 test('the demo has items in every state', () => {
   const statuses = new Set(demoView().cards.map((c) => c.status));
-  expect([...statuses].sort()).toEqual(['done', 'stuck', 'waiting', 'working']);
+  expect(
+    [
+      ...statuses,
+    ].sort(),
+  ).toEqual([
+    'done',
+    'stuck',
+    'waiting',
+    'working',
+  ]);
 });
 
 test('ticking advances the frame and grows running items’ output', () => {
@@ -37,8 +46,15 @@ test('the demo source answers every action with a TODO', () => {
   const view = source.view();
   expect(view).toEqual(demoView());
   expect(source.reload(view)).toBe(view);
-  expect(source.act({ itemId: 9, kind: 'approve' })).toBe(
-    'TODO: approving uses a real store: run igor',
-  );
-  expect(source.act({ kind: 'quit' })).toBe('');
+  expect(
+    source.act({
+      itemId: 9,
+      kind: 'approve',
+    }),
+  ).toBe('TODO: approving uses a real store: run igor');
+  expect(
+    source.act({
+      kind: 'quit',
+    }),
+  ).toBe('');
 });

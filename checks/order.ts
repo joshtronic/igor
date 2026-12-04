@@ -3,7 +3,11 @@ import type { Hit } from './code.ts';
 import { codeCheck, walk } from './code.ts';
 import type { Check } from './files.ts';
 
-export type Entry = { group: number; label: string; name: string };
+export type Entry = {
+  group: number;
+  label: string;
+  name: string;
+};
 
 type OrderCheck = {
   lists: (node: ts.Node) => Entry[][];
@@ -11,12 +15,15 @@ type OrderCheck = {
   noun: string;
 };
 
-const natural = new Intl.Collator('en', { caseFirst: 'upper', numeric: true });
+const natural = new Intl.Collator('en', {
+  caseFirst: 'upper',
+  numeric: true,
+});
 
 function misordered(entries: Entry[]): string | undefined {
-  const sorted = [...entries].sort(
-    (a, b) => a.group - b.group || natural.compare(a.name, b.name),
-  );
+  const sorted = [
+    ...entries,
+  ].sort((a, b) => a.group - b.group || natural.compare(a.name, b.name));
   if (sorted.every((e, i) => e === entries[i])) {
     return undefined;
   }
@@ -36,5 +43,8 @@ export function orderCheck({ lists, name, noun }: OrderCheck): Check {
     });
     return found;
   }
-  return codeCheck({ find, name });
+  return codeCheck({
+    find,
+    name,
+  });
 }

@@ -27,40 +27,74 @@ function toReview(id: number): void {
 }
 
 function open(id: number, pushbackId: number, note: string): void {
-  const data = { note, pushbackId, step: 'review' };
-  scratch.store().append({ data, itemId: id, type: 'pushback.opened' });
+  const data = {
+    note,
+    pushbackId,
+    step: 'review',
+  };
+  scratch.store().append({
+    data,
+    itemId: id,
+    type: 'pushback.opened',
+  });
 }
 
 function resolve(id: number, pushbackId: number): void {
-  const data = { pushbackId, resolution: { kind: 'check' } };
-  scratch.store().append({ data, itemId: id, type: 'pushback.resolved' });
+  const data = {
+    pushbackId,
+    resolution: {
+      kind: 'check',
+    },
+  };
+  scratch.store().append({
+    data,
+    itemId: id,
+    type: 'pushback.resolved',
+  });
 }
 
 test('a new item has no artifacts and no open pushbacks', () => {
-  expect(state(create())).toMatchObject({ artifacts: {}, openPushbacks: [] });
+  expect(state(create())).toMatchObject({
+    artifacts: {},
+    openPushbacks: [],
+  });
 });
 
 test('settle stores the step’s artifact under its name', () => {
   const id = create();
-  settle(scratch.store(), w, id, { goal: 'dark mode' });
-  expect(state(id).artifacts).toEqual({ spec: { goal: 'dark mode' } });
+  settle(scratch.store(), w, id, {
+    goal: 'dark mode',
+  });
+  expect(state(id).artifacts).toEqual({
+    spec: {
+      goal: 'dark mode',
+    },
+  });
 });
 
 test('settling again keeps the latest artifact', () => {
   const id = create();
   settle(scratch.store(), w, id, 'first');
   settle(scratch.store(), w, id, 'second');
-  expect(state(id).artifacts).toEqual({ spec: 'second' });
+  expect(state(id).artifacts).toEqual({
+    spec: 'second',
+  });
 });
 
 test('settle refuses a step that makes no artifact, writing nothing', () => {
   const id = create();
   walk(id, 'success');
-  const before = scratch.store().events({ itemId: id }).length;
+  const before = scratch.store().events({
+    itemId: id,
+  }).length;
   expect(() => settle(scratch.store(), w, id, 'x')).toThrow(
     /^\[item\] step approve makes no artifact$/,
   );
-  expect(scratch.store().events({ itemId: id })).toHaveLength(before);
+  expect(
+    scratch.store().events({
+      itemId: id,
+    }),
+  ).toHaveLength(before);
 });
 
 test('open pushbacks show until they are resolved', () => {
@@ -69,7 +103,11 @@ test('open pushbacks show until they are resolved', () => {
   open(id, 2, 'no tests');
   resolve(id, 1);
   expect(state(id).openPushbacks).toEqual([
-    { id: 2, note: 'no tests', step: 'review' },
+    {
+      id: 2,
+      note: 'no tests',
+      step: 'review',
+    },
   ]);
 });
 
@@ -98,7 +136,13 @@ test('malformed artifact and pushback events throw', () => {
     'pushback.resolved',
   ]) {
     const id = create();
-    scratch.store().append({ type, data: { step: 1 }, itemId: id });
+    scratch.store().append({
+      type,
+      data: {
+        step: 1,
+      },
+      itemId: id,
+    });
     expect(() => state(id)).toThrow(`has a malformed ${type} event`);
   }
 });

@@ -46,7 +46,14 @@ export function createItem(s: Store, projectId: number, idea: string): number {
   }
   return s.transaction(() => {
     const itemId = s.addItem(projectId);
-    s.append({ itemId, data: { idea, title }, type: 'item.created' });
+    s.append({
+      itemId,
+      data: {
+        idea,
+        title,
+      },
+      type: 'item.created',
+    });
     return itemId;
   });
 }
@@ -56,7 +63,12 @@ export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
   if (!item) {
     fail(`no item #${itemId}`);
   }
-  const h = replay(s.events({ itemId }), w);
+  const h = replay(
+    s.events({
+      itemId,
+    }),
+    w,
+  );
   if (h.title === undefined) {
     fail(`item #${itemId} has no item.created event`);
   }
@@ -100,8 +112,16 @@ export function move(
     if (to === null) {
       fail(`item #${itemId} at ${state.step} has no ${outcome} edge`);
     }
-    const data = { outcome, to, from: state.step };
-    s.append({ data, itemId, type: 'item.moved' });
+    const data = {
+      outcome,
+      to,
+      from: state.step,
+    };
+    s.append({
+      data,
+      itemId,
+      type: 'item.moved',
+    });
     return itemState(s, w, itemId);
   });
 }
@@ -117,7 +137,14 @@ export function settle(
     if (!w.steps.find((x) => x.name === step)?.artifact) {
       fail(`step ${step} makes no artifact`);
     }
-    s.append({ itemId, data: { artifact, step }, type: 'artifact.settled' });
+    s.append({
+      itemId,
+      data: {
+        artifact,
+        step,
+      },
+      type: 'artifact.settled',
+    });
   });
 }
 
@@ -134,6 +161,12 @@ export function retry(
     if (reason.trim() === '') {
       fail('a retry needs a reason');
     }
-    s.append({ itemId, data: { reason }, type: 'item.retried' });
+    s.append({
+      itemId,
+      data: {
+        reason,
+      },
+      type: 'item.retried',
+    });
   });
 }
