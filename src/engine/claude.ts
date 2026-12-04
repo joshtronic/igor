@@ -24,7 +24,7 @@ type Settings = {
 export function claudeArgs(
   req: RunRequest,
   files: {
-    prompt: string;
+    brief: string;
     settings: string;
   },
 ): string[] {
@@ -38,7 +38,7 @@ export function claudeArgs(
     '--settings',
     files.settings,
     '--append-system-prompt-file',
-    files.prompt,
+    files.brief,
     '--setting-sources',
     'project',
     '--strict-mcp-config',
@@ -93,14 +93,14 @@ function runFiles(
   req: RunRequest,
   dir: string,
 ): {
-  prompt: string;
+  brief: string;
   settings: string;
 } {
   const files = {
-    prompt: join(dir, 'prompt.md'),
+    brief: join(dir, 'brief.md'),
     settings: join(dir, 'settings.json'),
   };
-  writeFileSync(files.prompt, req.prompt);
+  writeFileSync(files.brief, req.brief);
   writeFileSync(files.settings, JSON.stringify(engineSettings(req)));
   return files;
 }

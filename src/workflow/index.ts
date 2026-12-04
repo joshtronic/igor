@@ -12,21 +12,16 @@ export const outcomes = [
 export type Outcome = (typeof outcomes)[number];
 
 const actorTypes = [
-  'role',
+  'igor',
   'operator',
   'gates',
   'proof',
   'ship',
 ] as const;
 
-export type Actor =
-  | {
-      role: string;
-      type: 'role';
-    }
-  | {
-      type: Exclude<(typeof actorTypes)[number], 'role'>;
-    };
+export type Actor = {
+  type: (typeof actorTypes)[number];
+};
 
 export type Step = {
   actor: Actor;
@@ -75,20 +70,6 @@ function actor(v: unknown, step: string): Actor {
   const type = actorTypes.find((t) => t === v.type);
   if (type === undefined) {
     fail(`${what} has unknown type ${JSON.stringify(v.type)}`);
-  }
-  if (type === 'role') {
-    onlyKeys(
-      v,
-      [
-        'type',
-        'role',
-      ],
-      what,
-    );
-    return {
-      type,
-      role: text(v.role, `${what} role`),
-    };
   }
   onlyKeys(
     v,
