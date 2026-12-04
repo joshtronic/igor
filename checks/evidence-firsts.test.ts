@@ -59,18 +59,21 @@ test('syntax the base already used is not listed', async () => {
   ).toBe('🆕 First use in this codebase: none');
 });
 
-test('test files and fixtures do not count', async () => {
+test('a first use in a test counts, one in a fixture does not', async () => {
   expect(
     await firsts(
       {
-        'a.ts': 'export const a = 1;\n',
+        'a.ts': 'let a = 0;\na += 1;\n',
       },
       {
         'a.test.ts': 'let t = 0;\nt ??= 1;\n',
-        'fixtures/x.ts': 'let f = 0;\nf ??= 1;\n',
+        'fixtures/x.ts': 'let f = 0;\nf ||= 1;\n',
       },
     ),
-  ).toBe('🆕 First use in this codebase: none');
+  ).toBe(
+    '🆕 First use in this codebase:\n\n'
+      + '- `??=` (nullish assignment) at `a.test.ts:2`',
+  );
 });
 
 test('a new import from a package or node module is listed', async () => {
