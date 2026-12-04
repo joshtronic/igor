@@ -1,6 +1,7 @@
 import { IgorError } from '../errors/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { createItem, itemState, move, retry } from '../item/index.ts';
+import { pushBack } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
 import type { Action } from './keys.ts';
@@ -139,6 +140,13 @@ function focused(view: View, itemId: number | undefined): View {
       };
 }
 
+function onItem(
+  fn: (itemId: number, text: string) => string,
+): (a: Action) => string {
+  return (a) =>
+    attempt(() => fn('itemId' in a ? a.itemId : 0, 'text' in a ? a.text : ''));
+}
+
 function handlersFor(
   s: Store,
   w: Workflow,
@@ -146,11 +154,9 @@ function handlersFor(
 ): Record<Action['kind'], (a: Action) => string> {
   const { open, projectId } = options;
   return {
-    approve: (a) =>
-      attempt(() => {
-        const id = 'itemId' in a ? a.itemId : 0;
-        return `#${id} approved; now at ${move(s, w, id, 'approve').step}`;
-      }),
+    approve: onItem((id) => {
+      return `#${id} approved; now at ${move(s, w, id, 'approve').step}`;
+    }),
     help: () => (options.help ? options.help() : keyHelp.join(' · ')),
     idea: (a): string => {
       if (projectId === undefined) {
@@ -163,14 +169,15 @@ function handlersFor(
       open && 'itemId' in a
         ? open(a.itemId)
         : 'sessions open only in the real command center',
-    push: () => 'TODO: pushing back lands with Task 9',
+    push: onItem((id, text) => {
+      pushBack(s, w, id, text);
+      return `#${id} pushed back to ${itemState(s, w, id).step}`;
+    }),
     quit: () => '',
-    retry: (a) =>
-      attempt(() => {
-        const id = 'itemId' in a ? a.itemId : 0;
-        retry(s, w, id, 'text' in a ? a.text : '');
-        return `#${id} retried`;
-      }),
+    retry: onItem((id, text) => {
+      retry(s, w, id, text);
+      return `#${id} retried`;
+    }),
   };
 }
 

@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { operatorInbox } from '../inbox/index.ts';
 import { itemState, move } from '../item/index.ts';
+import { pushBack } from '../pushback/index.ts';
 import { git } from '../testing/index.ts';
 import { fails, happy, ok, step, stuck, toBuild, w, world } from './world.ts';
 
@@ -132,4 +133,28 @@ test("the builder's summary is capped at 600 characters", async () => {
   });
   const build = itemState(x.store, w, x.itemId).artifacts.build;
   expect(JSON.stringify(build)).toContain(`${'x'.repeat(600)}…"`);
+});
+
+test('a build closes the pushbacks it says it resolved', async () => {
+  const x = world();
+  await toBuild(x);
+  for (let i = 0; i < 3; i += 1) {
+    await x.work();
+  }
+  const id = pushBack(x.store, w, x.itemId, 'Add a test for the toggle');
+  await x.work({
+    ...happy,
+    builder: ok({
+      pushbacks: [
+        {
+          id,
+          name: 'toggle.test.ts',
+          reason: 'the toggle had no test',
+          resolution: 'check',
+        },
+      ],
+      summary: 'Added the test.',
+    }),
+  });
+  expect(itemState(x.store, w, x.itemId).openPushbacks).toEqual([]);
 });

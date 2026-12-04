@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { createItem, itemState, move, settle } from '../item/index.ts';
-import { scratchStore } from '../testing/index.ts';
+import { itemState, settle } from '../item/index.ts';
+import { itemAt, scratchStore } from '../testing/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { storeSource } from './store-source.ts';
@@ -14,11 +14,7 @@ function now(): Date {
 }
 
 function create(...outcomes: Outcome[]): number {
-  const id = createItem(scratch.store(), scratch.projectId(), 'Dark mode');
-  for (const outcome of outcomes) {
-    move(scratch.store(), w, id, outcome);
-  }
-  return id;
+  return itemAt(scratch, w, outcomes);
 }
 
 function source(): ReturnType<typeof storeSource> {
@@ -137,15 +133,27 @@ test('a refused action comes back as the message', () => {
   expect(said).toBe(`item #${id} is not stuck`);
 });
 
-test('push back is not built yet, and the demo opens no sessions', () => {
+test('p pushes back for real and says where the item went', () => {
   const id = create('success');
+  expect(
+    source().act({
+      itemId: id,
+      kind: 'push',
+      text: 'Too big; split it',
+    }),
+  ).toBe(`#${id} pushed back to shape`);
+  expect(cards()[0]?.step).toBe('shape');
+});
+
+test('a refused push back comes back as the message', () => {
+  const id = create();
   expect(
     source().act({
       itemId: id,
       kind: 'push',
       text: 'no',
     }),
-  ).toBe('TODO: pushing back lands with Task 9');
+  ).toBe(`item #${id} at shape is not waiting on you`);
   expect(
     source().act({
       itemId: id,
