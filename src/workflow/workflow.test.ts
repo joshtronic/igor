@@ -231,3 +231,26 @@ test('workflow errors name the workflow area', () => {
 test('asking about a step that does not exist throws', () => {
   expect(() => nextStep(workflow, 'nowhere', 'success')).toThrow(/nowhere/);
 });
+
+test('gates, proof and ship each leave an artifact', () => {
+  const made = workflow.steps
+    .filter((s) => s.actor.type !== 'role' && s.actor.type !== 'operator')
+    .map((s) => [
+      s.name,
+      s.artifact,
+    ]);
+  expect(made).toEqual([
+    [
+      'gates',
+      'gates',
+    ],
+    [
+      'proof',
+      'proof',
+    ],
+    [
+      'ship',
+      'ship',
+    ],
+  ]);
+});
