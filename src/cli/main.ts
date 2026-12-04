@@ -28,6 +28,7 @@ import {
   selectedItem,
   selectItem,
   sessionName,
+  setSummary,
   showOverview,
   stampWindows,
   tmuxOn,
@@ -143,20 +144,33 @@ async function sidebar(isOverview: boolean): Promise<void> {
   s.close();
 }
 
+function statusBar(s: Store, now: Date): void {
+  const cards = s.items().map((i) => cardOf(s, w, i.id, now));
+  stampWindows(
+    t,
+    sessionName,
+    Object.fromEntries(
+      cards.map((c) => [
+        c.id,
+        c.status === 'stuck' ? 'stuck' : c.step,
+      ]),
+    ),
+  );
+  const needs = cards.filter((c) =>
+    [
+      'stuck',
+      'waiting',
+    ].includes(c.status),
+  ).length;
+  const running = cards.filter((c) => c.status === 'working').length;
+  setSummary(t, sessionName, `needs you ${needs} · running ${running}`);
+}
+
 function dashboard(): void {
   const s = store();
   runPanel((cols, rows) => {
     const now = new Date();
-    const steps = Object.fromEntries(
-      s.items().map((i) => {
-        const card = cardOf(s, w, i.id, now);
-        return [
-          i.id,
-          card.status === 'stuck' ? 'stuck' : card.step,
-        ];
-      }),
-    );
-    stampWindows(t, sessionName, steps);
+    statusBar(s, now);
     const d = dashboardOf(s, w, now, selectedItem(t, sessionName));
     return renderDashboard(d, cols, rows);
   });
