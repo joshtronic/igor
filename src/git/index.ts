@@ -78,3 +78,16 @@ export function diffStat(repo: string, base: string, branch: string): DiffStat {
     testFiles: rows.map((r) => r[2] ?? '').filter(isTestFile),
   };
 }
+
+export function writtenFiles(dir: string): string[] {
+  return run(dir, [
+    'status',
+    '--porcelain',
+    '--ignored',
+    '--untracked-files=all',
+  ])
+    .out.split('\n')
+    .filter(Boolean)
+    .map((line) => line.replace(/^[ !?ACDMRTU]{1,2} /, ''))
+    .sort();
+}
