@@ -3,11 +3,19 @@ import {
   liveWindow,
   selectedItem,
   selectItem,
+  setSummary,
   showOverview,
   stampWindows,
 } from './windows.ts';
 
-export { liveWindow, selectedItem, selectItem, showOverview, stampWindows };
+export {
+  liveWindow,
+  selectedItem,
+  selectItem,
+  setSummary,
+  showOverview,
+  stampWindows,
+};
 
 export type Ran = {
   ok: boolean;

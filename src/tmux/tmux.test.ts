@@ -9,6 +9,7 @@ import {
   selectedItem,
   selectItem,
   sessionName,
+  setSummary,
   showOverview,
   stampWindows,
   tmuxOn,
@@ -130,6 +131,20 @@ test('going to an item window selects that item', () => {
   expect(selectedItem(t, sessionName)).toBe(9);
   showOverview(t, sessionName);
   expect(selectedItem(t, sessionName)).toBe(9);
+});
+
+test('the summary is set for the status bar', () => {
+  ensureSession(t, 'nine', overview);
+  setSummary(t, 'nine', 'needs you 2 · running 1');
+  expect(
+    t([
+      'show-options',
+      '-v',
+      '-t',
+      '=nine:',
+      '@igor-summary',
+    ]).out,
+  ).toBe('needs you 2 · running 1');
 });
 
 test('windows are stamped with their item step', () => {

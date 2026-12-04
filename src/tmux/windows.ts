@@ -85,3 +85,13 @@ export function stampWindows(
     }
   }
 }
+
+export function setSummary(t: Tmux, session: string, text: string): void {
+  t([
+    'set-option',
+    '-t',
+    `=${session}:`,
+    '@igor-summary',
+    text,
+  ]);
+}
