@@ -49,7 +49,7 @@ test('testing opens with the tests added, changed and removed', async () => {
   );
   expect(section(await evidence(dir, base, gate), 'Testing')).toContain(
     '🧮 Tests: 1 added, 1 changed, 1 removed\n\n'
-      + '**a.test.ts**\n\n- kept (changed)\n- new',
+      + '**a.test.ts**\n\n- kept (changed)\n- new\n- gone (removed)',
   );
 });
 
