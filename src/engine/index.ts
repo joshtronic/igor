@@ -3,13 +3,13 @@ import { fakeEngine } from './fake.ts';
 
 export type RunRequest = {
   allowHosts: string[];
+  brief: string;
   context: string;
   cwd: string;
   logPath: string;
   maxTurns: number;
-  prompt: string;
-  role: string;
   schema: object;
+  step: string;
   timeoutMs: number;
 };
 

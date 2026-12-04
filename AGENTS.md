@@ -5,9 +5,10 @@
 - Feedback is fixed in the PR under review. Then merge that branch up
   through every PR stacked on it. Never answer feedback with a new PR on
   top of the stack: every PR below it keeps the smell until it merges.
-- A new guard (a check, a hook, an evidence-tool fix) goes at the bottom
-  of an open stack, under the first PR, and merges up. Tooling that
-  produces a PR's evidence never lives inside that PR.
+- A new guard (a check, a hook, a log) goes into the PR under review,
+  with the fix that prompted it, and merges up through the PRs above.
+  Never open a separate PR for it. The one exception is tooling that
+  produces a PR's evidence: it never lives inside that PR.
 - No "later" fixes and no "candidates". A gap found while working is
   fixed in the same change, and the PR says why.
 

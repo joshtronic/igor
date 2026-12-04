@@ -6,7 +6,7 @@ import { git } from '../testing/index.ts';
 import { removeScratch } from './index.ts';
 import { scratchOf, spec, step, toBuild, w, world } from './world.ts';
 
-test('the pm shapes in a scratch worktree; then approve', async () => {
+test('the shape run works in a scratch worktree; then approve', async () => {
   const x = world();
   expect(await x.work()).toEqual({
     itemId: x.itemId,

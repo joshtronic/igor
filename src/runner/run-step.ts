@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunResult } from '../engine/index.ts';
-import { createWorktree, didCommit } from '../git/index.ts';
+import { commitWork, createWorktree } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
@@ -9,15 +9,16 @@ import type { BuildPushbacks } from '../pushback/index.ts';
 import { resolveFromBuild } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
+import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { scratchWorktree } from './scratch.ts';
 import type { Ctx, Worked } from './types.ts';
 
 const summaryCap = 600;
 
-const roleTimeoutMs = 30 * 60 * 1000;
+const runTimeoutMs = 30 * 60 * 1000;
 
-const roleMaxTurns = 60;
+const runMaxTurns = 60;
 
 function ideaOf(s: Store, itemId: number): string {
   const created = s
@@ -53,6 +54,7 @@ export function contextFor(s: Store, item: ItemState): string {
           'Open pushbacks:',
           ...open,
         ]),
+    ...failureNotes(s, item),
   ].join('\n');
 }
 
@@ -113,7 +115,10 @@ function settled(
     });
   }
   if (artifact === 'build') {
-    didCommit(cwd, `igor: #${ctx.item.id} ${ctx.item.title}`);
+    const commit = commitWork(cwd, `igor: #${ctx.item.id} ${ctx.item.title}`);
+    if (!commit.ok) {
+      return hookFailed(ctx, ran, commit.out);
+    }
   }
   settle(ctx.deps.store, ctx.w, ctx.item.id, capped(ran.artifact));
   if (artifact === 'build') {
@@ -127,9 +132,9 @@ function settled(
   return moved(ctx, 'success');
 }
 
-export async function runRole(
+export async function runStep(
   ctx: Ctx,
-  role: string,
+  step: string,
   artifact: string,
 ): Promise<Worked> {
   const { cfg, deps, item } = ctx;
@@ -141,14 +146,14 @@ export async function runRole(
   });
   const ran = await deps.engine.run({
     cwd,
-    role,
+    step,
     allowHosts: cfg.allowHosts,
+    brief: deps.briefs[step] ?? '',
     context: contextFor(deps.store, item),
-    logPath: join(logDir, `${seq}-${role}.jsonl`),
-    maxTurns: roleMaxTurns,
-    prompt: deps.roles[role] ?? '',
+    logPath: join(logDir, `${seq}-${step}.jsonl`),
+    maxTurns: runMaxTurns,
     schema: schemaFor(artifact) ?? {},
-    timeoutMs: roleTimeoutMs,
+    timeoutMs: runTimeoutMs,
   });
   return ran.result === 'success'
     ? settled(ctx, ran, artifact, cwd)
