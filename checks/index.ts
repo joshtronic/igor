@@ -1,4 +1,5 @@
 import { booleanNames } from './boolean-names.ts';
+import { caughtErrors } from './caught-errors.ts';
 import { commitMessages } from './commit-messages.ts';
 import { depsAllowlist } from './deps-allowlist.ts';
 import { fileNames } from './file-names.ts';
@@ -10,6 +11,7 @@ import { noBareJsonParse } from './no-bare-json-parse.ts';
 import { noCasts } from './no-casts.ts';
 import { noClones } from './no-clones.ts';
 import { noComments } from './no-comments.ts';
+import { noFinally } from './no-finally.ts';
 import { noNewMarkdown } from './no-new-markdown.ts';
 import { noRawError } from './no-raw-error.ts';
 import { preferIncludes } from './prefer-includes.ts';
@@ -38,6 +40,8 @@ export const checks: Check[] = [
   fileNames,
   noClones,
   booleanNames,
+  caughtErrors,
+  noFinally,
   commitMessages,
 ];
 

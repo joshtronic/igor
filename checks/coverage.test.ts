@@ -51,14 +51,14 @@ async function withFiles(
   };
   await Bun.write(files.lcov, lcov);
   await Bun.write(files.baseline, baseline);
-  try {
-    await fn(files);
-  } finally {
-    await rm(dir, {
+  await using cleanup = new AsyncDisposableStack();
+  cleanup.defer(() =>
+    rm(dir, {
       force: true,
       recursive: true,
-    });
-  }
+    }),
+  );
+  await fn(files);
 }
 
 test('the coverage report passes when there is no drift', async () => {
