@@ -7,7 +7,8 @@ import { storeSource } from './store-source.ts';
 import { openScreen } from './term.ts';
 import type { View } from './view.ts';
 
-export { demoSource, type Source, storeSource, tick };
+export type { Source };
+export { demoSource, storeSource, tick };
 
 type Ticker = (view: View) => View;
 
