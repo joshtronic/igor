@@ -5,8 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import { withoutGitVars } from '../git/index.ts';
+import { createItem, move } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
+import type { Outcome, Workflow } from '../workflow/index.ts';
 
 export type Scratch = {
   projectId: () => number;
@@ -94,3 +96,16 @@ afterAll(() => {
     });
   }
 });
+
+export function itemAt(
+  scratch: Scratch,
+  w: Workflow,
+  outcomes: Outcome[],
+  idea = 'Dark mode',
+): number {
+  const id = createItem(scratch.store(), scratch.projectId(), idea);
+  for (const outcome of outcomes) {
+    move(scratch.store(), w, id, outcome);
+  }
+  return id;
+}

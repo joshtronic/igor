@@ -5,6 +5,8 @@ import { commitWork, createWorktree } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
+import type { BuildPushbacks } from '../pushback/index.ts';
+import { resolveFromBuild } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
@@ -69,6 +71,20 @@ function capped(artifact: unknown): unknown {
     : artifact;
 }
 
+function pushbacksOf(artifact: unknown): BuildPushbacks {
+  const listed = isRecord(artifact) ? artifact.pushbacks : undefined;
+  return {
+    pushbacks: (Array.isArray(listed) ? listed : [])
+      .filter(isRecord)
+      .map((p) => ({
+        id: Number(p.id),
+        name: String(p.name),
+        reason: String(p.reason),
+        resolution: String(p.resolution),
+      })),
+  };
+}
+
 function workdir(ctx: Ctx, artifact: string, seq: number): string {
   const { cfg, deps, item, project } = ctx;
   return artifact === 'spec'
@@ -105,6 +121,9 @@ function settled(
     }
   }
   settle(ctx.deps.store, ctx.w, ctx.item.id, capped(ran.artifact));
+  if (artifact === 'build') {
+    resolveFromBuild(ctx.deps.store, ctx.item.id, pushbacksOf(ran.artifact));
+  }
   record(ctx, {
     log: ran.log,
     ok: true,
