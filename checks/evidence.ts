@@ -3,6 +3,7 @@ import { isRecord, parseJson } from '../src/json/index.ts';
 import { coverage } from './evidence-coverage.ts';
 import type { Added } from './evidence-diff.ts';
 import { addedLines, dependencyChanges, diffSize } from './evidence-diff.ts';
+import { firstUses } from './evidence-firsts.ts';
 import type { Case, Ran, TestRun } from './evidence-run.ts';
 import {
   atBase,
@@ -160,6 +161,7 @@ async function changes(
       diffSize(root, base),
       dependencyChanges(root, base),
     ].join('\n\n'),
+    firstUses(root, base),
     await suppressionsAdded(root, added),
   ].join('\n\n');
 }
