@@ -33,7 +33,7 @@ export function record(ctx: Ctx, note: RunNote): void {
   });
 }
 
-function runsAt(s: Store, item: ItemState): Record<string, unknown>[] {
+export function runsAt(s: Store, item: ItemState): Record<string, unknown>[] {
   return s
     .events({
       itemId: item.id,

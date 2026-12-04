@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Ran } from './run.ts';
 import { gitOutput, run, withoutGitVars } from './run.ts';
 import type { Shipped } from './ship.ts';
 import { identity, shipBranch } from './ship.ts';
@@ -92,17 +93,27 @@ export function writtenFiles(dir: string): string[] {
     .sort();
 }
 
-export function didCommit(dir: string, message: string): boolean {
+export function commitWork(dir: string, message: string): Ran {
   run(dir, [
     'add',
     '-A',
   ]);
+  const staged = run(dir, [
+    'diff',
+    '--cached',
+    '--quiet',
+  ]);
+  if (staged.ok) {
+    return {
+      ok: true,
+      out: '',
+    };
+  }
   return run(dir, [
     ...identity(dir),
     'commit',
     '-q',
-    '--no-verify',
     '-m',
     message,
-  ]).ok;
+  ]);
 }

@@ -54,7 +54,7 @@ test('status follows who has the item, done and stuck', () => {
   expect(all).toEqual([
     [
       'working',
-      'with the pm',
+      'Igor is shaping',
     ],
     [
       'stuck',
@@ -102,7 +102,7 @@ test('without a spec the tier is unknown', () => {
   expect(cards()[0]?.tier).toBe('?');
 });
 
-test('a approves for real and says where the item went', () => {
+test('a approves and says where the item went', () => {
   const id = create('success');
   const said = source().act({
     itemId: id,
@@ -112,7 +112,7 @@ test('a approves for real and says where the item went', () => {
   expect(itemState(scratch.store(), w, id).step).toBe('build');
 });
 
-test('r retries a stuck item for real', () => {
+test('r retries a stuck item', () => {
   const id = create('success', 'approve', 'success', 'fail', 'success', 'fail');
   const said = source().act({
     itemId: id,
@@ -133,7 +133,7 @@ test('a refused action comes back as the message', () => {
   expect(said).toBe(`item #${id} is not stuck`);
 });
 
-test('p pushes back for real and says where the item went', () => {
+test('p pushes back and says where the item went', () => {
   const id = create('success');
   expect(
     source().act({
@@ -154,9 +154,12 @@ test('a refused push back comes back as the message', () => {
       text: 'no',
     }),
   ).toBe(`item #${id} at shape is not waiting on you`);
+});
+
+test('opening a session needs the real command center, and says so', () => {
   expect(
     source().act({
-      itemId: id,
+      itemId: create(),
       kind: 'open',
     }),
   ).toBe('sessions open only in the real command center');

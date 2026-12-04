@@ -1,0 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export function briefs(): Record<string, string> {
+  return Object.fromEntries(
+    [
+      'build',
+      'shape',
+    ].map((step) => [
+      step,
+      readFileSync(join(import.meta.dir, `${step}.txt`), 'utf8'),
+    ]),
+  );
+}

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { briefs } from '../briefs/index.ts';
 import { claudeEngine } from '../engine/index.ts';
 import { IgorError } from '../errors/index.ts';
 import { gitOutput } from '../git/index.ts';
@@ -7,7 +8,6 @@ import { operatorInbox } from '../inbox/index.ts';
 import { createItem, itemState, move, retry } from '../item/index.ts';
 import { initProject } from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
-import { rolePrompts } from '../roles/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -165,11 +165,11 @@ async function work(c: Ctx): Promise<number> {
     );
   }
   const deps = {
+    briefs: briefs(),
     engine: claudeEngine({
       tokenFile,
       claudeBin: c.env.claudeBin,
     }),
-    roles: rolePrompts(),
     stateDir: c.env.stateDir,
     store: c.store,
   };
@@ -221,7 +221,9 @@ export async function runCommand(
   mkdirSync(env.stateDir, {
     recursive: true,
   });
+  using closing = new DisposableStack();
   const store = openStore(env.stateDir);
+  closing.defer(() => store.close());
   try {
     return await command({
       args,
@@ -235,7 +237,5 @@ export async function runCommand(
       return 1;
     }
     throw e;
-  } finally {
-    store.close();
   }
 }

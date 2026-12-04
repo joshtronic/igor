@@ -25,7 +25,7 @@ function indented(value: unknown): string[] {
 export function showItem(s: Store, w: Workflow, id: number): string {
   const item = itemState(s, w, id);
   const holder = item.with
-    ? `with ${item.with.type === 'role' ? item.with.role : item.with.type}`
+    ? `with ${item.with.type === 'igor' ? 'Igor' : item.with.type}`
     : 'finished';
   return [
     `#${item.id} ${item.title}`,

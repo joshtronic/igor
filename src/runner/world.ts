@@ -58,8 +58,8 @@ function builds(req: RunRequest): RunResult {
 }
 
 export const happy: Script = {
-  builder: builds,
-  pm: ok(spec),
+  build: builds,
+  shape: ok(spec),
 };
 
 export function world(): World {
@@ -91,10 +91,14 @@ export function world(): World {
       workOnce({
         stateDir,
         store,
+        briefs: {
+          build: 'You build.',
+          shape: 'You shape.',
+        },
         engine: fakeEngine(
           Object.fromEntries(
-            Object.entries(script).map(([role, play]) => [
-              role,
+            Object.entries(script).map(([name, play]) => [
+              name,
               (req: RunRequest): RunResult => {
                 seen.push(req);
                 return play(req);
@@ -103,10 +107,6 @@ export function world(): World {
           ),
         ),
         now: () => clock.now,
-        roles: {
-          builder: 'You build.',
-          pm: 'You shape.',
-        },
       }),
   };
 }
@@ -127,7 +127,7 @@ export function scratchOf(x: World): string[] {
 export function fails(result: RunResult['result'], extra = {}): Script {
   return {
     ...happy,
-    builder: (req) => ({
+    build: (req) => ({
       result,
       log: req.logPath,
       reason: `the ${result}`,
