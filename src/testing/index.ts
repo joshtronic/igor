@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
+import { withoutGitVars } from '../git/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 
@@ -53,11 +54,8 @@ const gitSettings = [
 ].flatMap((s) => ['-c', s]);
 
 export function git(dir: string, ...args: string[]): string {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
-  );
   const run = Bun.spawnSync(['git', '-C', dir, ...gitSettings, ...args], {
-    env,
+    env: withoutGitVars(),
   });
   return run.stdout.toString().trim();
 }

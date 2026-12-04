@@ -30,12 +30,6 @@ const entities: Record<string, string> = {
   quot: '"',
 };
 
-export function withoutGit(): Record<string, string | undefined> {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
-  );
-}
-
 export function run(cwd: string, command: string[]): Ran {
   const env = sharedHermeticEnv();
   const ran = Bun.spawnSync(command, {
