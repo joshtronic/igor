@@ -27,7 +27,9 @@ export function pushedCommits(stdin: string): string[] {
     .split('\n')
     .map((line) => line.split(' ')[1] ?? '')
     .filter((sha) => sha !== '' && !deleted.test(sha));
-  return [...new Set(shas)];
+  return [
+    ...new Set(shas),
+  ];
 }
 
 export async function prePush(root: string, stdin: string): Promise<number> {

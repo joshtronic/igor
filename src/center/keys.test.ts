@@ -13,14 +13,20 @@ function card(id: number, status: Card['status']): Card {
     removed: 0,
     since: '1h',
     step: 'shape',
-    steps: ['shape'],
+    steps: [
+      'shape',
+    ],
     tier: 'low',
     title: '',
   };
 }
 
 const start: View = {
-  cards: [card(1, 'waiting'), card(2, 'waiting'), card(9, 'working')],
+  cards: [
+    card(1, 'waiting'),
+    card(2, 'waiting'),
+    card(9, 'working'),
+  ],
   cursor: 0,
   filter: '',
   frame: 0,
@@ -30,7 +36,9 @@ const start: View = {
 };
 
 function press(view: View, ...keys: string[]): ReturnType<typeof onKey> {
-  let result: ReturnType<typeof onKey> = { view };
+  let result: ReturnType<typeof onKey> = {
+    view,
+  };
   for (const key of keys) {
     result = onKey(result.view, key);
   }
@@ -49,12 +57,18 @@ test('number keys jump to a card', () => {
 
 test('tab cycles now, done and score, and resets the cursor', () => {
   const once = press(start, 'j', '\t').view;
-  expect(once).toMatchObject({ cursor: 0, pane: 'done' });
+  expect(once).toMatchObject({
+    cursor: 0,
+    pane: 'done',
+  });
   expect(press(once, '\t', '\t').view.pane).toBe('now');
 });
 
 test('a approves an item that waits on the operator', () => {
-  expect(press(start, 'a').action).toEqual({ itemId: 1, kind: 'approve' });
+  expect(press(start, 'a').action).toEqual({
+    itemId: 1,
+    kind: 'approve',
+  });
 });
 
 test('a on an item not waiting on the operator says so instead', () => {
@@ -64,18 +78,29 @@ test('a on an item not waiting on the operator says so instead', () => {
 });
 
 test('enter asks to open the item’s session', () => {
-  expect(press(start, 'j', '\r').action).toEqual({ itemId: 2, kind: 'open' });
+  expect(press(start, 'j', '\r').action).toEqual({
+    itemId: 2,
+    kind: 'open',
+  });
 });
 
 test('p opens a prompt; typing and enter push back with the text', () => {
   const result = press(start, 'p', 't', 'o', 'o', 'x', '\x7f', ' ', 'b', '\r');
-  expect(result.action).toEqual({ itemId: 1, kind: 'push', text: 'too b' });
+  expect(result.action).toEqual({
+    itemId: 1,
+    kind: 'push',
+    text: 'too b',
+  });
   expect(result.view.prompt).toBeUndefined();
 });
 
 test('r asks for a reason and retries', () => {
   const result = press(start, 'r', 'o', 'k', '\r');
-  expect(result.action).toEqual({ itemId: 1, kind: 'retry', text: 'ok' });
+  expect(result.action).toEqual({
+    itemId: 1,
+    kind: 'retry',
+    text: 'ok',
+  });
 });
 
 test('esc in a prompt cancels with no action', () => {
@@ -86,19 +111,29 @@ test('esc in a prompt cancels with no action', () => {
 
 test('/ filters by project as you type; esc clears it', () => {
   const typed = press(start, 'j', '/', 's', 'i', 't', 'e').view;
-  expect(typed).toMatchObject({ cursor: 0, filter: 'site' });
+  expect(typed).toMatchObject({
+    cursor: 0,
+    filter: 'site',
+  });
   expect(press(typed, '\r').view.prompt).toBeUndefined();
   expect(press(typed, '\r').view.filter).toBe('site');
   expect(press(typed, '\x1b').view.filter).toBe('');
 });
 
 test('q quits, and so does ctrl-c', () => {
-  expect(press(start, 'q').action).toEqual({ kind: 'quit' });
-  expect(press(start, '\x03').action).toEqual({ kind: 'quit' });
+  expect(press(start, 'q').action).toEqual({
+    kind: 'quit',
+  });
+  expect(press(start, '\x03').action).toEqual({
+    kind: 'quit',
+  });
 });
 
 test('item keys on an empty list say nothing is selected', () => {
-  const empty = { ...start, cards: [] };
+  const empty = {
+    ...start,
+    cards: [],
+  };
   expect(press(empty, 'a').view.message).toBe('Nothing selected');
 });
 
@@ -108,6 +143,15 @@ test('any key clears the last message', () => {
 });
 
 test('splitKeys breaks a chunk of input into single keys', () => {
-  expect(splitKeys('jj\x1b[Ba\x1b')).toEqual(['j', 'j', '\x1b[B', 'a', '\x1b']);
-  expect(splitKeys('\x1b[A\x1b[A')).toEqual(['\x1b[A', '\x1b[A']);
+  expect(splitKeys('jj\x1b[Ba\x1b')).toEqual([
+    'j',
+    'j',
+    '\x1b[B',
+    'a',
+    '\x1b',
+  ]);
+  expect(splitKeys('\x1b[A\x1b[A')).toEqual([
+    '\x1b[A',
+    '\x1b[A',
+  ]);
 });

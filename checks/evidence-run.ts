@@ -10,11 +10,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sharedHermeticEnv } from './hermetic.ts';
 
-export type Ran = { code: number; out: string };
+export type Ran = {
+  code: number;
+  out: string;
+};
 
-export type Case = { file: string; name: string; passed: boolean };
+export type Case = {
+  file: string;
+  name: string;
+  passed: boolean;
+};
 
-export type TestRun = Ran & { cases: Case[]; lcov: string };
+export type TestRun = Ran & {
+  cases: Case[];
+  lcov: string;
+};
 
 const testCase = new RegExp(
   '<testcase name="([^"]*)"[^>]*?file="([^"]*)"[^>]*?'
@@ -39,7 +49,10 @@ export function run(cwd: string, command: string[]): Ran {
     stdout: 'pipe',
   });
   const out = `${ran.stdout.toString()}${ran.stderr.toString()}`;
-  return { out, code: ran.exitCode };
+  return {
+    out,
+    code: ran.exitCode,
+  };
 }
 
 function decodeEntities(text: string): string {
@@ -47,7 +60,9 @@ function decodeEntities(text: string): string {
 }
 
 function cases(xml: string): Case[] {
-  return [...xml.matchAll(testCase)].map((m) => ({
+  return [
+    ...xml.matchAll(testCase),
+  ].map((m) => ({
     file: decodeEntities(m[2] ?? ''),
     name: decodeEntities(m[1] ?? ''),
     passed: !(m[3] ?? '').includes('<failure'),
@@ -60,7 +75,11 @@ function readIfThere(file: string): string {
 
 function coverageFlags(dir: string, isWanted: boolean): string[] {
   return isWanted
-    ? ['--coverage', '--coverage-reporter=lcov', `--coverage-dir=${dir}`]
+    ? [
+        '--coverage',
+        '--coverage-reporter=lcov',
+        `--coverage-dir=${dir}`,
+      ]
     : [];
 }
 
@@ -84,7 +103,10 @@ export function runTests(
     cases: cases(readIfThere(report)),
     lcov: readIfThere(join(dir, 'lcov.info')),
   };
-  rmSync(dir, { force: true, recursive: true });
+  rmSync(dir, {
+    force: true,
+    recursive: true,
+  });
   return result;
 }
 
@@ -100,19 +122,37 @@ export function changedFiles(root: string, base: string): string[] {
     '--diff-filter=AM',
     `${base}...HEAD`,
   ];
-  return run(root, ['git', ...range])
+  return run(root, [
+    'git',
+    ...range,
+  ])
     .out.split('\n')
     .filter((f) => isTest(f) || /(^|\/)(fixtures|testing)\//.test(f));
 }
 
 function copyInto(root: string, dir: string, file: string): void {
   const script = 'mkdir -p "$(dirname "$2")" && cp "$1" "$2"';
-  run(root, ['sh', '-c', script, 'cp', file, join(dir, file)]);
+  run(root, [
+    'sh',
+    '-c',
+    script,
+    'cp',
+    file,
+    join(dir, file),
+  ]);
 }
 
 export function addWorktree(root: string, ref: string): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'igor-commit-')));
-  run(root, ['git', 'worktree', 'add', '-q', '--detach', dir, ref]);
+  run(root, [
+    'git',
+    'worktree',
+    'add',
+    '-q',
+    '--detach',
+    dir,
+    ref,
+  ]);
   if (existsSync(join(root, 'node_modules'))) {
     symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
   }
@@ -120,8 +160,17 @@ export function addWorktree(root: string, ref: string): string {
 }
 
 export function removeWorktree(root: string, dir: string): void {
-  run(root, ['git', 'worktree', 'remove', '--force', dir]);
-  rmSync(dir, { force: true, recursive: true });
+  run(root, [
+    'git',
+    'worktree',
+    'remove',
+    '--force',
+    dir,
+  ]);
+  rmSync(dir, {
+    force: true,
+    recursive: true,
+  });
 }
 
 export function atBase(root: string, base: string, files: string[]): TestRun {
@@ -131,9 +180,17 @@ export function atBase(root: string, base: string, files: string[]): TestRun {
   }
   const tested = runTests(dir, files.filter(isTest));
   removeWorktree(root, dir);
-  return { ...tested, out: tested.out.replaceAll(`${dir}/`, '') };
+  return {
+    ...tested,
+    out: tested.out.replaceAll(`${dir}/`, ''),
+  };
 }
 
 export function shortRef(root: string, ref: string): string {
-  return run(root, ['git', 'rev-parse', '--short=7', ref]).out.trim();
+  return run(root, [
+    'git',
+    'rev-parse',
+    '--short=7',
+    ref,
+  ]).out.trim();
 }

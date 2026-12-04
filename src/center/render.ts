@@ -22,8 +22,13 @@ function strip(view: View, cols: number): Line {
   const counts = `${waiting} · running ${running(view).length}`;
   const right = view.filter ? `filter: ${view.filter} · ` : '';
   return spread(
-    [span(' IGOR', 'accent'), span(` · ${view.instance}`)],
-    [span(`${right}${counts} · ${view.stats} `, 'dim')],
+    [
+      span(' IGOR', 'accent'),
+      span(` · ${view.instance}`),
+    ],
+    [
+      span(`${right}${counts} · ${view.stats} `, 'dim'),
+    ],
     cols,
   );
 }
@@ -45,18 +50,30 @@ function cardBlock(
   empty: string,
 ): Line[] {
   if (cards.length === 0) {
-    return [[span(`  ${empty}`, 'dim')]];
+    return [
+      [
+        span(`  ${empty}`, 'dim'),
+      ],
+    ];
   }
   const chosen = selected(view);
   return cards.flatMap((c, i) => [
     ...cardLines(c, c === chosen, view.frame, width),
-    ...(i < cards.length - 1 ? [[]] : []),
+    ...(i < cards.length - 1
+      ? [
+          [],
+        ]
+      : []),
   ]);
 }
 
 function sideContent(view: View, width: number): Line[] {
   if (view.pane === 'score') {
-    return [[span('  TODO', 'dim')]];
+    return [
+      [
+        span('  TODO', 'dim'),
+      ],
+    ];
   }
   if (view.pane === 'done') {
     return cardBlock(finished(view), view, width, 'Nothing done yet.');
@@ -91,13 +108,15 @@ function box(
   height: number,
 ): Line[] {
   const inner = height - 2;
-  const lines = content
-    .slice(0, inner)
-    .map((l) =>
-      l.length === 1 && l[0]?.text.startsWith('├')
-        ? l
-        : [span('│', 'grey'), ...fit(l, width - 2), span('│', 'grey')],
-    );
+  const lines = content.slice(0, inner).map((l) =>
+    l.length === 1 && l[0]?.text.startsWith('├')
+      ? l
+      : [
+          span('│', 'grey'),
+          ...fit(l, width - 2),
+          span('│', 'grey'),
+        ],
+  );
   while (lines.length < inner) {
     lines.push([
       span('│', 'grey'),
@@ -105,13 +124,26 @@ function box(
       span('│', 'grey'),
     ]);
   }
-  return [rule('┌', title, '┐', width), ...lines, rule('└', '', '┘', width)];
+  return [
+    rule('┌', title, '┐', width),
+    ...lines,
+    rule('└', '', '┘', width),
+  ];
 }
 
 function mainBox(view: View, width: number, height: number): Line[] {
   if (view.pane === 'score') {
-    const todo = [span(' TODO: the score lands in a later plan.', 'dim')];
-    return box('Score', [todo], width, height);
+    const todo = [
+      span(' TODO: the score lands in a later plan.', 'dim'),
+    ];
+    return box(
+      'Score',
+      [
+        todo,
+      ],
+      width,
+      height,
+    );
   }
   const card = selected(view);
   return box(mainTitle(card), mainLines(card, height - 2), width, height);
@@ -119,9 +151,13 @@ function mainBox(view: View, width: number, height: number): Line[] {
 
 function footer(view: View): Line {
   if (view.prompt) {
-    return [span(` ${view.prompt.label}: ${view.prompt.text}`)];
+    return [
+      span(` ${view.prompt.label}: ${view.prompt.text}`),
+    ];
   }
-  return [span(` ${view.message ?? keys}`, view.message ? 'yellow' : 'dim')];
+  return [
+    span(` ${view.message ?? keys}`, view.message ? 'yellow' : 'dim'),
+  ];
 }
 
 export function render(view: View, cols: number, rows: number): Line[] {
@@ -131,6 +167,13 @@ export function render(view: View, cols: number, rows: number): Line[] {
   const content = scrolled(view, sideContent(view, sideWidth - 2), height - 2);
   const side = box(sideTitle(view), content, sideWidth, height);
   const main = isWide ? mainBox(view, cols - sideWidth, height) : [];
-  const body = side.map((l, i) => [...l, ...(main[i] ?? [])]);
-  return [strip(view, cols), ...body, footer(view)].map((l) => fit(l, cols));
+  const body = side.map((l, i) => [
+    ...l,
+    ...(main[i] ?? []),
+  ]);
+  return [
+    strip(view, cols),
+    ...body,
+    footer(view),
+  ].map((l) => fit(l, cols));
 }

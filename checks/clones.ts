@@ -1,17 +1,37 @@
 import ts from 'typescript';
 import { parse } from './code.ts';
 
-type Source = { file: string; text: string };
+type Source = {
+  file: string;
+  text: string;
+};
 
-type Token = { kind: string; line: number };
+type Token = {
+  kind: string;
+  line: number;
+};
 
-type Spot = { end: number; file: string; start: number };
+type Spot = {
+  end: number;
+  file: string;
+  start: number;
+};
 
-export type Clone = { a: Spot; b: Spot; tokens: number };
+export type Clone = {
+  a: Spot;
+  b: Spot;
+  tokens: number;
+};
 
-type At = { file: number; index: number };
+type At = {
+  file: number;
+  index: number;
+};
 
-type Named = { file: string; list: Token[] };
+type Named = {
+  file: string;
+  list: Token[];
+};
 
 const literals = new Set([
   ts.SyntaxKind.BigIntLiteral,
@@ -49,7 +69,10 @@ export function tokens(text: string, exact = false): Token[] {
     }
     const start = node.getStart(source);
     const line = source.getLineAndCharacterOfPosition(start).line + 1;
-    out.push({ line, kind: kind(node, source, exact) });
+    out.push({
+      line,
+      kind: kind(node, source, exact),
+    });
   }
   visit(source);
   return out;
@@ -63,7 +86,13 @@ function windows(files: Token[][], size: number): Map<string, At[]> {
         .slice(index, index + size)
         .map((t) => t.kind)
         .join(' ');
-      seen.set(key, [...(seen.get(key) ?? []), { file, index }]);
+      seen.set(key, [
+        ...(seen.get(key) ?? []),
+        {
+          file,
+          index,
+        },
+      ]);
     }
   });
   return seen;
@@ -73,13 +102,25 @@ function pairKey(a: At, b: At, shift = 0): string {
   return `${a.file}:${a.index + shift}:${b.file}:${b.index + shift}`;
 }
 
-function pairs(seen: Map<string, At[]>, size: number): [At, At][] {
-  const out: [At, At][] = [];
+function pairs(
+  seen: Map<string, At[]>,
+  size: number,
+): [
+  At,
+  At,
+][] {
+  const out: [
+    At,
+    At,
+  ][] = [];
   for (const spots of seen.values()) {
     spots.forEach((a, i) => {
       for (const b of spots.slice(i + 1)) {
         if (a.file !== b.file || b.index - a.index >= size) {
-          out.push([a, b]);
+          out.push([
+            a,
+            b,
+          ]);
         }
       }
     });
@@ -91,7 +132,11 @@ function spot(files: Named[], at: At, length: number): Spot {
   const named = files[at.file];
   const first = named?.list[at.index]?.line ?? 0;
   const last = named?.list[at.index + length - 1]?.line ?? first;
-  return { end: last, file: named?.file ?? '', start: first };
+  return {
+    end: last,
+    file: named?.file ?? '',
+    start: first,
+  };
 }
 
 function cap(a: At, b: At, length: number): number {

@@ -4,17 +4,19 @@ import type { Report } from './files.ts';
 
 const tolerance = 0.5;
 
-type Files = { baseline: string; lcov: string };
+type Files = {
+  baseline: string;
+  lcov: string;
+};
 
 function round(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
 function total(lcov: string, field: 'LF' | 'LH'): number {
-  return [...lcov.matchAll(new RegExp(`^${field}:(\\d+)$`, 'gm'))].reduce(
-    (sum, match) => sum + Number(match[1]),
-    0,
-  );
+  return [
+    ...lcov.matchAll(new RegExp(`^${field}:(\\d+)$`, 'gm')),
+  ].reduce((sum, match) => sum + Number(match[1]), 0);
 }
 
 export function linesCovered(lcov: string): number {
@@ -56,13 +58,25 @@ export async function coverageReport(
   const current = linesCovered(await Bun.file(files.lcov).text());
   if (update) {
     await Bun.write(files.baseline, `{ "lines": ${current} }\n`);
-    return { code: 0, stderr: [], stdout: [`baseline is now ${current}%`] };
+    return {
+      code: 0,
+      stderr: [],
+      stdout: [
+        `baseline is now ${current}%`,
+      ],
+    };
   }
   const base = await readBaseline(files.baseline);
   const problem = drift(current, base);
   return {
     code: problem ? 1 : 0,
-    stderr: problem ? [problem] : [],
-    stdout: [`line coverage ${current}% (baseline ${base}%)`],
+    stderr: problem
+      ? [
+          problem,
+        ]
+      : [],
+    stdout: [
+      `line coverage ${current}% (baseline ${base}%)`,
+    ],
   };
 }

@@ -68,5 +68,10 @@ function changed(lcov: string, added: Added): string {
 }
 
 export function coverage(root: string, lcov: string, added: Added): string[] {
-  return lcov === '' ? [] : [total(root, lcov), changed(lcov, added)];
+  return lcov === ''
+    ? []
+    : [
+        total(root, lcov),
+        changed(lcov, added),
+      ];
 }

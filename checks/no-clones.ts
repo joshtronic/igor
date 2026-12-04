@@ -35,6 +35,9 @@ export const noClones: Check = {
     const tests = findClones(sources, size, true).filter(
       (c) => isTest(c.a.file) || isTest(c.b.file),
     );
-    return [...findClones(code, size), ...tests].map(finding);
+    return [
+      ...findClones(code, size),
+      ...tests,
+    ].map(finding);
   },
 };

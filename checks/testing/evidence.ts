@@ -1,7 +1,13 @@
 import { join } from 'node:path';
 import { git, scratchRepo } from '../../src/testing/index.ts';
 
-export const gate = [['sh', '-c', 'echo fine']];
+export const gate = [
+  [
+    'sh',
+    '-c',
+    'echo fine',
+  ],
+];
 
 export async function stage(
   dir: string,
@@ -20,9 +26,14 @@ export function addSource(sign: string): string {
   );
 }
 
-export async function fixedAdd(): Promise<{ base: string; dir: string }> {
+export async function fixedAdd(): Promise<{
+  base: string;
+  dir: string;
+}> {
   const dir = scratchRepo();
-  await stage(dir, { 'math.ts': addSource('-') });
+  await stage(dir, {
+    'math.ts': addSource('-'),
+  });
   git(dir, 'commit', '-q', '-m', 'feat: add');
   const base = git(dir, 'rev-parse', 'HEAD');
   await stage(dir, {
@@ -33,16 +44,27 @@ export async function fixedAdd(): Promise<{ base: string; dir: string }> {
     'math.ts': addSource('+'),
   });
   git(dir, 'commit', '-q', '-m', 'fix: add sums');
-  return { base, dir };
+  return {
+    base,
+    dir,
+  };
 }
 
 export function section(out: string, heading: string): string {
   return out.split(/^#+ /m).find((s) => s.startsWith(heading)) ?? '';
 }
 
-export async function libRepo(): Promise<{ base: string; dir: string }> {
+export async function libRepo(): Promise<{
+  base: string;
+  dir: string;
+}> {
   const dir = scratchRepo();
-  await stage(dir, { 'lib.ts': 'export const a = 1;\n' });
+  await stage(dir, {
+    'lib.ts': 'export const a = 1;\n',
+  });
   git(dir, 'commit', '-q', '-m', 'feat: lib');
-  return { dir, base: git(dir, 'rev-parse', 'HEAD') };
+  return {
+    dir,
+    base: git(dir, 'rev-parse', 'HEAD'),
+  };
 }

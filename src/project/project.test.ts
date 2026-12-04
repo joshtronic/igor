@@ -7,21 +7,34 @@ import { initProject, readConfig } from './index.ts';
 
 const scratch = scratchStore();
 
-const gates = [{ cmd: ['bun', 'test'], name: 'tests' }];
+const gates = [
+  {
+    cmd: [
+      'bun',
+      'test',
+    ],
+    name: 'tests',
+  },
+];
 
 function configFile(repo: string): string {
   return join(repo, '.igor', 'config.json');
 }
 
 function writeConfig(repo: string, text: string): void {
-  mkdirSync(join(repo, '.igor'), { recursive: true });
+  mkdirSync(join(repo, '.igor'), {
+    recursive: true,
+  });
   writeFileSync(configFile(repo), text);
 }
 
 test('init writes the config and registers the repo by folder name', () => {
   const repo = scratchRepo();
   const project = initProject(scratch.store(), repo, gates);
-  expect(project).toMatchObject({ name: basename(repo), path: repo });
+  expect(project).toMatchObject({
+    name: basename(repo),
+    path: repo,
+  });
   expect(readConfig(repo)).toEqual({
     gates,
     allowHosts: [],
@@ -52,7 +65,9 @@ test('init refuses a folder that is not a git repo', () => {
   expect(() => initProject(scratch.store(), plain, gates)).toThrow(
     `[project] not a git repository: ${plain}`,
   );
-  rmSync(plain, { recursive: true });
+  rmSync(plain, {
+    recursive: true,
+  });
 });
 
 test('init from inside a repo registers the repo root', () => {
@@ -76,6 +91,22 @@ test('a config that is not JSON names the file', () => {
   expect(() => readConfig(repo)).toThrow(configFile(repo));
 });
 
+const badFields: Record<string, unknown> = {
+  allowHosts: [
+    1,
+  ],
+  checks: 'lint',
+  defaultBranch: '',
+  gates: [
+    {
+      cmd: [],
+      name: 'empty',
+    },
+  ],
+  ship: 'yolo',
+  workflow: 'other',
+};
+
 test('each bad field is named, with the file', () => {
   const repo = scratchRepo();
   const good = {
@@ -86,16 +117,14 @@ test('each bad field is named, with the file', () => {
     ship: 'merge',
     workflow: 'change',
   };
-  const bad: [string, unknown][] = [
-    ['workflow', 'other'],
-    ['gates', [{ cmd: [], name: 'empty' }]],
-    ['checks', 'lint'],
-    ['allowHosts', [1]],
-    ['ship', 'yolo'],
-    ['defaultBranch', ''],
-  ];
-  for (const [field, value] of bad) {
-    writeConfig(repo, JSON.stringify({ ...good, [field]: value }));
+  for (const [field, value] of Object.entries(badFields)) {
+    writeConfig(
+      repo,
+      JSON.stringify({
+        ...good,
+        [field]: value,
+      }),
+    );
     expect(() => readConfig(repo)).toThrow(
       `[project] ${configFile(repo)}: bad ${field}`,
     );

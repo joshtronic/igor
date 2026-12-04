@@ -11,7 +11,11 @@ function stateDir(): string {
 
 function commit(dir: string, files: Record<string, string>, msg: string): void {
   for (const [file, text] of Object.entries(files)) {
-    Bun.spawnSync(['mkdir', '-p', join(dir, file, '..')]);
+    Bun.spawnSync([
+      'mkdir',
+      '-p',
+      join(dir, file, '..'),
+    ]);
     writeFileSync(join(dir, file), text);
   }
   git(dir, 'add', '-A');
@@ -32,7 +36,13 @@ function snapshot(repo: string): string {
 }
 
 function dirty(repo: string): void {
-  commit(repo, { 'notes.txt': 'base\n' }, 'notes');
+  commit(
+    repo,
+    {
+      'notes.txt': 'base\n',
+    },
+    'notes',
+  );
   writeFileSync(join(repo, 'notes.txt'), 'uncommitted edit\n');
   writeFileSync(join(repo, 'untracked.txt'), 'new\n');
 }
@@ -61,14 +71,42 @@ test('createWorktree branches from the base, not the checkout', () => {
   const repo = scratchRepo();
   const main = git(repo, 'rev-parse', 'main');
   git(repo, 'checkout', '-q', '-b', 'elsewhere');
-  commit(repo, { 'x.txt': 'x\n' }, 'elsewhere');
+  commit(
+    repo,
+    {
+      'x.txt': 'x\n',
+    },
+    'elsewhere',
+  );
   const { path } = createWorktree(repo, stateDir(), 8, 'main');
   expect(git(path, 'rev-parse', 'HEAD')).toBe(main);
 });
 
+test('createWorktree reuses an existing igor/<id> branch', () => {
+  const repo = scratchRepo();
+  git(repo, 'branch', 'igor/9');
+  commit(
+    repo,
+    {
+      'later.txt': 'later\n',
+    },
+    'main moves on',
+  );
+  const kept = git(repo, 'rev-parse', 'igor/9');
+  const { path } = createWorktree(repo, stateDir(), 9, 'main');
+  expect(git(path, 'branch', '--show-current')).toBe('igor/9');
+  expect(git(path, 'rev-parse', 'HEAD')).toBe(kept);
+});
+
 test('diffStat counts the change and names the test files', () => {
   const repo = scratchRepo();
-  commit(repo, { 'a.ts': 'one\ntwo\n' }, 'base');
+  commit(
+    repo,
+    {
+      'a.ts': 'one\ntwo\n',
+    },
+    'base',
+  );
   feature(repo, {
     'a.test.ts': 'test\n',
     'a.ts': 'one\nthree\nfour\n',
@@ -78,7 +116,10 @@ test('diffStat counts the change and names the test files', () => {
     added: 4,
     files: 3,
     removed: 1,
-    testFiles: ['a.test.ts', 'tests/b.ts'],
+    testFiles: [
+      'a.test.ts',
+      'tests/b.ts',
+    ],
   });
 });
 
@@ -86,7 +127,9 @@ test('shipBranch merges into origin and leaves the checkout alone', () => {
   const repo = scratchRepo();
   dirty(repo);
   const bare = withOrigin(repo);
-  feature(repo, { 'b.ts': 'b\n' });
+  feature(repo, {
+    'b.ts': 'b\n',
+  });
   const before = snapshot(repo);
   const shipped = shipBranch(repo, stateDir(), 'feature', 'main');
   expect(shipped.ok).toBe(true);
@@ -103,15 +146,21 @@ test('a rejected push is ok: false, with git’s output', () => {
   writeFileSync(join(bare, 'hooks', 'pre-receive'), '#!/bin/sh\nexit 1\n', {
     mode: 0o755,
   });
-  feature(repo, { 'b.ts': 'b\n' });
+  feature(repo, {
+    'b.ts': 'b\n',
+  });
   const shipped = shipBranch(repo, stateDir(), 'feature', 'main');
-  expect(shipped).toMatchObject({ ok: false });
+  expect(shipped).toMatchObject({
+    ok: false,
+  });
   expect(shipped.ok ? '' : shipped.output).toContain('pre-receive hook');
 });
 
 test('without origin, main checked out in the checkout is refused', () => {
   const repo = scratchRepo();
-  feature(repo, { 'b.ts': 'b\n' });
+  feature(repo, {
+    'b.ts': 'b\n',
+  });
   expect(shipBranch(repo, stateDir(), 'feature', 'main')).toEqual({
     ok: false,
     output: `main is checked out at ${repo}`,
@@ -120,7 +169,9 @@ test('without origin, main checked out in the checkout is refused', () => {
 
 test('without origin, main moves when no worktree has it', () => {
   const repo = scratchRepo();
-  feature(repo, { 'b.ts': 'b\n' });
+  feature(repo, {
+    'b.ts': 'b\n',
+  });
   git(repo, 'checkout', '-q', '-b', 'elsewhere');
   const shipped = shipBranch(repo, stateDir(), 'feature', 'main');
   expect(shipped.ok).toBe(true);
@@ -129,14 +180,30 @@ test('without origin, main moves when no worktree has it', () => {
 
 test('a conflict is ok: false and leaves every worktree clean', () => {
   const repo = scratchRepo();
-  commit(repo, { 'a.ts': 'base\n' }, 'base');
+  commit(
+    repo,
+    {
+      'a.ts': 'base\n',
+    },
+    'base',
+  );
   withOrigin(repo);
-  feature(repo, { 'a.ts': 'theirs\n' });
-  commit(repo, { 'a.ts': 'ours\n' }, 'ours');
+  feature(repo, {
+    'a.ts': 'theirs\n',
+  });
+  commit(
+    repo,
+    {
+      'a.ts': 'ours\n',
+    },
+    'ours',
+  );
   git(repo, 'push', '-q', 'origin', 'main');
   const state = stateDir();
   const shipped = shipBranch(repo, state, 'feature', 'main');
-  expect(shipped).toMatchObject({ ok: false });
+  expect(shipped).toMatchObject({
+    ok: false,
+  });
   const lists = git(repo, 'worktree', 'list', '--porcelain')
     .split('\n')
     .filter((l) => l.startsWith('worktree '))
@@ -150,21 +217,36 @@ test('a second ship reuses Igor’s worktree and builds on the first', () => {
   const repo = scratchRepo();
   const bare = withOrigin(repo);
   const state = stateDir();
-  feature(repo, { 'b.ts': 'b\n' });
+  feature(repo, {
+    'b.ts': 'b\n',
+  });
   expect(shipBranch(repo, state, 'feature', 'main').ok).toBe(true);
   git(repo, 'branch', 'second', 'main');
   const wt = join(stateDir(), 'second');
   git(repo, 'worktree', 'add', '-q', wt, 'second');
-  commit(wt, { 'c.ts': 'c\n' }, 'second work');
+  commit(
+    wt,
+    {
+      'c.ts': 'c\n',
+    },
+    'second work',
+  );
   expect(shipBranch(repo, state, 'second', 'main').ok).toBe(true);
   const files = git(bare, 'ls-tree', '--name-only', 'main').split('\n');
-  expect(files).toEqual(expect.arrayContaining(['b.ts', 'c.ts']));
+  expect(files).toEqual(
+    expect.arrayContaining([
+      'b.ts',
+      'c.ts',
+    ]),
+  );
 });
 
 test('shipping works where git has no name or email set', () => {
   const repo = scratchRepo();
   const bare = withOrigin(repo);
-  feature(repo, { 'b.ts': 'b\n' });
+  feature(repo, {
+    'b.ts': 'b\n',
+  });
   const home = process.env.HOME;
   process.env.HOME = stateDir();
   try {

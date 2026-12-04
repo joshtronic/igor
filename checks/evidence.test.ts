@@ -31,8 +31,16 @@ test('the full suite gives a count and every test by file', async () => {
 test('the gate is a table with a row per step', async () => {
   const { base, dir } = await fixedAdd();
   const steps = [
-    ['sh', '-c', 'echo fine'],
-    ['sh', '-c', 'echo broke; exit 1'],
+    [
+      'sh',
+      '-c',
+      'echo fine',
+    ],
+    [
+      'sh',
+      '-c',
+      'echo broke; exit 1',
+    ],
   ];
   const out = section(await evidence(dir, base, steps), 'Gate');
   expect(out).toContain('| Step | Result |');
@@ -44,16 +52,30 @@ test('the gate is a table with a row per step', async () => {
 test('evidence says so when no test files changed', async () => {
   const dir = scratchRepo();
   const base = git(dir, 'rev-parse', 'HEAD');
-  await stage(dir, { 'notes.txt': 'hi\n' });
+  await stage(dir, {
+    'notes.txt': 'hi\n',
+  });
   git(dir, 'commit', '-q', '-m', 'docs: notes');
   expect(await evidence(dir, base, gate)).toContain('No test files changed.');
 });
 
 test('gateSteps reads the check script from package.json', () => {
-  const json = JSON.stringify({ scripts: { check: 'bun run a && bun run b' } });
+  const json = JSON.stringify({
+    scripts: {
+      check: 'bun run a && bun run b',
+    },
+  });
   expect(gateSteps(json)).toEqual([
-    ['bun', 'run', 'a'],
-    ['bun', 'run', 'b'],
+    [
+      'bun',
+      'run',
+      'a',
+    ],
+    [
+      'bun',
+      'run',
+      'b',
+    ],
   ]);
   expect(() => gateSteps('{}')).toThrow('package.json has no check script');
 });
@@ -69,12 +91,24 @@ test('changes give the diff size, dependencies and suppressions', async () => {
 test('dependency changes list what was added, bumped, removed', async () => {
   const dir = scratchRepo();
   function deps(d: Record<string, string>): string {
-    return JSON.stringify({ devDependencies: d });
+    return JSON.stringify({
+      devDependencies: d,
+    });
   }
-  await stage(dir, { 'package.json': deps({ a: '1.0.0', c: '3.0.0' }) });
+  await stage(dir, {
+    'package.json': deps({
+      a: '1.0.0',
+      c: '3.0.0',
+    }),
+  });
   git(dir, 'commit', '-q', '-m', 'chore: deps');
   const base = git(dir, 'rev-parse', 'HEAD');
-  await stage(dir, { 'package.json': deps({ a: '1.1.0', b: '2.0.0' }) });
+  await stage(dir, {
+    'package.json': deps({
+      a: '1.1.0',
+      b: '2.0.0',
+    }),
+  });
   git(dir, 'commit', '-q', '-m', 'chore: more deps');
   expect(await evidence(dir, base, gate)).toContain(
     '📦 Dependencies:\n\n- 🔁 `a` 1.0.0 → 1.1.0\n- ➕ `b` 2.0.0\n- ➖ `c` 3.0.0',
@@ -96,7 +130,9 @@ test('a suppression the branch adds is listed with its reason', async () => {
 
 test('the full suite shows coverage and changed lines covered', async () => {
   const { base, dir } = await fixedAdd();
-  await stage(dir, { 'checks/coverage-baseline.json': '{ "lines": 90 }\n' });
+  await stage(dir, {
+    'checks/coverage-baseline.json': '{ "lines": 90 }\n',
+  });
   git(dir, 'commit', '-q', '-m', 'chore: baseline');
   const full = section(await evidence(dir, base, gate), '🧪 Full suite');
   expect(full).toContain('📈 Coverage 100% (baseline 90%, +10)');

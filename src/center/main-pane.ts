@@ -50,10 +50,30 @@ export function mainLines(card: Card | undefined, height: number): Line[] {
   if (!card) {
     return [];
   }
-  const top = [facts(card), [], track(card), []];
+  const top = [
+    facts(card),
+    [],
+    track(card),
+    [],
+  ];
   const room = Math.max(0, height - top.length - 2);
-  const body = card.detail.slice(-room).map((d) => [span(` ${d}`)]);
-  const gap = Array.from({ length: room - body.length }, (): Line => []);
-  const hint = [span(` ${hints[card.status]}`, 'dim')];
-  return [...top, ...body, ...gap, [], hint];
+  const body = card.detail.slice(-room).map((d) => [
+    span(` ${d}`),
+  ]);
+  const gap = Array.from(
+    {
+      length: room - body.length,
+    },
+    (): Line => [],
+  );
+  const hint = [
+    span(` ${hints[card.status]}`, 'dim'),
+  ];
+  return [
+    ...top,
+    ...body,
+    ...gap,
+    [],
+    hint,
+  ];
 }

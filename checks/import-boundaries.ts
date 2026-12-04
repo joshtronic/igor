@@ -43,7 +43,10 @@ function crossings(source: ts.SourceFile, file: string): Hit[] {
     }
     const message = crossing(file, literal.text);
     if (message) {
-      found.push({ message, offset: literal.getStart(source) });
+      found.push({
+        message,
+        offset: literal.getStart(source),
+      });
     }
   });
   return found;

@@ -3,14 +3,24 @@ import { render } from './render.ts';
 import { plain } from './spans.ts';
 import type { Card, View } from './view.ts';
 
-const steps = ['shape', 'approve', 'build', 'gates', 'proof', 'review', 'ship'];
+const steps = [
+  'shape',
+  'approve',
+  'build',
+  'gates',
+  'proof',
+  'review',
+  'ship',
+];
 
 function card(id: number, over: Partial<Card> = {}): Card {
   return {
     id,
     steps,
     added: 10,
-    detail: [`detail of #${id}`],
+    detail: [
+      `detail of #${id}`,
+    ],
     note: `note for #${id}`,
     project: 'acme/api',
     removed: 2,
@@ -27,9 +37,18 @@ function view(over: Partial<View> = {}): View {
   return {
     cards: [
       card(9),
-      card(7, { status: 'stuck', step: 'gates' }),
-      card(14, { status: 'working', step: 'build' }),
-      card(3, { status: 'done', step: 'ship' }),
+      card(7, {
+        status: 'stuck',
+        step: 'gates',
+      }),
+      card(14, {
+        status: 'working',
+        step: 'build',
+      }),
+      card(3, {
+        status: 'done',
+        step: 'ship',
+      }),
     ],
     cursor: 0,
     filter: '',
@@ -46,7 +65,10 @@ function screen(v: View, cols = 100, rows = 30): string[] {
 }
 
 test('every line is exactly the screen width', () => {
-  for (const cols of [100, 60]) {
+  for (const cols of [
+    100,
+    60,
+  ]) {
     for (const line of screen(view(), cols)) {
       expect(line).toHaveLength(cols);
     }
@@ -83,7 +105,13 @@ test('the selected card is marked with a bar on each of its lines', () => {
 
 test('a working card spins with the frame', () => {
   expect(screen(view()).join('\n')).toContain('⠋ #14');
-  expect(screen(view({ frame: 1 })).join('\n')).toContain('⠙ #14');
+  expect(
+    screen(
+      view({
+        frame: 1,
+      }),
+    ).join('\n'),
+  ).toContain('⠙ #14');
 });
 
 test('the main pane shows the selected item, its track and details', () => {
@@ -101,33 +129,80 @@ test('below 72 columns the main pane is hidden', () => {
 });
 
 test('done and score are their own panes', () => {
-  expect(screen(view({ pane: 'done' })).join('\n')).toContain('┌ Done 1 ');
-  expect(screen(view({ pane: 'score' })).join('\n')).toContain(
-    'TODO: the score lands in a later plan.',
-  );
+  expect(
+    screen(
+      view({
+        pane: 'done',
+      }),
+    ).join('\n'),
+  ).toContain('┌ Done 1 ');
+  expect(
+    screen(
+      view({
+        pane: 'score',
+      }),
+    ).join('\n'),
+  ).toContain('TODO: the score lands in a later plan.');
 });
 
 test('an empty inbox says so', () => {
-  const cards = [card(14, { status: 'working' })];
-  expect(screen(view({ cards })).join('\n')).toContain('Nothing needs you.');
+  const cards = [
+    card(14, {
+      status: 'working',
+    }),
+  ];
+  expect(
+    screen(
+      view({
+        cards,
+      }),
+    ).join('\n'),
+  ).toContain('Nothing needs you.');
 });
 
 test('a long list scrolls to keep the selected card in view', () => {
-  const cards = Array.from({ length: 20 }, (_, i) => card(i + 1));
-  const text = screen(view({ cards, cursor: 15 })).join('\n');
+  const cards = Array.from(
+    {
+      length: 20,
+    },
+    (_, i) => card(i + 1),
+  );
+  const text = screen(
+    view({
+      cards,
+      cursor: 15,
+    }),
+  ).join('\n');
   expect(text).toMatch(/│▌◆ #16 /);
 });
 
 test('the key line, or a prompt or message in its place', () => {
   expect(screen(view()).at(-1)).toStartWith(' j/k move · 1-9 jump');
-  const prompt = { label: 'push back', text: 'too big' };
-  expect(screen(view({ prompt })).at(-1)).toStartWith(' push back: too big');
-  expect(screen(view({ message: 'TODO: soon' })).at(-1)).toStartWith(
-    ' TODO: soon',
-  );
+  const prompt = {
+    label: 'push back',
+    text: 'too big',
+  };
+  expect(
+    screen(
+      view({
+        prompt,
+      }),
+    ).at(-1),
+  ).toStartWith(' push back: too big');
+  expect(
+    screen(
+      view({
+        message: 'TODO: soon',
+      }),
+    ).at(-1),
+  ).toStartWith(' TODO: soon');
 });
 
 test('the main pane ends with the keys for that item', () => {
-  const text = screen(view({ cursor: 1 })).join('\n');
+  const text = screen(
+    view({
+      cursor: 1,
+    }),
+  ).join('\n');
   expect(text).toContain('a approve · p push back · ⏎ open session');
 });
