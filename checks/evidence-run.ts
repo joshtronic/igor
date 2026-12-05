@@ -13,6 +13,7 @@ import { sharedHermeticEnv } from './hermetic.ts';
 export type Ran = {
   code: number;
   out: string;
+  timedOutAfter?: number;
 };
 
 export type Case = {
@@ -26,6 +27,8 @@ export type TestRun = Ran & {
   cases: Case[];
   lcov: string;
 };
+
+export const testRunLimit = 600000;
 
 const testCase = new RegExp(
   '<testcase name="([^"]*)"[^>]*?file="([^"]*)"[^>]*?'
@@ -41,18 +44,24 @@ const entities: Record<string, string> = {
   quot: '"',
 };
 
-export function run(cwd: string, command: string[]): Ran {
+export function run(cwd: string, command: string[], limit?: number): Ran {
   const env = sharedHermeticEnv();
   const ran = Bun.spawnSync(command, {
     cwd,
     env,
     stderr: 'pipe',
     stdout: 'pipe',
+    timeout: limit,
   });
   const out = `${ran.stdout.toString()}${ran.stderr.toString()}`;
   return {
     out,
-    code: ran.exitCode,
+    code: ran.exitCode ?? 1,
+    ...(ran.exitedDueToTimeout
+      ? {
+          timedOutAfter: limit,
+        }
+      : {}),
   };
 }
 
@@ -69,6 +78,24 @@ function cases(xml: string): Case[] {
     passed: !/<failure|<skipped/.test(m[3] ?? ''),
     skipped: (m[3] ?? '').includes('<skipped'),
   }));
+}
+
+function printedFailures(out: string): Case[] {
+  const found: Case[] = [];
+  let file = '';
+  for (const line of out.split('\n')) {
+    file = /^(\S+\.test\.ts):$/.exec(line)?.[1] ?? file;
+    const name = /^\(fail\) (.*) \[[\d.]+m?s\]$/.exec(line)?.[1];
+    if (name !== undefined) {
+      found.push({
+        file,
+        name,
+        passed: false,
+        skipped: false,
+      });
+    }
+  }
+  return found;
 }
 
 function readIfThere(file: string): string {
@@ -89,20 +116,24 @@ export function runTests(
   cwd: string,
   tests: string[],
   isCovered = false,
+  limit = testRunLimit,
 ): TestRun {
   const dir = mkdtempSync(join(tmpdir(), 'igor-junit-'));
   const report = join(dir, 'r.xml');
-  const ran = run(cwd, [
+  const command = [
     'bun',
     'test',
     '--reporter=junit',
     `--reporter-outfile=${report}`,
     ...coverageFlags(dir, isCovered),
     ...tests,
-  ]);
+  ];
+  const ran = run(cwd, command, limit);
   const result = {
     ...ran,
-    cases: cases(readIfThere(report)),
+    cases: ran.timedOutAfter
+      ? printedFailures(ran.out)
+      : cases(readIfThere(report)),
     lcov: readIfThere(join(dir, 'lcov.info')),
   };
   rmSync(dir, {
