@@ -8,6 +8,7 @@ import {
   isTest,
   runTests,
   shortRef,
+  testRunLimit,
 } from './evidence-run.ts';
 import type { Listed, TestChanges } from './evidence-tests.ts';
 import { listed, movedList, testCount, testList } from './evidence-tests.ts';
@@ -16,11 +17,12 @@ import {
   command,
   errors,
   mark,
+  outcome,
   paragraphs,
 } from './evidence-text.ts';
 
 function testBlock(parts: string[], ran: TestRun, shown: Listed): string {
-  const head = `${command(parts)} → exit ${ran.code} ${mark(ran.code)}`;
+  const head = `${command(parts)} → ${outcome(ran)}`;
   return paragraphs([
     head,
     shown.lines.join('\n'),
@@ -113,9 +115,9 @@ export function redGreen(root: string, base: string, t: TestChanges): Tested {
     ...tests,
   ];
   const red = atBase(root, base, files);
-  const redShown = listed(t, red.cases);
+  const redShown = listed(t, red);
   const green = runTests(root, tests);
-  const greenShown = listed(t, green.cases);
+  const greenShown = listed(t, green);
   const at = shortRef(root, base);
   const heading = `#### 🔴 Red: before the change (\`${at}\`)`;
   return {
@@ -134,13 +136,20 @@ function byFile(list: Case[]): string {
     .join('\n\n');
 }
 
-export function fullSuite(root: string, added: Added): Part {
-  const ran = runTests(root, [], true);
+export function fullSuite(
+  root: string,
+  added: Added,
+  limit = testRunLimit,
+): Part {
+  const ran = runTests(root, [], true, limit);
   const failed = ran.cases.filter((c) => !(c.passed || c.skipped)).length;
   const skipped = ran.cases.filter((c) => c.skipped).length;
   const passed = ran.cases.length - failed - skipped;
   const counts = `${passed} passed, ${failed} failed, ${skipped} skipped`;
-  const count = `${mark(failed)} ${counts}`;
+  const count =
+    ran.timedOutAfter === undefined
+      ? `${mark(failed)} ${counts}`
+      : `❌ timed out after ${ran.timedOutAfter / 1000}s: ${counts}`;
   const all = `<details><summary>All tests</summary>\n\n${byFile(ran.cases)}`;
   return {
     id: 'full-suite',
