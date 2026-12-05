@@ -20,7 +20,7 @@ For every one:
   - impossible: the code no longer allows it (a type, an API change);
   - check: a test or a lint rule now fails when it happens;
   - watch: neither is possible yet; say what to look for.
-  Give the name of the test, rule or file, and one line of reason.
+    Give the name of the test, rule or file, and one line of reason.
 
 Return a build with these fields:
 
