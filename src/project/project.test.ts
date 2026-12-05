@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { scratchRepo, scratchStore } from '../testing/index.ts';
+import { git, scratchRepo, scratchStore } from '../testing/index.ts';
 import { initProject, readConfig } from './index.ts';
 
 const scratch = scratchStore();
@@ -45,7 +45,21 @@ test('init writes the config and registers the repo by folder name', () => {
   });
 });
 
-test('the default branch is the branch the repo is on', () => {
+test('the default branch is the one origin points at', () => {
+  const repo = scratchRepo('trunk');
+  git(repo, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD');
+  git(
+    repo,
+    'symbolic-ref',
+    'refs/remotes/origin/HEAD',
+    'refs/remotes/origin/trunk',
+  );
+  git(repo, 'checkout', '-q', '-b', 'task/other');
+  initProject(scratch.store(), repo, gates);
+  expect(readConfig(repo).defaultBranch).toBe('trunk');
+});
+
+test('without origin, the default branch is the one checked out', () => {
   const repo = scratchRepo('trunk');
   initProject(scratch.store(), repo, gates);
   expect(readConfig(repo).defaultBranch).toBe('trunk');
@@ -58,6 +72,23 @@ test('init again returns the same project and keeps the config', () => {
   expect(again).toEqual(first);
   expect(readConfig(repo).gates).toEqual(gates);
   expect(scratch.store().projects()).toHaveLength(2);
+});
+
+test('init again with gates refuses and keeps the config', () => {
+  const repo = scratchRepo();
+  initProject(scratch.store(), repo, gates);
+  const other = [
+    {
+      cmd: [
+        'make',
+      ],
+      name: 'build',
+    },
+  ];
+  expect(() => initProject(scratch.store(), repo, other)).toThrow(
+    '.igor/config.json already exists; change its gates there',
+  );
+  expect(readConfig(repo).gates).toEqual(gates);
 });
 
 test('init refuses a folder that is not a git repo', () => {
