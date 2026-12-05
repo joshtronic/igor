@@ -33,3 +33,12 @@ export function operatorInbox(
     ...items.filter((i) => i.stuck === null),
   ];
 }
+
+export function waitingLine(s: Store, w: Workflow): string {
+  const items = operatorInbox(s, w).map((i) =>
+    i.stuck === null ? `#${i.id} at ${i.step}` : `#${i.id} stuck at ${i.step}`,
+  );
+  return items.length > 0
+    ? `waiting on you: ${items.join(', ')}`
+    : 'nothing to do';
+}
