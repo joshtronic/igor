@@ -63,12 +63,17 @@ function outagesInRow(s: Store, item: ItemState): number {
   return runs.length - last - 1;
 }
 
-export function moved(ctx: Ctx, outcome: Outcome): Worked {
+export function moved(ctx: Ctx, outcome: Outcome, reason?: string): Worked {
   move(ctx.deps.store, ctx.w, ctx.item.id, outcome);
   return {
     outcome,
     itemId: ctx.item.id,
     step: ctx.item.step,
+    ...(reason === undefined
+      ? {}
+      : {
+          reason,
+        }),
   };
 }
 

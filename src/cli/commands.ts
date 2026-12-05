@@ -8,6 +8,7 @@ import { operatorInbox, waitingLine } from '../inbox/index.ts';
 import { createItem, itemState, move, retry } from '../item/index.ts';
 import { initProject } from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
+import type { Worked } from '../runner/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -155,6 +156,11 @@ function approve(c: Ctx, id: number): string {
   return `#${id} approved; now at ${move(c.store, w, id, 'approve').step}`;
 }
 
+function workedLine(done: Worked): string {
+  const why = done.reason === undefined ? '' : `: ${done.reason}`;
+  return `#${done.itemId} ${done.step}: ${done.outcome}${why}`;
+}
+
 async function work(c: Ctx): Promise<number> {
   const tokenFile = join(c.env.configDir, 'claude-token');
   if (!existsSync(tokenFile)) {
@@ -179,9 +185,7 @@ async function work(c: Ctx): Promise<number> {
     let said = '';
     do {
       const done = await workOnce(deps);
-      const line = done
-        ? `#${done.itemId} ${done.step}: ${done.outcome}`
-        : waitingLine(c.store, w);
+      const line = done ? workedLine(done) : waitingLine(c.store, w);
       if (line !== said) {
         c.io.out(line);
       }

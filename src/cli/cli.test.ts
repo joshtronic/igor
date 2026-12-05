@@ -131,6 +131,18 @@ test('an item goes from idea to main, with a pushback on the way', async () => {
   }
 });
 
+test('a ship git refuses says why, in work and in show', async () => {
+  const c = await started();
+  await work(c, 1);
+  await c.run('approve', '1');
+  await work(c, 3);
+  git(c.repo, 'checkout', '-q', 'main');
+  await c.run('approve', '1');
+  const why = `main is checked out at ${c.repo}`;
+  expect((await c.run('work', '--once')).out).toBe(`#1 ship: fail: ${why}`);
+  expect((await c.run('show', '1')).out).toContain(`ship failed: ${why}`);
+});
+
 test('approve on an item that is not waiting on you is refused', async () => {
   const c = await started();
   const ran = await c.run('approve', '1');
