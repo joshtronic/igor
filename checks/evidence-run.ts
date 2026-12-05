@@ -80,11 +80,11 @@ function cases(xml: string): Case[] {
   }));
 }
 
-function printedFailures(out: string): Case[] {
+export function printedFailures(out: string): Case[] {
   const found: Case[] = [];
   let file = '';
   for (const line of out.split('\n')) {
-    file = /^(\S+\.test\.ts):$/.exec(line)?.[1] ?? file;
+    file = /^(?:::group::)?(\S+\.test\.ts):$/.exec(line)?.[1] ?? file;
     const name = /^\(fail\) (.*) \[[\d.]+m?s\]$/.exec(line)?.[1];
     if (name !== undefined) {
       found.push({
