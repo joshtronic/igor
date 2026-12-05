@@ -8,7 +8,7 @@ export function briefs(): Record<string, string> {
       'shape',
     ].map((step) => [
       step,
-      readFileSync(join(import.meta.dir, `${step}.txt`), 'utf8'),
+      readFileSync(join(import.meta.dir, `${step}.md`), 'utf8'),
     ]),
   );
 }

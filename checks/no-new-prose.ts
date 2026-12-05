@@ -8,8 +8,8 @@ const prose = /\.(md|markdown|txt|text|rst|adoc|org)$/;
 const allowed = [
   'AGENTS.md',
   'README.md',
-  'src/briefs/build.txt',
-  'src/briefs/shape.txt',
+  'src/briefs/build.md',
+  'src/briefs/shape.md',
 ];
 
 export const noNewProse: Check = {
