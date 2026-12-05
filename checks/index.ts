@@ -3,6 +3,7 @@ import { caughtErrors } from './caught-errors.ts';
 import { commitMessages } from './commit-messages.ts';
 import { depsAllowlist } from './deps-allowlist.ts';
 import { fileNames } from './file-names.ts';
+import { fileTypes } from './file-types.ts';
 import type { Check, Finding, Report } from './files.ts';
 import { fillerTestNames } from './filler-test-names.ts';
 import { functionBlankLines } from './function-blank-lines.ts';
@@ -13,7 +14,6 @@ import { noCasts } from './no-casts.ts';
 import { noClones } from './no-clones.ts';
 import { noComments } from './no-comments.ts';
 import { noFinally } from './no-finally.ts';
-import { noNewProse } from './no-new-prose.ts';
 import { noRawError } from './no-raw-error.ts';
 import { preferIncludes } from './prefer-includes.ts';
 import { sortedObjectKeys } from './sorted-object-keys.ts';
@@ -26,7 +26,7 @@ import { topLevelBlankLines } from './top-level-blank-lines.ts';
 export const checks: Check[] = [
   noComments,
   depsAllowlist,
-  noNewProse,
+  fileTypes,
   importBoundaries,
   lineLength,
   noBareJsonParse,
