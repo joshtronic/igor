@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runTests } from './evidence-run.ts';
+import { printedFailures, runTests } from './evidence-run.ts';
 import { fullSuite } from './evidence-testing.ts';
 import { listed } from './evidence-tests.ts';
 import { outcome } from './evidence-text.ts';
@@ -86,4 +86,20 @@ test('a full suite that is stopped says so', () => {
   expect(part.summary).toBe(
     '❌ timed out after 3s: 0 passed, 1 failed, 0 skipped',
   );
+});
+
+test('failures printed inside a CI log group keep their file', () => {
+  const out =
+    '::group::src/a.test.ts:\n'
+    + '(pass) passes [0.10ms]\n'
+    + '(fail) fails [3005.85ms]\n'
+    + '::endgroup::\n';
+  expect(printedFailures(out)).toEqual([
+    {
+      file: 'src/a.test.ts',
+      name: 'fails',
+      passed: false,
+      skipped: false,
+    },
+  ]);
 });
