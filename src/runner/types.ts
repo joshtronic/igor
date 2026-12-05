@@ -16,6 +16,7 @@ export type Worked = {
   itemId: number;
   outcome: Outcome | 'recorded';
   step: string;
+  reason?: string;
 };
 
 export type Ctx = {

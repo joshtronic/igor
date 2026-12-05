@@ -57,6 +57,14 @@ function holder(actor: Actor | null, step: string): string {
     : `with ${actor.type}`;
 }
 
+function bouncedNote(item: ItemState): string | undefined {
+  if (!item.bounced) {
+    return undefined;
+  }
+  const lines = item.bounced.reason.split('\n').filter((l) => l.trim());
+  return `${item.bounced.step} failed: ${lines.at(-1) ?? ''}`;
+}
+
 function details(item: ItemState): string[] {
   const artifacts = Object.entries(item.artifacts).flatMap(([name, value]) => [
     name,
@@ -95,7 +103,11 @@ export function cardOf(s: Store, w: Workflow, id: number, now: Date): Card {
     added: 0,
     detail: details(item),
     id: item.id,
-    note: item.stuck ?? notes[item.step] ?? holder(item.with, item.step),
+    note:
+      item.stuck
+      ?? bouncedNote(item)
+      ?? notes[item.step]
+      ?? holder(item.with, item.step),
     project: project?.name ?? '?',
     removed: 0,
     since: age(

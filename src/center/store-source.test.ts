@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { itemState, settle } from '../item/index.ts';
+import { itemState, move, settle } from '../item/index.ts';
 import { itemAt, scratchStore } from '../testing/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -215,4 +215,25 @@ test('a done item reads as done', () => {
       kind: 'quit',
     }),
   ).toBe('');
+});
+
+test('an item sent back by a failure says why, in one line', () => {
+  const id = create('success', 'approve', 'success', 'success', 'success');
+  move(scratch.store(), w, id, 'approve');
+  scratch.store().append({
+    data: {
+      result: {
+        ok: true,
+        outcome: 'fail',
+        reason: 'Auto-merging a.ts\nAutomatic merge failed\n',
+      },
+      step: 'ship',
+    },
+    itemId: id,
+    type: 'run.recorded',
+  });
+  move(scratch.store(), w, id, 'fail');
+  expect(cards().find((c) => c.id === id)?.note).toBe(
+    'ship failed: Automatic merge failed',
+  );
 });

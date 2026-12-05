@@ -35,6 +35,11 @@ export function showItem(s: Store, w: Workflow, id: number): string {
           `stuck: ${item.stuck}`,
         ]
       : []),
+    ...(item.bounced
+      ? [
+          `${item.bounced.step} failed: ${item.bounced.reason}`,
+        ]
+      : []),
     ...item.openPushbacks.map(
       (p) => `open pushback #${p.id} at ${p.step}: ${p.note}`,
     ),
