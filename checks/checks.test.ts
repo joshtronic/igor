@@ -39,10 +39,15 @@ test('deps-allowlist passes the approved packages', async () => {
   expect(await run('deps-allowlist', 'deps-allowlist/good')).toEqual([]);
 });
 
-test('no-new-markdown finds any markdown but README and AGENTS', async () => {
-  expect(await lines('no-new-markdown')).toEqual([
+test('file-types finds types, bare files, markdown not listed', async () => {
+  expect(await lines('file-types')).toEqual([
+    'NOTES:1',
+    'docs/guide.rst:1',
+    'docs/intro.markdown:1',
     'docs/spec.md:1',
+    'src/briefs/extra.md:1',
     'src/notes.md:1',
+    'src/notes.txt:1',
   ]);
 });
 

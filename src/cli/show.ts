@@ -1,0 +1,55 @@
+import { itemState } from '../item/index.ts';
+import { isRecord } from '../json/index.ts';
+import type { Event, Store } from '../store/index.ts';
+import type { Workflow } from '../workflow/index.ts';
+
+function described(e: Event): string {
+  const d = isRecord(e.data) ? e.data : {};
+  const detail: Record<string, string> = {
+    'artifact.settled': `${d.step}`,
+    'item.moved': `${d.from} → ${d.to} (${d.outcome})`,
+    'item.retried': `${d.reason}`,
+    'pushback.opened': `#${d.pushbackId} at ${d.step}: ${d.note}`,
+    'pushback.resolved': `#${d.pushbackId}`,
+    'run.recorded': `${d.step}`,
+  };
+  return `  ${e.createdAt}  ${e.type}  ${detail[e.type] ?? ''}`.trimEnd();
+}
+
+function indented(value: unknown): string[] {
+  return JSON.stringify(value, null, 2)
+    .split('\n')
+    .map((l) => `    ${l}`);
+}
+
+export function showItem(s: Store, w: Workflow, id: number): string {
+  const item = itemState(s, w, id);
+  const holder = item.with
+    ? `with ${item.with.type === 'igor' ? 'Igor' : item.with.type}`
+    : 'finished';
+  return [
+    `#${item.id} ${item.title}`,
+    `at ${item.step} · ${holder}`,
+    ...(item.stuck
+      ? [
+          `stuck: ${item.stuck}`,
+        ]
+      : []),
+    ...item.openPushbacks.map(
+      (p) => `open pushback #${p.id} at ${p.step}: ${p.note}`,
+    ),
+    '',
+    'history',
+    ...s
+      .events({
+        itemId: id,
+      })
+      .map(described),
+    '',
+    'artifacts',
+    ...Object.entries(item.artifacts).flatMap(([name, value]) => [
+      `  ${name}`,
+      ...indented(value),
+    ]),
+  ].join('\n');
+}
