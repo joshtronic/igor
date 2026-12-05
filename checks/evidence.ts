@@ -1,5 +1,6 @@
 import { IgorError } from '../src/errors/index.ts';
 import { isRecord, parseJson } from '../src/json/index.ts';
+import { briefChanges } from './evidence-briefs.ts';
 import { callers } from './evidence-callers.ts';
 import type { Added } from './evidence-diff.ts';
 import { addedLines, dependencyChanges, diffSize } from './evidence-diff.ts';
@@ -91,6 +92,7 @@ async function changes(
   const calls = callers(root, base);
   const suppressed = await suppressionsAdded(root, added);
   const size = diffSize(root, base);
+  const briefs = briefChanges(root, base);
   return [
     {
       id: 'size',
@@ -121,6 +123,12 @@ async function changes(
       label: 'Suppressions added',
       summary: counted(suppressed),
       text: suppressed,
+    },
+    {
+      id: 'briefs',
+      label: 'Briefs changed',
+      summary: counted(briefs),
+      text: briefs,
     },
   ];
 }
