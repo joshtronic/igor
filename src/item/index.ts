@@ -24,8 +24,10 @@ function titleOf(idea: string): string {
   if (first.length <= titleLength) {
     return first;
   }
-  const space = first.slice(0, titleLength + 1).lastIndexOf(' ');
-  return first.slice(0, space > 0 ? space : titleLength).trimEnd();
+  const room = titleLength - 1;
+  const space = first.slice(0, room + 1).lastIndexOf(' ');
+  const cut = first.slice(0, space > 0 ? space : room);
+  return `${cut.replace(/[\s,.;:]+$/, '')}…`;
 }
 
 function actorAt(w: Workflow, step: string): Actor | null {
