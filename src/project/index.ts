@@ -95,6 +95,45 @@ export function readConfig(repo: string): ProjectConfig {
   };
 }
 
+function defaultBranchOf(repo: string): string {
+  const origin = gitOutput(repo, [
+    'symbolic-ref',
+    '--short',
+    'refs/remotes/origin/HEAD',
+  ])?.trim();
+  if (origin) {
+    return origin.replace(/^origin\//, '');
+  }
+  return (
+    gitOutput(repo, [
+      'symbolic-ref',
+      '--short',
+      'HEAD',
+    ])?.trim() ?? 'main'
+  );
+}
+
+function writeConfig(repo: string, gates: Command[]): void {
+  if (existsSync(configPath(repo))) {
+    if (gates.length > 0) {
+      fail('.igor/config.json already exists; change its gates there');
+    }
+    return;
+  }
+  const config: ProjectConfig = {
+    gates,
+    allowHosts: [],
+    checks: [],
+    defaultBranch: defaultBranchOf(repo),
+    ship: 'merge',
+    workflow: 'change',
+  };
+  mkdirSync(join(repo, '.igor'), {
+    recursive: true,
+  });
+  writeFileSync(configPath(repo), `${JSON.stringify(config, null, 2)}\n`);
+}
+
 export function initProject(s: Store, path: string, gates: Command[]): Project {
   const repo = gitOutput(path, [
     'rev-parse',
@@ -103,26 +142,7 @@ export function initProject(s: Store, path: string, gates: Command[]): Project {
   if (!repo) {
     fail(`not a git repository: ${path}`);
   }
-  if (!existsSync(configPath(repo))) {
-    const defaultBranch =
-      gitOutput(repo, [
-        'symbolic-ref',
-        '--short',
-        'HEAD',
-      ])?.trim() ?? 'main';
-    const config: ProjectConfig = {
-      defaultBranch,
-      gates,
-      allowHosts: [],
-      checks: [],
-      ship: 'merge',
-      workflow: 'change',
-    };
-    mkdirSync(join(repo, '.igor'), {
-      recursive: true,
-    });
-    writeFileSync(configPath(repo), `${JSON.stringify(config, null, 2)}\n`);
-  }
+  writeConfig(repo, gates);
   const known = s.projects().find((p) => p.path === repo);
   return (
     known
