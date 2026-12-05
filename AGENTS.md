@@ -20,6 +20,13 @@
   ahead of it. Merge upward; never rebase or force-push a pushed branch.
 - The pre-push hook gates each pushed commit in its own worktree.
 
+## Fixtures
+
+- `checks/fixtures/` holds files that break the rules on purpose, next to
+  ones that follow them, so each check can show what it refuses. Never
+  use a fixture as an example of how to write code, except for another
+  fixture. The file checks skip the folder.
+
 ## Evidence
 
 - Evidence is generated, never written: run
