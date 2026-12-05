@@ -1,7 +1,7 @@
 import { run } from './evidence-run.ts';
 import { fence } from './evidence-text.ts';
 
-const briefs = 'src/briefs';
+const briefs = 'src/briefs/*.md';
 
 const marks: Record<string, string> = {
   A: '➕',
