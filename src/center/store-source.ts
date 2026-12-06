@@ -18,6 +18,7 @@ export type Source = {
 
 const notes: Record<string, string> = {
   approve: 'Spec ready to approve',
+  pr: 'Igor is opening the PR',
   review: 'Ready for your review',
 };
 

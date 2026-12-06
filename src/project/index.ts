@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
+import type { Forge } from '../forge/index.ts';
+import { forgeNames, forgeOf, hostOf, isForge } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import type { Project, Store } from '../store/index.ts';
@@ -14,8 +16,8 @@ export type ProjectConfig = {
   allowHosts: string[];
   checks: Command[];
   defaultBranch: string;
+  forge: Forge;
   gates: Command[];
-  ship: 'merge' | 'pr';
   workflow: 'change';
 };
 
@@ -45,15 +47,6 @@ function command(v: unknown): Command | undefined {
 function commands(v: unknown): Command[] | undefined {
   const list = Array.isArray(v) ? v.map(command) : undefined;
   return list?.every((c) => c !== undefined) ? list : undefined;
-}
-
-const ships = [
-  'merge',
-  'pr',
-] as const;
-
-function ship(v: unknown): 'merge' | 'pr' | undefined {
-  return ships.find((s) => s === v);
 }
 
 function branch(v: unknown): string | undefined {
@@ -86,8 +79,8 @@ export function readConfig(repo: string): ProjectConfig {
     allowHosts: need(strings(data.allowHosts), 'allowHosts'),
     checks: need(commands(data.checks), 'checks'),
     defaultBranch: need(branch(data.defaultBranch), 'defaultBranch'),
+    forge: need(isForge(data.forge) ? data.forge : undefined, 'forge'),
     gates: need(commands(data.gates), 'gates'),
-    ship: need(ship(data.ship), 'ship'),
     workflow: need(
       data.workflow === 'change' ? 'change' : undefined,
       'workflow',
@@ -113,7 +106,29 @@ function defaultBranchOf(repo: string): string {
   );
 }
 
-function writeConfig(repo: string, gates: Command[]): void {
+function forgeFor(repo: string, named: Forge | undefined): Forge {
+  const url = gitOutput(repo, [
+    'remote',
+    'get-url',
+    'origin',
+  ])?.trim();
+  if (!url) {
+    fail('no origin remote; Igor works on repos that have one');
+  }
+  const forge = named ?? forgeOf(url);
+  if (forge === undefined) {
+    fail(
+      `can't tell which forge ${hostOf(url) ?? url} is; `
+        + 'run igor init --forge github, gitlab or forgejo',
+    );
+  }
+  if (forge !== 'github') {
+    fail(`${forgeNames[forge]} isn't supported yet`);
+  }
+  return forge;
+}
+
+function writeConfig(repo: string, gates: Command[], forge: Forge): void {
   if (existsSync(configPath(repo))) {
     if (gates.length > 0) {
       fail('.igor/config.json already exists; change its gates there');
@@ -121,11 +136,11 @@ function writeConfig(repo: string, gates: Command[]): void {
     return;
   }
   const config: ProjectConfig = {
+    forge,
     gates,
     allowHosts: [],
     checks: [],
     defaultBranch: defaultBranchOf(repo),
-    ship: 'merge',
     workflow: 'change',
   };
   mkdirSync(join(repo, '.igor'), {
@@ -134,7 +149,12 @@ function writeConfig(repo: string, gates: Command[]): void {
   writeFileSync(configPath(repo), `${JSON.stringify(config, null, 2)}\n`);
 }
 
-export function initProject(s: Store, path: string, gates: Command[]): Project {
+export function initProject(
+  s: Store,
+  path: string,
+  gates: Command[],
+  forge?: Forge,
+): Project {
   const repo = gitOutput(path, [
     'rev-parse',
     '--show-toplevel',
@@ -142,7 +162,7 @@ export function initProject(s: Store, path: string, gates: Command[]): Project {
   if (!repo) {
     fail(`not a git repository: ${path}`);
   }
-  writeConfig(repo, gates);
+  writeConfig(repo, gates, forgeFor(repo, forge));
   const known = s.projects().find((p) => p.path === repo);
   return (
     known

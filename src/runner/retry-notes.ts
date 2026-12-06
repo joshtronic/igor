@@ -3,7 +3,7 @@ import type { RunResult } from '../engine/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
-import { recorded, runsAt } from './record.ts';
+import { recorded, runsAt, runsOf } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
 
 const tailLines = 40;
@@ -46,10 +46,27 @@ function hookNote(s: Store, item: ItemState): string[] {
   ];
 }
 
+function conflictNote(s: Store, item: ItemState): string[] {
+  const conflicts = runsOf(s, item.id, 'gates').at(-1)?.conflicts;
+  if (item.step !== 'build' || !isRecord(conflicts)) {
+    return [];
+  }
+  const base = String(conflicts.base);
+  const files = Array.isArray(conflicts.files) ? conflicts.files : [];
+  return [
+    '',
+    `Igor started merging origin/${base} into this branch.`,
+    `These files conflict with ${base}: ${files.join(', ')}`,
+    'Each holds conflict markers (<<<<<<< and >>>>>>>). Resolve every one,',
+    'keeping what both sides meant. Igor commits the merge with your work.',
+  ];
+}
+
 export function failureNotes(s: Store, item: ItemState): string[] {
   return [
     ...gateNotes(item),
     ...hookNote(s, item),
+    ...conflictNote(s, item),
   ];
 }
 

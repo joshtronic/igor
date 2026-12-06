@@ -49,9 +49,20 @@
         "type": "proof"
       },
       "next": {
-        "success": "review"
+        "success": "pr"
       },
       "artifact": "proof"
+    },
+    {
+      "name": "pr",
+      "actor": {
+        "type": "pr"
+      },
+      "next": {
+        "success": "review",
+        "behind": "gates"
+      },
+      "artifact": "pr"
     },
     {
       "name": "review",

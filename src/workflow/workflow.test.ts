@@ -55,9 +55,19 @@ test('the change workflow loads, in order', () => {
     'build',
     'gates',
     'proof',
+    'pr',
     'review',
     'ship',
   ]);
+});
+
+test('proof goes on to pr, and an opened PR waits at review', () => {
+  expect(nextStep(workflow, 'proof', 'success')).toBe('pr');
+  expect(nextStep(workflow, 'pr', 'success')).toBe('review');
+});
+
+test('a branch behind main goes back to gates', () => {
+  expect(nextStep(workflow, 'pr', 'behind')).toBe('gates');
 });
 
 test('pushback at approve goes back to shape', () => {
@@ -87,6 +97,7 @@ test('every actor in the change workflow has a type', () => {
     'igor',
     'gates',
     'proof',
+    'pr',
     'operator',
     'ship',
   ]);
@@ -229,7 +240,7 @@ test('asking about a step that does not exist throws', () => {
   expect(() => nextStep(workflow, 'nowhere', 'success')).toThrow(/nowhere/);
 });
 
-test('gates, proof and ship each leave an artifact', () => {
+test('gates, proof, pr and ship each leave an artifact', () => {
   const made = workflow.steps
     .filter((s) => s.actor.type !== 'igor' && s.actor.type !== 'operator')
     .map((s) => [
@@ -244,6 +255,10 @@ test('gates, proof and ship each leave an artifact', () => {
     [
       'proof',
       'proof',
+    ],
+    [
+      'pr',
+      'pr',
     ],
     [
       'ship',

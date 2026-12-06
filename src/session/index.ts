@@ -115,8 +115,8 @@ export async function openSession(
   if (!project) {
     throw new IgorError('session', `item #${itemId} has no project`);
   }
-  const base = readConfig(project.path).defaultBranch;
-  const { path } = createWorktree(project.path, d.stateDir, itemId, base);
+  const base = `origin/${readConfig(project.path).defaultBranch}`;
+  const { path } = createWorktree(project.path, d.stateDir, item, base);
   const claude = Bun.spawn(
     [
       d.bin ?? 'claude',

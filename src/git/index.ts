@@ -1,13 +1,25 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ran } from './run.ts';
-import { gitOutput, run, withoutGitVars } from './run.ts';
-import type { Shipped } from './ship.ts';
-import { identity, shipBranch } from './ship.ts';
+import { gitOutput, identity, run, withoutGitVars } from './run.ts';
+import type { Updated } from './update.ts';
+import {
+  conflictsLeft,
+  fetchBase,
+  hasBase,
+  isMerging,
+  updateBranch,
+} from './update.ts';
 
-export type { Shipped };
-
-export { gitOutput, shipBranch, withoutGitVars };
+export type { Updated };
+export {
+  conflictsLeft,
+  fetchBase,
+  gitOutput,
+  hasBase,
+  updateBranch,
+  withoutGitVars,
+};
 
 export type DiffStat = {
   added: number;
@@ -16,17 +28,51 @@ export type DiffStat = {
   testFiles: string[];
 };
 
+export type Titled = {
+  id: number;
+  title: string;
+};
+
+const slugLength = 40;
+
+function slugOf(title: string): string {
+  const words = title.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  let slug = '';
+  for (const word of words) {
+    const longer = slug === '' ? word : `${slug}-${word}`;
+    if (longer.length > slugLength) {
+      break;
+    }
+    slug = longer;
+  }
+  return slug;
+}
+
+export function branchOf(item: Titled): string {
+  const slug = slugOf(item.title);
+  return slug === '' ? `igor/${item.id}` : `igor/${item.id}-${slug}`;
+}
+
+export function pushBranch(repo: string, branch: string): Ran {
+  return run(repo, [
+    'push',
+    '-q',
+    'origin',
+    `refs/heads/${branch}:refs/heads/${branch}`,
+  ]);
+}
+
 export function createWorktree(
   repo: string,
   stateDir: string,
-  itemId: number,
+  item: Titled,
   base: string,
 ): {
   branch: string;
   path: string;
 } {
-  const branch = `igor/${itemId}`;
-  const path = join(stateDir, 'worktrees', String(itemId));
+  const branch = branchOf(item);
+  const path = join(stateDir, 'worktrees', String(item.id));
   if (!existsSync(path)) {
     const hasBranch = run(repo, [
       'rev-parse',
@@ -103,7 +149,7 @@ export function commitWork(dir: string, message: string): Ran {
     '--cached',
     '--quiet',
   ]);
-  if (staged.ok) {
+  if (staged.ok && !isMerging(dir)) {
     return {
       ok: true,
       out: '',

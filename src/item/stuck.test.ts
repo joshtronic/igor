@@ -54,7 +54,7 @@ test('one gate failure is not stuck; two in a row are', () => {
 
 test('a success between failures resets the count', () => {
   const id = create();
-  walk(id, ...toGates, 'fail', 'success', 'success', 'success');
+  walk(id, ...toGates, 'fail', 'success', 'success', 'success', 'success');
   walk(id, 'pushback', 'success', 'fail');
   expect(stuck(id)).toBeNull();
 });

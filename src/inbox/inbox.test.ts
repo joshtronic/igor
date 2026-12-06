@@ -34,6 +34,7 @@ test('the inbox holds items with the operator, across projects', () => {
   const approve = create(scratch.projectId(), 'success');
   const review = create(other, 'success', 'approve', 'success', 'success');
   move(scratch.store(), w, review, 'success');
+  move(scratch.store(), w, review, 'success');
   expect(ids()).toEqual([
     approve,
     review,
@@ -76,6 +77,7 @@ test('a project filter keeps only those projects', () => {
 test('done items are not in the inbox', () => {
   const id = create(scratch.projectId(), 'success', 'approve', 'success');
   for (const outcome of [
+    'success',
     'success',
     'success',
     'approve',

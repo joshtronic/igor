@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunResult } from '../engine/index.ts';
-import { commitWork, createWorktree } from '../git/index.ts';
+import { commitWork, conflictsLeft, createWorktree } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
@@ -87,16 +87,24 @@ function pushbacksOf(artifact: unknown): BuildPushbacks {
 
 function workdir(ctx: Ctx, artifact: string, seq: number): string {
   const { cfg, deps, item, project } = ctx;
+  const base = `origin/${cfg.defaultBranch}`;
   return artifact === 'spec'
-    ? scratchWorktree(
-        project.path,
-        deps.stateDir,
-        item.id,
-        seq,
-        cfg.defaultBranch,
-      )
-    : createWorktree(project.path, deps.stateDir, item.id, cfg.defaultBranch)
-        .path;
+    ? scratchWorktree(project.path, deps.stateDir, item.id, seq, base)
+    : createWorktree(project.path, deps.stateDir, item, base).path;
+}
+
+function committed(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
+  const left = conflictsLeft(cwd);
+  if (left.length > 0) {
+    return recorded(ctx, {
+      log: ran.log,
+      ok: false,
+      outcome: 'conflicts_left',
+      reason: `conflict markers left in ${left.join(', ')}`,
+    });
+  }
+  const commit = commitWork(cwd, `igor: #${ctx.item.id} ${ctx.item.title}`);
+  return commit.ok ? undefined : hookFailed(ctx, ran, commit.out);
 }
 
 function settled(
@@ -114,11 +122,9 @@ function settled(
       reason: `artifact failed its format check: ${problem}`,
     });
   }
-  if (artifact === 'build') {
-    const commit = commitWork(cwd, `igor: #${ctx.item.id} ${ctx.item.title}`);
-    if (!commit.ok) {
-      return hookFailed(ctx, ran, commit.out);
-    }
+  const refused = artifact === 'build' ? committed(ctx, ran, cwd) : undefined;
+  if (refused) {
+    return refused;
   }
   settle(ctx.deps.store, ctx.w, ctx.item.id, capped(ran.artifact));
   if (artifact === 'build') {
