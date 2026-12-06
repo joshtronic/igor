@@ -8,6 +8,13 @@ export function mark(code: number): string {
   return code === 0 ? '✅' : '❌';
 }
 
+export function outcome(ran: Ran): string {
+  if (ran.timedOutAfter !== undefined) {
+    return `timed out after ${ran.timedOutAfter / 1000}s ❌`;
+  }
+  return `exit ${ran.code} ${mark(ran.code)}`;
+}
+
 export function command(parts: string[]): string {
   return `\`${parts.join(' ')}\``;
 }
