@@ -1,4 +1,4 @@
-import type { Case } from './evidence-run.ts';
+import type { TestRun } from './evidence-run.ts';
 import { isTest, run } from './evidence-run.ts';
 import { caseLine } from './evidence-text.ts';
 import type { TestCode } from './test-code.ts';
@@ -230,10 +230,16 @@ export function testList(t: TestChanges): string {
     .join('\n\n');
 }
 
-function missing(t: TestChanges, cases: Case[], ran: Set<string>): string[] {
+type Results = Pick<TestRun, 'cases' | 'timedOutAfter'>;
+
+function missing(t: TestChanges, results: Results, ran: Set<string>): string[] {
+  const { cases } = results;
   return t.touched
     .filter((x) => !ran.has(keyOf(x.file, x.name)))
     .map((x) => {
+      if (results.timedOutAfter !== undefined) {
+        return `- ⚠️ ${label(x)} (no result: the test run timed out)`;
+      }
       const hasRun = cases.some((c) => c.file === x.file);
       const why = hasRun
         ? 'did not run'
@@ -242,7 +248,8 @@ function missing(t: TestChanges, cases: Case[], ran: Set<string>): string[] {
     });
 }
 
-export function listed(t: TestChanges, cases: Case[]): Listed {
+export function listed(t: TestChanges, results: Results): Listed {
+  const { cases } = results;
   const byKey = new Map(
     t.touched.map((x) => [
       keyOf(x.file, x.name),
@@ -260,7 +267,7 @@ export function listed(t: TestChanges, cases: Case[]): Listed {
   const ran = new Set(cases.map((c) => keyOf(c.file, c.name)));
   const all = [
     ...lines,
-    ...missing(t, cases, ran),
+    ...missing(t, results, ran),
   ];
   return {
     failed: all.filter((l) => l.startsWith('- ❌')).length,
