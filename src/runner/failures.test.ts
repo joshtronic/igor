@@ -214,3 +214,30 @@ test("a gate failure is in the next build run's context", async () => {
   expect(context).toContain('The gates failed');
   expect(context).toContain('broken thing');
 });
+
+async function failingGates(): Promise<World> {
+  const x = world();
+  const file = join(x.repo, '.igor', 'config.json');
+  const cfg = readFileSync(file, 'utf8').replace('"true"', '"false"');
+  writeFileSync(file, cfg);
+  await toBuild(x);
+  return x;
+}
+
+test('failed gates say which gate, on the item and in the result', async () => {
+  const x = await failingGates();
+  await x.work();
+  expect((await x.work())?.reason).toBe('tests (exit 1)');
+  expect(itemState(x.store, w, x.itemId).bounced).toEqual({
+    reason: 'tests (exit 1)',
+    step: 'gates',
+  });
+});
+
+test('a later success clears the failure', async () => {
+  const x = await failingGates();
+  await x.work();
+  await x.work();
+  await x.work();
+  expect(itemState(x.store, w, x.itemId).bounced).toBeNull();
+});

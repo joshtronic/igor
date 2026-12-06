@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { git, scratchRepo } from '../testing/index.ts';
+import type { Env } from './commands.ts';
 import { runCommand } from './commands.ts';
 
 type Run = {
@@ -12,11 +13,34 @@ type Run = {
 };
 
 type Cli = {
+  loop: (rounds: number) => Promise<string[]>;
   repo: string;
   run: (...argv: string[]) => Promise<Run>;
 };
 
 const fake = join(import.meta.dir, 'fixtures', 'fake-claude.ts');
+
+async function looped(env: Env, rounds: number): Promise<string[]> {
+  const out: string[] = [];
+  let slept = 0;
+  const ran = runCommand(
+    [
+      'work',
+    ],
+    env,
+    {
+      err: (line) => out.push(line),
+      out: (line) => out.push(line),
+      sleep: () => {
+        slept += 1;
+        return slept < rounds ? Promise.resolve() : Promise.reject('stop');
+      },
+      stdin: () => Promise.resolve(''),
+    },
+  );
+  await expect(ran).rejects.toBe('stop');
+  return out;
+}
 
 function cli(bin = fake): Cli {
   const root = mkdtempSync(join(tmpdir(), 'igor-cli-'));
@@ -33,12 +57,14 @@ function cli(bin = fake): Cli {
   };
   return {
     repo,
+    loop: (rounds) => looped(env, rounds),
     run: async (...argv): Promise<Run> => {
       const out: string[] = [];
       const err: string[] = [];
       const code = await runCommand(argv, env, {
         err: (line) => err.push(line),
         out: (line) => out.push(line),
+        sleep: () => Promise.resolve(),
         stdin: () => Promise.resolve(''),
       });
       return {
@@ -105,6 +131,18 @@ test('an item goes from idea to main, with a pushback on the way', async () => {
   }
 });
 
+test('a ship git refuses says why, in work and in show', async () => {
+  const c = await started();
+  await work(c, 1);
+  await c.run('approve', '1');
+  await work(c, 3);
+  git(c.repo, 'checkout', '-q', 'main');
+  await c.run('approve', '1');
+  const why = `main is checked out at ${c.repo}`;
+  expect((await c.run('work', '--once')).out).toBe(`#1 ship: fail: ${why}`);
+  expect((await c.run('show', '1')).out).toContain(`ship failed: ${why}`);
+});
+
 test('approve on an item that is not waiting on you is refused', async () => {
   const c = await started();
   const ran = await c.run('approve', '1');
@@ -143,6 +181,14 @@ test('a bad command or missing argument is a usage error', async () => {
 test('work with nothing to do says so', async () => {
   const c = cli();
   expect((await c.run('work', '--once')).out).toBe('nothing to do');
+});
+
+test('work says what waits on you, and only when it changes', async () => {
+  const c = await started();
+  await work(c, 1);
+  expect(await c.loop(3)).toEqual([
+    'waiting on you: #1 at approve',
+  ]);
 });
 
 test('the igor binary exits 1 with one line when refused', () => {
@@ -186,6 +232,9 @@ test('a stuck item shows why, in the inbox and in show', async () => {
   const name = c.repo.split('/').at(-1) ?? '';
   expect((await c.run('inbox', '-p', name)).out).toContain('(stuck: shape');
   expect((await c.run('show', '1')).out).toContain('stuck: shape run failed');
+  expect((await c.run('work', '--once')).out).toBe(
+    'waiting on you: #1 stuck at shape',
+  );
 });
 
 test('show lists the open pushbacks', async () => {
@@ -217,6 +266,7 @@ test('work without a token says where to put one', async () => {
           'claude-token; save one from claude setup-token',
         ),
       out: () => undefined,
+      sleep: () => Promise.resolve(),
       stdin: () => Promise.resolve(''),
     },
   );

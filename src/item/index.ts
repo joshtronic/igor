@@ -1,13 +1,14 @@
 import type { Store } from '../store/index.ts';
 import type { Actor, Outcome, Workflow } from '../workflow/index.ts';
 import { nextStep } from '../workflow/index.ts';
-import type { Pushback } from './history.ts';
+import type { Failure, Pushback } from './history.ts';
 import { fail, replay, stuckReason } from './history.ts';
 
-export type { Pushback };
+export type { Failure, Pushback };
 
 export type ItemState = {
   artifacts: Record<string, unknown>;
+  bounced: Failure | null;
   id: number;
   openPushbacks: Pushback[];
   projectId: number;
@@ -24,8 +25,10 @@ function titleOf(idea: string): string {
   if (first.length <= titleLength) {
     return first;
   }
-  const space = first.slice(0, titleLength + 1).lastIndexOf(' ');
-  return first.slice(0, space > 0 ? space : titleLength).trimEnd();
+  const room = titleLength - 1;
+  const space = first.slice(0, room + 1).lastIndexOf(' ');
+  const cut = first.slice(0, space > 0 ? space : room);
+  return `${cut.replace(/[\s,.;:]+$/, '')}…`;
 }
 
 function actorAt(w: Workflow, step: string): Actor | null {
@@ -74,6 +77,7 @@ export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
   }
   return {
     artifacts: h.artifacts,
+    bounced: h.bounced ?? null,
     id: item.id,
     openPushbacks: h.open,
     projectId: item.projectId,
