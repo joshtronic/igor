@@ -65,6 +65,7 @@ test('a pushback lands as new commits on the same PR', async () => {
         writeFileSync(join(req.cwd, 'feature.txt'), 'dimmer\n');
         return {
           artifact: {
+            commit: 'fix: dim the dark mode',
             pushbacks: [
               {
                 id: 1,

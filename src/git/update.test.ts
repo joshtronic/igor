@@ -40,7 +40,7 @@ function branchChanges(wt: string, text: string): void {
 test('a branch that has main already is current', () => {
   const { repo, wt } = branched();
   const head = git(wt, 'rev-parse', 'HEAD');
-  expect(updateBranch(repo, wt, 'main')).toEqual({
+  expect(updateBranch(repo, wt, 'main', 'chore: merge main')).toEqual({
     state: 'current',
   });
   expect(git(wt, 'rev-parse', 'HEAD')).toBe(head);
@@ -50,7 +50,7 @@ test('main that moved is merged into the branch', () => {
   const { repo, wt } = branched();
   branchChanges(wt, 'two\n');
   mainMoves(repo, 'b.txt', 'b\n');
-  expect(updateBranch(repo, wt, 'main')).toEqual({
+  expect(updateBranch(repo, wt, 'main', 'chore: merge main')).toEqual({
     state: 'merged',
   });
   expect(readFileSync(join(wt, 'b.txt'), 'utf8')).toBe('b\n');
@@ -62,7 +62,7 @@ test('a conflict names its files and leaves the merge for the worker', () => {
   const { repo, wt } = branched();
   branchChanges(wt, 'two\n');
   mainMoves(repo, 'a.txt', 'three\n');
-  expect(updateBranch(repo, wt, 'main')).toEqual({
+  expect(updateBranch(repo, wt, 'main', 'chore: merge main')).toEqual({
     files: [
       'a.txt',
     ],
@@ -75,7 +75,7 @@ test('a conflict names its files and leaves the merge for the worker', () => {
 test('an origin that cannot be reached is a failure with git output', () => {
   const { repo, wt } = branched();
   git(repo, 'remote', 'set-url', 'origin', join(repo, 'gone.git'));
-  const updated = updateBranch(repo, wt, 'main');
+  const updated = updateBranch(repo, wt, 'main', 'chore: merge main');
   expect(updated.state).toBe('failed');
   expect(JSON.stringify(updated)).toContain('gone.git');
 });
@@ -88,11 +88,11 @@ test('resolving the markers ends the merge, whatever the worker keeps', () => {
     const { repo, wt } = branched();
     branchChanges(wt, 'two\n');
     mainMoves(repo, 'a.txt', 'three\n');
-    updateBranch(repo, wt, 'main');
+    updateBranch(repo, wt, 'main', 'chore: merge main');
     writeFileSync(join(wt, 'a.txt'), kept);
     expect(commitWork(wt, 'resolve').ok).toBe(true);
     expect(git(wt, 'log', '-1', '--format=%p').split(' ')).toHaveLength(2);
-    expect(updateBranch(repo, wt, 'main')).toEqual({
+    expect(updateBranch(repo, wt, 'main', 'chore: merge main')).toEqual({
       state: 'current',
     });
   }
@@ -104,7 +104,7 @@ test('files still holding conflict markers are named', () => {
   expect(conflictsLeft(wt)).toEqual([]);
   mainMoves(repo, 'a.txt', 'three\n');
   mainMoves(repo, 'b.txt', 'b\n');
-  updateBranch(repo, wt, 'main');
+  updateBranch(repo, wt, 'main', 'chore: merge main');
   expect(conflictsLeft(wt)).toEqual([
     'a.txt',
   ]);

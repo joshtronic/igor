@@ -9,8 +9,7 @@ Do the work the spec asks for, and only that:
 2. Write the tests the spec lists first, and run them: they should fail
    for the reason the spec gives.
 3. Implement until those tests and the project's existing tests pass.
-4. Commit your work on this branch with a short message. Igor commits
-   anything you leave, but your own commit message is better.
+4. Leave your changes in the worktree; Igor commits them for you.
 
 Each open pushback is the operator rejecting something in this item.
 For every one:
@@ -24,6 +23,10 @@ For every one:
 
 Return a build with these fields:
 
+- commit: the commit message for your work. Follow the repo's own
+  conventions: read its AGENTS.md or CONTRIBUTING file, its commit-msg
+  hook, and `git log` for recent messages. Igor commits with exactly
+  this message, and the repo's hooks check it.
 - summary: at most a few sentences, in plain words, on what you did.
   Igor shows it labelled as your own words, after the facts it gathered.
 - pushbacks: one entry per open pushback you addressed, with its id,

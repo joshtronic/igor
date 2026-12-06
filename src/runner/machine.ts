@@ -10,6 +10,7 @@ import {
 } from '../git/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
+import { mergeMessage } from '../project/index.ts';
 import { buildProof } from '../proof/index.ts';
 import { moved, record, recorded, runCount } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
@@ -20,7 +21,17 @@ function whyGate(g: GateResult): string {
 
 function behind(ctx: Ctx, path: string): Worked | undefined {
   const base = ctx.cfg.defaultBranch;
-  const updated = updateBranch(ctx.project.path, path, base);
+  const message = mergeMessage(ctx.cfg);
+  const updated = updateBranch(ctx.project.path, path, base, message);
+  if (updated.state === 'refused') {
+    return recorded(ctx, {
+      ok: false,
+      outcome: 'merge_refused',
+      reason:
+        `the commit hooks refused the merge message "${message}": `
+        + `${updated.out}; edit "merge" in .igor/config.json`,
+    });
+  }
   if (updated.state === 'failed') {
     return recorded(ctx, {
       ok: false,

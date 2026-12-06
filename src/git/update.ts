@@ -11,7 +11,7 @@ export type Updated =
     }
   | {
       out: string;
-      state: 'failed';
+      state: 'failed' | 'refused';
     };
 
 function lines(ran: Ran): string[] {
@@ -37,11 +37,34 @@ function unmerged(dir: string): string[] {
   );
 }
 
-function mergeIn(repo: string, worktree: string, upstream: string): Updated {
+function abandoned(worktree: string, out: string): Updated {
+  if (!isMerging(worktree)) {
+    return {
+      out,
+      state: 'failed',
+    };
+  }
+  run(worktree, [
+    'merge',
+    '--abort',
+  ]);
+  return {
+    out,
+    state: 'refused',
+  };
+}
+
+function mergeIn(
+  repo: string,
+  worktree: string,
+  upstream: string,
+  message: string,
+): Updated {
   const merged = run(worktree, [
     ...identity(repo),
     'merge',
-    '--no-edit',
+    '-m',
+    message,
     upstream,
   ]);
   const files = merged.ok ? [] : unmerged(worktree);
@@ -55,10 +78,7 @@ function mergeIn(repo: string, worktree: string, upstream: string): Updated {
     ? {
         state: 'merged',
       }
-    : {
-        out: merged.out,
-        state: 'failed',
-      };
+    : abandoned(worktree, merged.out);
 }
 
 export function fetchBase(repo: string, base: string): Ran {
@@ -83,6 +103,7 @@ export function updateBranch(
   repo: string,
   worktree: string,
   base: string,
+  message: string,
 ): Updated {
   const fetched = fetchBase(repo, base);
   if (!fetched.ok) {
@@ -95,7 +116,7 @@ export function updateBranch(
     ? {
         state: 'current',
       }
-    : mergeIn(repo, worktree, `origin/${base}`);
+    : mergeIn(repo, worktree, `origin/${base}`, message);
 }
 
 export function conflictsLeft(dir: string): string[] {

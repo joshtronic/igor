@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { operatorInbox } from '../inbox/index.ts';
 import { itemState, move } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
+import { git, hook } from '../testing/index.ts';
 import type { World } from './world.ts';
 import {
   fails,
@@ -112,6 +113,7 @@ test("the build run's summary is capped at 600 characters", async () => {
   await x.work({
     ...happy,
     build: ok({
+      commit: 'feat: add a dark mode',
       pushbacks: [],
       summary: 'x'.repeat(700),
     }),
@@ -127,6 +129,7 @@ test('a build closes the pushbacks it says it resolved', async () => {
   await x.work({
     ...happy,
     build: ok({
+      commit: 'test: cover the toggle',
       pushbacks: [
         {
           id,
@@ -141,16 +144,11 @@ test('a build closes the pushbacks it says it resolved', async () => {
   expect(itemState(x.store, w, x.itemId).openPushbacks).toEqual([]);
 });
 
-function hook(x: World, script: string): void {
-  const file = join(x.repo, '.git', 'hooks', 'pre-commit');
-  writeFileSync(file, `#!/bin/sh\n${script}\n`);
-  chmodSync(file, 0o755);
-}
-
 test('a failing commit hook sends the build back with its output', async () => {
   const x = world();
   hook(
-    x,
+    x.repo,
+    'pre-commit',
     [
       'f="$(git rev-parse --git-common-dir)/hooked"',
       '[ -e "$f" ] && exit 0',
@@ -168,9 +166,40 @@ test('a failing commit hook sends the build back with its output', async () => {
   expect(step(x)).toBe('gates');
 });
 
+test("Igor commits the build with the build's own message", async () => {
+  const x = world();
+  await toBuild(x);
+  await x.work();
+  expect(
+    git(x.repo, 'log', '-1', '--format=%s', 'igor/1-add-a-dark-mode'),
+  ).toBe('feat: add a dark mode toggle');
+});
+
+test('a commit-msg hook refusing it sends the build back', async () => {
+  const x = world();
+  hook(
+    x.repo,
+    'commit-msg',
+    'grep -q "^fix: " "$1" || { echo "use fix:" >&2; exit 1; }',
+  );
+  await toBuild(x);
+  await x.work();
+  expect(step(x)).toBe('build');
+  await x.work({
+    ...happy,
+    build: ok({
+      commit: 'fix: add a dark mode toggle',
+      pushbacks: [],
+      summary: 'Retitled.',
+    }),
+  });
+  expect(x.seen.at(-1)?.context).toContain('use fix:');
+  expect(step(x)).toBe('gates');
+});
+
 test('commit hooks failing twice in a row stop the item', async () => {
   const x = world();
-  hook(x, 'echo no secrets please >&2\nexit 1');
+  hook(x.repo, 'pre-commit', 'echo no secrets please >&2\nexit 1');
   await toBuild(x);
   await x.work();
   await x.work();

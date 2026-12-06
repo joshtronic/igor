@@ -16,6 +16,7 @@ const spec = {
 };
 
 const build = {
+  commit: 'feat: add a dark mode toggle',
   pushbacks: [
     {
       id: 3,
@@ -39,6 +40,15 @@ test('a missing field is named', () => {
       goal: undefined,
     }),
   ).toBe('spec.goal is missing');
+});
+
+test('a build without a commit message fails its format check', () => {
+  expect(
+    formatProblem('build', {
+      ...build,
+      commit: undefined,
+    }),
+  ).toBe('build.commit is missing');
 });
 
 test('a wrong type is named with its path', () => {
