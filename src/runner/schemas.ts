@@ -49,6 +49,7 @@ function shape(
 
 const schemas: Record<string, Schema> = {
   build: shape({
+    commit: text,
     pushbacks: list(
       shape({
         id: {

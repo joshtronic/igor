@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { forgeNames, forgeOf, hostOf, isForge } from '../forge/index.ts';
-import { gitOutput } from '../git/index.ts';
+import { commitMsgHook, gitOutput } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import type { Project, Store } from '../store/index.ts';
 
@@ -18,8 +18,15 @@ export type ProjectConfig = {
   defaultBranch: string;
   forge: Forge;
   gates: Command[];
+  merge: string;
   workflow: 'change';
 };
+
+const defaultMerge = 'chore: merge {base}';
+
+export function mergeMessage(cfg: ProjectConfig): string {
+  return cfg.merge.replaceAll('{base}', cfg.defaultBranch);
+}
 
 function fail(message: string): never {
   throw new IgorError('project', message);
@@ -49,7 +56,7 @@ function commands(v: unknown): Command[] | undefined {
   return list?.every((c) => c !== undefined) ? list : undefined;
 }
 
-function branch(v: unknown): string | undefined {
+function nonEmpty(v: unknown): string | undefined {
   return typeof v === 'string' && v !== '' ? v : undefined;
 }
 
@@ -78,9 +85,13 @@ export function readConfig(repo: string): ProjectConfig {
   return {
     allowHosts: need(strings(data.allowHosts), 'allowHosts'),
     checks: need(commands(data.checks), 'checks'),
-    defaultBranch: need(branch(data.defaultBranch), 'defaultBranch'),
+    defaultBranch: need(nonEmpty(data.defaultBranch), 'defaultBranch'),
     forge: need(isForge(data.forge) ? data.forge : undefined, 'forge'),
     gates: need(commands(data.gates), 'gates'),
+    merge:
+      data.merge === undefined
+        ? defaultMerge
+        : need(nonEmpty(data.merge), 'merge'),
     workflow: need(
       data.workflow === 'change' ? 'change' : undefined,
       'workflow',
@@ -135,7 +146,7 @@ function writeConfig(repo: string, gates: Command[], forge: Forge): void {
     }
     return;
   }
-  const config: ProjectConfig = {
+  const config: Omit<ProjectConfig, 'merge'> = {
     forge,
     gates,
     allowHosts: [],
@@ -147,6 +158,19 @@ function writeConfig(repo: string, gates: Command[], forge: Forge): void {
     recursive: true,
   });
   writeFileSync(configPath(repo), `${JSON.stringify(config, null, 2)}\n`);
+}
+
+function checkMerge(repo: string): void {
+  const message = mergeMessage(readConfig(repo));
+  const heard = commitMsgHook(repo, message);
+  if (!heard.ok) {
+    fail(
+      `the commit-msg hook refuses the merge message "${message}":\n`
+        + `${heard.out}\n`
+        + 'set "merge" in .igor/config.json to a message it accepts; '
+        + '{base} stands for the default branch',
+    );
+  }
 }
 
 export function initProject(
@@ -163,6 +187,7 @@ export function initProject(
     fail(`not a git repository: ${path}`);
   }
   writeConfig(repo, gates, forgeFor(repo, forge));
+  checkMerge(repo);
   const known = s.projects().find((p) => p.path === repo);
   return (
     known

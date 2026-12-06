@@ -58,7 +58,8 @@ function conflictNote(s: Store, item: ItemState): string[] {
     `Igor started merging origin/${base} into this branch.`,
     `These files conflict with ${base}: ${files.join(', ')}`,
     'Each holds conflict markers (<<<<<<< and >>>>>>>). Resolve every one,',
-    'keeping what both sides meant. Igor commits the merge with your work.',
+    'keeping what both sides meant. Igor commits the merge with your work,',
+    "and your commit message becomes the merge commit's message.",
   ];
 }
 

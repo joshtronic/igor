@@ -103,7 +103,8 @@ function committed(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
       reason: `conflict markers left in ${left.join(', ')}`,
     });
   }
-  const commit = commitWork(cwd, `igor: #${ctx.item.id} ${ctx.item.title}`);
+  const message = isRecord(ran.artifact) ? String(ran.artifact.commit) : '';
+  const commit = commitWork(cwd, message);
   return commit.ok ? undefined : hookFailed(ctx, ran, commit.out);
 }
 
