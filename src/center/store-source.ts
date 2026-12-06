@@ -1,6 +1,7 @@
 import { IgorError } from '../errors/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { createItem, itemState, move, retry } from '../item/index.ts';
+import { isRecord } from '../json/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
@@ -20,6 +21,7 @@ const notes: Record<string, string> = {
   approve: 'Spec ready to approve',
   pr: 'Igor is opening the PR',
   review: 'Ready for your review',
+  ship: 'Igor is merging the PR',
 };
 
 function age(from: string | undefined, now: Date): string {
@@ -86,6 +88,18 @@ function details(item: ItemState): string[] {
     : artifacts;
 }
 
+function waitNote(s: Store, item: ItemState): string | undefined {
+  const last = s
+    .events({
+      itemId: item.id,
+    })
+    .findLast((e) => e.type === 'run.recorded');
+  const data = isRecord(last?.data) ? last.data : {};
+  const result = isRecord(data.result) ? data.result : {};
+  const isHere = data.step === item.step && typeof result.note === 'string';
+  return isHere ? String(result.note) : undefined;
+}
+
 function tierOf(item: ItemState): string {
   const spec = item.artifacts.spec;
   const tier =
@@ -107,6 +121,7 @@ export function cardOf(s: Store, w: Workflow, id: number, now: Date): Card {
     note:
       item.stuck
       ?? bouncedNote(item)
+      ?? waitNote(s, item)
       ?? notes[item.step]
       ?? holder(item.with, item.step),
     project: project?.name ?? '?',

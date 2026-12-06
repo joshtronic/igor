@@ -122,7 +122,7 @@ test('an item goes from idea to ship, with a pushback on the way', async () => {
   await work(c, 1);
   const shown = (await c.run('show', '1')).out;
   for (const word of [
-    "merging through GitHub isn't built yet",
+    'f00dfeed00000000000000000000000000000000',
     'shape',
     'approve',
     'build',

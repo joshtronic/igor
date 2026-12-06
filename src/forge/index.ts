@@ -41,3 +41,7 @@ export { prBody } from './body.ts';
 export type { Opened, PrRequest, PrResult } from './github.ts';
 
 export { openPr } from './github.ts';
+
+export type { Checks, Merged } from './merge.ts';
+
+export { mergePr, prChecks } from './merge.ts';
