@@ -28,6 +28,7 @@
           }
         },
         "noIncrementDecrement": "error",
+        "noNegationElse": "error",
         "useExportType": {
           "level": "error",
           "options": {

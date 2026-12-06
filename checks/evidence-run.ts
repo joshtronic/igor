@@ -131,9 +131,10 @@ export function runTests(
   const ran = run(cwd, command, limit);
   const result = {
     ...ran,
-    cases: ran.timedOutAfter
-      ? printedFailures(ran.out)
-      : cases(readIfThere(report)),
+    cases:
+      ran.timedOutAfter === undefined
+        ? cases(readIfThere(report))
+        : printedFailures(ran.out),
     lcov: readIfThere(join(dir, 'lcov.info')),
   };
   rmSync(dir, {
