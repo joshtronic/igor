@@ -1,0 +1,80 @@
+#!/usr/bin/env bun
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { isRecord, parseJson } from '../../json/index.ts';
+
+const [dir = '', ...args] = Bun.argv.slice(2);
+
+const stdin = args.includes('--body-file') ? await Bun.stdin.text() : '';
+
+appendFileSync(
+  join(dir, 'calls.jsonl'),
+  `${JSON.stringify({
+    args,
+    stdin,
+  })}\n`,
+);
+
+const failure = join(dir, 'fail');
+
+if (existsSync(failure)) {
+  console.error(readFileSync(failure, 'utf8').trim());
+  process.exit(1);
+}
+
+const store = join(dir, 'prs.json');
+
+const prs: Record<string, number> = {};
+
+const saved = existsSync(store)
+  ? parseJson(readFileSync(store, 'utf8'), store)
+  : {};
+
+for (const [branch, n] of Object.entries(isRecord(saved) ? saved : {})) {
+  prs[branch] = Number(n);
+}
+
+function urlOf(n: number): string {
+  return `https://github.com/someone/repo/pull/${n}`;
+}
+
+function flag(name: string): string {
+  return args[args.indexOf(name) + 1] ?? '';
+}
+
+const [noun, verb] = args;
+
+if (noun !== 'pr') {
+  console.error(`fake gh: unknown command ${args.join(' ')}`);
+  process.exit(2);
+}
+
+if (verb === 'list') {
+  const n = prs[flag('--head')];
+  const found =
+    n === undefined
+      ? []
+      : [
+          {
+            number: n,
+            url: urlOf(n),
+          },
+        ];
+  console.log(JSON.stringify(found));
+}
+
+if (verb === 'create') {
+  const n = Object.keys(prs).length + 1;
+  prs[flag('--head')] = n;
+  writeFileSync(store, JSON.stringify(prs));
+  console.log(urlOf(n));
+}
+
+if (verb === 'edit') {
+  console.log(urlOf(Number(args[2])));
+}

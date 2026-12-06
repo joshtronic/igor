@@ -5,7 +5,17 @@ import { operatorInbox } from '../inbox/index.ts';
 import { itemState, move } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import type { World } from './world.ts';
-import { fails, happy, ok, step, stuck, toBuild, w, world } from './world.ts';
+import {
+  fails,
+  happy,
+  ok,
+  step,
+  stuck,
+  toBuild,
+  toReview,
+  w,
+  world,
+} from './world.ts';
 
 test('a crash stops the item at build, in the inbox', async () => {
   const x = world();
@@ -89,10 +99,7 @@ test('the build run is told every open pushback', async () => {
 
 test('an approved item waits at ship until merging is built', async () => {
   const x = world();
-  await toBuild(x);
-  for (let i = 0; i < 3; i += 1) {
-    await x.work();
-  }
+  await toReview(x);
   move(x.store, w, x.itemId, 'approve');
   expect((await x.work())?.outcome).toBe('recorded');
   expect(step(x)).toBe('ship');
@@ -115,10 +122,7 @@ test("the build run's summary is capped at 600 characters", async () => {
 
 test('a build closes the pushbacks it says it resolved', async () => {
   const x = world();
-  await toBuild(x);
-  for (let i = 0; i < 3; i += 1) {
-    await x.work();
-  }
+  await toReview(x);
   const id = pushBack(x.store, w, x.itemId, 'Add a test for the toggle');
   await x.work({
     ...happy,

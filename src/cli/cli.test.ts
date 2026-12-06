@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { git, scratchRepo, withOrigin } from '../testing/index.ts';
+import { fakeGh, git, scratchRepo, withOrigin } from '../testing/index.ts';
 import type { Env } from './commands.ts';
 import { runCommand } from './commands.ts';
 
@@ -53,6 +53,7 @@ function cli(bin = fake): Cli {
     configDir,
     claudeBin: bin,
     cwd: repo,
+    ghBin: fakeGh().bin,
     stateDir: join(root, 'state'),
   };
   return {
@@ -106,14 +107,17 @@ test('an item goes from idea to ship, with a pushback on the way', async () => {
   const c = await started();
   await work(c, 1);
   expect((await c.run('approve', '1')).code).toBe(0);
-  await work(c, 3);
+  await work(c, 4);
   expect((await c.run('show', '1')).out).toContain('at review');
+  expect((await c.run('show', '1')).out).toContain(
+    'https://github.com/someone/repo/pull/1',
+  );
   expect((await c.run('push', '1', 'too big')).out).toBe(
     '#1 pushed back to build',
   );
   await work(c, 1);
   expect((await c.run('show', '1')).out).not.toContain('open pushback');
-  await work(c, 2);
+  await work(c, 3);
   expect((await c.run('approve', '1')).code).toBe(0);
   await work(c, 1);
   const shown = (await c.run('show', '1')).out;
@@ -124,6 +128,7 @@ test('an item goes from idea to ship, with a pushback on the way', async () => {
     'build',
     'gates',
     'proof',
+    'pr',
     'review',
     'ship',
     'spec',
