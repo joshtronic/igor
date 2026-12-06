@@ -108,6 +108,24 @@ export function withOrigin(repo: string): string {
   return repo;
 }
 
+export function hook(repo: string, name: string, script: string): void {
+  const file = join(repo, '.git', 'hooks', name);
+  writeFileSync(file, `#!/bin/sh\n${script}\n`);
+  chmodSync(file, 0o755);
+}
+
+export function setMerge(repo: string, merge: string): void {
+  const file = join(repo, '.igor', 'config.json');
+  const text = readFileSync(file, 'utf8');
+  writeFileSync(
+    file,
+    text.replace(
+      '"workflow":',
+      `"merge": ${JSON.stringify(merge)},\n  "workflow":`,
+    ),
+  );
+}
+
 export function mainMoves(repo: string, file: string, text: string): void {
   const other = realpathSync(mkdtempSync(join(tmpdir(), 'igor-other-')));
   repos.push(other);

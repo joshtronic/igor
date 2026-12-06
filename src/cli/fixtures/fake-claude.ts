@@ -32,6 +32,7 @@ const spec = {
 };
 
 const build = {
+  commit: 'feat: add dark.txt',
   pushbacks: opened.map((id) => ({
     id,
     name: 'dark.test.ts',

@@ -54,6 +54,7 @@ export function ok(artifact: unknown): (req: RunRequest) => RunResult {
 function builds(req: RunRequest): RunResult {
   writeFileSync(join(req.cwd, 'feature.txt'), 'dark\n');
   return ok({
+    commit: 'feat: add a dark mode toggle',
     pushbacks: [],
     summary: 'Added the toggle.',
   })(req);

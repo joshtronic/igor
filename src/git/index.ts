@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Ran } from './run.ts';
 import { gitOutput, identity, run, withoutGitVars } from './run.ts';
@@ -137,6 +138,25 @@ export function writtenFiles(dir: string): string[] {
     .filter(Boolean)
     .map((line) => line.replace(/^[ !?ACDMRTU]{1,2} /, ''))
     .sort();
+}
+
+export function commitMsgHook(repo: string, message: string): Ran {
+  const dir = mkdtempSync(join(tmpdir(), 'igor-msg-'));
+  const file = join(dir, 'message');
+  writeFileSync(file, `${message}\n`);
+  const heard = run(repo, [
+    'hook',
+    'run',
+    '--ignore-missing',
+    'commit-msg',
+    '--',
+    file,
+  ]);
+  rmSync(dir, {
+    force: true,
+    recursive: true,
+  });
+  return heard;
 }
 
 export function commitWork(dir: string, message: string): Ran {

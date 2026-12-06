@@ -1,11 +1,19 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import {
   git,
+  hook,
   scratchRepo,
   scratchStore,
+  setMerge,
   withOrigin,
 } from '../testing/index.ts';
 import { initProject, readConfig } from './index.ts';
@@ -52,8 +60,10 @@ test('init writes the config and registers the repo by folder name', () => {
     checks: [],
     defaultBranch: 'main',
     forge: 'github',
+    merge: 'chore: merge {base}',
     workflow: 'change',
   });
+  expect(readFileSync(configFile(repo), 'utf8')).not.toContain('merge');
 });
 
 test('the default branch is the one origin points at', () => {
@@ -163,6 +173,7 @@ const badFields: Record<string, unknown> = {
       name: 'empty',
     },
   ],
+  merge: '',
   workflow: 'other',
 };
 
@@ -188,4 +199,27 @@ test('each bad field is named, with the file', () => {
       `[project] ${configFile(repo)}: bad ${field}`,
     );
   }
+});
+
+const refusesChores =
+  'grep -q "^chore: " "$1" && { echo "no chores here" >&2; exit 1; }; exit 0';
+
+test("init fails when the commit-msg hook refuses Igor's merge", () => {
+  const repo = hosted();
+  hook(repo, 'commit-msg', refusesChores);
+  expect(() => initProject(scratch.store(), repo, gates)).toThrow(
+    'the commit-msg hook refuses the merge message "chore: merge main":\n'
+      + 'no chores here\n'
+      + 'set "merge" in .igor/config.json to a message it accepts; '
+      + '{base} stands for the default branch',
+  );
+});
+
+test('init accepts a merge message the config names', () => {
+  const repo = hosted();
+  hook(repo, 'commit-msg', refusesChores);
+  expect(() => initProject(scratch.store(), repo, gates)).toThrow();
+  setMerge(repo, 'Merge {base}');
+  expect(initProject(scratch.store(), repo, []).path).toBe(repo);
+  expect(readConfig(repo).merge).toBe('Merge {base}');
 });
