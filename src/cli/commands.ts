@@ -4,10 +4,11 @@ import { briefs } from '../briefs/index.ts';
 import { claudeEngine } from '../engine/index.ts';
 import { IgorError } from '../errors/index.ts';
 import { gitOutput } from '../git/index.ts';
-import { operatorInbox } from '../inbox/index.ts';
+import { operatorInbox, waitingLine } from '../inbox/index.ts';
 import { createItem, itemState, move, retry } from '../item/index.ts';
 import { initProject } from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
+import type { Worked } from '../runner/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -24,6 +25,7 @@ export type Env = {
 export type Io = {
   err: (line: string) => void;
   out: (line: string) => void;
+  sleep: (ms: number) => Promise<void>;
   stdin: () => Promise<string>;
 };
 
@@ -154,6 +156,11 @@ function approve(c: Ctx, id: number): string {
   return `#${id} approved; now at ${move(c.store, w, id, 'approve').step}`;
 }
 
+function workedLine(done: Worked): string {
+  const why = done.reason === undefined ? '' : `: ${done.reason}`;
+  return `#${done.itemId} ${done.step}: ${done.outcome}${why}`;
+}
+
 async function work(c: Ctx): Promise<number> {
   const tokenFile = join(c.env.configDir, 'claude-token');
   if (!existsSync(tokenFile)) {
@@ -175,15 +182,16 @@ async function work(c: Ctx): Promise<number> {
   };
   const once = c.args.includes('--once');
   return await withLock(c.env.stateDir, async () => {
+    let said = '';
     do {
       const done = await workOnce(deps);
-      c.io.out(
-        done
-          ? `#${done.itemId} ${done.step}: ${done.outcome}`
-          : 'nothing to do',
-      );
+      const line = done ? workedLine(done) : waitingLine(c.store, w);
+      if (line !== said) {
+        c.io.out(line);
+      }
+      said = done ? '' : line;
       if (!(done || once)) {
-        await Bun.sleep(10000);
+        await c.io.sleep(10000);
       }
     } while (!once);
     return 0;

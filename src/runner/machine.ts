@@ -13,6 +13,10 @@ function branchOf(ctx: Ctx): string {
   return `igor/${ctx.item.id}`;
 }
 
+function whyGate(g: GateResult): string {
+  return `${g.name} (${g.timedOut ? 'timed out' : `exit ${g.exitCode}`})`;
+}
+
 export function gatesStep(ctx: Ctx): Worked {
   const { cfg, deps, item, project } = ctx;
   const { path } = createWorktree(
@@ -26,11 +30,23 @@ export function gatesStep(ctx: Ctx): Worked {
   const results = runGates(cfg, path, logDir);
   settle(deps.store, ctx.w, item.id, results);
   const passed = results.length > 0 && results.every((g) => g.ok);
+  if (passed) {
+    record(ctx, {
+      ok: true,
+      outcome: 'success',
+    });
+    return moved(ctx, 'success');
+  }
+  const reason = results
+    .filter((g) => !g.ok)
+    .map(whyGate)
+    .join(', ');
   record(ctx, {
+    reason,
     ok: true,
-    outcome: passed ? 'success' : 'fail',
+    outcome: 'fail',
   });
-  return moved(ctx, passed ? 'success' : 'fail');
+  return moved(ctx, 'fail', reason);
 }
 
 function gatesOf(value: unknown): GateResult[] {
@@ -71,12 +87,18 @@ export function shipStep(ctx: Ctx): Worked {
     cfg.defaultBranch,
   );
   settle(deps.store, ctx.w, item.id, shipped);
+  if (!shipped.ok) {
+    record(ctx, {
+      ok: true,
+      outcome: 'fail',
+      reason: shipped.output,
+    });
+    return moved(ctx, 'fail', shipped.output);
+  }
   record(ctx, {
     ok: true,
-    outcome: shipped.ok ? 'success' : 'fail',
+    outcome: 'success',
   });
-  if (shipped.ok) {
-    removeAllScratch(project.path, deps.stateDir, item.id);
-  }
-  return moved(ctx, shipped.ok ? 'success' : 'fail');
+  removeAllScratch(project.path, deps.stateDir, item.id);
+  return moved(ctx, 'success');
 }

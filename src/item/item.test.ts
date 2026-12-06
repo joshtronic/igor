@@ -29,17 +29,26 @@ test("the title is the idea's first line", () => {
   );
 });
 
-test('a long first line is cut at the last word within 50', () => {
+test('a long first line is cut at a word and ends in …', () => {
   const id = create(`${'word '.repeat(20)}end`);
   expect(itemState(scratch.store(), changeWorkflow, id).title).toBe(
-    'word '.repeat(10).trim(),
+    `${'word '.repeat(10).trim()}…`,
   );
 });
 
-test('a single word longer than 50 is cut at 50', () => {
+test('a cut title drops the punctuation before its …', () => {
+  const id = create(
+    'Add a subtract function to math.ts, next to add, with a test',
+  );
+  expect(itemState(scratch.store(), changeWorkflow, id).title).toBe(
+    'Add a subtract function to math.ts, next to add…',
+  );
+});
+
+test('a single word longer than 50 is cut to 49 and …', () => {
   const id = create('x'.repeat(100));
   expect(itemState(scratch.store(), changeWorkflow, id).title).toBe(
-    'x'.repeat(50),
+    `${'x'.repeat(49)}…`,
   );
 });
 

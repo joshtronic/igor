@@ -4,6 +4,11 @@ import type { Event } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 import { outcomes } from '../workflow/index.ts';
 
+export type Failure = {
+  reason: string;
+  step: string;
+};
+
 export type Pushback = {
   id: number;
   note: string;
@@ -12,6 +17,7 @@ export type Pushback = {
 
 export type History = {
   artifacts: Record<string, unknown>;
+  bounced: Failure | undefined;
   failedRun:
     | {
         reason: string;
@@ -19,6 +25,7 @@ export type History = {
       }
     | undefined;
   failures: Record<string, number>;
+  lastReason: Failure | undefined;
   open: Pushback[];
   step: string;
   title: string | undefined;
@@ -46,6 +53,14 @@ function created(h: History, data: Data): Malformed | undefined {
   return undefined;
 }
 
+function bounce(h: History, step: string): Failure {
+  const reason = h.lastReason?.step === step ? h.lastReason.reason : undefined;
+  return {
+    step,
+    reason: reason ?? 'no reason given',
+  };
+}
+
 function moved(h: History, data: Data): Problem {
   const { from, outcome, to } = data;
   const isOutcome = outcomes.some((o) => o === outcome);
@@ -56,6 +71,7 @@ function moved(h: History, data: Data): Problem {
     return `moved from ${from}, but it was at ${h.step}`;
   }
   h.failures[from] = outcome === 'fail' ? (h.failures[from] ?? 0) + 1 : 0;
+  h.bounced = outcome === 'fail' ? bounce(h, from) : undefined;
   h.failedRun = undefined;
   h.step = to;
   return undefined;
@@ -71,6 +87,10 @@ function ran(h: History, data: Data): Malformed | undefined {
   }
   const reason =
     typeof result.reason === 'string' ? result.reason : 'no reason';
+  h.lastReason = {
+    reason,
+    step,
+  };
   h.failedRun =
     result.ok || typeof result.waitUntil === 'string'
       ? undefined
@@ -160,8 +180,10 @@ function apply(h: History, event: Event, w: Workflow): void {
 export function replay(events: Event[], w: Workflow): History {
   const h: History = {
     artifacts: {},
+    bounced: undefined,
     failedRun: undefined,
     failures: {},
+    lastReason: undefined,
     open: [],
     step: w.first,
     title: undefined,

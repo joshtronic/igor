@@ -44,6 +44,7 @@ if (command !== undefined && commandNames.includes(command)) {
   const io = {
     err: (line: string): void => console.error(line),
     out: (line: string): void => console.log(line),
+    sleep: (ms: number): Promise<void> => Bun.sleep(ms),
     stdin: (): Promise<string> => Bun.stdin.text(),
   };
   process.exit(await runCommand(process.argv.slice(2), env, io));
