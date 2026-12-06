@@ -1,0 +1,35 @@
+export const forges = [
+  'github',
+  'gitlab',
+  'forgejo',
+] as const;
+
+export type Forge = (typeof forges)[number];
+
+const known: Record<string, Forge> = {
+  'codeberg.org': 'forgejo',
+  'github.com': 'github',
+  'gitlab.com': 'gitlab',
+};
+
+export const forgeNames: Record<Forge, string> = {
+  forgejo: 'Forgejo',
+  github: 'GitHub',
+  gitlab: 'GitLab',
+};
+
+export function hostOf(url: string): string | undefined {
+  const scp = /^[^/@:]+@([^/:]+):/.exec(url);
+  if (scp) {
+    return scp[1];
+  }
+  return /^[a-z+]+:\/\/(?:[^@/]+@)?([^/:]+)/.exec(url)?.[1];
+}
+
+export function forgeOf(url: string): Forge | undefined {
+  return known[hostOf(url) ?? ''];
+}
+
+export function isForge(v: unknown): v is Forge {
+  return forges.some((f) => f === v);
+}

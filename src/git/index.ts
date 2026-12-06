@@ -1,13 +1,9 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ran } from './run.ts';
-import { gitOutput, run, withoutGitVars } from './run.ts';
-import type { Shipped } from './ship.ts';
-import { identity, shipBranch } from './ship.ts';
+import { gitOutput, identity, run, withoutGitVars } from './run.ts';
 
-export type { Shipped };
-
-export { gitOutput, shipBranch, withoutGitVars };
+export { gitOutput, withoutGitVars };
 
 export type DiffStat = {
   added: number;

@@ -88,6 +88,17 @@ export function scratchRepo(branch = 'main'): string {
   return dir;
 }
 
+export function withOrigin(repo: string): string {
+  const origin = realpathSync(mkdtempSync(join(tmpdir(), 'igor-origin-')));
+  repos.push(origin);
+  const branch = git(repo, 'symbolic-ref', '--short', 'HEAD');
+  git(origin, 'init', '-q', '--bare', '-b', branch);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', 'origin', branch);
+  git(repo, 'remote', 'set-head', 'origin', branch);
+  return repo;
+}
+
 afterAll(() => {
   for (const dir of repos.splice(0)) {
     rmSync(dir, {

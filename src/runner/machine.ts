@@ -1,12 +1,12 @@
 import { join } from 'node:path';
+import { forgeNames } from '../forge/index.ts';
 import type { GateResult } from '../gates/index.ts';
 import { runGates } from '../gates/index.ts';
-import { createWorktree, diffStat, shipBranch } from '../git/index.ts';
+import { createWorktree, diffStat } from '../git/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import { buildProof } from '../proof/index.ts';
 import { moved, record, recorded, runCount } from './record.ts';
-import { removeAllScratch } from './scratch.ts';
 import type { Ctx, Worked } from './types.ts';
 
 function branchOf(ctx: Ctx): string {
@@ -72,33 +72,9 @@ export function proofStep(ctx: Ctx): Worked {
 }
 
 export function shipStep(ctx: Ctx): Worked {
-  const { cfg, deps, item, project } = ctx;
-  if (cfg.ship === 'pr') {
-    return recorded(ctx, {
-      ok: false,
-      outcome: 'refused',
-      reason: 'ship "pr" opens a pull request, which arrives in plan 4',
-    });
-  }
-  const shipped = shipBranch(
-    project.path,
-    deps.stateDir,
-    branchOf(ctx),
-    cfg.defaultBranch,
-  );
-  settle(deps.store, ctx.w, item.id, shipped);
-  if (!shipped.ok) {
-    record(ctx, {
-      ok: true,
-      outcome: 'fail',
-      reason: shipped.output,
-    });
-    return moved(ctx, 'fail', shipped.output);
-  }
-  record(ctx, {
-    ok: true,
-    outcome: 'success',
+  return recorded(ctx, {
+    ok: false,
+    outcome: 'refused',
+    reason: `merging through ${forgeNames[ctx.cfg.forge]} isn't built yet`,
   });
-  removeAllScratch(project.path, deps.stateDir, item.id);
-  return moved(ctx, 'success');
 }

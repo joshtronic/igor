@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
@@ -7,7 +7,7 @@ import { createItem, itemState, move } from '../item/index.ts';
 import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
-import { git, scratchRepo } from '../testing/index.ts';
+import { git, scratchRepo, withOrigin } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { workOnce } from './index.ts';
 
@@ -62,20 +62,31 @@ export const happy: Script = {
   shape: ok(spec),
 };
 
-export function world(): World {
-  const stateDir = mkdtempSync(join(tmpdir(), 'igor-runner-'));
-  const store = openStore(stateDir);
-  const repo = scratchRepo();
-  const project = initProject(store, repo, [
+function registered(store: Store): {
+  projectId: number;
+  repo: string;
+} {
+  const repo = withOrigin(scratchRepo());
+  const gates = [
     {
       cmd: [
         'true',
       ],
       name: 'tests',
     },
-  ]);
+  ];
+  return {
+    repo,
+    projectId: initProject(store, repo, gates, 'github').id,
+  };
+}
+
+export function world(): World {
+  const stateDir = mkdtempSync(join(tmpdir(), 'igor-runner-'));
+  const store = openStore(stateDir);
+  const { projectId, repo } = registered(store);
   git(repo, 'checkout', '-q', '-b', 'operator');
-  const itemId = createItem(store, project.id, 'Add a dark mode');
+  const itemId = createItem(store, projectId, 'Add a dark mode');
   const seen: RunRequest[] = [];
   const clock = {
     now: new Date('2026-12-04T08:00:00.000Z'),
@@ -117,11 +128,6 @@ export function step(x: World): string {
 
 export function stuck(x: World): string | null {
   return itemState(x.store, w, x.itemId).stuck;
-}
-
-export function scratchOf(x: World): string[] {
-  const dir = join(x.stateDir, 'scratch', String(x.itemId));
-  return existsSync(dir) ? readdirSync(dir) : [];
 }
 
 export function fails(result: RunResult['result'], extra = {}): Script {
