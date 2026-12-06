@@ -29,6 +29,7 @@ function config(over: Partial<ProjectConfig>): ProjectConfig {
     defaultBranch: 'main',
     forge: 'github',
     gates: [],
+    merge: 'chore: merge {base}',
     workflow: 'change',
     ...over,
   };
