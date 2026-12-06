@@ -7,6 +7,7 @@ export const outcomes = [
   'fail',
   'approve',
   'pushback',
+  'behind',
 ] as const;
 
 export type Outcome = (typeof outcomes)[number];
@@ -16,6 +17,7 @@ const actorTypes = [
   'operator',
   'gates',
   'proof',
+  'pr',
   'ship',
 ] as const;
 

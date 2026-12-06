@@ -1,0 +1,66 @@
+import { forgeNames, openPr, prBody } from '../forge/index.ts';
+import { branchOf, fetchBase, hasBase, pushBranch } from '../git/index.ts';
+import { settle } from '../item/index.ts';
+import { moved, record, recorded } from './record.ts';
+import type { Ctx, Worked } from './types.ts';
+
+function stopped(ctx: Ctx, outcome: string, reason: string): Worked {
+  return recorded(ctx, {
+    outcome,
+    reason,
+    ok: false,
+  });
+}
+
+function behind(ctx: Ctx, branch: string): Worked | undefined {
+  const { cfg, project } = ctx;
+  const fetched = fetchBase(project.path, cfg.defaultBranch);
+  if (!fetched.ok) {
+    return stopped(ctx, 'update_failed', fetched.out);
+  }
+  if (hasBase(project.path, branch, cfg.defaultBranch)) {
+    return undefined;
+  }
+  const reason = `${cfg.defaultBranch} moved; bringing the branch up to date`;
+  record(ctx, {
+    reason,
+    ok: true,
+    outcome: 'behind',
+  });
+  return moved(ctx, 'behind', reason);
+}
+
+export function prStep(ctx: Ctx): Worked {
+  const { cfg, deps, item, project } = ctx;
+  if (cfg.forge !== 'github') {
+    const name = forgeNames[cfg.forge];
+    return stopped(ctx, 'refused', `${name} isn't supported yet`);
+  }
+  const branch = branchOf(item);
+  const stale = behind(ctx, branch);
+  if (stale) {
+    return stale;
+  }
+  const pushed = pushBranch(project.path, branch);
+  if (!pushed.ok) {
+    return stopped(ctx, 'push_failed', pushed.out);
+  }
+  const pr = openPr(deps.ghBin ?? 'gh', project.path, {
+    branch,
+    base: cfg.defaultBranch,
+    body: prBody(item.id, item.artifacts),
+    title: item.title,
+  });
+  if (!pr.ok) {
+    return stopped(ctx, 'pr_failed', pr.out);
+  }
+  settle(deps.store, ctx.w, item.id, {
+    number: pr.number,
+    url: pr.url,
+  });
+  record(ctx, {
+    ok: true,
+    outcome: 'success',
+  });
+  return moved(ctx, 'success');
+}

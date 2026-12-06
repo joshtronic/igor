@@ -3,10 +3,23 @@ import { join } from 'node:path';
 import type { Ran } from './run.ts';
 import { gitOutput, identity, run, withoutGitVars } from './run.ts';
 import type { Updated } from './update.ts';
-import { conflictsLeft, isMerging, updateBranch } from './update.ts';
+import {
+  conflictsLeft,
+  fetchBase,
+  hasBase,
+  isMerging,
+  updateBranch,
+} from './update.ts';
 
 export type { Updated };
-export { conflictsLeft, gitOutput, updateBranch, withoutGitVars };
+export {
+  conflictsLeft,
+  fetchBase,
+  gitOutput,
+  hasBase,
+  updateBranch,
+  withoutGitVars,
+};
 
 export type DiffStat = {
   added: number;
@@ -38,6 +51,15 @@ function slugOf(title: string): string {
 export function branchOf(item: Titled): string {
   const slug = slugOf(item.title);
   return slug === '' ? `igor/${item.id}` : `igor/${item.id}-${slug}`;
+}
+
+export function pushBranch(repo: string, branch: string): Ran {
+  return run(repo, [
+    'push',
+    '-q',
+    'origin',
+    `refs/heads/${branch}:refs/heads/${branch}`,
+  ]);
 }
 
 export function createWorktree(

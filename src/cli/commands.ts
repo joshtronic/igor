@@ -23,6 +23,7 @@ export type Env = {
   cwd: string;
   stateDir: string;
   claudeBin?: string;
+  ghBin?: string;
 };
 
 export type Io = {
@@ -205,6 +206,7 @@ async function work(c: Ctx): Promise<number> {
       tokenFile,
       claudeBin: c.env.claudeBin,
     }),
+    ghBin: c.env.ghBin,
     stateDir: c.env.stateDir,
     store: c.store,
   };

@@ -33,3 +33,11 @@ export function forgeOf(url: string): Forge | undefined {
 export function isForge(v: unknown): v is Forge {
   return forges.some((f) => f === v);
 }
+
+export type { PrArtifacts } from './body.ts';
+
+export { prBody } from './body.ts';
+
+export type { Opened, PrRequest, PrResult } from './github.ts';
+
+export { openPr } from './github.ts';

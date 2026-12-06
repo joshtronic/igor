@@ -7,7 +7,8 @@ import { createItem, itemState, move } from '../item/index.ts';
 import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
-import { git, scratchRepo, withOrigin } from '../testing/index.ts';
+import type { FakeGh } from '../testing/index.ts';
+import { fakeGh, git, scratchRepo, withOrigin } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { workOnce } from './index.ts';
 
@@ -33,6 +34,7 @@ export type World = {
   clock: {
     now: Date;
   };
+  gh: FakeGh;
   itemId: number;
   repo: string;
   seen: RunRequest[];
@@ -88,11 +90,13 @@ export function world(): World {
   git(repo, 'checkout', '-q', '-b', 'operator');
   const itemId = createItem(store, projectId, 'Add a dark mode');
   const seen: RunRequest[] = [];
+  const gh = fakeGh();
   const clock = {
     now: new Date('2026-12-04T08:00:00.000Z'),
   };
   return {
     clock,
+    gh,
     itemId,
     repo,
     seen,
@@ -117,6 +121,7 @@ export function world(): World {
             ]),
           ),
         ),
+        ghBin: gh.bin,
         now: () => clock.now,
       }),
   };
@@ -145,4 +150,11 @@ export function fails(result: RunResult['result'], extra = {}): Script {
 export async function toBuild(x: World): Promise<void> {
   await x.work();
   move(x.store, w, x.itemId, 'approve');
+}
+
+export async function toReview(x: World): Promise<void> {
+  await toBuild(x);
+  for (let i = 0; i < 4; i += 1) {
+    await x.work();
+  }
 }

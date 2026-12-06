@@ -125,6 +125,7 @@ test('an item shipped this week counts for its project', () => {
     'success',
     'success',
     'success',
+    'success',
     'approve',
     'success',
   ] as const) {

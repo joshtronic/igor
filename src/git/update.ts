@@ -61,35 +61,41 @@ function mergeIn(repo: string, worktree: string, upstream: string): Updated {
       };
 }
 
-export function updateBranch(
-  repo: string,
-  worktree: string,
-  base: string,
-): Updated {
-  const fetched = run(repo, [
+export function fetchBase(repo: string, base: string): Ran {
+  return run(repo, [
     'fetch',
     '-q',
     'origin',
     base,
   ]);
+}
+
+export function hasBase(dir: string, ref: string, base: string): boolean {
+  return run(dir, [
+    'merge-base',
+    '--is-ancestor',
+    `origin/${base}`,
+    ref,
+  ]).ok;
+}
+
+export function updateBranch(
+  repo: string,
+  worktree: string,
+  base: string,
+): Updated {
+  const fetched = fetchBase(repo, base);
   if (!fetched.ok) {
     return {
       out: fetched.out,
       state: 'failed',
     };
   }
-  const upstream = `origin/${base}`;
-  const has = run(worktree, [
-    'merge-base',
-    '--is-ancestor',
-    upstream,
-    'HEAD',
-  ]);
-  return has.ok
+  return hasBase(worktree, 'HEAD', base)
     ? {
         state: 'current',
       }
-    : mergeIn(repo, worktree, upstream);
+    : mergeIn(repo, worktree, `origin/${base}`);
 }
 
 export function conflictsLeft(dir: string): string[] {

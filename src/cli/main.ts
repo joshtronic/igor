@@ -39,6 +39,7 @@ if (command !== undefined && commandNames.includes(command)) {
     configDir:
       process.env.IGOR_CONFIG_DIR ?? join(homedir(), '.config/igor-harness'),
     cwd: process.cwd(),
+    ghBin: process.env.IGOR_GH_BIN,
     stateDir: stateDir(),
   };
   const io = {

@@ -46,7 +46,16 @@ test('each item becomes a card with its project, step and title', () => {
 test('status follows who has the item, done and stuck', () => {
   create();
   create('success', 'approve', 'success', 'fail', 'success', 'fail');
-  create('success', 'approve', 'success', 'success', 'success', 'approve');
+  create('success', 'approve', 'success', 'success', 'success');
+  create(
+    'success',
+    'approve',
+    'success',
+    'success',
+    'success',
+    'success',
+    'approve',
+  );
   const all = cards().map((c) => [
     c.status,
     c.note,
@@ -59,6 +68,10 @@ test('status follows who has the item, done and stuck', () => {
     [
       'stuck',
       'gates failed twice in a row',
+    ],
+    [
+      'working',
+      'Igor is opening the PR',
     ],
     [
       'working',
@@ -203,6 +216,7 @@ test('a done item reads as done', () => {
     'success',
     'success',
     'success',
+    'success',
     'approve',
     'success',
   );
@@ -219,6 +233,7 @@ test('a done item reads as done', () => {
 
 test('an item sent back by a failure says why, in one line', () => {
   const id = create('success', 'approve', 'success', 'success', 'success');
+  move(scratch.store(), w, id, 'success');
   move(scratch.store(), w, id, 'approve');
   scratch.store().append({
     data: {

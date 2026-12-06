@@ -1,11 +1,20 @@
 import { afterAll, afterEach, beforeEach } from 'bun:test';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import { withoutGitVars } from '../git/index.ts';
 import { createItem, move } from '../item/index.ts';
+import { isRecord, parseJson } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import type { Outcome, Workflow } from '../workflow/index.ts';
@@ -107,6 +116,47 @@ export function mainMoves(repo: string, file: string, text: string): void {
   git(other, 'add', file);
   git(other, 'commit', '-q', '-m', `main changes ${file}`);
   git(other, 'push', '-q', 'origin', 'HEAD');
+}
+
+export type GhCall = {
+  args: string[];
+  stdin: string;
+};
+
+export type FakeGh = {
+  bin: string;
+  calls: () => GhCall[];
+  fail: (output: string) => void;
+};
+
+function callOf(v: unknown): GhCall {
+  const args = isRecord(v) && Array.isArray(v.args) ? v.args : [];
+  return {
+    args: args.map(String),
+    stdin: isRecord(v) ? String(v.stdin ?? '') : '',
+  };
+}
+
+export function fakeGh(): FakeGh {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'igor-gh-')));
+  repos.push(dir);
+  const fixture = join(import.meta.dir, '../forge/fixtures/fake-gh.ts');
+  const bin = join(dir, 'gh');
+  writeFileSync(
+    bin,
+    `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "${dir}" "$@"\n`,
+  );
+  chmodSync(bin, 0o755);
+  const log = join(dir, 'calls.jsonl');
+  return {
+    bin,
+    calls: (): GhCall[] =>
+      (existsSync(log) ? readFileSync(log, 'utf8') : '')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => callOf(parseJson(line, log))),
+    fail: (output): void => writeFileSync(join(dir, 'fail'), output),
+  };
 }
 
 afterAll(() => {

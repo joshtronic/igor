@@ -52,6 +52,10 @@ const everyEdge: [
   ],
   [
     'success',
+    'pr',
+  ],
+  [
+    'success',
     'review',
   ],
   [
@@ -65,6 +69,22 @@ const everyEdge: [
   [
     'success',
     'proof',
+  ],
+  [
+    'success',
+    'pr',
+  ],
+  [
+    'behind',
+    'gates',
+  ],
+  [
+    'success',
+    'proof',
+  ],
+  [
+    'success',
+    'pr',
   ],
   [
     'success',
