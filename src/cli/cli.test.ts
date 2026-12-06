@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { git, scratchRepo } from '../testing/index.ts';
+import { git, scratchRepo, withOrigin } from '../testing/index.ts';
 import type { Env } from './commands.ts';
 import { runCommand } from './commands.ts';
 
@@ -48,7 +48,7 @@ function cli(bin = fake): Cli {
   mkdirSync(configDir);
   writeFileSync(join(configDir, 'claude-token'), 'tok\n');
   chmodSync(join(configDir, 'claude-token'), 0o600);
-  const repo = scratchRepo();
+  const repo = withOrigin(scratchRepo());
   const env = {
     configDir,
     claudeBin: bin,
@@ -78,7 +78,10 @@ function cli(bin = fake): Cli {
 
 async function started(): Promise<Cli> {
   const c = cli();
-  expect((await c.run('init', c.repo, '--gate', 'tests=true')).code).toBe(0);
+  expect(
+    (await c.run('init', c.repo, '--forge', 'github', '--gate', 'tests=true'))
+      .code,
+  ).toBe(0);
   git(c.repo, 'checkout', '-q', '-b', 'operator');
   expect((await c.run('idea', 'Add a dark mode')).out).toBe(
     '#1 Add a dark mode',
@@ -99,7 +102,7 @@ test('an idea is shaped and waits in the inbox at approve', async () => {
   expect((await c.run('inbox')).out).toContain('approve');
 });
 
-test('an item goes from idea to main, with a pushback on the way', async () => {
+test('an item goes from idea to ship, with a pushback on the way', async () => {
   const c = await started();
   await work(c, 1);
   expect((await c.run('approve', '1')).code).toBe(0);
@@ -113,10 +116,9 @@ test('an item goes from idea to main, with a pushback on the way', async () => {
   await work(c, 2);
   expect((await c.run('approve', '1')).code).toBe(0);
   await work(c, 1);
-  expect(git(c.repo, 'show', 'main:dark.txt')).toBe('dark mode, round 2');
   const shown = (await c.run('show', '1')).out;
   for (const word of [
-    'at done',
+    "merging through GitHub isn't built yet",
     'shape',
     'approve',
     'build',
@@ -131,18 +133,6 @@ test('an item goes from idea to main, with a pushback on the way', async () => {
   }
 });
 
-test('a ship git refuses says why, in work and in show', async () => {
-  const c = await started();
-  await work(c, 1);
-  await c.run('approve', '1');
-  await work(c, 3);
-  git(c.repo, 'checkout', '-q', 'main');
-  await c.run('approve', '1');
-  const why = `main is checked out at ${c.repo}`;
-  expect((await c.run('work', '--once')).out).toBe(`#1 ship: fail: ${why}`);
-  expect((await c.run('show', '1')).out).toContain(`ship failed: ${why}`);
-});
-
 test('approve on an item that is not waiting on you is refused', async () => {
   const c = await started();
   const ran = await c.run('approve', '1');
@@ -155,6 +145,18 @@ test('an unknown item is refused, saying so', async () => {
   const ran = await c.run('show', '99');
   expect(ran.code).toBe(1);
   expect(ran.err).toBe('igor: no item #99');
+});
+
+test('a failed gate says why in show', async () => {
+  const c = cli();
+  await c.run('init', c.repo, '--forge', 'github', '--gate', 'tests=false');
+  await c.run('idea', 'Add a dark mode');
+  await work(c, 1);
+  await c.run('approve', '1');
+  await work(c, 2);
+  expect((await c.run('show', '1')).out).toContain(
+    'gates failed: tests (exit 1)',
+  );
 });
 
 test('retry un-sticks an item, recording why', async () => {
@@ -176,6 +178,7 @@ test('a bad command or missing argument is a usage error', async () => {
   expect((await c.run('frobnicate')).code).toBe(2);
   expect((await c.run('approve')).code).toBe(2);
   expect((await c.run('init', '--gate', 'nocommand')).code).toBe(2);
+  expect((await c.run('init', '--forge', 'svn')).code).toBe(2);
 });
 
 test('work with nothing to do says so', async () => {
@@ -223,7 +226,7 @@ test('a stuck item shows why, in the inbox and in show', async () => {
   writeFileSync(crash, '#!/bin/sh\necho boom >&2\nexit 1\n');
   chmodSync(crash, 0o755);
   const c = cli(crash);
-  await c.run('init', c.repo, '--gate', 'tests=true');
+  await c.run('init', c.repo, '--forge', 'github', '--gate', 'tests=true');
   await c.run('idea', 'Add a dark mode');
   await work(c, 1);
   expect((await c.run('inbox', '-p', 'nothing-here')).out).toBe(
@@ -248,7 +251,7 @@ test('show lists the open pushbacks', async () => {
 
 test('work without a token says where to put one', async () => {
   const c = cli();
-  await c.run('init', c.repo, '--gate', 'tests=true');
+  await c.run('init', c.repo, '--forge', 'github', '--gate', 'tests=true');
   const root = mkdtempSync(join(tmpdir(), 'igor-notoken-'));
   const ran = await runCommand(
     [

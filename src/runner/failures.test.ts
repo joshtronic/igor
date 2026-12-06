@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { operatorInbox } from '../inbox/index.ts';
 import { itemState, move } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
-import { git } from '../testing/index.ts';
 import type { World } from './world.ts';
 import { fails, happy, ok, step, stuck, toBuild, w, world } from './world.ts';
 
@@ -71,25 +70,6 @@ test('an artifact failing its format check stops the item', async () => {
   expect(stuck(x)).toContain('spec should be an object');
 });
 
-test('a ship that conflicts goes back to review with git output', async () => {
-  const x = world();
-  await toBuild(x);
-  for (let i = 0; i < 3; i += 1) {
-    await x.work();
-  }
-  git(x.repo, 'checkout', '-q', 'main');
-  writeFileSync(join(x.repo, 'feature.txt'), 'light\n');
-  git(x.repo, 'add', 'feature.txt');
-  git(x.repo, 'commit', '-q', '-m', 'light');
-  git(x.repo, 'checkout', '-q', 'operator');
-  move(x.store, w, x.itemId, 'approve');
-  expect((await x.work())?.outcome).toBe('fail');
-  expect(step(x)).toBe('review');
-  expect(
-    JSON.stringify(itemState(x.store, w, x.itemId).artifacts.ship),
-  ).toContain('CONFLICT');
-});
-
 test('the build run is told every open pushback', async () => {
   const x = world();
   await toBuild(x);
@@ -107,11 +87,8 @@ test('the build run is told every open pushback', async () => {
   expect(x.seen[1]?.context).toContain('A dark mode');
 });
 
-test('ship "pr" is refused until plan 4, and says so', async () => {
+test('an approved item waits at ship until merging is built', async () => {
   const x = world();
-  const file = join(x.repo, '.igor', 'config.json');
-  const cfg = readFileSync(file, 'utf8').replace('"merge"', '"pr"');
-  writeFileSync(file, cfg);
   await toBuild(x);
   for (let i = 0; i < 3; i += 1) {
     await x.work();
@@ -119,7 +96,7 @@ test('ship "pr" is refused until plan 4, and says so', async () => {
   move(x.store, w, x.itemId, 'approve');
   expect((await x.work())?.outcome).toBe('recorded');
   expect(step(x)).toBe('ship');
-  expect(stuck(x)).toContain('arrives in plan 4');
+  expect(stuck(x)).toContain("merging through GitHub isn't built yet");
 });
 
 test("the build run's summary is capped at 600 characters", async () => {

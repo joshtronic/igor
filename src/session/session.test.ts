@@ -12,7 +12,7 @@ import { createItem, itemState } from '../item/index.ts';
 import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
-import { scratchRepo } from '../testing/index.ts';
+import { scratchRepo, withOrigin } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { openSession } from './index.ts';
 
@@ -35,7 +35,7 @@ function setup(script: string): Setup {
   const dir = mkdtempSync(join(tmpdir(), 'igor-session-'));
   const stateDir = join(dir, 'state');
   const store = openStore(stateDir);
-  const project = initProject(store, scratchRepo(), []);
+  const project = initProject(store, withOrigin(scratchRepo()), [], 'github');
   const itemId = createItem(store, project.id, 'Reminders\n\nNudge me later.');
   const log = join(dir, 'calls');
   const bin = join(dir, 'claude');

@@ -6,12 +6,11 @@ import { gatesStep, proofStep, shipStep } from './machine.ts';
 import { isWaiting } from './record.ts';
 import { runStep } from './run-step.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
-import { removeScratch } from './scratch.ts';
 import type { Ctx, RunnerDeps, Worked } from './types.ts';
 
 export type { RunnerDeps, Worked };
 
-export { formatProblem, removeScratch, schemaFor, withLock };
+export { formatProblem, schemaFor, withLock };
 
 function stepFor(ctx: Ctx): Promise<Worked> | Worked {
   const actor = ctx.item.with;
