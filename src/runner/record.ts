@@ -16,6 +16,7 @@ export type RunNote = {
   outcome: string;
   conflicts?: Conflicts;
   log?: string;
+  note?: string;
   reason?: string;
   waitUntil?: string;
 };

@@ -2,11 +2,12 @@ import { itemState } from '../item/index.ts';
 import { readConfig } from '../project/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { withLock } from './lock.ts';
-import { gatesStep, proofStep, shipStep } from './machine.ts';
+import { gatesStep, proofStep } from './machine.ts';
 import { prStep } from './pr-step.ts';
 import { isWaiting } from './record.ts';
 import { runStep } from './run-step.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
+import { shipStep } from './ship-step.ts';
 import type { Ctx, RunnerDeps, Worked } from './types.ts';
 
 export type { RunnerDeps, Worked };

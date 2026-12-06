@@ -145,6 +145,7 @@ export type FakeGh = {
   bin: string;
   calls: () => GhCall[];
   fail: (output: string) => void;
+  reply: (command: string, out: string, code?: number) => void;
 };
 
 function callOf(v: unknown): GhCall {
@@ -174,6 +175,14 @@ export function fakeGh(): FakeGh {
         .filter(Boolean)
         .map((line) => callOf(parseJson(line, log))),
     fail: (output): void => writeFileSync(join(dir, 'fail'), output),
+    reply: (command, out, code = 0): void =>
+      writeFileSync(
+        join(dir, `${command.replace(' ', '-')}.json`),
+        JSON.stringify({
+          code,
+          out,
+        }),
+      ),
   };
 }
 

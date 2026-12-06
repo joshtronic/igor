@@ -60,7 +60,8 @@
       },
       "next": {
         "success": "review",
-        "behind": "gates"
+        "behind": "gates",
+        "approved": "ship"
       },
       "artifact": "pr"
     },
@@ -81,7 +82,8 @@
       },
       "next": {
         "success": "done",
-        "fail": "review"
+        "fail": "review",
+        "behind": "gates"
       },
       "artifact": "ship"
     }
