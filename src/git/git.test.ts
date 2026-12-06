@@ -3,7 +3,12 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { git, scratchRepo } from '../testing/index.ts';
-import { commitWork, createWorktree, diffStat } from './index.ts';
+import { branchOf, commitWork, createWorktree, diffStat } from './index.ts';
+
+const dark = {
+  id: 7,
+  title: 'Add a dark mode',
+};
 
 function stateDir(): string {
   return mkdtempSync(join(tmpdir(), 'igor-state-'));
@@ -29,16 +34,44 @@ function feature(repo: string, files: Record<string, string>): void {
   commit(wt, files, 'feature work');
 }
 
-test('createWorktree makes igor/<id> under the state dir, once', () => {
+test('an item branch is igor/<id>-<slug of its title>', () => {
+  expect(branchOf(dark)).toBe('igor/7-add-a-dark-mode');
+  expect(
+    branchOf({
+      id: 3,
+      title: 'Fix the "Save" button, then…',
+    }),
+  ).toBe('igor/3-fix-the-save-button-then');
+  expect(
+    branchOf({
+      id: 4,
+      title: 'Make every report export as CSV and keep the old one',
+    }),
+  ).toBe('igor/4-make-every-report-export-as-csv-and-keep');
+  expect(
+    branchOf({
+      id: 6,
+      title: 'Rename the configuration-management-subsystem to x',
+    }),
+  ).toBe('igor/6-rename-the-configuration-management');
+  expect(
+    branchOf({
+      id: 5,
+      title: '…',
+    }),
+  ).toBe('igor/5');
+});
+
+test('createWorktree makes the item branch under the state dir, once', () => {
   const repo = scratchRepo();
   const state = stateDir();
-  const first = createWorktree(repo, state, 7, 'main');
+  const first = createWorktree(repo, state, dark, 'main');
   expect(first).toEqual({
-    branch: 'igor/7',
+    branch: 'igor/7-add-a-dark-mode',
     path: join(state, 'worktrees', '7'),
   });
-  expect(git(first.path, 'branch', '--show-current')).toBe('igor/7');
-  expect(createWorktree(repo, state, 7, 'main')).toEqual(first);
+  expect(git(first.path, 'branch', '--show-current')).toBe(first.branch);
+  expect(createWorktree(repo, state, dark, 'main')).toEqual(first);
 });
 
 test('createWorktree branches from the base, not the checkout', () => {
@@ -52,13 +85,13 @@ test('createWorktree branches from the base, not the checkout', () => {
     },
     'elsewhere',
   );
-  const { path } = createWorktree(repo, stateDir(), 8, 'main');
+  const { path } = createWorktree(repo, stateDir(), dark, 'main');
   expect(git(path, 'rev-parse', 'HEAD')).toBe(main);
 });
 
-test('createWorktree reuses an existing igor/<id> branch', () => {
+test('createWorktree reuses an existing item branch', () => {
   const repo = scratchRepo();
-  git(repo, 'branch', 'igor/9');
+  git(repo, 'branch', 'igor/7-add-a-dark-mode');
   commit(
     repo,
     {
@@ -66,9 +99,9 @@ test('createWorktree reuses an existing igor/<id> branch', () => {
     },
     'main moves on',
   );
-  const kept = git(repo, 'rev-parse', 'igor/9');
-  const { path } = createWorktree(repo, stateDir(), 9, 'main');
-  expect(git(path, 'branch', '--show-current')).toBe('igor/9');
+  const kept = git(repo, 'rev-parse', 'igor/7-add-a-dark-mode');
+  const { path } = createWorktree(repo, stateDir(), dark, 'main');
+  expect(git(path, 'branch', '--show-current')).toBe('igor/7-add-a-dark-mode');
   expect(git(path, 'rev-parse', 'HEAD')).toBe(kept);
 });
 
