@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach } from 'bun:test';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -97,6 +97,16 @@ export function withOrigin(repo: string): string {
   git(repo, 'push', '-q', 'origin', branch);
   git(repo, 'remote', 'set-head', 'origin', branch);
   return repo;
+}
+
+export function mainMoves(repo: string, file: string, text: string): void {
+  const other = realpathSync(mkdtempSync(join(tmpdir(), 'igor-other-')));
+  repos.push(other);
+  git(other, 'clone', '-q', git(repo, 'remote', 'get-url', 'origin'), '.');
+  writeFileSync(join(other, file), text);
+  git(other, 'add', file);
+  git(other, 'commit', '-q', '-m', `main changes ${file}`);
+  git(other, 'push', '-q', 'origin', 'HEAD');
 }
 
 afterAll(() => {

@@ -6,9 +6,15 @@ import type { Store } from '../store/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import type { Ctx, Worked } from './types.ts';
 
+export type Conflicts = {
+  base: string;
+  files: string[];
+};
+
 export type RunNote = {
   ok: boolean;
   outcome: string;
+  conflicts?: Conflicts;
   log?: string;
   reason?: string;
   waitUntil?: string;
@@ -33,15 +39,23 @@ export function record(ctx: Ctx, note: RunNote): void {
   });
 }
 
-export function runsAt(s: Store, item: ItemState): Record<string, unknown>[] {
+export function runsOf(
+  s: Store,
+  itemId: number,
+  step: string,
+): Record<string, unknown>[] {
   return s
     .events({
-      itemId: item.id,
+      itemId,
     })
     .filter((e) => e.type === 'run.recorded')
     .map((e) => (isRecord(e.data) ? e.data : {}))
-    .filter((d) => d.step === item.step)
+    .filter((d) => d.step === step)
     .map((d) => (isRecord(d.result) ? d.result : {}));
+}
+
+export function runsAt(s: Store, item: ItemState): Record<string, unknown>[] {
+  return runsOf(s, item.id, item.step);
 }
 
 export function runCount(s: Store, itemId: number): number {
