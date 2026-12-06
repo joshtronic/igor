@@ -44,3 +44,20 @@ export function gitOutput(dir: string, args: string[]): string | undefined {
   );
   return ran.exitCode === 0 ? ran.stdout.toString() : undefined;
 }
+
+export function identity(repo: string): string[] {
+  if (
+    run(repo, [
+      'config',
+      'user.email',
+    ]).ok
+  ) {
+    return [];
+  }
+  return [
+    '-c',
+    'user.name=Igor',
+    '-c',
+    'user.email=noreply@igor.bot',
+  ];
+}

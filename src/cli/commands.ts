@@ -3,9 +3,12 @@ import { join } from 'node:path';
 import { briefs } from '../briefs/index.ts';
 import { claudeEngine } from '../engine/index.ts';
 import { IgorError } from '../errors/index.ts';
+import type { Forge } from '../forge/index.ts';
+import { isForge } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { operatorInbox, waitingLine } from '../inbox/index.ts';
 import { createItem, itemState, move, retry } from '../item/index.ts';
+import type { Command as GateCommand } from '../project/index.ts';
 import { initProject } from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import type { Worked } from '../runner/index.ts';
@@ -20,6 +23,7 @@ export type Env = {
   cwd: string;
   stateDir: string;
   claudeBin?: string;
+  ghBin?: string;
 };
 
 export type Io = {
@@ -61,27 +65,52 @@ async function textOf(c: Ctx, from: string[]): Promise<string> {
   return given === '' ? (await c.io.stdin()).trim() : given;
 }
 
+const initUsage = 'init [path] [--forge <name>] --gate <name>=<command>';
+
+function gateOf(arg: string): GateCommand | undefined {
+  const [name = '', ...cmd] = arg.split('=');
+  const words = cmd.join('=').split(' ').filter(Boolean);
+  return name === '' || words.length === 0
+    ? undefined
+    : {
+        name,
+        cmd: words,
+      };
+}
+
 function init(c: Ctx): number {
-  const gates = [];
-  const paths = [];
+  const gates: GateCommand[] = [];
+  const paths: string[] = [];
+  let forge: Forge | undefined;
   for (let i = 0; i < c.args.length; i += 1) {
     const arg = c.args[i] ?? '';
+    const value = c.args[i + 1] ?? '';
+    if (
+      [
+        '--forge',
+        '--gate',
+      ].includes(arg)
+    ) {
+      i += 1;
+    }
+    if (arg === '--forge') {
+      forge = isForge(value) ? value : undefined;
+      if (forge === undefined) {
+        return usage(c, initUsage);
+      }
+      continue;
+    }
     if (arg !== '--gate') {
       paths.push(arg);
       continue;
     }
-    i += 1;
-    const [name = '', ...cmd] = (c.args[i] ?? '').split('=');
-    const words = cmd.join('=').split(' ').filter(Boolean);
-    if (name === '' || words.length === 0) {
-      return usage(c, 'init [path] --gate <name>=<command>');
+    const gate = gateOf(value);
+    if (gate === undefined) {
+      return usage(c, initUsage);
     }
-    gates.push({
-      name,
-      cmd: words,
-    });
+    gates.push(gate);
   }
-  const project = initProject(c.store, paths[0] ?? c.env.cwd, gates);
+  const project = initProject(c.store, paths[0] ?? c.env.cwd, gates, forge);
   c.io.out(`registered ${project.name} (${project.path})`);
   return 0;
 }
@@ -177,6 +206,7 @@ async function work(c: Ctx): Promise<number> {
       tokenFile,
       claudeBin: c.env.claudeBin,
     }),
+    ghBin: c.env.ghBin,
     stateDir: c.env.stateDir,
     store: c.store,
   };

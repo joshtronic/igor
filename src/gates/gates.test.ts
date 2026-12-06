@@ -27,8 +27,8 @@ function config(over: Partial<ProjectConfig>): ProjectConfig {
     allowHosts: [],
     checks: [],
     defaultBranch: 'main',
+    forge: 'github',
     gates: [],
-    ship: 'merge',
     workflow: 'change',
     ...over,
   };

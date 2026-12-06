@@ -11,6 +11,7 @@ const steps = [
   'build',
   'gates',
   'proof',
+  'pr',
   'review',
   'ship',
 ];

@@ -2,7 +2,12 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { git, scratchRepo, scratchStore } from '../testing/index.ts';
+import {
+  git,
+  scratchRepo,
+  scratchStore,
+  withOrigin,
+} from '../testing/index.ts';
 import { initProject, readConfig } from './index.ts';
 
 const scratch = scratchStore();
@@ -28,8 +33,14 @@ function writeConfig(repo: string, text: string): void {
   writeFileSync(configFile(repo), text);
 }
 
-test('init writes the config and registers the repo by folder name', () => {
+function hosted(url = 'git@github.com:someone/repo.git'): string {
   const repo = scratchRepo();
+  git(repo, 'remote', 'add', 'origin', url);
+  return repo;
+}
+
+test('init writes the config and registers the repo by folder name', () => {
+  const repo = hosted();
   const project = initProject(scratch.store(), repo, gates);
   expect(project).toMatchObject({
     name: basename(repo),
@@ -40,33 +51,50 @@ test('init writes the config and registers the repo by folder name', () => {
     allowHosts: [],
     checks: [],
     defaultBranch: 'main',
-    ship: 'merge',
+    forge: 'github',
     workflow: 'change',
   });
 });
 
 test('the default branch is the one origin points at', () => {
-  const repo = scratchRepo('trunk');
-  git(repo, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD');
-  git(
-    repo,
-    'symbolic-ref',
-    'refs/remotes/origin/HEAD',
-    'refs/remotes/origin/trunk',
-  );
+  const repo = withOrigin(scratchRepo('trunk'));
   git(repo, 'checkout', '-q', '-b', 'task/other');
-  initProject(scratch.store(), repo, gates);
+  initProject(scratch.store(), repo, gates, 'github');
   expect(readConfig(repo).defaultBranch).toBe('trunk');
 });
 
-test('without origin, the default branch is the one checked out', () => {
-  const repo = scratchRepo('trunk');
-  initProject(scratch.store(), repo, gates);
-  expect(readConfig(repo).defaultBranch).toBe('trunk');
+test('init refuses a repo with no origin', () => {
+  const repo = scratchRepo();
+  expect(() => initProject(scratch.store(), repo, gates)).toThrow(
+    '[project] no origin remote; Igor works on repos that have one',
+  );
+});
+
+test('init refuses a host it cannot place, and says how to name one', () => {
+  const repo = hosted('git@git.example.com:someone/repo.git');
+  expect(() => initProject(scratch.store(), repo, gates)).toThrow(
+    "[project] can't tell which forge git.example.com is; "
+      + 'run igor init --forge github, gitlab or forgejo',
+  );
+});
+
+test('a named forge wins over the host', () => {
+  const repo = hosted('git@git.example.com:someone/repo.git');
+  initProject(scratch.store(), repo, gates, 'github');
+  expect(readConfig(repo).forge).toBe('github');
+});
+
+test('GitLab and Forgejo are refused until Igor supports them', () => {
+  expect(() =>
+    initProject(scratch.store(), hosted('https://gitlab.com/a/b'), gates),
+  ).toThrow("[project] GitLab isn't supported yet");
+  expect(() =>
+    initProject(scratch.store(), hosted('https://codeberg.org/a/b'), gates),
+  ).toThrow("[project] Forgejo isn't supported yet");
 });
 
 test('init again returns the same project and keeps the config', () => {
-  const repo = scratchRepo();
+  const repo = hosted();
   const first = initProject(scratch.store(), repo, gates);
   const again = initProject(scratch.store(), repo, []);
   expect(again).toEqual(first);
@@ -75,7 +103,7 @@ test('init again returns the same project and keeps the config', () => {
 });
 
 test('init again with gates refuses and keeps the config', () => {
-  const repo = scratchRepo();
+  const repo = hosted();
   initProject(scratch.store(), repo, gates);
   const other = [
     {
@@ -102,7 +130,7 @@ test('init refuses a folder that is not a git repo', () => {
 });
 
 test('init from inside a repo registers the repo root', () => {
-  const repo = scratchRepo();
+  const repo = hosted();
   mkdirSync(join(repo, 'src'));
   expect(initProject(scratch.store(), join(repo, 'src'), gates).path).toBe(
     repo,
@@ -128,13 +156,13 @@ const badFields: Record<string, unknown> = {
   ],
   checks: 'lint',
   defaultBranch: '',
+  forge: 'yolo',
   gates: [
     {
       cmd: [],
       name: 'empty',
     },
   ],
-  ship: 'yolo',
   workflow: 'other',
 };
 
@@ -145,7 +173,7 @@ test('each bad field is named, with the file', () => {
     allowHosts: [],
     checks: [],
     defaultBranch: 'main',
-    ship: 'merge',
+    forge: 'github',
     workflow: 'change',
   };
   for (const [field, value] of Object.entries(badFields)) {
