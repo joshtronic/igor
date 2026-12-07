@@ -1,5 +1,12 @@
 import { IgorError } from '../errors/index.ts';
-import { createItem, itemState, move, retry } from '../item/index.ts';
+import {
+  createItem,
+  itemState,
+  move,
+  resume,
+  retry,
+  shelve,
+} from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
@@ -37,6 +44,7 @@ export type SourceOptions = {
   now?: () => Date;
   open?: (itemId: number) => string;
   projectId?: number;
+  restore?: (itemId: number) => string;
   selection?: {
     get: () => number | undefined;
     set: (itemId: number) => void;
@@ -113,9 +121,18 @@ function handlersFor(
       return `#${id} pushed back to ${itemState(s, w, id).step}`;
     }),
     quit: () => '',
+    restore: (a) =>
+      options.restore && 'itemId' in a
+        ? attempt(() => options.restore?.(a.itemId) ?? '')
+        : 'restoring works only in the real command center',
+    resume: onItem((id) => `#${id} resumed at ${resume(s, w, id).step}`),
     retry: onItem((id, text) => {
       retry(s, w, id, text);
       return `#${id} retried`;
+    }),
+    shelve: onItem((id, text) => {
+      shelve(s, w, id, text);
+      return `#${id} shelved`;
     }),
   };
 }

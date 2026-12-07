@@ -1,3 +1,4 @@
+import type { ItemState } from '../item/index.ts';
 import { itemState } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Event, Store } from '../store/index.ts';
@@ -9,7 +10,9 @@ function described(e: Event): string {
     'artifact.settled': `${d.step}`,
     'item.abandoned': `${d.reason}`,
     'item.moved': `${d.from} → ${d.to} (${d.outcome})`,
+    'item.restored': `at ${d.step}`,
     'item.retried': `${d.reason}`,
+    'item.shelved': `${d.reason}`,
     'pushback.opened': `#${d.pushbackId} at ${d.step}: ${d.note}`,
     'pushback.resolved': `#${d.pushbackId}`,
     'run.recorded': `${d.step}`,
@@ -24,23 +27,32 @@ function indented(value: unknown): string[] {
     .map((l) => `    ${l}`);
 }
 
-function finish(abandoned: string | null): string {
-  return abandoned === null ? 'finished' : 'abandoned';
+function holderOf(item: ItemState): string {
+  if (item.shelved !== null) {
+    return 'shelved';
+  }
+  if (item.with) {
+    return `with ${item.with.type === 'igor' ? 'Igor' : item.with.type}`;
+  }
+  return item.abandoned === null ? 'finished' : 'abandoned';
+}
+
+function stopped(item: ItemState): string[] {
+  const why = item.abandoned ?? item.shelved;
+  return why === null
+    ? []
+    : [
+        `${holderOf(item)}: ${why}`,
+      ];
 }
 
 export function showItem(s: Store, w: Workflow, id: number): string {
   const item = itemState(s, w, id);
-  const holder = item.with
-    ? `with ${item.with.type === 'igor' ? 'Igor' : item.with.type}`
-    : finish(item.abandoned);
+  const holder = holderOf(item);
   return [
     `#${item.id} ${item.title}`,
     `at ${item.step} · ${holder}`,
-    ...(item.abandoned === null
-      ? []
-      : [
-          `abandoned: ${item.abandoned}`,
-        ]),
+    ...stopped(item),
     ...(item.stuck
       ? [
           `stuck: ${item.stuck}`,

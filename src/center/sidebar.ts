@@ -24,6 +24,7 @@ function icon(card: Card, frame: number): Span {
     checking: span('◷', 'yellow'),
     done: span('✓', 'green'),
     queued: span('·', 'grey'),
+    shelved: span('‖', 'grey'),
     stuck: span('✗', 'red'),
     waiting: span('◆', 'yellow'),
   };
