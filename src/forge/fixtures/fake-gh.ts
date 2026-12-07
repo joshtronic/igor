@@ -118,6 +118,16 @@ if (verb === 'create') {
   console.log(urlOf(n));
 }
 
+if (verb === 'close') {
+  const n = Number(args[2]);
+  for (const [branch, open] of Object.entries(prs)) {
+    if (open === n) {
+      delete prs[branch];
+    }
+  }
+  writeFileSync(store, JSON.stringify(prs));
+}
+
 if (verb === 'edit') {
   console.log(urlOf(Number(args[2])));
 }

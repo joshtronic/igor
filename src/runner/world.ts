@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
@@ -126,6 +126,15 @@ export function world(): World {
         now: () => clock.now,
       }),
   };
+}
+
+export function leftovers(x: World): string[] {
+  const left = [
+    existsSync(join(x.stateDir, 'worktrees', '1')) ? 'worktree' : '',
+    existsSync(join(x.stateDir, 'scratch', '1')) ? 'scratch' : '',
+    git(x.repo, 'branch', '--list', 'igor/1-*') === '' ? '' : 'local branch',
+  ];
+  return left.filter(Boolean);
 }
 
 export function step(x: World): string {

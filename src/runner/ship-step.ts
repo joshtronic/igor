@@ -1,16 +1,10 @@
 import { mergePr, prChecks } from '../forge/index.ts';
-import {
-  branchOf,
-  deleteBranch,
-  headOf,
-  removeWorktree,
-  worktreeOf,
-} from '../git/index.ts';
+import { branchOf, headOf } from '../git/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import { behind } from './pr-step.ts';
 import { moved, record, recorded } from './record.ts';
-import { removeScratch } from './scratch.ts';
+import { cleanUpItem } from './scratch.ts';
 import type { Ctx, Worked } from './types.ts';
 
 const checkWaitMs = 60 * 1000;
@@ -48,13 +42,6 @@ function waiting(ctx: Ctx, n: number, bin: string): Worked | undefined {
   });
 }
 
-function cleanUp(ctx: Ctx): void {
-  const { deps, item, project } = ctx;
-  removeWorktree(project.path, worktreeOf(deps.stateDir, item.id));
-  deleteBranch(project.path, branchOf(item));
-  removeScratch(project.path, deps.stateDir, item.id);
-}
-
 function prOf(ctx: Ctx): {
   number: number;
   url: string;
@@ -90,7 +77,7 @@ export function shipStep(ctx: Ctx): Worked {
           reason: merged.out,
         });
   }
-  cleanUp(ctx);
+  cleanUpItem(project.path, deps.stateDir, item);
   settle(deps.store, ctx.w, item.id, {
     ...pr,
     ...(merged.sha === undefined

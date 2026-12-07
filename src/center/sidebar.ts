@@ -20,6 +20,7 @@ function icon(card: Card, frame: number): Span {
     return span(spinner[frame % spinner.length] ?? '⠋', 'blue');
   }
   const icons = {
+    abandoned: span('✗', 'grey'),
     done: span('✓', 'green'),
     stuck: span('✗', 'red'),
     waiting: span('◆', 'yellow'),
@@ -35,6 +36,9 @@ export function squares(card: Card): Span[] {
     }
     if (i > at) {
       return span('■', 'grey', '□');
+    }
+    if (card.status === 'abandoned') {
+      return span('■', 'grey', '✕');
     }
     return card.status === 'stuck'
       ? span('■', 'red', '✕')

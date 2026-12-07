@@ -1,5 +1,5 @@
 import { inPrompt } from './prompt.ts';
-import type { View } from './view.ts';
+import type { Card, View } from './view.ts';
 import { listed, panes, selected } from './view.ts';
 
 export type Action =
@@ -10,6 +10,12 @@ export type Action =
   | {
       itemId: number;
       kind: 'push' | 'retry';
+      text: string;
+    }
+  | {
+      deleteBranch: boolean;
+      itemId: number;
+      kind: 'abandon';
       text: string;
     }
   | {
@@ -60,6 +66,28 @@ export function splitKeys(chunk: string): string[] {
   return chunk.match(keyPattern) ?? [];
 }
 
+function stop(view: View, card: Card): Result {
+  const isFinished = [
+    'abandoned',
+    'done',
+  ].includes(card.status);
+  return {
+    view: isFinished
+      ? {
+          ...view,
+          message: `#${card.id} is finished`,
+        }
+      : {
+          ...view,
+          prompt: {
+            label: `Stop #${card.id}: [a]bandon?`,
+            stage: 'stop',
+            text: '',
+          },
+        },
+  };
+}
+
 function onItem(view: View, key: string): Result {
   const card = selected(view);
   if (!card) {
@@ -78,6 +106,9 @@ function onItem(view: View, key: string): Result {
         kind: 'open',
       },
     };
+  }
+  if (key === 's') {
+    return stop(view, card);
   }
   if (key === 'a') {
     return card.status === 'waiting'
@@ -189,6 +220,7 @@ export function onKey(current: View, key: string): Result {
     'a',
     'p',
     'r',
+    's',
   ].includes(key)
     ? onItem(view, key)
     : {
