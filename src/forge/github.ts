@@ -105,12 +105,22 @@ function createPr(bin: string, repo: string, req: PrRequest): PrResult {
   return opened(created, created.out.split('\n').at(-1) ?? '');
 }
 
-export function openPr(bin: string, repo: string, req: PrRequest): PrResult {
+export type Found =
+  | {
+      ok: true;
+      pr?: Opened;
+    }
+  | {
+      ok: false;
+      out: string;
+    };
+
+export function findOpenPr(bin: string, repo: string, branch: string): Found {
   const listed = gh(bin, repo, [
     'pr',
     'list',
     '--head',
-    req.branch,
+    branch,
     '--state',
     'open',
     '--json',
@@ -119,7 +129,38 @@ export function openPr(bin: string, repo: string, req: PrRequest): PrResult {
   if (!listed.ok) {
     return failed(listed.out);
   }
-  const found = openOne(listed.out);
+  const pr = openOne(listed.out);
+  return pr
+    ? {
+        pr,
+        ok: true,
+      }
+    : {
+        ok: true,
+      };
+}
+
+export function closePr(
+  bin: string,
+  repo: string,
+  n: number,
+  comment: string,
+): Ran {
+  return gh(bin, repo, [
+    'pr',
+    'close',
+    String(n),
+    '--comment',
+    comment,
+  ]);
+}
+
+export function openPr(bin: string, repo: string, req: PrRequest): PrResult {
+  const listed = findOpenPr(bin, repo, req.branch);
+  if (!listed.ok) {
+    return listed;
+  }
+  const found = listed.pr;
   if (!found) {
     return createPr(bin, repo, req);
   }

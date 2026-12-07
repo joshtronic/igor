@@ -1,22 +1,19 @@
-import { existsSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { briefs } from '../briefs/index.ts';
-import { claudeEngine } from '../engine/index.ts';
+import { mkdirSync } from 'node:fs';
 import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { isForge } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
-import { operatorInbox, waitingLine } from '../inbox/index.ts';
+import { operatorInbox } from '../inbox/index.ts';
 import { createItem, itemState, move, retry } from '../item/index.ts';
 import type { Command as GateCommand } from '../project/index.ts';
 import { initProject } from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
-import type { Worked } from '../runner/index.ts';
-import { withLock, workOnce } from '../runner/index.ts';
+import { abandonItem } from '../runner/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { showItem } from './show.ts';
+import { work } from './work.ts';
 
 export type Env = {
   configDir: string;
@@ -33,7 +30,7 @@ export type Io = {
   stdin: () => Promise<string>;
 };
 
-type Ctx = {
+export type Ctx = {
   args: string[];
   env: Env;
   io: Io;
@@ -44,8 +41,10 @@ type Command = (c: Ctx) => Promise<number> | number;
 
 const w = changeWorkflow;
 
-const usageLine =
-  'usage: igor [init | idea | inbox | show | approve | push | retry | work]';
+const usageLine = [
+  'usage: igor [init | idea | inbox | show | approve | push | retry |',
+  'abandon | work]',
+].join(' ');
 
 function usage(c: Ctx, line: string): number {
   c.io.err(`usage: igor ${line}`);
@@ -185,46 +184,26 @@ function approve(c: Ctx, id: number): string {
   return `#${id} approved; now at ${move(c.store, w, id, 'approve').step}`;
 }
 
-function workedLine(done: Worked): string {
-  const why = done.reason === undefined ? '' : `: ${done.reason}`;
-  return `#${done.itemId} ${done.step}: ${done.outcome}${why}`;
-}
-
-async function work(c: Ctx): Promise<number> {
-  const tokenFile = join(c.env.configDir, 'claude-token');
-  if (!existsSync(tokenFile)) {
-    refuse(
-      [
-        `no token at ${tokenFile};`,
-        'save one from claude setup-token there, mode 600',
-      ].join(' '),
-    );
-  }
-  const deps = {
-    briefs: briefs(),
-    engine: claudeEngine({
-      tokenFile,
-      claudeBin: c.env.claudeBin,
-    }),
-    ghBin: c.env.ghBin,
-    stateDir: c.env.stateDir,
-    store: c.store,
-  };
-  const once = c.args.includes('--once');
-  return await withLock(c.env.stateDir, async () => {
-    let said = '';
-    do {
-      const done = await workOnce(deps);
-      const line = done ? workedLine(done) : waitingLine(c.store, w);
-      if (line !== said) {
-        c.io.out(line);
-      }
-      said = done ? '' : line;
-      if (!(done || once)) {
-        await c.io.sleep(10000);
-      }
-    } while (!once);
-    return 0;
+async function abandonCommand(c: Ctx): Promise<number> {
+  const flag = '--delete-branch';
+  const words = c.args.filter((a) => a !== flag);
+  return await onItem(
+    'abandon <id> <reason> [--delete-branch]',
+    'args',
+    (_, id, reason) =>
+      abandonItem(
+        {
+          ghBin: c.env.ghBin,
+          stateDir: c.env.stateDir,
+          store: c.store,
+        },
+        id,
+        reason,
+        c.args.includes(flag),
+      ),
+  )({
+    ...c,
+    args: words,
   });
 }
 
@@ -233,6 +212,7 @@ const commands: Record<string, Command> = {
   inbox,
   init,
   work,
+  abandon: abandonCommand,
   approve: onItem('approve <id>', 'none', approve),
   push: onItem('push <id> <note>', 'stdin', (c, id, note) => {
     pushBack(c.store, w, id, note);

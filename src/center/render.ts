@@ -14,6 +14,7 @@ export const keyHelp = [
   'a approve',
   'p push back',
   'r retry',
+  's stop',
   '/ filter',
   '? keys',
   'q quit',
@@ -151,10 +152,21 @@ function mainBox(view: View, width: number, height: number): Line[] {
   return box(mainTitle(card), mainLines(card, height - 2), width, height);
 }
 
+function isQuestion(view: View): boolean {
+  return [
+    'stop',
+    'delete',
+  ].includes(view.prompt?.stage ?? '');
+}
+
 function footer(view: View): Line {
   if (view.prompt) {
     return [
-      span(` ${view.prompt.label}: ${view.prompt.text}`),
+      span(
+        isQuestion(view)
+          ? ` ${view.prompt.label} ${view.prompt.text}`
+          : ` ${view.prompt.label}: ${view.prompt.text}`,
+      ),
     ];
   }
   return [

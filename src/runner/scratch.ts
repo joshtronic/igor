@@ -1,6 +1,13 @@
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { gitOutput, removeWorktree } from '../git/index.ts';
+import type { Titled } from '../git/index.ts';
+import {
+  branchOf,
+  deleteBranch,
+  gitOutput,
+  removeWorktree,
+  worktreeOf,
+} from '../git/index.ts';
 
 export function scratchWorktree(
   repo: string,
@@ -40,4 +47,14 @@ export function removeScratch(
     force: true,
     recursive: true,
   });
+}
+
+export function cleanUpItem(
+  repo: string,
+  stateDir: string,
+  item: Titled,
+): void {
+  removeWorktree(repo, worktreeOf(stateDir, item.id));
+  deleteBranch(repo, branchOf(item));
+  removeScratch(repo, stateDir, item.id);
 }

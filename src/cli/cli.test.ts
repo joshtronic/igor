@@ -1,100 +1,9 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fakeGh, git, scratchRepo, withOrigin } from '../testing/index.ts';
-import type { Env } from './commands.ts';
 import { runCommand } from './commands.ts';
-
-type Run = {
-  code: number;
-  err: string;
-  out: string;
-};
-
-type Cli = {
-  loop: (rounds: number) => Promise<string[]>;
-  repo: string;
-  run: (...argv: string[]) => Promise<Run>;
-};
-
-const fake = join(import.meta.dir, 'fixtures', 'fake-claude.ts');
-
-async function looped(env: Env, rounds: number): Promise<string[]> {
-  const out: string[] = [];
-  let slept = 0;
-  const ran = runCommand(
-    [
-      'work',
-    ],
-    env,
-    {
-      err: (line) => out.push(line),
-      out: (line) => out.push(line),
-      sleep: () => {
-        slept += 1;
-        return slept < rounds ? Promise.resolve() : Promise.reject('stop');
-      },
-      stdin: () => Promise.resolve(''),
-    },
-  );
-  await expect(ran).rejects.toBe('stop');
-  return out;
-}
-
-function cli(bin = fake): Cli {
-  const root = mkdtempSync(join(tmpdir(), 'igor-cli-'));
-  const configDir = join(root, 'config');
-  mkdirSync(configDir);
-  writeFileSync(join(configDir, 'claude-token'), 'tok\n');
-  chmodSync(join(configDir, 'claude-token'), 0o600);
-  const repo = withOrigin(scratchRepo());
-  const env = {
-    configDir,
-    claudeBin: bin,
-    cwd: repo,
-    ghBin: fakeGh().bin,
-    stateDir: join(root, 'state'),
-  };
-  return {
-    repo,
-    loop: (rounds) => looped(env, rounds),
-    run: async (...argv): Promise<Run> => {
-      const out: string[] = [];
-      const err: string[] = [];
-      const code = await runCommand(argv, env, {
-        err: (line) => err.push(line),
-        out: (line) => out.push(line),
-        sleep: () => Promise.resolve(),
-        stdin: () => Promise.resolve(''),
-      });
-      return {
-        code,
-        err: err.join('\n'),
-        out: out.join('\n'),
-      };
-    },
-  };
-}
-
-async function started(): Promise<Cli> {
-  const c = cli();
-  expect(
-    (await c.run('init', c.repo, '--forge', 'github', '--gate', 'tests=true'))
-      .code,
-  ).toBe(0);
-  git(c.repo, 'checkout', '-q', '-b', 'operator');
-  expect((await c.run('idea', 'Add a dark mode')).out).toBe(
-    '#1 Add a dark mode',
-  );
-  return c;
-}
-
-async function work(c: Cli, times: number): Promise<void> {
-  for (let i = 0; i < times; i += 1) {
-    expect((await c.run('work', '--once')).code).toBe(0);
-  }
-}
+import { cli, started, work } from './world.ts';
 
 test('an idea is shaped and waits in the inbox at approve', async () => {
   const c = await started();
@@ -279,4 +188,11 @@ test('work without a token says where to put one', async () => {
     },
   );
   expect(ran).toBe(1);
+});
+
+test('push with no note reads one from stdin, and needs one', async () => {
+  const c = await started();
+  const ran = await c.run('push', '1');
+  expect(ran.code).toBe(2);
+  expect(ran.err).toBe('usage: igor push <id> <note>');
 });

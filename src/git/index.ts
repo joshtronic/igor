@@ -80,6 +80,27 @@ export function headOf(repo: string, ref: string): string {
   );
 }
 
+export function hasRemoteBranch(repo: string, branch: string): boolean {
+  return (
+    run(repo, [
+      'ls-remote',
+      '--heads',
+      'origin',
+      branch,
+    ]).out !== ''
+  );
+}
+
+export function deleteRemoteBranch(repo: string, branch: string): Ran {
+  return run(repo, [
+    'push',
+    '-q',
+    'origin',
+    '--delete',
+    branch,
+  ]);
+}
+
 export function pushBranch(repo: string, branch: string): Ran {
   return run(repo, [
     'push',

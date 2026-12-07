@@ -174,3 +174,51 @@ test('splitKeys breaks a chunk of input into single keys', () => {
     '\x1b[A',
   ]);
 });
+
+test('s, a, a reason and enter abandon, keeping the branch', () => {
+  const asked = press(start, 's').view.prompt;
+  expect(asked?.label).toBe('Stop #1: [a]bandon?');
+  const reason = press(start, 's', 'a').view.prompt;
+  expect(reason?.label).toBe('Abandon #1, reason');
+  const typed = press(start, 's', 'a', 'n', 'o', '\r');
+  expect(typed.view.prompt?.label).toBe('Delete the branch? (y/N)');
+  expect(typed.action).toBeUndefined();
+  expect(press(start, 's', 'a', 'n', 'o', '\r', '\r').action).toEqual({
+    deleteBranch: false,
+    itemId: 1,
+    kind: 'abandon',
+    text: 'no',
+  });
+});
+
+test('y at the last question deletes the branch too', () => {
+  const result = press(start, 's', 'a', 'n', 'o', '\r', 'y');
+  expect(result.action).toEqual({
+    deleteBranch: true,
+    itemId: 1,
+    kind: 'abandon',
+    text: 'no',
+  });
+  expect(result.view.prompt).toBeUndefined();
+});
+
+test('stopping cancels on esc or an unknown key, and needs a reason', () => {
+  expect(press(start, 's', '\x1b').view.prompt).toBeUndefined();
+  expect(press(start, 's', 'x').view.prompt).toBeUndefined();
+  expect(press(start, 's', 'a', '\x1b').view.prompt).toBeUndefined();
+  expect(press(start, 's', 'a', ' ', '\r').view.prompt?.label).toBe(
+    'Abandon #1, reason',
+  );
+  expect(press(start, 's', 'a', 'n', '\r', '\x1b').action).toBeUndefined();
+});
+
+test('a finished item cannot be stopped', () => {
+  const done = {
+    ...start,
+    cards: [
+      card(4, 'done'),
+    ],
+    pane: 'done' as const,
+  };
+  expect(press(done, 's').view.message).toBe('#4 is finished');
+});

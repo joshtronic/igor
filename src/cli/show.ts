@@ -7,6 +7,7 @@ function described(e: Event): string {
   const d = isRecord(e.data) ? e.data : {};
   const detail: Record<string, string> = {
     'artifact.settled': `${d.step}`,
+    'item.abandoned': `${d.reason}`,
     'item.moved': `${d.from} → ${d.to} (${d.outcome})`,
     'item.retried': `${d.reason}`,
     'pushback.opened': `#${d.pushbackId} at ${d.step}: ${d.note}`,
@@ -22,14 +23,23 @@ function indented(value: unknown): string[] {
     .map((l) => `    ${l}`);
 }
 
+function finish(abandoned: string | null): string {
+  return abandoned === null ? 'finished' : 'abandoned';
+}
+
 export function showItem(s: Store, w: Workflow, id: number): string {
   const item = itemState(s, w, id);
   const holder = item.with
     ? `with ${item.with.type === 'igor' ? 'Igor' : item.with.type}`
-    : 'finished';
+    : finish(item.abandoned);
   return [
     `#${item.id} ${item.title}`,
     `at ${item.step} · ${holder}`,
+    ...(item.abandoned === null
+      ? []
+      : [
+          `abandoned: ${item.abandoned}`,
+        ]),
     ...(item.stuck
       ? [
           `stuck: ${item.stuck}`,
