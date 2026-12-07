@@ -6,11 +6,9 @@ function card(id: number, status: Card['status']): Card {
   return {
     id,
     status,
-    added: 0,
-    detail: [],
+    at: '2026-12-01T00:00:00.000Z',
     note: '',
     project: id > 5 ? 'acme/site' : 'acme/api',
-    removed: 0,
     since: '1h',
     step: 'shape',
     steps: [
@@ -31,7 +29,7 @@ const start: View = {
   filter: '',
   frame: 0,
   instance: 'demo',
-  pane: 'now',
+  pane: 'needs',
   stats: '',
 };
 
@@ -45,23 +43,33 @@ function press(view: View, ...keys: string[]): ReturnType<typeof onKey> {
   return result;
 }
 
-test('j, k and the arrows move through inbox then running', () => {
-  expect(press(start, 'j', 'j', 'j', 'j').view.cursor).toBe(2);
+test('j, k and the arrows move within the focused pane', () => {
+  expect(press(start, 'j', 'j', 'j', 'j').view.cursor).toBe(1);
   expect(press(start, '\x1b[B', '\x1b[A', 'k', 'k').view.cursor).toBe(0);
 });
 
-test('number keys jump to a card', () => {
-  expect(press(start, '3').view.cursor).toBe(2);
-  expect(press(start, '8').view.cursor).toBe(0);
+test('number keys jump to a card in the pane', () => {
+  expect(press(start, '2').view.cursor).toBe(1);
+  expect(press(start, '3').view.cursor).toBe(0);
 });
 
-test('tab cycles now, done and score, and resets the cursor', () => {
-  const once = press(start, 'j', '\t').view;
+test('tab and shift-tab move between panes, skipping empty ones', () => {
+  const withDone = {
+    ...start,
+    cards: [
+      ...start.cards,
+      card(4, 'done'),
+    ],
+  };
+  const once = press(withDone, 'j', '\t').view;
   expect(once).toMatchObject({
     cursor: 0,
-    pane: 'done',
+    pane: 'working',
   });
-  expect(press(once, '\t', '\t').view.pane).toBe('now');
+  expect(press(once, '\t').view.pane).toBe('finished');
+  expect(press(once, '\t', '\t').view.pane).toBe('needs');
+  expect(press(withDone, '\x1b[Z').view.pane).toBe('finished');
+  expect(press(withDone, '\x1b[Z', '\x1b[Z').view.pane).toBe('working');
 });
 
 test('a approves an item that waits on the operator', () => {
@@ -72,7 +80,7 @@ test('a approves an item that waits on the operator', () => {
 });
 
 test('a on an item not waiting on the operator says so instead', () => {
-  const result = press(start, '3', 'a');
+  const result = press(start, '\t', 'a');
   expect(result.action).toBeUndefined();
   expect(result.view.message).toBe("#9 isn't waiting on you");
 });
@@ -218,7 +226,7 @@ test('a finished item cannot be stopped', () => {
     cards: [
       card(4, 'done'),
     ],
-    pane: 'done' as const,
+    pane: 'finished' as const,
   };
   expect(press(done, 's').view.message).toBe('#4 is finished');
 });

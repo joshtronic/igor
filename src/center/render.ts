@@ -1,14 +1,13 @@
-import { mainLines, mainTitle } from './main-pane.ts';
-import { cardLines } from './sidebar.ts';
+import { boardLine, cardLines } from './sidebar.ts';
 import type { Line } from './spans.ts';
 import { fit, span, spread } from './spans.ts';
-import type { Card, View } from './view.ts';
-import { finished, inbox, running, selected } from './view.ts';
+import type { Pane, View } from './view.ts';
+import { emptyPanes, inPane, panes, paneTitles, selected } from './view.ts';
 
 export const keyHelp = [
   'j/k move',
   '1-9 jump',
-  'tab now/done/score',
+  'tab/⇧tab pane',
   '⏎ open',
   'n new idea',
   'a approve',
@@ -20,46 +19,61 @@ export const keyHelp = [
   'q quit',
 ];
 
+const boardKeys = 'tab/⇧tab pane · j/k move · ⏎ open · a approve · s stop';
+
+const boardWidth = 100;
+
 function strip(view: View, cols: number): Line {
-  const waiting = `needs you ${inbox(view).length}`;
-  const counts = `${waiting} · running ${running(view).length}`;
-  const right = view.filter ? `filter: ${view.filter} · ` : '';
+  const filter = view.filter ? `filter: ${view.filter} · ` : '';
   return spread(
     [
       span(' IGOR', 'accent'),
       span(` · ${view.instance}`),
     ],
     [
-      span(`${right}${counts} · ${view.stats} `, 'dim'),
+      span(`${filter}${view.stats} `, 'dim'),
     ],
     cols,
   );
 }
 
-function rule(left: string, title: string, right: string, width: number): Line {
-  const head = title ? `${left} ${title} ` : left;
+function rule(
+  ends: [
+    string,
+    string,
+  ],
+  title: string,
+  width: number,
+  isFocused = false,
+): Line {
+  const [left, right] = ends;
+  const head = title ? ` ${title} ` : '';
+  const fill = '─'.repeat(Math.max(0, width - head.length - 2));
   return [
-    span(
-      `${head}${'─'.repeat(Math.max(0, width - head.length - 1))}${right}`,
-      'grey',
-    ),
+    span(left, 'grey'),
+    span(head, isFocused ? 'accent' : 'grey'),
+    span(`${fill}${right}`, 'grey'),
   ];
 }
 
-function cardBlock(
-  cards: Card[],
-  view: View,
-  width: number,
-  empty: string,
-): Line[] {
+function titleOf(view: View, pane: Pane): string {
+  return `${paneTitles[pane]} ${inPane(view, pane).length}`;
+}
+
+function emptyLine(pane: Pane): Line[] {
+  return [
+    [
+      span(`  ${emptyPanes[pane]}`, 'dim'),
+    ],
+  ];
+}
+
+function stackedSection(view: View, pane: Pane, width: number): Line[] {
+  const cards = inPane(view, pane);
   if (cards.length === 0) {
-    return [
-      [
-        span(`  ${empty}`, 'dim'),
-      ],
-    ];
+    return emptyLine(pane);
   }
-  const chosen = selected(view);
+  const chosen = view.pane === pane ? selected(view) : undefined;
   return cards.flatMap((c, i) => [
     ...cardLines(c, c === chosen, view.frame, width),
     ...(i < cards.length - 1
@@ -70,49 +84,45 @@ function cardBlock(
   ]);
 }
 
-function sideContent(view: View, width: number): Line[] {
-  if (view.pane === 'score') {
-    return [
-      [
-        span('  TODO', 'dim'),
-      ],
-    ];
-  }
-  if (view.pane === 'done') {
-    return cardBlock(finished(view), view, width, 'Nothing done yet.');
-  }
-  return [
-    ...cardBlock(inbox(view), view, width, 'Nothing needs you.'),
-    [],
-    rule('├', `Running ${running(view).length}`, '┤', width + 2),
-    ...cardBlock(running(view), view, width, 'Nothing running.'),
-  ];
+function stackedContent(view: View, width: number): Line[] {
+  return panes.flatMap((pane, i) => [
+    ...(i === 0
+      ? []
+      : [
+          [],
+          rule(
+            [
+              '├',
+              '┤',
+            ],
+            titleOf(view, pane),
+            width + 2,
+          ),
+        ]),
+    ...stackedSection(view, pane, width),
+  ]);
 }
 
-function sideTitle(view: View): string {
-  if (view.pane === 'now') {
-    return `Inbox ${inbox(view).length}`;
-  }
-  return view.pane === 'done' ? `Done ${finished(view).length}` : 'Score';
-}
-
-function scrolled(view: View, content: Line[], height: number): Line[] {
-  const chosen = selected(view);
+function scrolled(content: Line[], height: number, tall: number): Line[] {
   const at = content.findIndex((l) => l.some((s) => s.text === '▌'));
-  const end = at < 0 || !chosen ? 0 : at + 3;
+  const end = at < 0 ? 0 : at + tall;
   const start = Math.max(0, end - height);
   return content.slice(start, start + height);
 }
 
+function isRule(line: Line): boolean {
+  return line[0]?.text === '├';
+}
+
 export function box(
-  title: string,
+  title: Line,
   content: Line[],
   width: number,
   height: number,
 ): Line[] {
   const inner = height - 2;
   const lines = content.slice(0, inner).map((l) =>
-    l.length === 1 && l[0]?.text.startsWith('├')
+    isRule(l)
       ? l
       : [
           span('│', 'grey'),
@@ -128,28 +138,80 @@ export function box(
     ]);
   }
   return [
-    rule('┌', title, '┐', width),
+    title,
     ...lines,
-    rule('└', '', '┘', width),
+    rule(
+      [
+        '└',
+        '┘',
+      ],
+      '',
+      width,
+    ),
   ];
 }
 
-function mainBox(view: View, width: number, height: number): Line[] {
-  if (view.pane === 'score') {
-    const todo = [
-      span(' TODO: the score lands in a later plan.', 'dim'),
-    ];
-    return box(
-      'Score',
-      [
-        todo,
-      ],
-      width,
-      height,
-    );
-  }
-  const card = selected(view);
-  return box(mainTitle(card), mainLines(card, height - 2), width, height);
+function paneBox(
+  view: View,
+  pane: Pane,
+  width: number,
+  height: number,
+): Line[] {
+  const cards = inPane(view, pane);
+  const isFocused = view.pane === pane;
+  const chosen = isFocused ? selected(view) : undefined;
+  const content =
+    cards.length === 0
+      ? emptyLine(pane)
+      : cards.map((c) => boardLine(c, c === chosen, view.frame, width - 2));
+  const title = rule(
+    [
+      '┌',
+      '┐',
+    ],
+    titleOf(view, pane),
+    width,
+    isFocused,
+  );
+  return box(title, scrolled(content, height - 2, 1), width, height);
+}
+
+function side(left: Line[], right: Line[]): Line[] {
+  return left.map((l, i) => [
+    ...l,
+    ...(right[i] ?? []),
+  ]);
+}
+
+function board(view: View, cols: number, rows: number): Line[] {
+  const grid = rows - 2;
+  const top = Math.floor(grid / 2);
+  const left = Math.floor(cols / 2);
+  return [
+    strip(view, cols),
+    ...side(
+      paneBox(view, 'needs', left, top),
+      paneBox(view, 'working', cols - left, top),
+    ),
+    ...side(
+      paneBox(view, 'backlog', left, grid - top),
+      paneBox(view, 'finished', cols - left, grid - top),
+    ),
+  ];
+}
+
+function stacked(view: View, cols: number, rows: number): Line[] {
+  const height = rows - 1;
+  const content = scrolled(stackedContent(view, cols - 2), height - 2, 3);
+  const title = rule(
+    [
+      '┌',
+      '┐',
+    ],
+    titleOf(view, 'needs'),
+    cols,
+  );
+  return box(title, content, cols, height);
 }
 
 function isQuestion(view: View): boolean {
@@ -159,7 +221,7 @@ function isQuestion(view: View): boolean {
   ].includes(view.prompt?.stage ?? '');
 }
 
-function footer(view: View): Line {
+function footer(view: View, keys: string): Line {
   if (view.prompt) {
     return [
       span(
@@ -170,28 +232,16 @@ function footer(view: View): Line {
     ];
   }
   return [
-    span(` ${view.message ?? '? keys'}`, view.message ? 'yellow' : 'dim'),
+    span(` ${view.message ?? keys}`, view.message ? 'yellow' : 'dim'),
   ];
 }
 
 export function render(view: View, cols: number, rows: number): Line[] {
-  const isWide = cols >= 72;
-  const height = isWide ? rows - 2 : rows - 1;
-  const sideWidth = isWide ? Math.min(40, Math.floor(cols * 0.38)) : cols;
-  const content = scrolled(view, sideContent(view, sideWidth - 2), height - 2);
-  const side = box(sideTitle(view), content, sideWidth, height);
-  const main = isWide ? mainBox(view, cols - sideWidth, height) : [];
-  const body = side.map((l, i) => [
-    ...l,
-    ...(main[i] ?? []),
-  ]);
+  const isBoard = cols >= boardWidth;
+  const body = isBoard ? board(view, cols, rows) : stacked(view, cols, rows);
+  const keys = isBoard ? `${boardKeys} · ? keys` : '? keys';
   return [
-    ...(isWide
-      ? [
-          strip(view, cols),
-        ]
-      : []),
     ...body,
-    footer(view),
+    footer(view, keys),
   ].map((l) => fit(l, cols));
 }

@@ -1,6 +1,6 @@
 import { inPrompt } from './prompt.ts';
 import type { Card, View } from './view.ts';
-import { listed, panes, selected } from './view.ts';
+import { inPane, listed, panes, selected } from './view.ts';
 
 export type Action =
   | {
@@ -156,13 +156,19 @@ function jump(view: View, key: string): View {
     : view;
 }
 
-function nextPane(view: View): View {
-  const pane = panes[(panes.indexOf(view.pane) + 1) % panes.length] ?? 'now';
-  return {
-    ...view,
-    pane,
-    cursor: 0,
-  };
+function nextPane(view: View, step: number): View {
+  const at = panes.indexOf(view.pane);
+  for (let i = 1; i < panes.length; i += 1) {
+    const pane = panes[(at + step * i + panes.length) % panes.length];
+    if (pane && inPane(view, pane).length > 0) {
+      return {
+        ...view,
+        pane,
+        cursor: 0,
+      };
+    }
+  }
+  return view;
 }
 
 function navigate(view: View, key: string): View | undefined {
@@ -172,8 +178,13 @@ function navigate(view: View, key: string): View | undefined {
   if (/^[1-9]$/.test(key)) {
     return jump(view, key);
   }
-  if (key === '\t') {
-    return nextPane(view);
+  if (
+    [
+      '\t',
+      '\x1b[Z',
+    ].includes(key)
+  ) {
+    return nextPane(view, key === '\t' ? 1 : -1);
   }
   const label = promptKeys[key];
   if (label) {

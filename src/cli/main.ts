@@ -3,8 +3,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { demoSource, runCenter, tick } from '../center/index.ts';
 import { logError } from '../log/index.ts';
-import { attach, dashboard, session, sidebar, stateDir } from './app.ts';
-import { runCommand } from './commands.ts';
+import { attach, board, session, sidebar, stateDir } from './app.ts';
+import { commandNames, runCommand } from './commands.ts';
 
 function fail(e: unknown): void {
   console.error(logError(stateDir(), e));
@@ -16,17 +16,6 @@ process.on('uncaughtException', fail);
 process.on('unhandledRejection', fail);
 
 const [command, arg] = process.argv.slice(2);
-
-const commandNames = [
-  'approve',
-  'idea',
-  'inbox',
-  'init',
-  'push',
-  'retry',
-  'show',
-  'work',
-];
 
 if (command === 'demo') {
   await runCenter(demoSource(), tick);
@@ -52,7 +41,12 @@ if (command !== undefined && commandNames.includes(command)) {
 }
 
 if (command === 'sidebar') {
-  await sidebar(arg === 'overview');
+  await sidebar();
+  process.exit(0);
+}
+
+if (command === 'board') {
+  await board();
   process.exit(0);
 }
 
@@ -65,14 +59,11 @@ if (command === undefined) {
   process.exit(await attach());
 }
 
-if (command === 'dashboard') {
-  dashboard();
-} else {
-  console.error(
-    `usage: igor [${[
-      ...commandNames,
-      'demo',
-    ].join(' | ')}]`,
-  );
-  process.exit(2);
-}
+console.error(
+  `usage: igor [${[
+    ...commandNames,
+    'demo',
+  ].join(' | ')}]`,
+);
+
+process.exit(2);

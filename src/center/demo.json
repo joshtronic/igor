@@ -1,28 +1,10 @@
 {
   "cards": [
     {
-      "added": 318,
-      "detail": [
-        "Evidence",
-        "  red     4 new tests failed before the change",
-        "  green   the same 4 pass on the branch",
-        "  suite   212 passed, 0 failed",
-        "  cover   96.4% (+0.3) · changed lines 98%",
-        "  gate    types ✓  lint ✓  checks ✓  tests ✓",
-        "",
-        "Pushbacks",
-        "  ✓ \"the toggle forgets its state on reload\"",
-        "      fixed, and a test now reloads the page",
-        "",
-        "Changes",
-        "  src/settings/theme.ts          +142  −12",
-        "  src/settings/theme.test.ts      +96   −0",
-        "  src/styles/tokens.css           +80  −75"
-      ],
+      "at": "2026-12-01T00:00:00.000Z",
       "id": 9,
       "note": "Ready for your review",
       "project": "acme/site",
-      "removed": 87,
       "since": "3h",
       "status": "waiting",
       "step": "review",
@@ -30,26 +12,10 @@
       "title": "Dark mode toggle in settings"
     },
     {
-      "added": 0,
-      "detail": [
-        "Spec",
-        "  Goal: no more than 5 login attempts per minute per IP.",
-        "  Done when: the 6th attempt gets a 429 with Retry-After.",
-        "",
-        "Tests, and the mistake each one catches",
-        "  1. six quick attempts → the 6th is refused",
-        "     catches: a limit that never triggers",
-        "  2. a minute later the counter resets",
-        "     catches: locking people out for good",
-        "  3. two IPs keep separate counts",
-        "     catches: one attacker locking out everyone",
-        "",
-        "Proposed tier: low"
-      ],
+      "at": "2026-12-02T00:00:00.000Z",
       "id": 12,
       "note": "Spec ready to approve",
       "project": "acme/api",
-      "removed": 0,
       "since": "12m",
       "status": "waiting",
       "step": "approve",
@@ -57,21 +23,10 @@
       "title": "Rate-limit the login endpoint"
     },
     {
-      "added": 64,
-      "detail": [
-        "Stopped by a tripwire: gates failed twice in a row.",
-        "",
-        "bun run lint",
-        "  src/images/resize.ts:41 lint/complexity/noForEach",
-        "  src/images/resize.ts:88 lint/style/useBlockStatements",
-        "",
-        "Igor fixed line 88 and broke line 41 on the retry.",
-        "r retry sends it back to build with your note."
-      ],
+      "at": "2026-12-03T00:00:00.000Z",
       "id": 7,
       "note": "Gates failed twice",
       "project": "acme/site",
-      "removed": 31,
       "since": "1d",
       "status": "stuck",
       "step": "gates",
@@ -79,12 +34,10 @@
       "title": "Upgrade the image pipeline"
     },
     {
-      "added": 46,
-      "detail": [],
+      "at": "2026-12-04T00:00:00.000Z",
       "id": 14,
       "note": "Writing tests…",
       "project": "acme/api",
-      "removed": 11,
       "since": "4m",
       "status": "working",
       "step": "build",
@@ -92,38 +45,32 @@
       "title": "Cache the pricing lookups"
     },
     {
-      "added": 0,
-      "detail": [],
+      "at": "2026-12-05T00:00:00.000Z",
       "id": 15,
-      "note": "Reading the repo…",
+      "note": "waiting on checks",
       "project": "acme/cli",
-      "removed": 0,
       "since": "1m",
-      "status": "working",
-      "step": "shape",
+      "status": "checking",
+      "step": "ship",
       "tier": "low",
       "title": "Shell completions"
     },
     {
-      "added": 120,
-      "detail": [],
+      "at": "2026-12-06T00:00:00.000Z",
       "id": 18,
-      "note": "Running the gates…",
+      "note": "waiting its turn",
       "project": "acme/api",
-      "removed": 18,
       "since": "9m",
-      "status": "working",
+      "status": "queued",
       "step": "gates",
       "tier": "low",
       "title": "Retry webhooks with backoff"
     },
     {
-      "added": 40,
-      "detail": [],
+      "at": "2026-12-07T00:00:00.000Z",
       "id": 3,
       "note": "Merged",
       "project": "acme/api",
-      "removed": 2,
       "since": "2d",
       "status": "done",
       "step": "ship",
@@ -131,43 +78,15 @@
       "title": "Health check endpoint"
     },
     {
-      "added": 210,
-      "detail": [],
+      "at": "2026-12-08T00:00:00.000Z",
       "id": 5,
-      "note": "Merged",
+      "note": "abandoned: the old theme is going away",
       "project": "acme/cli",
-      "removed": 34,
       "since": "3d",
-      "status": "done",
+      "status": "abandoned",
       "step": "ship",
       "tier": "medium",
       "title": "Config file support"
     }
-  ],
-  "scripts": {
-    "14": [
-      "● Read src/pricing/lookup.ts",
-      "● Write src/pricing/cache.test.ts",
-      "  └ 3 tests: hit, miss, and expiry after 60s",
-      "● Bash(bun test src/pricing)",
-      "  └ 3 failed (no cache yet), as expected",
-      "● Write src/pricing/cache.ts",
-      "● Bash(bun test src/pricing)",
-      "  └ 3 passed"
-    ],
-    "15": [
-      "● Read README.md",
-      "● Glob src/commands/**/*.ts",
-      "  └ 14 commands found",
-      "● Read src/commands/status.ts",
-      "● Drafting the spec…"
-    ],
-    "18": [
-      "$ bun run types   ✓",
-      "$ bun run lint    ✓",
-      "$ bun run checks  ✓",
-      "$ bun run test",
-      "  └ 188 passed, 0 failed"
-    ]
-  }
+  ]
 }

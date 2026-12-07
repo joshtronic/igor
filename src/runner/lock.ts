@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 
@@ -30,6 +30,11 @@ function take(file: string): void {
     }
     writeFileSync(file, `${process.pid}\n`);
   }
+}
+
+export function isWorkerUp(stateDir: string): boolean {
+  const file = join(stateDir, 'work.lock');
+  return existsSync(file) && isAlive(Number(readFileSync(file, 'utf8').trim()));
 }
 
 export async function withLock<T>(
