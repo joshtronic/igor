@@ -13,6 +13,7 @@ function described(e: Event): string {
     'pushback.opened': `#${d.pushbackId} at ${d.step}: ${d.note}`,
     'pushback.resolved': `#${d.pushbackId}`,
     'run.recorded': `${d.step}`,
+    'run.started': `${d.step}`,
   };
   return `  ${e.createdAt}  ${e.type}  ${detail[e.type] ?? ''}`.trimEnd();
 }

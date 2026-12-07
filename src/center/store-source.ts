@@ -1,14 +1,16 @@
 import { IgorError } from '../errors/index.ts';
-import type { ItemState } from '../item/index.ts';
 import { createItem, itemState, move, retry } from '../item/index.ts';
-import { isRecord } from '../json/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
-import type { Actor, Workflow } from '../workflow/index.ts';
+import type { Workflow } from '../workflow/index.ts';
+import { cardOf } from './card.ts';
 import type { Action } from './keys.ts';
 import { keyHelp } from './render.ts';
-import type { Card, Status, View } from './view.ts';
-import { listed } from './view.ts';
+import type { Card, View } from './view.ts';
+import { inPane, panes } from './view.ts';
+import { weekLine } from './week.ts';
+
+export { cardOf };
 
 export type Source = {
   act: (action: Action) => string | undefined;
@@ -16,134 +18,6 @@ export type Source = {
   view: () => View;
   select?: (itemId: number) => void;
 };
-
-const notes: Record<string, string> = {
-  approve: 'Spec ready to approve',
-  pr: 'Igor is opening the PR',
-  review: 'Ready for your review',
-  ship: 'Igor is merging the PR',
-};
-
-function age(from: string | undefined, now: Date): string {
-  const minutes = Math.floor((now.getTime() - Date.parse(from ?? '')) / 60000);
-  if (!(minutes >= 1)) {
-    return 'now';
-  }
-  if (minutes < 60) {
-    return `${minutes}m`;
-  }
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
-}
-
-function statusOf(item: ItemState): Status {
-  if (item.abandoned !== null) {
-    return 'abandoned';
-  }
-  if (item.stuck !== null) {
-    return 'stuck';
-  }
-  if (item.step === 'done') {
-    return 'done';
-  }
-  return item.with?.type === 'operator' ? 'waiting' : 'working';
-}
-
-const doing: Record<string, string> = {
-  build: 'building',
-  shape: 'shaping',
-};
-
-function holder(actor: Actor | null, step: string): string {
-  if (!actor) {
-    return 'Done';
-  }
-  return actor.type === 'igor'
-    ? `Igor is ${doing[step] ?? `on ${step}`}`
-    : `with ${actor.type}`;
-}
-
-function bouncedNote(item: ItemState): string | undefined {
-  if (!item.bounced) {
-    return undefined;
-  }
-  const lines = item.bounced.reason.split('\n').filter((l) => l.trim());
-  return `${item.bounced.step} failed: ${lines.at(-1) ?? ''}`;
-}
-
-function details(item: ItemState): string[] {
-  const artifacts = Object.entries(item.artifacts).flatMap(([name, value]) => [
-    name,
-    ...JSON.stringify(value, null, 2)
-      .split('\n')
-      .map((l) => `  ${l}`),
-    '',
-  ]);
-  const open = item.openPushbacks.map(
-    (p) => `  #${p.id} at ${p.step}: ${p.note}`,
-  );
-  return open.length > 0
-    ? [
-        ...artifacts,
-        'Open pushbacks',
-        ...open,
-      ]
-    : artifacts;
-}
-
-function waitNote(s: Store, item: ItemState): string | undefined {
-  const last = s
-    .events({
-      itemId: item.id,
-    })
-    .findLast((e) => e.type === 'run.recorded');
-  const data = isRecord(last?.data) ? last.data : {};
-  const result = isRecord(data.result) ? data.result : {};
-  const isHere = data.step === item.step && typeof result.note === 'string';
-  return isHere ? String(result.note) : undefined;
-}
-
-function tierOf(item: ItemState): string {
-  const spec = item.artifacts.spec;
-  const tier =
-    typeof spec === 'object' && spec !== null && 'tier' in spec
-      ? spec.tier
-      : undefined;
-  return typeof tier === 'string' ? tier : '?';
-}
-
-export function cardOf(s: Store, w: Workflow, id: number, now: Date): Card {
-  const item = itemState(s, w, id);
-  const project = s.projects().find((p) => p.id === item.projectId);
-  const status = statusOf(item);
-  return {
-    status,
-    added: 0,
-    detail: details(item),
-    id: item.id,
-    note:
-      (item.abandoned === null ? undefined : `abandoned: ${item.abandoned}`)
-      ?? item.stuck
-      ?? bouncedNote(item)
-      ?? waitNote(s, item)
-      ?? notes[item.step]
-      ?? holder(item.with, item.step),
-    project: project?.name ?? '?',
-    removed: 0,
-    since: age(
-      s
-        .events({
-          itemId: id,
-        })
-        .at(-1)?.createdAt,
-      now,
-    ),
-    step: item.step,
-    steps: w.steps.map((x) => x.name),
-    tier: tierOf(item),
-    title: item.title,
-  };
-}
 
 function attempt(run: () => string): string {
   try {
@@ -159,6 +33,7 @@ function attempt(run: () => string): string {
 export type SourceOptions = {
   abandon?: (itemId: number, reason: string, deleteBranch: boolean) => string;
   help?: () => string;
+  isWorkerUp?: () => boolean;
   now?: () => Date;
   open?: (itemId: number) => string;
   projectId?: number;
@@ -168,14 +43,34 @@ export type SourceOptions = {
   };
 };
 
+function nonEmpty(view: View): View {
+  const cards = inPane(view, view.pane);
+  if (cards.length > 0) {
+    return {
+      ...view,
+      cursor: Math.min(view.cursor, cards.length - 1),
+    };
+  }
+  const pane = panes.find((p) => inPane(view, p).length > 0) ?? view.pane;
+  return {
+    ...view,
+    pane,
+    cursor: 0,
+  };
+}
+
 function focused(view: View, itemId: number | undefined): View {
-  const at = listed(view).findIndex((c) => c.id === itemId);
-  return at < 0
-    ? view
-    : {
+  for (const pane of panes) {
+    const at = inPane(view, pane).findIndex((c) => c.id === itemId);
+    if (at >= 0) {
+      return {
         ...view,
+        pane,
         cursor: at,
       };
+    }
+  }
+  return nonEmpty(view);
 }
 
 function onItem(
@@ -232,7 +127,8 @@ export function storeSource(
 ): Source {
   const now = options.now ?? ((): Date => new Date());
   function cards(): Card[] {
-    return s.items().map((i) => cardOf(s, w, i.id, now()));
+    const isUp = options.isWorkerUp?.() ?? true;
+    return s.items().map((i) => cardOf(s, w, i.id, now(), isUp));
   }
   const handlers = handlersFor(s, w, options);
   return {
@@ -252,8 +148,8 @@ export function storeSource(
       filter: '',
       frame: 0,
       instance: 'local',
-      pane: 'now',
-      stats: 'checks · rounds · tripwires: TODO',
+      pane: 'needs',
+      stats: weekLine(s, w, now()),
     }),
   };
 }

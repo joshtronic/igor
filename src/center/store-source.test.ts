@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { itemState, move, settle } from '../item/index.ts';
+import { itemState, move } from '../item/index.ts';
 import { itemAt, scratchStore } from '../testing/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -62,51 +62,21 @@ test('status follows who has the item, done and stuck', () => {
   ]);
   expect(all).toEqual([
     [
-      'working',
-      'Igor is shaping',
+      'queued',
+      'waiting its turn',
     ],
     [
       'stuck',
       'gates failed twice in a row',
     ],
     [
-      'working',
-      'Igor is opening the PR',
+      'queued',
+      'waiting its turn',
     ],
     [
-      'working',
-      'Igor is merging the PR',
+      'queued',
+      'waiting its turn',
     ],
-  ]);
-});
-
-test('details list the artifacts and open pushbacks', () => {
-  const id = create();
-  settle(scratch.store(), w, id, {
-    goal: 'dark mode',
-    tier: 'medium',
-  });
-  const data = {
-    note: 'too big',
-    pushbackId: 1,
-    step: 'approve',
-  };
-  scratch.store().append({
-    data,
-    itemId: id,
-    type: 'pushback.opened',
-  });
-  const [card] = cards();
-  expect(card?.tier).toBe('medium');
-  expect(card?.detail).toEqual([
-    'spec',
-    '  {',
-    '    "goal": "dark mode",',
-    '    "tier": "medium"',
-    '  }',
-    '',
-    'Open pushbacks',
-    '  #1 at approve: too big',
   ]);
 });
 
@@ -185,11 +155,11 @@ test('the view keeps the operator’s place when it reloads', () => {
     ...s.view(),
     cursor: 0,
     filter: 'ig',
-    pane: 'done' as const,
+    pane: 'needs' as const,
   };
   expect(s.reload(moved)).toMatchObject({
     filter: 'ig',
-    pane: 'done',
+    pane: 'needs',
   });
 });
 
@@ -253,7 +223,7 @@ test('an item sent back by a failure says why, in one line', () => {
   );
 });
 
-test('a waiting run with a note shows that note on the card', () => {
+test('a run waiting with a note is checking, with that note', () => {
   const id = create(
     'success',
     'approve',
@@ -276,5 +246,8 @@ test('a waiting run with a note shows that note on the card', () => {
     itemId: id,
     type: 'run.recorded',
   });
-  expect(cards().find((c) => c.id === id)?.note).toBe('waiting on checks');
+  expect(cards().find((c) => c.id === id)).toMatchObject({
+    note: 'waiting on checks',
+    status: 'checking',
+  });
 });

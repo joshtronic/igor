@@ -43,9 +43,8 @@ function withoutTmux(): Record<string, string | undefined> {
 }
 
 export type Overview = {
+  board: string;
   cwd: string;
-  main: string;
-  sidebar: string;
 };
 
 export function tmuxOn(socket?: string): Tmux {
@@ -87,7 +86,7 @@ export function ensureSession(t: Tmux, session: string, o: Overview): void {
   ) {
     return;
   }
-  const [window = '', pane = ''] = t([
+  const [window = ''] = t([
     'new-session',
     '-d',
     '-s',
@@ -98,8 +97,8 @@ export function ensureSession(t: Tmux, session: string, o: Overview): void {
     o.cwd,
     '-P',
     '-F',
-    '#{window_id} #{pane_id}',
-    o.main,
+    '#{window_id}',
+    o.board,
   ]).out.split(' ');
   t([
     'set-option',
@@ -108,11 +107,6 @@ export function ensureSession(t: Tmux, session: string, o: Overview): void {
     window,
     '@igor-window',
     'overview',
-  ]);
-  t([
-    'select-pane',
-    '-t',
-    addSidebar(t, window, pane, o.sidebar),
   ]);
 }
 

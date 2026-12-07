@@ -1,8 +1,6 @@
-import { dashboardOf, renderDashboard } from './dashboard.ts';
 import { demoSource, tick } from './demo.ts';
 import { onKey, splitKeys } from './keys.ts';
 import { keyHelp, render } from './render.ts';
-import type { Line } from './spans.ts';
 import { paint } from './spans.ts';
 import type { Source } from './store-source.ts';
 import { cardOf, storeSource } from './store-source.ts';
@@ -11,17 +9,9 @@ import type { View } from './view.ts';
 import { selected } from './view.ts';
 
 export type { Source };
-export {
-  cardOf,
-  dashboardOf,
-  demoSource,
-  keyHelp,
-  renderDashboard,
-  storeSource,
-  tick,
-};
+export { cardOf, demoSource, keyHelp, storeSource, tick };
 
-type Ticker = (view: View) => View;
+export type Ticker = (view: View) => View;
 
 function frameOnly(view: View): View {
   return {
@@ -73,15 +63,4 @@ export function runCenter(
     }
     redraw();
   });
-}
-
-export function runPanel(draw: (cols: number, rows: number) => Line[]): void {
-  const isColored = !process.env.NO_COLOR;
-  const screen = openScreen(() => undefined, redraw);
-  function redraw(): void {
-    const { cols, rows } = screen.size();
-    screen.draw(draw(cols, rows).map((l) => paint(l, isColored)));
-  }
-  setInterval(redraw, 1000);
-  redraw();
 }

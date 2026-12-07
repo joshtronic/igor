@@ -17,13 +17,9 @@ function card(id: number, over: Partial<Card> = {}): Card {
   return {
     id,
     steps,
-    added: 10,
-    detail: [
-      `detail of #${id}`,
-    ],
+    at: '2026-12-01T00:00:00.000Z',
     note: `note for #${id}`,
     project: 'acme/api',
-    removed: 2,
     since: '1h',
     status: 'waiting',
     step: 'review',
@@ -45,6 +41,10 @@ function view(over: Partial<View> = {}): View {
         status: 'working',
         step: 'build',
       }),
+      card(15, {
+        status: 'queued',
+        step: 'shape',
+      }),
       card(3, {
         status: 'done',
         step: 'ship',
@@ -54,20 +54,20 @@ function view(over: Partial<View> = {}): View {
     filter: '',
     frame: 0,
     instance: 'demo',
-    pane: 'now',
-    stats: 'checks +14',
+    pane: 'needs',
+    stats: '',
     ...over,
   };
 }
 
-function screen(v: View, cols = 100, rows = 30): string[] {
+function screen(v: View, cols = 60, rows = 40): string[] {
   return render(v, cols, rows).map(plain);
 }
 
-test('every line is exactly the screen width', () => {
+test('every stacked line is exactly the screen width', () => {
   for (const cols of [
-    100,
-    60,
+    40,
+    99,
   ]) {
     for (const line of screen(view(), cols)) {
       expect(line).toHaveLength(cols);
@@ -75,19 +75,21 @@ test('every line is exactly the screen width', () => {
   }
 });
 
-test('the strip names the instance and counts on the right', () => {
-  const [strip = ''] = screen(view());
-  expect(strip).toStartWith(' IGOR · demo');
-  expect(strip.trimEnd()).toEndWith('needs you 2 · running 1 · checks +14');
-});
-
-test('the inbox lists stuck first, then running under its own heading', () => {
+test('below 100 columns the sections stack in pipeline order', () => {
   const text = screen(view()).join('\n');
-  expect(text).toContain('┌ Inbox 2 ');
-  expect(text.indexOf('#7 ')).toBeLessThan(text.indexOf('#9 '));
-  expect(text).toContain('├ Running 1 ');
-  expect(text.indexOf('Running 1')).toBeLessThan(text.indexOf('#14 '));
-  expect(text).not.toContain('#3 ');
+  const order = [
+    '┌ Needs you 2 ',
+    '#7 ',
+    '#9 ',
+    '├ Working 1 ',
+    '#14 ',
+    '├ Backlog 1 ',
+    '#15 ',
+    '├ Finished 1 ',
+    '#3 ',
+  ].map((t) => text.indexOf(t));
+  expect(order.every((at) => at >= 0)).toBe(true);
+  expect(order).toEqual(order.toSorted((a, b) => a - b));
 });
 
 test('a card shows status, project, age, step squares, tier and note', () => {
@@ -103,7 +105,7 @@ test('the selected card is marked with a bar on each of its lines', () => {
   expect(lines[0]).toContain('#7 ');
 });
 
-test('a working card spins with the frame', () => {
+test('a working card spins with the frame, a queued one waits', () => {
   expect(screen(view()).join('\n')).toContain('⠋ #14');
   expect(
     screen(
@@ -112,40 +114,10 @@ test('a working card spins with the frame', () => {
       }),
     ).join('\n'),
   ).toContain('⠙ #14');
+  expect(screen(view()).join('\n')).toContain('· #15');
 });
 
-test('the main pane shows the selected item, its track and details', () => {
-  const text = screen(view()).join('\n');
-  expect(text).toContain('┌ #7 Title 7 ');
-  expect(text).toContain('acme/api · gates · tier low · +10 −2 · 1h');
-  expect(text).toContain('shape ✓  approve ✓  build ✓  gates ✕  proof ·');
-  expect(text).toContain('detail of #7');
-});
-
-test('below 72 columns the main pane is hidden', () => {
-  const text = screen(view(), 60).join('\n');
-  expect(text).not.toContain('detail of #7');
-  expect(text).toContain('#7 ');
-});
-
-test('done and score are their own panes', () => {
-  expect(
-    screen(
-      view({
-        pane: 'done',
-      }),
-    ).join('\n'),
-  ).toContain('┌ Done 1 ');
-  expect(
-    screen(
-      view({
-        pane: 'score',
-      }),
-    ).join('\n'),
-  ).toContain('TODO: the score lands in a later plan.');
-});
-
-test('an empty inbox says so', () => {
+test('an empty section says so', () => {
   const cards = [
     card(14, {
       status: 'working',
@@ -172,6 +144,8 @@ test('a long list scrolls to keep the selected card in view', () => {
       cards,
       cursor: 15,
     }),
+    60,
+    30,
   ).join('\n');
   expect(text).toMatch(/│▌◆ #16 /);
 });
@@ -210,17 +184,8 @@ test('the key line, or a prompt or message in its place', () => {
   ).toStartWith(' TODO: soon');
 });
 
-test('the main pane ends with the keys for that item', () => {
-  const text = screen(
-    view({
-      cursor: 1,
-    }),
-  ).join('\n');
-  expect(text).toContain('a approve · p push back · s stop · ⏎ open session');
-});
-
-test('the footer points to the key list, which has every key', () => {
-  expect(screen(view({})).at(-1)).toContain('? keys');
+test('the key list has every key', () => {
+  expect(keyHelp).toContain('tab/⇧tab pane');
   expect(keyHelp).toContain('n new idea');
   expect(keyHelp).toContain('s stop');
 });
