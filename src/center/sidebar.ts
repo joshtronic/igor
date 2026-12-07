@@ -21,7 +21,9 @@ function icon(card: Card, frame: number): Span {
   }
   const icons = {
     abandoned: span('✗', 'grey'),
+    checking: span('◷', 'yellow'),
     done: span('✓', 'green'),
+    queued: span('·', 'grey'),
     stuck: span('✗', 'red'),
     waiting: span('◆', 'yellow'),
   };
@@ -44,6 +46,32 @@ export function squares(card: Card): Span[] {
       ? span('■', 'red', '✕')
       : span('■', 'blue', '▣');
   });
+}
+
+export function boardLine(
+  card: Card,
+  isSelected: boolean,
+  frame: number,
+  width: number,
+): Line {
+  const bar = isSelected ? span('▌', 'accent') : span(' ');
+  const left = [
+    icon(card, frame),
+    span(' '),
+    span(`#${card.id}`.padEnd(5), isSelected ? 'bold' : undefined),
+    span(card.step.padEnd(8)),
+    span(card.note, 'dim'),
+  ];
+  return [
+    bar,
+    ...spread(
+      left,
+      [
+        span(`${card.since} `, 'dim'),
+      ],
+      width - 1,
+    ),
+  ];
 }
 
 export function cardLines(

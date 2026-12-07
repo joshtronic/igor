@@ -13,9 +13,8 @@ import type { Ctx, RunnerDeps, Worked } from './types.ts';
 export type { AbandonDeps } from './abandon.ts';
 
 export { abandonItem } from './abandon.ts';
-
+export { isWorkerUp } from './lock.ts';
 export type { RunnerDeps, Worked };
-
 export { formatProblem, schemaFor, withLock };
 
 function stepFor(ctx: Ctx): Promise<Worked> | Worked {
@@ -59,6 +58,13 @@ export async function workOnce(deps: RunnerDeps): Promise<Worked | null> {
   for (const { id } of deps.store.items()) {
     const ctx = ctxFor(deps, id, now);
     if (ctx) {
+      deps.store.append({
+        data: {
+          step: ctx.item.step,
+        },
+        itemId: id,
+        type: 'run.started',
+      });
       return await stepFor(ctx);
     }
   }

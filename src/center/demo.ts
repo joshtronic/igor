@@ -1,9 +1,7 @@
 import { IgorError } from '../errors/index.ts';
 import data from './demo.json';
 import type { Source } from './store-source.ts';
-import type { Card, Status, View } from './view.ts';
-
-const every = 12;
+import type { Status, View } from './view.ts';
 
 const steps = [
   'shape',
@@ -17,7 +15,10 @@ const steps = [
 ];
 
 const statuses: Status[] = [
+  'abandoned',
+  'checking',
   'done',
+  'queued',
   'stuck',
   'waiting',
   'working',
@@ -42,39 +43,15 @@ export function demoView(): View {
     filter: '',
     frame: 0,
     instance: 'demo',
-    pane: 'now',
-    stats: 'checks +14 · rounds 1.3↓ · tripwires 0',
-  };
-}
-
-function grow(card: Card, frame: number): Card {
-  const scripts: Record<string, string[] | undefined> = data.scripts;
-  const script = scripts[String(card.id)] ?? [];
-  if (card.status !== 'working' || script.length === 0) {
-    return card;
-  }
-  const line = script[(frame / every - 1) % script.length] ?? '';
-  return {
-    ...card,
-    detail: [
-      ...card.detail,
-      line,
-    ].slice(-40),
+    pane: 'needs',
+    stats: 'this week: shipped 2 · pushbacks 1 · retried 0 · stuck 1',
   };
 }
 
 export function tick(view: View): View {
-  const frame = view.frame + 1;
-  if (frame % every !== 0) {
-    return {
-      ...view,
-      frame,
-    };
-  }
   return {
     ...view,
-    frame,
-    cards: view.cards.map((c) => grow(c, frame)),
+    frame: view.frame + 1,
   };
 }
 

@@ -225,6 +225,8 @@ const commands: Record<string, Command> = {
   show: onItem('show <id>', 'none', (c, id) => showItem(c.store, w, id)),
 };
 
+export const commandNames = Object.keys(commands);
+
 export async function runCommand(
   argv: string[],
   env: Env,

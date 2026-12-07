@@ -1,20 +1,55 @@
-export type Status = 'abandoned' | 'done' | 'stuck' | 'waiting' | 'working';
+export type Status =
+  | 'abandoned'
+  | 'checking'
+  | 'done'
+  | 'queued'
+  | 'stuck'
+  | 'waiting'
+  | 'working';
 
-export type Pane = 'now' | 'done' | 'score';
+export type Pane = 'needs' | 'working' | 'backlog' | 'finished';
 
 export const panes: Pane[] = [
-  'now',
-  'done',
-  'score',
+  'needs',
+  'working',
+  'backlog',
+  'finished',
 ];
 
+export const paneTitles: Record<Pane, string> = {
+  backlog: 'Backlog',
+  finished: 'Finished',
+  needs: 'Needs you',
+  working: 'Working',
+};
+
+export const emptyPanes: Record<Pane, string> = {
+  backlog: 'The backlog is empty.',
+  finished: 'Nothing finished yet.',
+  needs: 'Nothing needs you.',
+  working: 'Nothing working.',
+};
+
+const order: Record<Pane, Status[]> = {
+  backlog: [
+    'queued',
+  ],
+  finished: [],
+  needs: [
+    'stuck',
+    'waiting',
+  ],
+  working: [
+    'working',
+    'checking',
+  ],
+};
+
 export type Card = {
-  added: number;
-  detail: string[];
+  at: string;
   id: number;
   note: string;
   project: string;
-  removed: number;
   since: string;
   status: Status;
   step: string;
@@ -44,35 +79,27 @@ function shown(view: View): Card[] {
   return view.cards.filter((c) => c.project.includes(view.filter));
 }
 
-export function inbox(view: View): Card[] {
-  const cards = shown(view);
+function isFinished(card: Card): boolean {
   return [
-    ...cards.filter((c) => c.status === 'stuck'),
-    ...cards.filter((c) => c.status === 'waiting'),
-  ];
+    'abandoned',
+    'done',
+  ].includes(card.status);
 }
 
-export function running(view: View): Card[] {
-  return shown(view).filter((c) => c.status === 'working');
-}
-
-export function finished(view: View): Card[] {
-  return shown(view).filter((c) =>
-    [
-      'abandoned',
-      'done',
-    ].includes(c.status),
+export function inPane(view: View, pane: Pane): Card[] {
+  const cards = shown(view);
+  if (pane === 'finished') {
+    return cards
+      .filter(isFinished)
+      .toSorted((a, b) => b.at.localeCompare(a.at));
+  }
+  return order[pane].flatMap((status) =>
+    cards.filter((c) => c.status === status),
   );
 }
 
 export function listed(view: View): Card[] {
-  if (view.pane === 'now') {
-    return [
-      ...inbox(view),
-      ...running(view),
-    ];
-  }
-  return view.pane === 'done' ? finished(view) : [];
+  return inPane(view, view.pane);
 }
 
 export function selected(view: View): Card | undefined {

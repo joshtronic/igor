@@ -44,9 +44,8 @@ function activePane(session: string): string {
 }
 
 const overview = {
+  board: 'sleep 63',
   cwd: '/',
-  main: 'sleep 63',
-  sidebar: 'sleep 62',
 };
 
 function item(id: number): Shown {
@@ -59,11 +58,11 @@ function item(id: number): Shown {
   };
 }
 
-test('ensureSession starts the overview once', () => {
+test('ensureSession starts the overview once, one board pane', () => {
   ensureSession(t, 'one', overview);
   ensureSession(t, 'one', overview);
   expect(windows('one')).toEqual([
-    'overview:2:active',
+    'overview:1:active',
   ]);
 });
 
@@ -71,7 +70,7 @@ test('openItem opens a named window with a sidebar on the left', () => {
   ensureSession(t, 'two', overview);
   openItem(t, 'two', item(7));
   expect(windows('two')).toEqual([
-    'overview:2:',
+    'overview:1:',
     '#7 shape:2:active',
   ]);
   expect(activePane('two')).toBe('"sleep 61":0');
@@ -83,7 +82,7 @@ test('opening a live item goes to its window; others keep theirs', () => {
   openItem(t, 'three', item(8));
   openItem(t, 'three', item(7));
   expect(windows('three')).toEqual([
-    'overview:2:',
+    'overview:1:',
     '#7 shape:2:active',
     '#8 shape:2:',
   ]);
@@ -114,7 +113,7 @@ test('showOverview goes back to the overview window', () => {
   ensureSession(t, 'five', overview);
   openItem(t, 'five', item(7));
   showOverview(t, 'five');
-  expect(windows('five')[0]).toBe('overview:2:active');
+  expect(windows('five')[0]).toBe('overview:1:active');
 });
 
 test('the selection is shared across the session', () => {
