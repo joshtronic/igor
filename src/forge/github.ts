@@ -27,7 +27,7 @@ type Ran = {
   out: string;
 };
 
-function gh(bin: string, repo: string, args: string[], stdin = ''): Ran {
+export function gh(bin: string, repo: string, args: string[], stdin = ''): Ran {
   try {
     const ran = Bun.spawnSync(
       [

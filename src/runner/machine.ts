@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { forgeNames } from '../forge/index.ts';
 import type { GateResult } from '../gates/index.ts';
 import { runGates } from '../gates/index.ts';
 import {
@@ -115,12 +114,4 @@ export function proofStep(ctx: Ctx): Worked {
     outcome: 'success',
   });
   return moved(ctx, 'success');
-}
-
-export function shipStep(ctx: Ctx): Worked {
-  return recorded(ctx, {
-    ok: false,
-    outcome: 'refused',
-    reason: `merging through ${forgeNames[ctx.cfg.forge]} isn't built yet`,
-  });
 }

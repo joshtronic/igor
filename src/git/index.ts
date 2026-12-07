@@ -54,6 +54,32 @@ export function branchOf(item: Titled): string {
   return slug === '' ? `igor/${item.id}` : `igor/${item.id}-${slug}`;
 }
 
+export function removeWorktree(repo: string, path: string): Ran {
+  return run(repo, [
+    'worktree',
+    'remove',
+    '--force',
+    path,
+  ]);
+}
+
+export function deleteBranch(repo: string, branch: string): Ran {
+  return run(repo, [
+    'branch',
+    '-D',
+    branch,
+  ]);
+}
+
+export function headOf(repo: string, ref: string): string {
+  return (
+    gitOutput(repo, [
+      'rev-parse',
+      ref,
+    ])?.trim() ?? ''
+  );
+}
+
 export function pushBranch(repo: string, branch: string): Ran {
   return run(repo, [
     'push',
@@ -61,6 +87,10 @@ export function pushBranch(repo: string, branch: string): Ran {
     'origin',
     `refs/heads/${branch}:refs/heads/${branch}`,
   ]);
+}
+
+export function worktreeOf(stateDir: string, itemId: number): string {
+  return join(stateDir, 'worktrees', String(itemId));
 }
 
 export function createWorktree(
@@ -73,7 +103,7 @@ export function createWorktree(
   path: string;
 } {
   const branch = branchOf(item);
-  const path = join(stateDir, 'worktrees', String(item.id));
+  const path = worktreeOf(stateDir, item.id);
   if (!existsSync(path)) {
     const hasBranch = run(repo, [
       'rev-parse',
