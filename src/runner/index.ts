@@ -14,6 +14,7 @@ export type { AbandonDeps } from './abandon.ts';
 
 export { abandonItem } from './abandon.ts';
 export { isWorkerUp } from './lock.ts';
+export { restoreItem } from './restore.ts';
 export type { RunnerDeps, Worked };
 export { formatProblem, schemaFor, withLock };
 
@@ -37,7 +38,8 @@ function ctxFor(deps: RunnerDeps, itemId: number, now: Date): Ctx | undefined {
   const w = changeWorkflow;
   const item = itemState(deps.store, w, itemId);
   const isMine = item.with !== null && item.with.type !== 'operator';
-  if (!isMine || item.stuck !== null || isWaiting(deps.store, item, now)) {
+  const isPaused = item.stuck !== null || item.shelved !== null;
+  if (!isMine || isPaused || isWaiting(deps.store, item, now)) {
     return undefined;
   }
   const project = deps.store.projects().find((p) => p.id === item.projectId);

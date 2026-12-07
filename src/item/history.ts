@@ -26,8 +26,10 @@ export type History = {
       }
     | undefined;
   failures: Record<string, number>;
+  isOnOrigin: boolean;
   lastReason: Failure | undefined;
   open: Pushback[];
+  shelved: string | undefined;
   step: string;
   title: string | undefined;
 };
@@ -159,6 +161,36 @@ function abandoned(h: History, data: Data): Malformed | undefined {
     return malformed;
   }
   h.abandoned = data.reason;
+  h.isOnOrigin = data.onOrigin === true;
+  h.shelved = undefined;
+  return undefined;
+}
+
+function shelved(h: History, data: Data): Malformed | undefined {
+  if (typeof data.reason !== 'string') {
+    return malformed;
+  }
+  h.shelved = data.reason;
+  return undefined;
+}
+
+function resumed(h: History): undefined {
+  h.shelved = undefined;
+  return undefined;
+}
+
+function restored(h: History, data: Data, w: Workflow): Malformed | undefined {
+  const { step } = data;
+  if (typeof step !== 'string' || !w.steps.some((s) => s.name === step)) {
+    return malformed;
+  }
+  if (step !== h.step) {
+    h.failures = {};
+    h.bounced = undefined;
+    h.failedRun = undefined;
+    h.step = step;
+  }
+  h.abandoned = undefined;
   return undefined;
 }
 
@@ -167,7 +199,10 @@ const appliers: Record<string, Apply> = {
   'item.abandoned': abandoned,
   'item.created': created,
   'item.moved': moved,
+  'item.restored': restored,
+  'item.resumed': resumed,
   'item.retried': retried,
+  'item.shelved': shelved,
   'pushback.opened': opened,
   'pushback.resolved': resolved,
   'run.recorded': ran,
@@ -194,8 +229,10 @@ export function replay(events: Event[], w: Workflow): History {
     bounced: undefined,
     failedRun: undefined,
     failures: {},
+    isOnOrigin: false,
     lastReason: undefined,
     open: [],
+    shelved: undefined,
     step: w.first,
     title: undefined,
   };

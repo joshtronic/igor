@@ -8,61 +8,22 @@ import { createItem, itemState, move, retry } from '../item/index.ts';
 import type { Command as GateCommand } from '../project/index.ts';
 import { initProject } from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
-import { abandonItem } from '../runner/index.ts';
-import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
+import type { Command, Ctx, Env, Io } from './ctx.ts';
+import { onItem, refuse, textOf, usage } from './ctx.ts';
 import { showItem } from './show.ts';
+import { stopCommands } from './stop.ts';
 import { work } from './work.ts';
 
-export type Env = {
-  configDir: string;
-  cwd: string;
-  stateDir: string;
-  claudeBin?: string;
-  ghBin?: string;
-};
-
-export type Io = {
-  err: (line: string) => void;
-  out: (line: string) => void;
-  sleep: (ms: number) => Promise<void>;
-  stdin: () => Promise<string>;
-};
-
-export type Ctx = {
-  args: string[];
-  env: Env;
-  io: Io;
-  store: Store;
-};
-
-type Command = (c: Ctx) => Promise<number> | number;
+export type { Ctx, Env, Io };
 
 const w = changeWorkflow;
 
 const usageLine = [
   'usage: igor [init | idea | inbox | show | approve | push | retry |',
-  'abandon | work]',
+  'shelve | resume | abandon | restore | work]',
 ].join(' ');
-
-function usage(c: Ctx, line: string): number {
-  c.io.err(`usage: igor ${line}`);
-  return 2;
-}
-
-function refuse(message: string): never {
-  throw new IgorError('cli', message);
-}
-
-function idOf(arg: string | undefined): number | undefined {
-  return arg && /^\d+$/.test(arg) ? Number(arg) : undefined;
-}
-
-async function textOf(c: Ctx, from: string[]): Promise<string> {
-  const given = from.join(' ').trim();
-  return given === '' ? (await c.io.stdin()).trim() : given;
-}
 
 const initUsage = 'init [path] [--forge <name>] --gate <name>=<command>';
 
@@ -156,26 +117,6 @@ function inbox(c: Ctx): number {
   return 0;
 }
 
-type TextFrom = 'args' | 'none' | 'stdin';
-
-function onItem(
-  line: string,
-  from: TextFrom,
-  act: (c: Ctx, id: number, text: string) => string,
-): Command {
-  return async (c) => {
-    const id = idOf(c.args[0]);
-    const rest = c.args.slice(1);
-    const text =
-      from === 'stdin' ? await textOf(c, rest) : rest.join(' ').trim();
-    if (id === undefined || (from !== 'none' && text === '')) {
-      return usage(c, line);
-    }
-    c.io.out(act(c, id, text));
-    return 0;
-  };
-}
-
 function approve(c: Ctx, id: number): string {
   const { step, with: actor } = itemState(c.store, w, id);
   if (actor?.type !== 'operator') {
@@ -184,35 +125,12 @@ function approve(c: Ctx, id: number): string {
   return `#${id} approved; now at ${move(c.store, w, id, 'approve').step}`;
 }
 
-async function abandonCommand(c: Ctx): Promise<number> {
-  const flag = '--delete-branch';
-  const words = c.args.filter((a) => a !== flag);
-  return await onItem(
-    'abandon <id> <reason> [--delete-branch]',
-    'args',
-    (_, id, reason) =>
-      abandonItem(
-        {
-          ghBin: c.env.ghBin,
-          stateDir: c.env.stateDir,
-          store: c.store,
-        },
-        id,
-        reason,
-        c.args.includes(flag),
-      ),
-  )({
-    ...c,
-    args: words,
-  });
-}
-
 const commands: Record<string, Command> = {
   idea,
   inbox,
   init,
   work,
-  abandon: abandonCommand,
+  ...stopCommands,
   approve: onItem('approve <id>', 'none', approve),
   push: onItem('push <id> <note>', 'stdin', (c, id, note) => {
     pushBack(c.store, w, id, note);

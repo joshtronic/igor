@@ -2,6 +2,7 @@ import { IgorError } from '../errors/index.ts';
 import data from './demo.json';
 import type { Source } from './store-source.ts';
 import type { Status, View } from './view.ts';
+import { statuses } from './view.ts';
 
 const steps = [
   'shape',
@@ -12,16 +13,6 @@ const steps = [
   'pr',
   'review',
   'ship',
-];
-
-const statuses: Status[] = [
-  'abandoned',
-  'checking',
-  'done',
-  'queued',
-  'stuck',
-  'waiting',
-  'working',
 ];
 
 export function statusOf(text: string): Status {

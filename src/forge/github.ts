@@ -155,6 +155,14 @@ export function closePr(
   ]);
 }
 
+export function reopenPr(bin: string, repo: string, n: number): Ran {
+  return gh(bin, repo, [
+    'pr',
+    'reopen',
+    String(n),
+  ]);
+}
+
 export function openPr(bin: string, repo: string, req: PrRequest): PrResult {
   const listed = findOpenPr(bin, repo, req.branch);
   if (!listed.ok) {

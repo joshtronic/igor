@@ -218,6 +218,7 @@ function isQuestion(view: View): boolean {
   return [
     'stop',
     'delete',
+    'restore',
   ].includes(view.prompt?.stage ?? '');
 }
 
