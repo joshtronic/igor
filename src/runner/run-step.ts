@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { RunResult } from '../engine/index.ts';
 import { commitWork, conflictsLeft, createWorktree } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
-import { settle } from '../item/index.ts';
+import { itemState, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { BuildPushbacks } from '../pushback/index.ts';
 import { resolveFromBuild } from '../pushback/index.ts';
@@ -162,6 +162,13 @@ export async function runStep(
     schema: schemaFor(artifact) ?? {},
     timeoutMs: runTimeoutMs,
   });
+  if (itemState(deps.store, ctx.w, item.id).abandoned !== null) {
+    return {
+      step,
+      itemId: item.id,
+      outcome: 'recorded',
+    };
+  }
   return ran.result === 'success'
     ? settled(ctx, ran, artifact, cwd)
     : failed(ctx, ran);

@@ -1,4 +1,4 @@
-export type Status = 'done' | 'stuck' | 'waiting' | 'working';
+export type Status = 'abandoned' | 'done' | 'stuck' | 'waiting' | 'working';
 
 export type Pane = 'now' | 'done' | 'score';
 
@@ -35,6 +35,8 @@ export type View = {
   prompt?: {
     label: string;
     text: string;
+    reason?: string;
+    stage?: 'delete' | 'reason' | 'stop';
   };
 };
 
@@ -55,7 +57,12 @@ export function running(view: View): Card[] {
 }
 
 export function finished(view: View): Card[] {
-  return shown(view).filter((c) => c.status === 'done');
+  return shown(view).filter((c) =>
+    [
+      'abandoned',
+      'done',
+    ].includes(c.status),
+  );
 }
 
 export function listed(view: View): Card[] {

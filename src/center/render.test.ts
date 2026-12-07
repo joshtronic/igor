@@ -189,6 +189,18 @@ test('the key line, or a prompt or message in its place', () => {
       }),
     ).at(-1),
   ).toStartWith(' push back: too big');
+  const question = {
+    label: 'Delete the branch? (y/N)',
+    stage: 'delete' as const,
+    text: '',
+  };
+  expect(
+    screen(
+      view({
+        prompt: question,
+      }),
+    ).at(-1),
+  ).toStartWith(' Delete the branch? (y/N) ');
   expect(
     screen(
       view({
@@ -204,10 +216,11 @@ test('the main pane ends with the keys for that item', () => {
       cursor: 1,
     }),
   ).join('\n');
-  expect(text).toContain('a approve · p push back · ⏎ open session');
+  expect(text).toContain('a approve · p push back · s stop · ⏎ open session');
 });
 
 test('the footer points to the key list, which has every key', () => {
   expect(screen(view({})).at(-1)).toContain('? keys');
   expect(keyHelp).toContain('n new idea');
+  expect(keyHelp).toContain('s stop');
 });

@@ -3,10 +3,11 @@ import { span } from './spans.ts';
 import type { Card } from './view.ts';
 
 const hints = {
+  abandoned: '⏎ show',
   done: '⏎ show',
-  stuck: 'r retry · ⏎ open session',
-  waiting: 'a approve · p push back · ⏎ open session',
-  working: '⏎ watch the session',
+  stuck: 'r retry · s stop · ⏎ open session',
+  waiting: 'a approve · p push back · s stop · ⏎ open session',
+  working: 's stop · ⏎ watch the session',
 };
 
 function mark(card: Card, i: number, at: number): Span {
@@ -15,6 +16,9 @@ function mark(card: Card, i: number, at: number): Span {
   }
   if (i > at) {
     return span('·', 'grey');
+  }
+  if (card.status === 'abandoned') {
+    return span('✕', 'grey');
   }
   return card.status === 'stuck' ? span('✕', 'red') : span('●', 'blue');
 }
