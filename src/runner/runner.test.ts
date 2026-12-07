@@ -29,3 +29,19 @@ test('after approval, four runs build, gate, prove and open a PR', async () => {
     tier: 'low',
   });
 });
+
+test('the worker records which step it started before running it', async () => {
+  const x = world();
+  await x.work();
+  const started = x.store
+    .events({
+      itemId: x.itemId,
+    })
+    .filter((e) => e.type === 'run.started')
+    .map((e) => e.data);
+  expect(started).toEqual([
+    {
+      step: 'shape',
+    },
+  ]);
+});

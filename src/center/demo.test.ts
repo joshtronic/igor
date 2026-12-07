@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { demoSource, demoView, statusOf, tick } from './demo.ts';
-import { running } from './view.ts';
 
 test('the demo has items in every state', () => {
   const statuses = new Set(demoView().cards.map((c) => c.status));
@@ -9,22 +8,23 @@ test('the demo has items in every state', () => {
       ...statuses,
     ].sort(),
   ).toEqual([
+    'abandoned',
+    'checking',
     'done',
+    'queued',
     'stuck',
     'waiting',
     'working',
   ]);
 });
 
-test('ticking advances the frame and grows running items’ output', () => {
+test('ticking advances the frame', () => {
   let view = demoView();
-  const before = running(view).map((c) => c.detail.length);
   for (let i = 0; i < 12; i += 1) {
     view = tick(view);
   }
   expect(view.frame).toBe(12);
-  const after = running(view).map((c) => c.detail.length);
-  expect(after.every((n, i) => n === (before[i] ?? 0) + 1)).toBe(true);
+  expect(view.cards).toEqual(demoView().cards);
 });
 
 test('waiting items do not change as time passes', () => {

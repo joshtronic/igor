@@ -26,3 +26,24 @@ test('an error that escapes igor is logged, with one line on stderr', () => {
   );
   expect(readFileSync(log, 'utf8')).toContain('"area":"item"');
 });
+
+test('every command the CLI knows reaches it through the igor binary', () => {
+  const state = join(mkdtempSync(join(tmpdir(), 'igor-main-')), 'state');
+  const ran = Bun.spawnSync(
+    [
+      'bun',
+      join(import.meta.dir, 'main.ts'),
+      'abandon',
+    ],
+    {
+      env: {
+        ...process.env,
+        IGOR_STATE_DIR: state,
+      },
+    },
+  );
+  expect(ran.exitCode).toBe(2);
+  expect(ran.stderr.toString()).toBe(
+    'usage: igor abandon <id> <reason> [--delete-branch]\n',
+  );
+});

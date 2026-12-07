@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
-import { withLock } from './lock.ts';
+import { isWorkerUp, withLock } from './lock.ts';
 
 function stateDir(): string {
   return mkdtempSync(join(tmpdir(), 'igor-lock-'));
@@ -46,4 +46,16 @@ test('an unwritable state folder fails with its own error', async () => {
   await expect(withLock(dir, () => Promise.resolve(1))).rejects.toThrow(
     'ENOENT',
   );
+});
+
+test('the worker is up only while a live process holds the lock', async () => {
+  const dir = stateDir();
+  expect(isWorkerUp(dir)).toBe(false);
+  await withLock(dir, () => {
+    expect(isWorkerUp(dir)).toBe(true);
+    return Promise.resolve();
+  });
+  expect(isWorkerUp(dir)).toBe(false);
+  writeFileSync(join(dir, 'work.lock'), '999999\n');
+  expect(isWorkerUp(dir)).toBe(false);
 });

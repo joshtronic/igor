@@ -1,18 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import {
-  cardOf,
-  dashboardOf,
-  keyHelp,
-  renderDashboard,
-  runCenter,
-  runPanel,
-  storeSource,
-} from '../center/index.ts';
+import type { Source, Ticker } from '../center/index.ts';
+import { cardOf, keyHelp, runCenter, storeSource } from '../center/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
-import { abandonItem } from '../runner/index.ts';
+import { abandonItem, isWorkerUp } from '../runner/index.ts';
 import { openSession } from '../session/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -122,36 +115,39 @@ function help(): string {
   return '';
 }
 
-export async function sidebar(isOverview: boolean): Promise<void> {
+function sourceFor(s: Store, open: (itemId: number) => string): Source {
+  return storeSource(s, w, {
+    help,
+    open,
+    abandon: (itemId, reason, deleteBranch) =>
+      abandonItem(
+        {
+          ghBin: process.env.IGOR_GH_BIN,
+          stateDir: stateDir(),
+          store: s,
+        },
+        itemId,
+        reason,
+        deleteBranch,
+      ),
+    isWorkerUp: () => isWorkerUp(stateDir()),
+    projectId: here(s),
+    selection: {
+      get: () => selectedItem(t, sessionName),
+      set: (itemId) => selectItem(t, sessionName, itemId),
+    },
+  });
+}
+
+export async function sidebar(): Promise<void> {
   const s = store();
-  await runCenter(
-    storeSource(s, w, {
-      help,
-      abandon: (itemId, reason, deleteBranch) =>
-        abandonItem(
-          {
-            ghBin: process.env.IGOR_GH_BIN,
-            stateDir: stateDir(),
-            store: s,
-          },
-          itemId,
-          reason,
-          deleteBranch,
-        ),
-      open: (itemId) =>
-        isOverview ? openInWindow(s, itemId) : openFromSidebar(s, itemId),
-      projectId: here(s),
-      selection: {
-        get: () => selectedItem(t, sessionName),
-        set: (itemId) => selectItem(t, sessionName, itemId),
-      },
-    }),
-  );
+  await runCenter(sourceFor(s, (itemId) => openFromSidebar(s, itemId)));
   s.close();
 }
 
 function statusBar(s: Store, now: Date): void {
-  const cards = s.items().map((i) => cardOf(s, w, i.id, now));
+  const isUp = isWorkerUp(stateDir());
+  const cards = s.items().map((i) => cardOf(s, w, i.id, now, isUp));
   stampWindows(
     t,
     sessionName,
@@ -162,24 +158,36 @@ function statusBar(s: Store, now: Date): void {
       ]),
     ),
   );
-  const needs = cards.filter((c) =>
-    [
-      'stuck',
-      'waiting',
-    ].includes(c.status),
-  ).length;
-  const running = cards.filter((c) => c.status === 'working').length;
-  setSummary(t, sessionName, `needs you ${needs} · running ${running}`);
+  function count(statuses: string[]): number {
+    return cards.filter((c) => statuses.includes(c.status)).length;
+  }
+  const needs = count([
+    'stuck',
+    'waiting',
+  ]);
+  const working = count([
+    'working',
+    'checking',
+  ]);
+  setSummary(t, sessionName, `needs you ${needs} · working ${working}`);
 }
 
-export function dashboard(): void {
+export async function board(): Promise<void> {
   const s = store();
-  runPanel((cols, rows) => {
-    const now = new Date();
-    statusBar(s, now);
-    const d = dashboardOf(s, w, now, selectedItem(t, sessionName));
-    return renderDashboard(d, cols, rows);
-  });
+  const tick: Ticker = (view) => {
+    if (view.frame % 10 === 0) {
+      statusBar(s, new Date());
+    }
+    return {
+      ...view,
+      frame: view.frame + 1,
+    };
+  };
+  await runCenter(
+    sourceFor(s, (itemId) => openInWindow(s, itemId)),
+    tick,
+  );
+  s.close();
 }
 
 export async function session(itemId: number): Promise<void> {
@@ -209,9 +217,8 @@ export async function session(itemId: number): Promise<void> {
 
 export async function attach(): Promise<number> {
   ensureSession(t, sessionName, {
+    board: igor('board'),
     cwd: process.cwd(),
-    main: igor('dashboard'),
-    sidebar: igor('sidebar', 'overview'),
   });
   applyConfig(t, configFile);
   const isInside = process.env.TMUX !== undefined && socket === undefined;
