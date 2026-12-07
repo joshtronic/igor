@@ -1,6 +1,7 @@
 import { forgeNames, openPr, prBody } from '../forge/index.ts';
 import { branchOf, fetchBase, hasBase, pushBranch } from '../git/index.ts';
 import { settle } from '../item/index.ts';
+import { isRecord } from '../json/index.ts';
 import { moved, record, recorded } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
 
@@ -12,7 +13,7 @@ function stopped(ctx: Ctx, outcome: string, reason: string): Worked {
   });
 }
 
-function behind(ctx: Ctx, branch: string): Worked | undefined {
+export function behind(ctx: Ctx, branch: string): Worked | undefined {
   const { cfg, project } = ctx;
   const fetched = fetchBase(project.path, cfg.defaultBranch);
   if (!fetched.ok) {
@@ -28,6 +29,21 @@ function behind(ctx: Ctx, branch: string): Worked | undefined {
     outcome: 'behind',
   });
   return moved(ctx, 'behind', reason);
+}
+
+function isStillApproved(ctx: Ctx): boolean {
+  const moves = ctx.deps.store
+    .events({
+      itemId: ctx.item.id,
+    })
+    .filter((e) => e.type === 'item.moved')
+    .map((e) => (isRecord(e.data) ? e.data : {}));
+  const approval = moves.findLastIndex(
+    (m) => m.from === 'review' && m.outcome === 'approve',
+  );
+  return (
+    approval >= 0 && !moves.slice(approval).some((m) => m.from === 'build')
+  );
 }
 
 export function prStep(ctx: Ctx): Worked {
@@ -58,9 +74,10 @@ export function prStep(ctx: Ctx): Worked {
     number: pr.number,
     url: pr.url,
   });
+  const outcome = isStillApproved(ctx) ? 'approved' : 'success';
   record(ctx, {
+    outcome,
     ok: true,
-    outcome: 'success',
   });
-  return moved(ctx, 'success');
+  return moved(ctx, outcome);
 }

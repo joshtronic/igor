@@ -75,7 +75,7 @@ test('status follows who has the item, done and stuck', () => {
     ],
     [
       'working',
-      'with ship',
+      'Igor is merging the PR',
     ],
   ]);
 });
@@ -251,4 +251,30 @@ test('an item sent back by a failure says why, in one line', () => {
   expect(cards().find((c) => c.id === id)?.note).toBe(
     'ship failed: Automatic merge failed',
   );
+});
+
+test('a waiting run with a note shows that note on the card', () => {
+  const id = create(
+    'success',
+    'approve',
+    'success',
+    'success',
+    'success',
+    'success',
+    'approve',
+  );
+  scratch.store().append({
+    data: {
+      result: {
+        note: 'waiting on checks',
+        ok: false,
+        outcome: 'checks_pending',
+        waitUntil: now().toISOString(),
+      },
+      step: 'ship',
+    },
+    itemId: id,
+    type: 'run.recorded',
+  });
+  expect(cards().find((c) => c.id === id)?.note).toBe('waiting on checks');
 });

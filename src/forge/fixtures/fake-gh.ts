@@ -49,9 +49,52 @@ function flag(name: string): string {
 
 const [noun, verb] = args;
 
+const scripted = join(dir, `${noun}-${verb}.json`);
+
+if (existsSync(scripted)) {
+  const reply = parseJson(readFileSync(scripted, 'utf8'), scripted);
+  const out = isRecord(reply) ? String(reply.out ?? '') : '';
+  const code = isRecord(reply) ? Number(reply.code ?? 0) : 0;
+  (code === 0 ? console.log : console.error)(out);
+  process.exit(code);
+}
+
+if (noun === 'repo' && verb === 'view') {
+  console.log(
+    JSON.stringify({
+      mergeCommitAllowed: true,
+      rebaseMergeAllowed: true,
+      squashMergeAllowed: true,
+    }),
+  );
+  process.exit(0);
+}
+
 if (noun !== 'pr') {
   console.error(`fake gh: unknown command ${args.join(' ')}`);
   process.exit(2);
+}
+
+if (verb === 'checks') {
+  console.log(
+    JSON.stringify([
+      {
+        bucket: 'pass',
+        name: 'check',
+      },
+    ]),
+  );
+}
+
+if (verb === 'view') {
+  console.log(
+    JSON.stringify({
+      mergeCommit: {
+        oid: 'f00dfeed00000000000000000000000000000000',
+      },
+      state: 'MERGED',
+    }),
+  );
 }
 
 if (verb === 'list') {

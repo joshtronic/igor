@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { operatorInbox } from '../inbox/index.ts';
-import { itemState, move } from '../item/index.ts';
+import { itemState } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import { git, hook } from '../testing/index.ts';
 import type { World } from './world.ts';
@@ -96,15 +96,6 @@ test('the build run is told every open pushback', async () => {
   await x.work();
   expect(x.seen[1]?.context).toContain('Use the system setting too');
   expect(x.seen[1]?.context).toContain('A dark mode');
-});
-
-test('an approved item waits at ship until merging is built', async () => {
-  const x = world();
-  await toReview(x);
-  move(x.store, w, x.itemId, 'approve');
-  expect((await x.work())?.outcome).toBe('recorded');
-  expect(step(x)).toBe('ship');
-  expect(stuck(x)).toContain("merging through GitHub isn't built yet");
 });
 
 test("the build run's summary is capped at 600 characters", async () => {
