@@ -38,9 +38,9 @@ export type { PrArtifacts } from './body.ts';
 
 export { prBody } from './body.ts';
 
-export type { Opened, PrRequest, PrResult } from './github.ts';
+export type { Found, Opened, PrRequest, PrResult } from './github.ts';
 
-export { openPr } from './github.ts';
+export { closePr, findOpenPr, openPr } from './github.ts';
 
 export type { Checks, Merged } from './merge.ts';
 

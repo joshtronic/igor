@@ -37,6 +37,9 @@ function age(from: string | undefined, now: Date): string {
 }
 
 function statusOf(item: ItemState): Status {
+  if (item.abandoned !== null) {
+    return 'abandoned';
+  }
   if (item.stuck !== null) {
     return 'stuck';
   }
@@ -119,7 +122,8 @@ export function cardOf(s: Store, w: Workflow, id: number, now: Date): Card {
     detail: details(item),
     id: item.id,
     note:
-      item.stuck
+      (item.abandoned === null ? undefined : `abandoned: ${item.abandoned}`)
+      ?? item.stuck
       ?? bouncedNote(item)
       ?? waitNote(s, item)
       ?? notes[item.step]
@@ -153,6 +157,7 @@ function attempt(run: () => string): string {
 }
 
 export type SourceOptions = {
+  abandon?: (itemId: number, reason: string, deleteBranch: boolean) => string;
   help?: () => string;
   now?: () => Date;
   open?: (itemId: number) => string;
@@ -187,6 +192,12 @@ function handlersFor(
 ): Record<Action['kind'], (a: Action) => string> {
   const { open, projectId } = options;
   return {
+    abandon: (a) =>
+      options.abandon && a.kind === 'abandon'
+        ? attempt(
+            () => options.abandon?.(a.itemId, a.text, a.deleteBranch) ?? '',
+          )
+        : 'abandoning works only in the real command center',
     approve: onItem((id) => {
       return `#${id} approved; now at ${move(s, w, id, 'approve').step}`;
     }),

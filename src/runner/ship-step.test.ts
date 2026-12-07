@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { itemState, move } from '../item/index.ts';
 import { git, mainMoves } from '../testing/index.ts';
 import type { World } from './world.ts';
-import { step, stuck, toReview, w, world } from './world.ts';
+import { leftovers, step, stuck, toReview, w, world } from './world.ts';
 
 const branch = 'igor/1-add-a-dark-mode';
 
@@ -84,9 +84,7 @@ test('Igor rebases when the repo allows nothing else', async () => {
 test('a merged item leaves no worktree or local branch behind', async () => {
   const x = await approved();
   await x.work();
-  expect(existsSync(join(x.stateDir, 'worktrees', '1'))).toBe(false);
-  expect(existsSync(join(x.stateDir, 'scratch', '1'))).toBe(false);
-  expect(git(x.repo, 'branch', '--list', branch)).toBe('');
+  expect(leftovers(x)).toEqual([]);
   expect(git(x.repo, 'worktree', 'list')).not.toContain(x.stateDir);
   expect(git(x.repo, 'ls-remote', 'origin', branch)).toContain(branch);
 });

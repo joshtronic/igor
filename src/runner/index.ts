@@ -10,6 +10,10 @@ import { formatProblem, schemaFor } from './schemas.ts';
 import { shipStep } from './ship-step.ts';
 import type { Ctx, RunnerDeps, Worked } from './types.ts';
 
+export type { AbandonDeps } from './abandon.ts';
+
+export { abandonItem } from './abandon.ts';
+
 export type { RunnerDeps, Worked };
 
 export { formatProblem, schemaFor, withLock };

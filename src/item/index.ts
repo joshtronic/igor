@@ -7,6 +7,7 @@ import { fail, replay, stuckReason } from './history.ts';
 export type { Failure, Pushback };
 
 export type ItemState = {
+  abandoned: string | null;
   artifacts: Record<string, unknown>;
   bounced: Failure | null;
   id: number;
@@ -75,22 +76,65 @@ export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
   if (h.title === undefined) {
     fail(`item #${itemId} has no item.created event`);
   }
+  const isOpen = h.abandoned === undefined;
   return {
+    abandoned: h.abandoned ?? null,
     artifacts: h.artifacts,
     bounced: h.bounced ?? null,
     id: item.id,
     openPushbacks: h.open,
     projectId: item.projectId,
     step: h.step,
-    stuck: stuckReason(h),
+    stuck: isOpen ? stuckReason(h) : null,
     title: h.title,
-    with: actorAt(w, h.step),
+    with: isOpen ? actorAt(w, h.step) : null,
   };
 }
 
+function closed(state: ItemState): string | undefined {
+  if (state.abandoned !== null) {
+    return `item #${state.id} is abandoned`;
+  }
+  return state.step === 'done' ? `item #${state.id} is done` : undefined;
+}
+
+export function checkAbandon(
+  s: Store,
+  w: Workflow,
+  itemId: number,
+  reason: string,
+): ItemState {
+  const state = itemState(s, w, itemId);
+  const refused = closed(state);
+  if (refused) {
+    fail(refused);
+  }
+  if (reason.trim() === '') {
+    fail('abandoning needs a reason');
+  }
+  return state;
+}
+
+export function abandon(
+  s: Store,
+  itemId: number,
+  reason: string,
+  deleteBranch: boolean,
+): void {
+  s.append({
+    itemId,
+    data: {
+      deleteBranch,
+      reason: reason.trim(),
+    },
+    type: 'item.abandoned',
+  });
+}
+
 function refusal(state: ItemState, outcome: Outcome): string | undefined {
-  if (state.step === 'done') {
-    return `item #${state.id} is done`;
+  const refused = closed(state);
+  if (refused) {
+    return refused;
   }
   const isBlocked = outcome === 'approve' && state.step === 'review';
   if (isBlocked && state.openPushbacks.length > 0) {

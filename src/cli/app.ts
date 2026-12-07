@@ -12,6 +12,7 @@ import {
 } from '../center/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
+import { abandonItem } from '../runner/index.ts';
 import { openSession } from '../session/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -126,6 +127,17 @@ export async function sidebar(isOverview: boolean): Promise<void> {
   await runCenter(
     storeSource(s, w, {
       help,
+      abandon: (itemId, reason, deleteBranch) =>
+        abandonItem(
+          {
+            ghBin: process.env.IGOR_GH_BIN,
+            stateDir: stateDir(),
+            store: s,
+          },
+          itemId,
+          reason,
+          deleteBranch,
+        ),
       open: (itemId) =>
         isOverview ? openInWindow(s, itemId) : openFromSidebar(s, itemId),
       projectId: here(s),
