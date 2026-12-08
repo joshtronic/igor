@@ -9,6 +9,7 @@ import {
   selectedItem,
   selectItem,
   sessionName,
+  setFolder,
   setSummary,
   showOverview,
   stampWindows,
@@ -130,6 +131,34 @@ test('going to an item window selects that item', () => {
   expect(selectedItem(t, sessionName)).toBe(9);
   showOverview(t, sessionName);
   expect(selectedItem(t, sessionName)).toBe(9);
+});
+
+function folderOf(session: string): string {
+  return t([
+    'display-message',
+    '-p',
+    '-t',
+    `=${session}:`,
+    '#{session_path}',
+  ]).out;
+}
+
+test('setFolder moves where new panes open, in that session only', () => {
+  ensureSession(t, 'ten', overview);
+  ensureSession(t, 'eleven', overview);
+  setFolder(t, 'ten', '/tmp');
+  expect(folderOf('ten')).toBe('/tmp');
+  expect(folderOf('eleven')).toBe('/');
+});
+
+test('setFolder leaves no client attached', () => {
+  ensureSession(t, 'twelve', overview);
+  setFolder(t, 'twelve', '/tmp');
+  expect(
+    t([
+      'list-clients',
+    ]).out,
+  ).toBe('');
 });
 
 test('the summary is set for the status bar', () => {

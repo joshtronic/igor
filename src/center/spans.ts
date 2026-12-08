@@ -43,10 +43,14 @@ function cut(s: Span, length: number): Span {
   };
 }
 
+function lengthOf(line: Line): number {
+  return line.reduce((sum, s) => sum + s.text.length, 0);
+}
+
 export function fit(line: Line, width: number): Line {
   const out: Line = [];
   let used = 0;
-  const total = line.reduce((sum, s) => sum + s.text.length, 0);
+  const total = lengthOf(line);
   const room = total > width ? width - 1 : width;
   for (const s of line) {
     const left = room - used;
@@ -82,16 +86,25 @@ export function plain(line: Line): string {
 }
 
 export function spread(left: Line, right: Line, width: number): Line {
-  const used = [
-    ...left,
-    ...right,
-  ].reduce((n, s) => n + s.text.length, 0);
+  const used = lengthOf(left) + lengthOf(right);
   if (used >= width) {
     return fit(left, width);
   }
   return [
     ...left,
     span(' '.repeat(width - used)),
+    ...right,
+  ];
+}
+
+export function pinned(left: Line, right: Line, width: number): Line {
+  const room = width - lengthOf(right) - 1;
+  if (lengthOf(left) + lengthOf(right) < width || room <= 0) {
+    return spread(left, right, width);
+  }
+  return [
+    ...fit(left, room),
+    span(' '),
     ...right,
   ];
 }

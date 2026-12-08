@@ -141,3 +141,48 @@ test('an empty pane says so', () => {
     expect(text).toContain(empty);
   }
 });
+
+test('cards name their project once the board holds more than one', () => {
+  const text = screen(
+    view({
+      cards: [
+        card(9, 'waiting'),
+        card(4, 'waiting', {
+          project: 'site',
+        }),
+      ],
+    }),
+  ).join('\n');
+  expect(text).toMatch(/◆ #9 +acme\/api +review +note for #9/);
+  expect(text).toMatch(/◆ #4 +site {5}review +note for #4/);
+});
+
+test('a long project name is cut to keep the column', () => {
+  const text = screen(
+    view({
+      cards: [
+        card(9, 'waiting', {
+          project: 'a-very-long-project-name',
+        }),
+        card(4, 'waiting', {
+          project: 'site',
+        }),
+      ],
+    }),
+  ).join('\n');
+  expect(text).toMatch(/◆ #9 +a-very-long- review/);
+});
+
+test('a long note is cut so the card keeps its age', () => {
+  const text = screen(
+    view({
+      cards: [
+        card(5, 'abandoned', {
+          note: 'abandoned: '.repeat(10),
+          since: '3d',
+        }),
+      ],
+    }),
+  ).join('\n');
+  expect(text).toMatch(/abandoned: aban…\s3d │/);
+});

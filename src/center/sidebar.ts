@@ -1,5 +1,5 @@
 import type { Line, Span } from './spans.ts';
-import { span, spread } from './spans.ts';
+import { pinned, span, spread } from './spans.ts';
 import type { Card } from './view.ts';
 
 const spinner = [
@@ -54,18 +54,26 @@ export function boardLine(
   isSelected: boolean,
   frame: number,
   width: number,
+  projectWidth = 0,
 ): Line {
   const bar = isSelected ? span('▌', 'accent') : span(' ');
+  const project =
+    projectWidth === 0
+      ? []
+      : [
+          span(`${card.project.slice(0, projectWidth).padEnd(projectWidth)} `),
+        ];
   const left = [
     icon(card, frame),
     span(' '),
     span(`#${card.id}`.padEnd(5), isSelected ? 'bold' : undefined),
+    ...project,
     span(card.step.padEnd(8)),
     span(card.note, 'dim'),
   ];
   return [
     bar,
-    ...spread(
+    ...pinned(
       left,
       [
         span(`${card.since} `, 'dim'),
