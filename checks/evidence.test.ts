@@ -189,3 +189,19 @@ test('the gate lists every check, collapsed', async () => {
   expect(out).toContain('- ✅ no-comments');
   expect(out).toContain('- ❌ commit-messages (1)');
 });
+
+test('a lock file and a pure rename add nothing to the size', async () => {
+  const dir = scratchRepo();
+  await stage(dir, {
+    'notes.txt': 'one\ntwo\n',
+  });
+  git(dir, 'commit', '-q', '-m', 'docs: notes');
+  const base = git(dir, 'rev-parse', 'HEAD');
+  await stage(dir, {
+    'bun.lock': 'a\nb\nc\n',
+  });
+  git(dir, 'mv', 'notes.txt', 'readme.txt');
+  git(dir, 'commit', '-q', '-m', 'chore: move notes');
+  const changes = section(await evidence(dir, base, gate), 'Changes');
+  expect(changes).toContain('📏 1 files changed, +0 −0 (0 test files)');
+});
