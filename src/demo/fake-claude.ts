@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isRecord, parseJson } from '../json/index.ts';
 
+await Bun.sleep(Number(process.env.IGOR_FAKE_DELAY ?? 0));
+
 const args = Bun.argv.slice(2);
 
 const promptFile = args[args.indexOf('--append-system-prompt-file') + 1];

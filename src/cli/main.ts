@@ -1,9 +1,11 @@
 #!/usr/bin/env bun
-import { homedir } from 'node:os';
-import { demoSource, runCenter, tick } from '../center/index.ts';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { logError } from '../log/index.ts';
 import { attach, board, session, sidebar, stateDir } from './app.ts';
 import { commandNames, runCommand } from './commands.ts';
+import { seedDemo } from './demo.ts';
 import { dirsOf } from './dirs.ts';
 import type { Child } from './supervise.ts';
 import { linesOf } from './supervise.ts';
@@ -20,8 +22,42 @@ process.on('unhandledRejection', fail);
 const [command, arg] = process.argv.slice(2);
 
 if (command === 'demo') {
-  await runCenter(demoSource(), tick);
-  process.exit(0);
+  if (process.env.TMUX) {
+    console.error('igor demo starts its own tmux server; run it outside tmux');
+    process.exit(1);
+  }
+  const root = mkdtempSync(join(tmpdir(), 'igor-demo-'));
+  console.log('setting up the demo…');
+  const demoEnv = await seedDemo(root);
+  const ran = Bun.spawn(
+    [
+      process.execPath,
+      Bun.main,
+    ],
+    {
+      env: {
+        ...process.env,
+        ...demoEnv,
+      },
+      stdio: [
+        'inherit',
+        'inherit',
+        'inherit',
+      ],
+    },
+  );
+  const code = await ran.exited;
+  Bun.spawnSync([
+    'tmux',
+    '-L',
+    'igor-demo',
+    'kill-server',
+  ]);
+  rmSync(root, {
+    force: true,
+    recursive: true,
+  });
+  process.exit(code);
 }
 
 if (command !== undefined && commandNames.includes(command)) {
