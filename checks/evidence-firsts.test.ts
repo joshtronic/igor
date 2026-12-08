@@ -77,7 +77,7 @@ test('a new import from a package or node module is listed', async () => {
 test('new built-ins, Bun APIs and using declarations are listed', async () => {
   const out = await firsts(
     {
-      'a.ts': 'export const a = new Map();\n',
+      'a.ts': 'export const a = () => new Map();\n',
     },
     {
       'b.ts':
@@ -131,4 +131,51 @@ test('a new default import is listed by its module', async () => {
       },
     ),
   ).toContain('- `typescript` at `b.ts:1`');
+});
+
+test('a for await loop is named as a loop, not as await', async () => {
+  const out = await firsts(
+    {
+      'a.ts':
+        'export async function a(p: Promise<number>) {\n'
+        + '  return await p;\n}\n',
+    },
+    {
+      'b.ts':
+        'export async function b(s: AsyncIterable<number>) {\n'
+        + '  for await (const n of s) {\n    return n;\n  }\n}\n',
+    },
+  );
+  expect(out).toContain(
+    '- `for await … of` (a loop over an async stream) at `b.ts:2`',
+  );
+});
+
+test('the void operator is told apart from the void type', async () => {
+  const out = await firsts(
+    {
+      'a.ts': 'export function a(): void {\n  return;\n}\n',
+    },
+    {
+      'b.ts':
+        'export function b(p: Promise<void>): void {\n' + '  void p;\n}\n',
+    },
+  );
+  expect(out).toContain(
+    '- the `void` operator (runs a promise without waiting) at `b.ts:2`',
+  );
+});
+
+test('a new keyword with no label stops the evidence', async () => {
+  const { base, dir } = await change(
+    {
+      'a.ts': 'export class A {}\n',
+    },
+    {
+      'b.ts': 'export abstract class B {}\n',
+    },
+  );
+  expect(() => firstUses(dir, base)).toThrow(
+    'name AbstractKeyword (at b.ts:1) in checks/first-labels.json',
+  );
 });

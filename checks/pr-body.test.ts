@@ -67,3 +67,31 @@ test('a PR over 400 changed lines is refused', () => {
 test('a PR of exactly 400 changed lines passes', () => {
   expect(bodyProblems(body(sha, sha, '+300 −100'), sha)).toEqual([]);
 });
+
+function withRows(rows: string[]): string {
+  return body(sha, sha).replace(
+    `On \`${sha}\`.`,
+    `On \`${sha}\`.\n\n| Section | Result |\n| --- | --- |\n${rows.join('\n')}`,
+  );
+}
+
+test('evidence with a failed gate, suite or checks is refused', () => {
+  const failed = withRows([
+    '| [Red](#evidence-red) | ❌ 2 of 2 fail before the change |',
+    '| [Green](#evidence-green) | ✅ 2 of 2 pass |',
+    '| [Gate](#evidence-gate) | ❌ 3 of 4 steps pass |',
+    '| [Checks](#evidence-checks) | ❌ 20 of 21 pass, 1 finding |',
+  ]);
+  expect(bodyProblems(failed, sha)).toEqual([
+    'the evidence shows Gate failed',
+    'the evidence shows Checks failed',
+  ]);
+});
+
+test('a failed row quoted in the intro is not the evidence', () => {
+  const quoted = '| [Gate](#evidence-gate) | ❌ 3 of 4 steps pass |';
+  const clean = withRows([
+    '| [Gate](#evidence-gate) | ✅ 4 of 4 steps pass |',
+  ]).replace('Intro.', `Intro.\n\n${quoted}`);
+  expect(bodyProblems(clean, sha)).toEqual([]);
+});
