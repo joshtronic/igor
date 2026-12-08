@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { demoSource, runCenter, tick } from '../center/index.ts';
 import { logError } from '../log/index.ts';
 import { attach, board, session, sidebar, stateDir } from './app.ts';
 import { commandNames, runCommand } from './commands.ts';
+import { dirsOf } from './dirs.ts';
 
 function fail(e: unknown): void {
   console.error(logError(stateDir(), e));
@@ -25,8 +25,7 @@ if (command === 'demo') {
 if (command !== undefined && commandNames.includes(command)) {
   const env = {
     claudeBin: process.env.IGOR_CLAUDE_BIN,
-    configDir:
-      process.env.IGOR_CONFIG_DIR ?? join(homedir(), '.config/igor-harness'),
+    configDir: dirsOf(process.env, homedir()).config,
     cwd: process.cwd(),
     ghBin: process.env.IGOR_GH_BIN,
     stateDir: stateDir(),

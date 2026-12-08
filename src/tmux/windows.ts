@@ -95,3 +95,14 @@ export function setSummary(t: Tmux, session: string, text: string): void {
     text,
   ]);
 }
+
+export function setFolder(t: Tmux, session: string, folder: string): void {
+  t([
+    '-C',
+    'attach-session',
+    '-t',
+    `=${session}`,
+    '-c',
+    folder,
+  ]);
+}
