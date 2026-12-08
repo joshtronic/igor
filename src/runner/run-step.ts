@@ -131,12 +131,16 @@ function settled(
   if (artifact === 'build') {
     resolveFromBuild(ctx.deps.store, ctx.item.id, pushbacksOf(ran.artifact));
   }
+  const outcome =
+    itemState(ctx.deps.store, ctx.w, ctx.item.id).proposed === undefined
+      ? 'success'
+      : 'revise';
   record(ctx, {
+    outcome,
     log: ran.log,
     ok: true,
-    outcome: 'success',
   });
-  return moved(ctx, 'success');
+  return moved(ctx, outcome);
 }
 
 export async function runStep(

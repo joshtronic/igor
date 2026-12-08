@@ -33,3 +33,38 @@ test('a queued card says what it waits for', () => {
     `no worker for ${down[0]?.project}`,
   ]);
 });
+
+test('an item the build sent back says it proposes a new spec', () => {
+  const id = itemAt(scratch, w, [
+    'success',
+    'approve',
+  ]);
+  scratch.store().append({
+    data: {
+      artifact: {
+        commit: 'feat: start',
+        pushbacks: [],
+        spec: {
+          goal: 'something else',
+        },
+        summary: 'Started.',
+      },
+      step: 'build',
+    },
+    itemId: id,
+    type: 'artifact.settled',
+  });
+  scratch.store().append({
+    data: {
+      from: 'build',
+      outcome: 'revise',
+      to: 'approve',
+    },
+    itemId: id,
+    type: 'item.moved',
+  });
+  const card = storeSource(scratch.store(), w)
+    .view()
+    .cards.find((c) => c.id === id);
+  expect(card?.note).toBe('The build proposes a revised spec');
+});
