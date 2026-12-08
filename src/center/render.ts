@@ -1,8 +1,16 @@
+import { footer } from './footer.ts';
 import { boardLine, cardLines } from './sidebar.ts';
 import type { Line } from './spans.ts';
 import { fit, span, spread } from './spans.ts';
 import type { Pane, View } from './view.ts';
-import { emptyPanes, inPane, panes, paneTitles, selected } from './view.ts';
+import {
+  emptyPanes,
+  inPane,
+  panes,
+  paneTitles,
+  projectColumn,
+  selected,
+} from './view.ts';
 
 export const keyHelp = [
   'j/k move',
@@ -163,7 +171,15 @@ function paneBox(
   const content =
     cards.length === 0
       ? emptyLine(pane)
-      : cards.map((c) => boardLine(c, c === chosen, view.frame, width - 2));
+      : cards.map((c) =>
+          boardLine(
+            c,
+            c === chosen,
+            view.frame,
+            width - 2,
+            projectColumn(view),
+          ),
+        );
   const title = rule(
     [
       '┌',
@@ -212,29 +228,6 @@ function stacked(view: View, cols: number, rows: number): Line[] {
     cols,
   );
   return box(title, content, cols, height);
-}
-
-function isQuestion(view: View): boolean {
-  return [
-    'stop',
-    'delete',
-    'restore',
-  ].includes(view.prompt?.stage ?? '');
-}
-
-function footer(view: View, keys: string): Line {
-  if (view.prompt) {
-    return [
-      span(
-        isQuestion(view)
-          ? ` ${view.prompt.label} ${view.prompt.text}`
-          : ` ${view.prompt.label}: ${view.prompt.text}`,
-      ),
-    ];
-  }
-  return [
-    span(` ${view.message ?? keys}`, view.message ? 'yellow' : 'dim'),
-  ];
 }
 
 export function render(view: View, cols: number, rows: number): Line[] {

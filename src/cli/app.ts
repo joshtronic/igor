@@ -1,8 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
 import type { Source, Ticker } from '../center/index.ts';
-import { cardOf, keyHelp, runCenter, storeSource } from '../center/index.ts';
+import {
+  cardOf,
+  keyHelp,
+  runCenter,
+  selected,
+  storeSource,
+} from '../center/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
 import { abandonItem, isWorkerUp, restoreItem } from '../runner/index.ts';
@@ -18,12 +23,15 @@ import {
   selectedItem,
   selectItem,
   sessionName,
+  setFolder,
   setSummary,
   showOverview,
   stampWindows,
   tmuxOn,
 } from '../tmux/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
+import { dirsOf } from './dirs.ts';
+import { follow, itemFolder } from './folder.ts';
 
 const socket = process.env.IGOR_TMUX_SOCKET;
 
@@ -32,9 +40,7 @@ const t = tmuxOn(socket);
 const w = changeWorkflow;
 
 export function stateDir(): string {
-  return (
-    process.env.IGOR_STATE_DIR ?? join(homedir(), '.local/state/igor-harness')
-  );
+  return dirsOf(process.env, homedir()).state;
 }
 
 function store(): Store {
@@ -171,10 +177,13 @@ function statusBar(s: Store, now: Date): void {
 
 export async function board(): Promise<void> {
   const s = store();
+  const toFolder = follow((folder) => setFolder(t, sessionName, folder));
   const tick: Ticker = (view) => {
     if (view.frame % 10 === 0) {
       statusBar(s, new Date());
     }
+    const id = selected(view)?.id;
+    toFolder(id === undefined ? undefined : itemFolder(s, stateDir(), id));
     return {
       ...view,
       frame: view.frame + 1,

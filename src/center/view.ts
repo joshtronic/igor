@@ -111,3 +111,20 @@ export function listed(view: View): Card[] {
 export function selected(view: View): Card | undefined {
   return listed(view)[view.cursor];
 }
+
+const projectCap = 12;
+
+export function projectColumn(view: View): number {
+  const names = new Set(view.cards.map((c) => c.project));
+  if (names.size < 2) {
+    return 0;
+  }
+  return Math.min(
+    projectCap,
+    Math.max(
+      ...[
+        ...names,
+      ].map((n) => n.length),
+    ),
+  );
+}
