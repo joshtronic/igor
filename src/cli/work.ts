@@ -8,6 +8,7 @@ import type { Locked, Worked } from '../runner/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Ctx } from './commands.ts';
+import { supervise } from './supervise.ts';
 
 function workedLine(done: Worked): string {
   const why = done.reason === undefined ? '' : `: ${done.reason}`;
@@ -31,6 +32,10 @@ function projectsOf(c: Ctx): Locked[] {
 }
 
 export async function work(c: Ctx): Promise<number> {
+  const isOne = c.args.includes('--project') || c.args.includes('--once');
+  if (!isOne && c.io.start) {
+    return await supervise(c.io, c.store, c.io.start);
+  }
   const projects = projectsOf(c);
   const tokenFile = join(c.env.configDir, 'claude-token');
   if (!existsSync(tokenFile)) {

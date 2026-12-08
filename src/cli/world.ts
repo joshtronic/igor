@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fakeGh, git, scratchRepo, withOrigin } from '../testing/index.ts';
 import type { Env, Io } from './commands.ts';
 import { runCommand } from './commands.ts';
+import type { Start } from './supervise.ts';
 
 export type Run = {
   code: number;
@@ -20,9 +21,14 @@ export type Cli = {
 
 const fake = join(import.meta.dir, 'fixtures', 'fake-claude.ts');
 
-function io(out: string[], err: string[], rounds: number): Io {
+function io(out: string[], err: string[], rounds: number, start?: Start): Io {
   let slept = 0;
   return {
+    ...(start
+      ? {
+          start,
+        }
+      : {}),
     err: (line): number => err.push(line),
     out: (line): number => out.push(line),
     sleep: (): Promise<void> => {
@@ -46,7 +52,7 @@ async function looped(env: Env, rounds: number): Promise<string[]> {
   return out;
 }
 
-export function cli(bin = fake): Cli {
+export function cli(bin = fake, start?: Start): Cli {
   const root = mkdtempSync(join(tmpdir(), 'igor-cli-'));
   const configDir = join(root, 'config');
   mkdirSync(configDir);
@@ -66,7 +72,7 @@ export function cli(bin = fake): Cli {
     run: async (...argv): Promise<Run> => {
       const out: string[] = [];
       const err: string[] = [];
-      const code = await runCommand(argv, env, io(out, err, 0));
+      const code = await runCommand(argv, env, io(out, err, 0, start));
       return {
         code,
         err: err.join('\n'),
