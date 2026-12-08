@@ -10,6 +10,7 @@ export const outcomes = [
   'behind',
   'approved',
   'revise',
+  'capped',
 ] as const;
 
 export type Outcome = (typeof outcomes)[number];

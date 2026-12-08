@@ -1,7 +1,12 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunResult } from '../engine/index.ts';
-import { commitWork, conflictsLeft, createWorktree } from '../git/index.ts';
+import {
+  changedLines,
+  commitWork,
+  conflictsLeft,
+  createWorktree,
+} from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { itemState, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
@@ -108,6 +113,42 @@ function committed(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
   return commit.ok ? undefined : hookFailed(ctx, ran, commit.out);
 }
 
+const capLines = 400;
+
+function isFirstBuild(ctx: Ctx): boolean {
+  return !ctx.deps.store
+    .events({
+      itemId: ctx.item.id,
+    })
+    .some(
+      (e) =>
+        e.type === 'run.recorded'
+        && isRecord(e.data)
+        && e.data.step === 'build',
+    );
+}
+
+function tooBig(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
+  if (changedLines(cwd, `origin/${ctx.cfg.defaultBranch}`) <= capLines) {
+    return undefined;
+  }
+  if (!isFirstBuild(ctx)) {
+    return recorded(ctx, {
+      log: ran.log,
+      ok: false,
+      outcome: 'too_big',
+      reason: `the build passed ${capLines} lines`,
+    });
+  }
+  settle(ctx.deps.store, ctx.w, ctx.item.id, capped(ran.artifact));
+  record(ctx, {
+    log: ran.log,
+    ok: true,
+    outcome: 'capped',
+  });
+  return moved(ctx, 'capped');
+}
+
 function settled(
   ctx: Ctx,
   ran: RunResult,
@@ -123,7 +164,10 @@ function settled(
       reason: `artifact failed its format check: ${problem}`,
     });
   }
-  const refused = artifact === 'build' ? committed(ctx, ran, cwd) : undefined;
+  const refused =
+    artifact === 'build'
+      ? (committed(ctx, ran, cwd) ?? tooBig(ctx, ran, cwd))
+      : undefined;
   if (refused) {
     return refused;
   }
@@ -160,6 +204,14 @@ export async function runStep(
     step,
     allowHosts: cfg.allowHosts,
     brief: deps.briefs[step] ?? '',
+    ...(artifact === 'build'
+      ? {
+          cap: {
+            base: `origin/${cfg.defaultBranch}`,
+            lines: capLines,
+          },
+        }
+      : {}),
     context: contextFor(deps.store, item),
     logPath: join(logDir, `${seq}-${step}.jsonl`),
     maxTurns: runMaxTurns,
