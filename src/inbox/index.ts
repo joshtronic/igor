@@ -35,8 +35,11 @@ export function operatorInbox(
   ];
 }
 
-export function waitingLine(s: Store, w: Workflow): string {
-  const items = operatorInbox(s, w).map((i) =>
+export function waitingLine(s: Store, w: Workflow, projectId?: number): string {
+  const mine = operatorInbox(s, w).filter(
+    (i) => projectId === undefined || i.projectId === projectId,
+  );
+  const items = mine.map((i) =>
     i.stuck === null ? `#${i.id} at ${i.step}` : `#${i.id} stuck at ${i.step}`,
   );
   return items.length > 0

@@ -3,7 +3,7 @@ import { createItem, move, shelve } from '../item/index.ts';
 import { scratchStore } from '../testing/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
-import { operatorInbox } from './index.ts';
+import { operatorInbox, waitingLine } from './index.ts';
 
 const scratch = scratchStore();
 
@@ -92,4 +92,14 @@ test('shelved items are not in the inbox', () => {
   const id = create(scratch.projectId(), 'success');
   shelve(scratch.store(), w, id, 'later');
   expect(ids()).toEqual([]);
+});
+
+test("the waiting line can be one project's alone", () => {
+  const api = create(scratch.projectId(), 'success');
+  const other = site();
+  const there = create(other, 'success');
+  expect(waitingLine(scratch.store(), w, other)).toBe(
+    `waiting on you: #${there} at approve`,
+  );
+  expect(waitingLine(scratch.store(), w)).toContain(`#${api} at approve`);
 });
