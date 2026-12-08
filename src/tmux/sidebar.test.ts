@@ -1,0 +1,117 @@
+import { afterAll, expect, test } from 'bun:test';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Shown } from './index.ts';
+import {
+  ensureSession,
+  installMend,
+  mendWindows,
+  openItem,
+  stopServer,
+  tmuxOn,
+} from './index.ts';
+
+const server = `igor-sidebar-${process.pid}`;
+
+const t = tmuxOn(server);
+
+afterAll(() => {
+  stopServer(server);
+});
+
+function item(id: number): Shown {
+  return {
+    command: 'sleep 61',
+    cwd: '/',
+    itemId: id,
+    name: `#${id} shape`,
+    sidebar: 'sleep 62',
+  };
+}
+
+function opened(session: string, shown: Shown): void {
+  ensureSession(t, session, {
+    board: 'sleep 63',
+    cwd: '/',
+  });
+  openItem(t, session, shown);
+}
+
+function panes(session: string): string[] {
+  return t([
+    'list-panes',
+    '-s',
+    '-t',
+    `=${session}`,
+    '-F',
+    '#{window_name}:#{@igor-role}:#{pane_at_left}',
+  ]).out.split('\n');
+}
+
+function paneWith(session: string, role: string): string {
+  return (
+    t([
+      'list-panes',
+      '-s',
+      '-t',
+      `=${session}`,
+      '-F',
+      '#{pane_id} #{@igor-role}',
+    ])
+      .out.split('\n')
+      .find((p) => p.endsWith(` ${role}`) && p.includes('%'))
+      ?.split(' ')[0] ?? ''
+  );
+}
+
+function kill(pane: string): void {
+  t([
+    'kill-pane',
+    '-t',
+    pane,
+  ]);
+}
+
+async function didAppear(file: string): Promise<boolean> {
+  for (let i = 0; i < 50 && !existsSync(file); i += 1) {
+    await Bun.sleep(100);
+  }
+  return existsSync(file);
+}
+
+test('a window that lost its sidebar gets it back on the left', () => {
+  opened('one', item(7));
+  kill(paneWith('one', 'sidebar'));
+  mendWindows(t, 'one', 'sleep 62');
+  expect(panes('one')).toEqual([
+    'overview::1',
+    '#7 shape:sidebar:1',
+    '#7 shape::0',
+  ]);
+});
+
+test('a window left with only its sidebar closes', () => {
+  opened('two', item(8));
+  const [, , session = ''] = t([
+    'list-panes',
+    '-s',
+    '-t',
+    '=two',
+    '-F',
+    '#{pane_id}',
+  ]).out.split('\n');
+  kill(session);
+  mendWindows(t, 'two', 'sleep 62');
+  expect(panes('two')).toEqual([
+    'overview::1',
+  ]);
+});
+
+test('killing a pane runs the mend command', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'igor-mend-')), 'ran');
+  opened('three', item(9));
+  installMend(t, 'three', `touch ${file}`);
+  kill(paneWith('three', 'sidebar'));
+  expect(await didAppear(file)).toBe(true);
+});

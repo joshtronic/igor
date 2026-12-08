@@ -1,5 +1,11 @@
 import { join } from 'node:path';
 import { socketPath, stopServer } from './server.ts';
+import {
+  addSidebar,
+  installMend,
+  mendWindows,
+  sessionPane,
+} from './sidebar.ts';
 import type { Worker } from './windows.ts';
 import {
   ensureWorkers,
@@ -15,7 +21,9 @@ export type { Worker };
 
 export {
   ensureWorkers,
+  installMend,
   liveWindow,
+  mendWindows,
   selectedItem,
   selectItem,
   setFolder,
@@ -125,19 +133,6 @@ export function applyConfig(t: Tmux, file: string): void {
   ]);
 }
 
-function sidebarWidth(t: Tmux, window: string): string {
-  const total = Number(
-    t([
-      'display-message',
-      '-p',
-      '-t',
-      window,
-      '#{window_width}',
-    ]).out,
-  );
-  return String(Math.min(50, Math.max(30, Math.floor(total / 4))));
-}
-
 function newWindow(t: Tmux, session: string, shown: Shown): void {
   const [window = '', pane = ''] = t([
     'new-window',
@@ -167,49 +162,6 @@ function newWindow(t: Tmux, session: string, shown: Shown): void {
     '-t',
     window,
   ]);
-}
-
-function addSidebar(
-  t: Tmux,
-  window: string,
-  pane: string,
-  command: string,
-): string {
-  const sidebar = t([
-    'split-window',
-    '-h',
-    '-b',
-    '-d',
-    '-l',
-    sidebarWidth(t, window),
-    '-t',
-    pane,
-    '-P',
-    '-F',
-    '#{pane_id}',
-    command,
-  ]).out;
-  t([
-    'set-option',
-    '-p',
-    '-t',
-    sidebar,
-    '@igor-role',
-    'sidebar',
-  ]);
-  return sidebar;
-}
-
-function sessionPane(t: Tmux, window: string): string {
-  const panes = t([
-    'list-panes',
-    '-t',
-    window,
-    '-F',
-    '#{pane_id}\t#{@igor-role}',
-  ]).out.split('\n');
-  const found = panes.find((p) => !p.endsWith('\tsidebar')) ?? '';
-  return found.split('\t')[0] ?? '';
 }
 
 export function openItem(t: Tmux, session: string, shown: Shown): void {

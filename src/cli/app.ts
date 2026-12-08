@@ -18,7 +18,9 @@ import {
   applyConfig,
   configFile,
   ensureSession,
+  installMend,
   liveWindow,
+  mendWindows,
   openItem,
   selectedItem,
   selectItem,
@@ -211,12 +213,17 @@ export async function session(itemId: number): Promise<void> {
   ]);
 }
 
+export function mend(): void {
+  mendWindows(t, sessionName, igor('sidebar'));
+}
+
 export async function attach(): Promise<number> {
   ensureSession(t, sessionName, {
     board: igor('board'),
     cwd: process.cwd(),
   });
   applyConfig(t, configFile);
+  installMend(t, sessionName, igor('mend'));
   const s = store();
   openWorkers(place(), s);
   s.close();
