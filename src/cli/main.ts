@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { logError } from '../log/index.ts';
+import { stopServer } from '../tmux/index.ts';
 import { attach, board, session, sidebar, stateDir } from './app.ts';
 import { commandNames, runCommand } from './commands.ts';
 import { nextIdea, seedDemo } from './demo.ts';
@@ -53,12 +54,7 @@ if (command === 'demo') {
   }, 45000);
   const code = await ran.exited;
   clearInterval(feed);
-  Bun.spawnSync([
-    'tmux',
-    '-L',
-    'igor-demo',
-    'kill-server',
-  ]);
+  stopServer('igor-demo');
   rmSync(root, {
     force: true,
     recursive: true,

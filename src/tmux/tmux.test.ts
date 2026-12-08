@@ -13,15 +13,16 @@ import {
   setSummary,
   showOverview,
   stampWindows,
+  stopServer,
   tmuxOn,
 } from './index.ts';
 
-const t = tmuxOn(`igor-test-${process.pid}`);
+const server = `igor-test-${process.pid}`;
+
+const t = tmuxOn(server);
 
 afterAll(() => {
-  t([
-    'kill-server',
-  ]);
+  stopServer(server);
 });
 
 function windows(session: string): string[] {
