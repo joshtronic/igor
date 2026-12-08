@@ -67,6 +67,17 @@
       "title": "Retry webhooks with backoff"
     },
     {
+      "at": "2026-12-05T00:00:00.000Z",
+      "id": 20,
+      "note": "shelved: after the launch",
+      "project": "acme/site",
+      "since": "2d",
+      "status": "shelved",
+      "step": "build",
+      "tier": "medium",
+      "title": "Move the blog to the new theme"
+    },
+    {
       "at": "2026-12-07T00:00:00.000Z",
       "id": 3,
       "note": "Merged",

@@ -1,6 +1,7 @@
 import { IgorError } from '../errors/index.ts';
 import { closePr, findOpenPr } from '../forge/index.ts';
 import { branchOf, deleteRemoteBranch, hasRemoteBranch } from '../git/index.ts';
+import type { ItemState } from '../item/index.ts';
 import { abandon, checkAbandon } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -12,7 +13,19 @@ export type AbandonDeps = {
   ghBin?: string;
 };
 
-function refuse(message: string): never {
+export type Place = {
+  branch: string;
+  repo: string;
+};
+
+export function placeOf(s: Store, item: ItemState): Place {
+  return {
+    branch: branchOf(item),
+    repo: s.projects().find((p) => p.id === item.projectId)?.path ?? '',
+  };
+}
+
+export function refuse(message: string): never {
   throw new IgorError('runner', message);
 }
 
@@ -36,17 +49,31 @@ function closeOpenPr(
   }
 }
 
-function remoteNote(repo: string, branch: string, isDeleting: boolean): string {
+type Remote = {
+  isOnOrigin: boolean;
+  note: string;
+};
+
+function remoteNote(repo: string, branch: string, isDeleting: boolean): Remote {
   if (!hasRemoteBranch(repo, branch)) {
-    return '';
+    return {
+      isOnOrigin: false,
+      note: '',
+    };
   }
   if (!isDeleting) {
-    return '; the branch stays on origin';
+    return {
+      isOnOrigin: true,
+      note: '; the branch stays on origin',
+    };
   }
   const deleted = deleteRemoteBranch(repo, branch);
-  return deleted.ok
-    ? '; branch deleted'
-    : `; the branch is still on origin: ${deleted.out}`;
+  return {
+    isOnOrigin: !deleted.ok,
+    note: deleted.ok
+      ? '; branch deleted'
+      : `; the branch is still on origin: ${deleted.out}`,
+  };
 }
 
 export function abandonItem(
@@ -56,15 +83,17 @@ export function abandonItem(
   deleteBranch: boolean,
 ): string {
   const item = checkAbandon(deps.store, changeWorkflow, itemId, reason);
-  const repo =
-    deps.store.projects().find((p) => p.id === item.projectId)?.path ?? '';
-  const branch = branchOf(item);
+  const { branch, repo } = placeOf(deps.store, item);
   const hasPr = item.artifacts.pr !== undefined;
   if (hasPr) {
     closeOpenPr(deps.ghBin ?? 'gh', repo, branch, reason.trim());
   }
   cleanUpItem(repo, deps.stateDir, item);
-  const note = remoteNote(repo, branch, deleteBranch);
-  abandon(deps.store, itemId, reason, deleteBranch);
-  return `#${itemId} abandoned${note}`;
+  const remote = remoteNote(repo, branch, deleteBranch);
+  abandon(deps.store, itemId, {
+    deleteBranch,
+    reason,
+    isOnOrigin: remote.isOnOrigin,
+  });
+  return `#${itemId} abandoned${remote.note}`;
 }

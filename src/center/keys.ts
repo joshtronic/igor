@@ -1,15 +1,16 @@
 import { inPrompt } from './prompt.ts';
-import type { Card, View } from './view.ts';
+import { stop } from './stop.ts';
+import type { View } from './view.ts';
 import { inPane, listed, panes, selected } from './view.ts';
 
 export type Action =
   | {
       itemId: number;
-      kind: 'approve' | 'open';
+      kind: 'approve' | 'open' | 'restore' | 'resume';
     }
   | {
       itemId: number;
-      kind: 'push' | 'retry';
+      kind: 'push' | 'retry' | 'shelve';
       text: string;
     }
   | {
@@ -64,28 +65,6 @@ const keyPattern = new RegExp(`${esc}\\[[0-9;]*[A-Za-z~]|${esc}|[\\s\\S]`, 'g');
 
 export function splitKeys(chunk: string): string[] {
   return chunk.match(keyPattern) ?? [];
-}
-
-function stop(view: View, card: Card): Result {
-  const isFinished = [
-    'abandoned',
-    'done',
-  ].includes(card.status);
-  return {
-    view: isFinished
-      ? {
-          ...view,
-          message: `#${card.id} is finished`,
-        }
-      : {
-          ...view,
-          prompt: {
-            label: `Stop #${card.id}: [a]bandon?`,
-            stage: 'stop',
-            text: '',
-          },
-        },
-  };
 }
 
 function onItem(view: View, key: string): Result {

@@ -1,11 +1,15 @@
-export type Status =
-  | 'abandoned'
-  | 'checking'
-  | 'done'
-  | 'queued'
-  | 'stuck'
-  | 'waiting'
-  | 'working';
+export const statuses = [
+  'abandoned',
+  'checking',
+  'done',
+  'queued',
+  'shelved',
+  'stuck',
+  'waiting',
+  'working',
+] as const;
+
+export type Status = (typeof statuses)[number];
 
 export type Pane = 'needs' | 'working' | 'backlog' | 'finished';
 
@@ -33,6 +37,7 @@ export const emptyPanes: Record<Pane, string> = {
 const order: Record<Pane, Status[]> = {
   backlog: [
     'queued',
+    'shelved',
   ],
   finished: [],
   needs: [
@@ -56,6 +61,7 @@ export type Card = {
   steps: string[];
   tier: string;
   title: string;
+  restoresAt?: string;
 };
 
 export type View = {
@@ -71,7 +77,7 @@ export type View = {
     label: string;
     text: string;
     reason?: string;
-    stage?: 'delete' | 'reason' | 'stop';
+    stage?: 'delete' | 'reason' | 'restore' | 'shelve' | 'stop';
   };
 };
 

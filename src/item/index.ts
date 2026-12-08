@@ -1,23 +1,22 @@
 import type { Store } from '../store/index.ts';
-import type { Actor, Outcome, Workflow } from '../workflow/index.ts';
+import type { Outcome, Workflow } from '../workflow/index.ts';
 import { nextStep } from '../workflow/index.ts';
 import type { Failure, Pushback } from './history.ts';
-import { fail, replay, stuckReason } from './history.ts';
+import { fail } from './history.ts';
+import type { ItemState } from './state.ts';
+import { closed, itemState, reasoned, shelvedNote } from './state.ts';
 
-export type { Failure, Pushback };
-
-export type ItemState = {
-  abandoned: string | null;
-  artifacts: Record<string, unknown>;
-  bounced: Failure | null;
-  id: number;
-  openPushbacks: Pushback[];
-  projectId: number;
-  step: string;
-  stuck: string | null;
-  title: string;
-  with: Actor | null;
-};
+export { itemState, restoreStep } from './state.ts';
+export type { Abandoned } from './stop.ts';
+export {
+  abandon,
+  checkAbandon,
+  checkRestore,
+  restore,
+  resume,
+  shelve,
+} from './stop.ts';
+export type { Failure, ItemState, Pushback };
 
 const titleLength = 50;
 
@@ -30,17 +29,6 @@ function titleOf(idea: string): string {
   const space = first.slice(0, room + 1).lastIndexOf(' ');
   const cut = first.slice(0, space > 0 ? space : room);
   return `${cut.replace(/[\s,.;:]+$/, '')}…`;
-}
-
-function actorAt(w: Workflow, step: string): Actor | null {
-  if (step === 'done') {
-    return null;
-  }
-  const found = w.steps.find((s) => s.name === step);
-  if (!found) {
-    fail(`workflow ${w.name} has no step ${step}`);
-  }
-  return found.actor;
 }
 
 export function createItem(s: Store, projectId: number, idea: string): number {
@@ -62,77 +50,13 @@ export function createItem(s: Store, projectId: number, idea: string): number {
   });
 }
 
-export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
-  const item = s.item(itemId);
-  if (!item) {
-    fail(`no item #${itemId}`);
-  }
-  const h = replay(
-    s.events({
-      itemId,
-    }),
-    w,
-  );
-  if (h.title === undefined) {
-    fail(`item #${itemId} has no item.created event`);
-  }
-  const isOpen = h.abandoned === undefined;
-  return {
-    abandoned: h.abandoned ?? null,
-    artifacts: h.artifacts,
-    bounced: h.bounced ?? null,
-    id: item.id,
-    openPushbacks: h.open,
-    projectId: item.projectId,
-    step: h.step,
-    stuck: isOpen ? stuckReason(h) : null,
-    title: h.title,
-    with: isOpen ? actorAt(w, h.step) : null,
-  };
-}
-
-function closed(state: ItemState): string | undefined {
-  if (state.abandoned !== null) {
-    return `item #${state.id} is abandoned`;
-  }
-  return state.step === 'done' ? `item #${state.id} is done` : undefined;
-}
-
-export function checkAbandon(
-  s: Store,
-  w: Workflow,
-  itemId: number,
-  reason: string,
-): ItemState {
-  const state = itemState(s, w, itemId);
-  const refused = closed(state);
-  if (refused) {
-    fail(refused);
-  }
-  if (reason.trim() === '') {
-    fail('abandoning needs a reason');
-  }
-  return state;
-}
-
-export function abandon(
-  s: Store,
-  itemId: number,
-  reason: string,
-  deleteBranch: boolean,
-): void {
-  s.append({
-    itemId,
-    data: {
-      deleteBranch,
-      reason: reason.trim(),
-    },
-    type: 'item.abandoned',
-  });
-}
-
 function refusal(state: ItemState, outcome: Outcome): string | undefined {
-  const refused = closed(state);
+  const isOperator = [
+    'approve',
+    'pushback',
+  ].includes(outcome);
+  const refused =
+    closed(state) ?? (isOperator ? shelvedNote(state) : undefined);
   if (refused) {
     return refused;
   }
@@ -196,25 +120,10 @@ export function settle(
   });
 }
 
-export function retry(
-  s: Store,
-  w: Workflow,
-  itemId: number,
-  reason: string,
-): void {
-  s.transaction(() => {
-    if (itemState(s, w, itemId).stuck === null) {
-      fail(`item #${itemId} is not stuck`);
-    }
-    if (reason.trim() === '') {
-      fail('a retry needs a reason');
-    }
-    s.append({
-      itemId,
-      data: {
-        reason,
-      },
-      type: 'item.retried',
-    });
-  });
-}
+export const retry = reasoned({
+  check: (state) =>
+    shelvedNote(state)
+    ?? (state.stuck === null ? `item #${state.id} is not stuck` : undefined),
+  type: 'item.retried',
+  what: 'a retry',
+});

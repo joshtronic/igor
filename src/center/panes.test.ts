@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { move } from '../item/index.ts';
+import { itemState, move, shelve } from '../item/index.ts';
 import { itemAt, scratchStore } from '../testing/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -81,6 +81,7 @@ test('an abandoned item is finished, with its reason as the note', () => {
   scratch.store().append({
     data: {
       deleteBranch: false,
+      onOrigin: true,
       reason: 'not now',
     },
     itemId: id,
@@ -89,6 +90,7 @@ test('an abandoned item is finished, with its reason as the note', () => {
   const s = source();
   expect(cards().find((c) => c.id === id)).toMatchObject({
     note: 'abandoned: not now',
+    restoresAt: 'approve',
     status: 'abandoned',
   });
   const done = {
@@ -128,4 +130,63 @@ test('abandoning goes through the command center it was given', () => {
   expect(source().act(action)).toBe(
     'abandoning works only in the real command center',
   );
+});
+
+test('a shelved item waits in the backlog, with its reason as the note', () => {
+  const queued = create('success', 'approve');
+  const id = create('success');
+  shelve(scratch.store(), w, id, 'after the launch');
+  const s = source();
+  const backlog = s.reload({
+    ...s.view(),
+    pane: 'backlog' as const,
+  });
+  expect(
+    backlog.cards.map((c) => [
+      c.id,
+      c.status,
+      c.note,
+    ]),
+  ).toEqual([
+    [
+      queued,
+      'queued',
+      'waiting its turn',
+    ],
+    [
+      id,
+      'shelved',
+      'shelved: after the launch',
+    ],
+  ]);
+});
+
+test('shelve and resume act on the store, restore on what it was given', () => {
+  const id = create('success');
+  const s = source();
+  expect(
+    s.act({
+      itemId: id,
+      kind: 'shelve',
+      text: 'later',
+    }),
+  ).toBe(`#${id} shelved`);
+  expect(
+    s.act({
+      itemId: id,
+      kind: 'resume',
+    }),
+  ).toBe(`#${id} resumed at approve`);
+  expect(itemState(scratch.store(), w, id).shelved).toBeNull();
+  const restore = {
+    itemId: id,
+    kind: 'restore' as const,
+  };
+  expect(s.act(restore)).toBe(
+    'restoring works only in the real command center',
+  );
+  const given = storeSource(scratch.store(), w, {
+    restore: (itemId): string => `#${itemId} restored`,
+  });
+  expect(given.act(restore)).toBe(`#${id} restored`);
 });

@@ -5,7 +5,7 @@ import type { Source, Ticker } from '../center/index.ts';
 import { cardOf, keyHelp, runCenter, storeSource } from '../center/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
-import { abandonItem, isWorkerUp } from '../runner/index.ts';
+import { abandonItem, isWorkerUp, restoreItem } from '../runner/index.ts';
 import { openSession } from '../session/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -116,22 +116,19 @@ function help(): string {
 }
 
 function sourceFor(s: Store, open: (itemId: number) => string): Source {
+  const deps = {
+    ghBin: process.env.IGOR_GH_BIN,
+    stateDir: stateDir(),
+    store: s,
+  };
   return storeSource(s, w, {
     help,
     open,
     abandon: (itemId, reason, deleteBranch) =>
-      abandonItem(
-        {
-          ghBin: process.env.IGOR_GH_BIN,
-          stateDir: stateDir(),
-          store: s,
-        },
-        itemId,
-        reason,
-        deleteBranch,
-      ),
+      abandonItem(deps, itemId, reason, deleteBranch),
     isWorkerUp: () => isWorkerUp(stateDir()),
     projectId: here(s),
+    restore: (itemId) => restoreItem(deps, itemId),
     selection: {
       get: () => selectedItem(t, sessionName),
       set: (itemId) => selectItem(t, sessionName, itemId),

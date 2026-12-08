@@ -118,11 +118,38 @@ if (verb === 'create') {
   console.log(urlOf(n));
 }
 
+const shut = join(dir, 'closed.json');
+
+function closedPrs(): Record<string, number> {
+  const saved = existsSync(shut)
+    ? parseJson(readFileSync(shut, 'utf8'), shut)
+    : {};
+  return Object.fromEntries(
+    Object.entries(isRecord(saved) ? saved : {}).map(([b, n]) => [
+      b,
+      Number(n),
+    ]),
+  );
+}
+
 if (verb === 'close') {
   const n = Number(args[2]);
+  const shelf = closedPrs();
   for (const [branch, open] of Object.entries(prs)) {
     if (open === n) {
+      shelf[branch] = n;
       delete prs[branch];
+    }
+  }
+  writeFileSync(store, JSON.stringify(prs));
+  writeFileSync(shut, JSON.stringify(shelf));
+}
+
+if (verb === 'reopen') {
+  const n = Number(args[2]);
+  for (const [branch, was] of Object.entries(closedPrs())) {
+    if (was === n) {
+      prs[branch] = n;
     }
   }
   writeFileSync(store, JSON.stringify(prs));
