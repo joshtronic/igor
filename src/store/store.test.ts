@@ -278,3 +278,12 @@ test('a failed transaction leaves nothing behind', () => {
   ).toThrow(/^\[store\] boom$/);
   expect(store.items()).toEqual([]);
 });
+
+test('a transaction holds the write lock from its start', () => {
+  const p = project();
+  const other = openStore(dir, 50);
+  store.transaction(() => {
+    expect(() => other.addItem(p.id)).toThrow('database is locked');
+  });
+  other.close();
+});
