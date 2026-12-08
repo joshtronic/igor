@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { socketPath, stopServer } from './server.ts';
 import type { Worker } from './windows.ts';
 import {
   ensureWorkers,
@@ -21,7 +22,9 @@ export {
   setFolder,
   setSummary,
   showOverview,
+  socketPath,
   stampWindows,
+  stopServer,
 };
 
 export type Ran = {
