@@ -13,6 +13,7 @@ import type { Ctx, RunnerDeps, Worked } from './types.ts';
 export type { AbandonDeps } from './abandon.ts';
 
 export { abandonItem } from './abandon.ts';
+export type { Locked } from './lock.ts';
 export { isWorkerUp } from './lock.ts';
 export { restoreItem } from './restore.ts';
 export type { RunnerDeps, Worked };
@@ -57,7 +58,12 @@ function ctxFor(deps: RunnerDeps, itemId: number, now: Date): Ctx | undefined {
 
 export async function workOnce(deps: RunnerDeps): Promise<Worked | null> {
   const now = deps.now?.() ?? new Date();
-  for (const { id } of deps.store.items()) {
+  const items = deps.store
+    .items()
+    .filter(
+      (i) => deps.projectId === undefined || i.projectId === deps.projectId,
+    );
+  for (const { id } of items) {
     const ctx = ctxFor(deps, id, now);
     if (ctx) {
       deps.store.append({

@@ -11,6 +11,7 @@ export type RunnerDeps = {
   store: Store;
   ghBin?: string;
   now?: () => Date;
+  projectId?: number;
 };
 
 export type Worked = {
