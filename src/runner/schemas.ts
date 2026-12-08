@@ -47,38 +47,53 @@ function shape(
   };
 }
 
-const schemas: Record<string, Schema> = {
-  build: shape({
-    commit: text,
-    pushbacks: list(
+const specSchema = shape(
+  {
+    doneWhen: list(text),
+    goal: text,
+    notes: text,
+    tests: list(
       shape({
-        id: {
-          type: 'number',
-        },
+        catches: text,
         name: text,
-        reason: text,
-        resolution: choice('impossible', 'check', 'watch'),
       }),
     ),
-    summary: text,
-  }),
-  spec: shape(
+    tier: choice('low', 'medium', 'high'),
+  },
+  [
+    'notes',
+  ],
+);
+
+const schemas: Record<string, Schema> = {
+  build: shape(
     {
-      doneWhen: list(text),
-      goal: text,
-      notes: text,
-      tests: list(
+      commit: text,
+      pushbacks: list(
         shape({
-          catches: text,
+          id: {
+            type: 'number',
+          },
           name: text,
+          reason: text,
+          resolution: choice('impossible', 'check', 'watch'),
         }),
       ),
-      tier: choice('low', 'medium', 'high'),
+      spec: specSchema,
+      summary: text,
+      surprises: list(
+        shape({
+          file: text,
+          note: text,
+        }),
+      ),
     },
     [
-      'notes',
+      'spec',
+      'surprises',
     ],
   ),
+  spec: specSchema,
 };
 
 export function schemaFor(artifact: string): object | undefined {

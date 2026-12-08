@@ -127,6 +127,9 @@ function noteOf(s: Store, item: ItemState, status: Status, q: Queue): string {
     ?? bouncedNote(item)
     ?? waitNote(s, item)
     ?? (status === 'queued' ? queuedNote(item, q) : undefined)
+    ?? (item.proposed === undefined
+      ? undefined
+      : 'The build proposes a revised spec')
     ?? notes[item.step]
     ?? holder(item.with, item.step)
   );

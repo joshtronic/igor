@@ -30,6 +30,7 @@ export type History = {
   isOnOrigin: boolean;
   lastReason: Failure | undefined;
   open: Pushback[];
+  proposed: unknown;
   shelved: string | undefined;
   step: string;
   title: string | undefined;
@@ -126,6 +127,13 @@ function settled(h: History, data: Data, w: Workflow): Malformed | undefined {
   const name = w.steps.find((s) => s.name === data.step)?.artifact;
   if (!name) {
     return malformed;
+  }
+  const proposal = isRecord(data.artifact) ? data.artifact.spec : undefined;
+  const isNew =
+    proposal !== undefined
+    && JSON.stringify(proposal) !== JSON.stringify(h.artifacts.spec);
+  if (name === 'spec' || isNew) {
+    h.proposed = isNew ? proposal : undefined;
   }
   h.artifacts[name] = data.artifact;
   return undefined;
@@ -243,6 +251,7 @@ export function replay(events: Event[], w: Workflow): History {
     isOnOrigin: false,
     lastReason: undefined,
     open: [],
+    proposed: undefined,
     shelved: undefined,
     step: w.first,
     title: undefined,

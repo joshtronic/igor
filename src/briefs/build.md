@@ -31,6 +31,14 @@ Return a build with these fields:
   Igor shows it labelled as your own words, after the facts it gathered.
 - pushbacks: one entry per open pushback you addressed, with its id,
   the resolution (impossible, check or watch), the name and the reason.
+- surprises: one entry per place the code didn't match the spec (an
+  interface that isn't what it looked like, a missing helper, a test
+  that can't be written as specified), with the file and a one-line
+  note. Leave it out when nothing surprised you.
+- spec: only when the spec has to change to be right, the whole revised
+  spec, in the same shape as the one you were given. Igor keeps your
+  code, shows the operator the change and waits for approval before the
+  build goes on. Leave it out otherwise.
 
 Do not change unrelated code, do not weaken or delete existing tests,
 and do not ask questions: nobody is there to answer. If the spec cannot
