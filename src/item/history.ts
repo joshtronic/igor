@@ -17,6 +17,7 @@ export type Pushback = {
 
 export type History = {
   abandoned: string | undefined;
+  after: number | undefined;
   artifacts: Record<string, unknown>;
   bounced: Failure | undefined;
   failedRun:
@@ -174,6 +175,14 @@ function shelved(h: History, data: Data): Malformed | undefined {
   return undefined;
 }
 
+function after(h: History, data: Data): Malformed | undefined {
+  if (typeof data.after !== 'number') {
+    return malformed;
+  }
+  h.after = data.after;
+  return undefined;
+}
+
 function resumed(h: History): undefined {
   h.shelved = undefined;
   return undefined;
@@ -197,6 +206,7 @@ function restored(h: History, data: Data, w: Workflow): Malformed | undefined {
 const appliers: Record<string, Apply> = {
   'artifact.settled': settled,
   'item.abandoned': abandoned,
+  'item.after': after,
   'item.created': created,
   'item.moved': moved,
   'item.restored': restored,
@@ -225,6 +235,7 @@ function apply(h: History, event: Event, w: Workflow): void {
 export function replay(events: Event[], w: Workflow): History {
   const h: History = {
     abandoned: undefined,
+    after: undefined,
     artifacts: {},
     bounced: undefined,
     failedRun: undefined,

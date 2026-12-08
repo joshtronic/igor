@@ -5,6 +5,7 @@ import { fail, replay, stuckReason } from './history.ts';
 
 export type ItemState = {
   abandoned: string | null;
+  after: number | null;
   artifacts: Record<string, unknown>;
   bounced: Failure | null;
   id: number;
@@ -57,6 +58,7 @@ export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
   const isOpen = h.abandoned === undefined;
   return {
     abandoned: h.abandoned ?? null,
+    after: h.after ?? null,
     artifacts: h.artifacts,
     bounced: h.bounced ?? null,
     id: item.id,
