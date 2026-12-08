@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { logError } from '../log/index.ts';
 import { stopServer } from '../tmux/index.ts';
-import { attach, board, session, sidebar, stateDir } from './app.ts';
+import { attach, board, mend, session, sidebar, stateDir } from './app.ts';
 import { commandNames, runCommand } from './commands.ts';
 import { nextIdea, seedDemo } from './demo.ts';
 import { dirsOf } from './dirs.ts';
@@ -104,6 +104,11 @@ if (command !== undefined && commandNames.includes(command)) {
 
 if (command === 'sidebar') {
   await sidebar();
+  process.exit(0);
+}
+
+if (command === 'mend') {
+  mend();
   process.exit(0);
 }
 

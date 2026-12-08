@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
-import { ensureSession, stopServer, tmuxOn } from '../tmux/index.ts';
+import { ensureSession, openItem, stopServer, tmuxOn } from '../tmux/index.ts';
 import type { Place } from './status.ts';
 import { statusBar } from './status.ts';
 
@@ -30,7 +30,7 @@ function setUp(session: string): {
       session,
       stateDir,
       t,
-      igor: (...args: string[]): string => `sleep 68 ${args.join(' ')}`,
+      igor: (...args: string[]): string => `sleep 68 # ${args.join(' ')}`,
     },
     s: openStore(stateDir),
   };
@@ -60,8 +60,8 @@ test('the status bar refresh opens a worker window per project', () => {
   statusBar(place, s, []);
   expect(shown('one', '#{window_name}|#{pane_start_command}')).toEqual([
     'overview|"sleep 67"',
-    '[api] worker|"sleep 68 work --project api"',
-    '[site] worker|"sleep 68 work --project site"',
+    '[api] worker|"sleep 68 # work --project api"',
+    '[site] worker|"sleep 68 # work --project site"',
   ]);
 });
 
@@ -79,5 +79,42 @@ test('the summary counts what needs you and what is working', () => {
   ]);
   expect(shown('two', '#{@igor-summary}')).toEqual([
     'needs you 1 · working 1',
+  ]);
+});
+
+test('the refresh gives a window back the sidebar it lost', () => {
+  const { place, s } = setUp('three');
+  openItem(t, 'three', {
+    command: 'sleep 69',
+    cwd: '/',
+    itemId: 4,
+    name: '#4 shape',
+    sidebar: 'sleep 68 # sidebar',
+  });
+  const [, sidebar = ''] = t([
+    'list-panes',
+    '-s',
+    '-t',
+    '=three',
+    '-F',
+    '#{pane_id}',
+  ]).out.split('\n');
+  t([
+    'kill-pane',
+    '-t',
+    sidebar,
+  ]);
+  statusBar(place, s, []);
+  expect(
+    t([
+      'list-panes',
+      '-t',
+      '=three:1',
+      '-F',
+      '#{pane_start_command}:#{@igor-role}',
+    ]).out.split('\n'),
+  ).toEqual([
+    '"sleep 68 # sidebar":sidebar',
+    '"sleep 69":',
   ]);
 });
