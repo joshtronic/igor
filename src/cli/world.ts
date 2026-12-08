@@ -19,7 +19,7 @@ export type Cli = {
   run: (...argv: string[]) => Promise<Run>;
 };
 
-const fake = join(import.meta.dir, 'fixtures', 'fake-claude.ts');
+const fake = join(import.meta.dir, '../demo/fake-claude.ts');
 
 function io(out: string[], err: string[], rounds: number, start?: Start): Io {
   let slept = 0;
