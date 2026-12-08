@@ -4,14 +4,15 @@ import type { Forge } from '../forge/index.ts';
 import { isForge } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { operatorInbox } from '../inbox/index.ts';
-import { createItem, itemState, move, retry } from '../item/index.ts';
+import { createItem, itemState, move, retry, setAfter } from '../item/index.ts';
 import type { Command as GateCommand } from '../project/index.ts';
 import { initProject } from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import { openStore } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
+import { afterCommand } from './after.ts';
 import type { Command, Ctx, Env, Io } from './ctx.ts';
-import { onItem, refuse, textOf, usage } from './ctx.ts';
+import { idOf, onItem, refuse, textOf, usage } from './ctx.ts';
 import { showItem } from './show.ts';
 import { stopCommands } from './stop.ts';
 import { work } from './work.ts';
@@ -21,7 +22,7 @@ export type { Ctx, Env, Io };
 const w = changeWorkflow;
 
 const usageLine = [
-  'usage: igor [init | idea | inbox | show | approve | push | retry |',
+  'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | work]',
 ].join(' ');
 
@@ -76,9 +77,11 @@ function init(c: Ctx): number {
 }
 
 async function idea(c: Ctx): Promise<number> {
-  const text = await textOf(c, c.args);
-  if (text === '') {
-    return usage(c, 'idea <text>');
+  const isAfter = c.args[0] === '--after';
+  const after = isAfter ? idOf(c.args[1]) : undefined;
+  const text = await textOf(c, c.args.slice(isAfter ? 2 : 0));
+  if (text === '' || (isAfter && after === undefined)) {
+    return usage(c, 'idea [--after <id>] <text>');
   }
   const repo = gitOutput(c.env.cwd, [
     'rev-parse',
@@ -88,8 +91,15 @@ async function idea(c: Ctx): Promise<number> {
   if (!project) {
     refuse('this repo is not registered; run igor init first');
   }
-  const id = createItem(c.store, project.id, text);
-  c.io.out(`#${id} ${itemState(c.store, w, id).title}`);
+  const id = c.store.transaction(() => {
+    const made = createItem(c.store, project.id, text);
+    if (after !== undefined) {
+      setAfter(c.store, w, made, after);
+    }
+    return made;
+  });
+  const note = after === undefined ? '' : ` (after #${after})`;
+  c.io.out(`#${id} ${itemState(c.store, w, id).title}${note}`);
   return 0;
 }
 
@@ -131,6 +141,7 @@ const commands: Record<string, Command> = {
   init,
   work,
   ...stopCommands,
+  after: afterCommand,
   approve: onItem('approve <id>', 'none', approve),
   push: onItem('push <id> <note>', 'stdin', (c, id, note) => {
     pushBack(c.store, w, id, note);

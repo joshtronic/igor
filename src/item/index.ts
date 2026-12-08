@@ -6,6 +6,7 @@ import { fail } from './history.ts';
 import type { ItemState } from './state.ts';
 import { closed, itemState, reasoned, shelvedNote } from './state.ts';
 
+export { isHeld, setAfter } from './after.ts';
 export { itemState, restoreStep } from './state.ts';
 export type { Abandoned } from './stop.ts';
 export {
