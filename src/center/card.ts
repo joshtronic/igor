@@ -1,5 +1,5 @@
 import type { ItemState } from '../item/index.ts';
-import { itemState } from '../item/index.ts';
+import { isHeld, itemState } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
@@ -106,14 +106,27 @@ function tierOf(item: ItemState): string {
   return typeof tier === 'string' ? tier : '?';
 }
 
-function noteOf(s: Store, item: ItemState, status: Status): string {
+type Queue = {
+  isHeldNow: boolean;
+  isUp: boolean;
+  project: string;
+};
+
+function queuedNote(item: ItemState, q: Queue): string {
+  if (q.isHeldNow) {
+    return `after #${item.after}`;
+  }
+  return q.isUp ? 'waiting its turn' : `no worker for ${q.project}`;
+}
+
+function noteOf(s: Store, item: ItemState, status: Status, q: Queue): string {
   return (
     (item.abandoned === null ? undefined : `abandoned: ${item.abandoned}`)
     ?? (item.shelved === null ? undefined : `shelved: ${item.shelved}`)
     ?? item.stuck
     ?? bouncedNote(item)
     ?? waitNote(s, item)
-    ?? (status === 'queued' ? 'waiting its turn' : undefined)
+    ?? (status === 'queued' ? queuedNote(item, q) : undefined)
     ?? notes[item.step]
     ?? holder(item.with, item.step)
   );
@@ -139,7 +152,11 @@ export function cardOf(
     at,
     status,
     id: item.id,
-    note: noteOf(s, item, status),
+    note: noteOf(s, item, status, {
+      isUp,
+      isHeldNow: isHeld(s, w, item),
+      project: project?.name ?? '?',
+    }),
     project: project?.name ?? '?',
     ...(item.restoresAt === null
       ? {}

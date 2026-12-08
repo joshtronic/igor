@@ -1,0 +1,35 @@
+import { expect, test } from 'bun:test';
+import { setAfter } from '../item/index.ts';
+import { itemAt, scratchStore } from '../testing/index.ts';
+import { changeWorkflow } from '../workflow/index.ts';
+import { storeSource } from './store-source.ts';
+import type { Card } from './view.ts';
+
+const scratch = scratchStore();
+
+const w = changeWorkflow;
+
+function notes(cards: Card[]): string[] {
+  return cards.filter((c) => c.status === 'queued').map((c) => c.note);
+}
+
+test('a queued card says what it waits for', () => {
+  const first = itemAt(scratch, w, [
+    'success',
+  ]);
+  const held = itemAt(scratch, w, []);
+  setAfter(scratch.store(), w, held, first);
+  itemAt(scratch, w, []);
+  const up = storeSource(scratch.store(), w).view().cards;
+  expect(notes(up)).toEqual([
+    `after #${first}`,
+    'waiting its turn',
+  ]);
+  const down = storeSource(scratch.store(), w, {
+    isWorkerUp: () => false,
+  }).view().cards;
+  expect(notes(down)).toEqual([
+    `after #${first}`,
+    `no worker for ${down[0]?.project}`,
+  ]);
+});
