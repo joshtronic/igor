@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isRecord, parseJson } from '../../json/index.ts';
+import { isRecord, parseJson } from '../json/index.ts';
 
 const args = Bun.argv.slice(2);
 
@@ -46,7 +46,7 @@ if (isBuild) {
   writeFileSync('dark.txt', `dark mode, round ${opened.length + 1}\n`);
 }
 
-const recorded = join(import.meta.dir, '../../engine/fixtures/success.jsonl');
+const recorded = join(import.meta.dir, '../engine/fixtures/success.jsonl');
 
 for (const line of readFileSync(recorded, 'utf8').split('\n')) {
   const event = line ? parseJson(line, 'a recorded line') : undefined;
