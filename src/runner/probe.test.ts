@@ -62,3 +62,60 @@ test('pushing back on a proposed spec sends it to shape', async () => {
   expect(step(x)).toBe('shape');
   expect(itemState(x.store, w, x.itemId).artifacts.spec).toEqual(spec);
 });
+
+function big(req: RunRequest): RunResult {
+  const many = Array.from(
+    {
+      length: 401,
+    },
+    (_, i) => `line ${i}`,
+  );
+  writeFileSync(join(req.cwd, 'big.txt'), `${many.join('\n')}\n`);
+  return ok({
+    commit: 'feat: too much',
+    pushbacks: [],
+    summary: 'Ran out of room.',
+  })(req);
+}
+
+test('a build runs with a 400-line cap on its edits', async () => {
+  const x = world();
+  await toBuild(x);
+  await x.work();
+  expect(x.seen.at(-1)?.cap).toEqual({
+    base: 'origin/main',
+    lines: 400,
+  });
+});
+
+test('the first build past 400 lines goes to shape to be split', async () => {
+  const x = world();
+  await toBuild(x);
+  const done = await x.work({
+    build: big,
+  });
+  expect(done?.outcome).toBe('capped');
+  expect(step(x)).toBe('shape');
+});
+
+test('a later build past 400 lines stops the item', async () => {
+  const x = world();
+  await toBuild(x);
+  x.store.append({
+    data: {
+      result: {
+        ok: true,
+        outcome: 'success',
+      },
+      step: 'build',
+    },
+    itemId: x.itemId,
+    type: 'run.recorded',
+  });
+  await x.work({
+    build: big,
+  });
+  expect(itemState(x.store, w, x.itemId).stuck).toBe(
+    'build run failed: the build passed 400 lines',
+  );
+});

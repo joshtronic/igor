@@ -1,6 +1,11 @@
 import { claudeEngine } from './claude.ts';
 import { fakeEngine } from './fake.ts';
 
+export type Cap = {
+  base: string;
+  lines: number;
+};
+
 export type RunRequest = {
   allowHosts: string[];
   brief: string;
@@ -11,6 +16,7 @@ export type RunRequest = {
   schema: object;
   step: string;
   timeoutMs: number;
+  cap?: Cap;
 };
 
 export type Outcome =
