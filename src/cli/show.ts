@@ -9,6 +9,7 @@ function described(e: Event): string {
   const detail: Record<string, string> = {
     'artifact.settled': `${d.step}`,
     'item.abandoned': `${d.reason}`,
+    'item.after': `#${d.after}`,
     'item.moved': `${d.from} → ${d.to} (${d.outcome})`,
     'item.restored': `at ${d.step}`,
     'item.retried': `${d.reason}`,
@@ -52,6 +53,11 @@ export function showItem(s: Store, w: Workflow, id: number): string {
   return [
     `#${item.id} ${item.title}`,
     `at ${item.step} · ${holder}`,
+    ...(item.after === null
+      ? []
+      : [
+          `after #${item.after}`,
+        ]),
     ...stopped(item),
     ...(item.stuck
       ? [
