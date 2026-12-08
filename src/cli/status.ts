@@ -1,6 +1,6 @@
 import type { Store } from '../store/index.ts';
 import type { Tmux } from '../tmux/index.ts';
-import { ensureWorkers, setSummary } from '../tmux/index.ts';
+import { ensureWorkers, mendWindows, setSummary } from '../tmux/index.ts';
 
 export type Shown = {
   id: number;
@@ -40,4 +40,5 @@ export function statusBar(p: Place, s: Store, cards: Shown[]): void {
   ]);
   setSummary(p.t, p.session, `needs you ${needs} · working ${working}`);
   openWorkers(p, s);
+  mendWindows(p.t, p.session, p.igor('sidebar'));
 }
