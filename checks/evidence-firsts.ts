@@ -1,10 +1,13 @@
 import { builtinModules } from 'node:module';
 import ts from 'typescript';
+import { IgorError } from '../src/errors/index.ts';
 import { parse, walk } from './code.ts';
 import { run } from './evidence-run.ts';
-import { syntaxLabel } from './first-labels.ts';
+import { syntaxLabel, syntaxName } from './first-labels.ts';
 
 type Uses = Map<string, string>;
+
+const kindKey = 'kind:';
 
 const notGlobals = new Set([
   ...builtinModules,
@@ -121,7 +124,7 @@ function record(uses: Uses, file: string, text: string): void {
     }
   }
   walk(source, (node) => {
-    note(syntaxLabel(node.kind), node);
+    note(`${kindKey}${node.kind}`, node);
     for (const [key, at] of usesOf(node, own)) {
       note(key, at);
     }
@@ -154,13 +157,36 @@ function usesAt(root: string, ref: string): Uses {
   return uses;
 }
 
+function labelOf(key: string): string | undefined {
+  return key.startsWith(kindKey)
+    ? syntaxLabel(Number(key.slice(kindKey.length)))
+    : key;
+}
+
+function unnamed(
+  firsts: [
+    string,
+    string,
+  ][],
+): string[] {
+  return firsts
+    .filter(([key]) => labelOf(key) === undefined)
+    .map(([key, at]) => {
+      const name = syntaxName(Number(key.slice(kindKey.length)));
+      return `name ${name} (at ${at}) in checks/first-labels.json`;
+    });
+}
+
 export function firstUses(root: string, base: string): string {
   const before = usesAt(root, base);
-  const lines = [
+  const firsts = [
     ...usesAt(root, 'HEAD'),
-  ]
-    .filter(([key]) => !before.has(key))
-    .map(([key, at]) => `- ${key} at \`${at}\``);
+  ].filter(([key]) => !before.has(key));
+  const missing = unnamed(firsts);
+  if (missing.length > 0) {
+    throw new IgorError('checks', missing.join('; '));
+  }
+  const lines = firsts.map(([key, at]) => `- ${labelOf(key)} at \`${at}\``);
   return lines.length === 0
     ? '🆕 First use in this codebase: none'
     : `🆕 First use in this codebase:\n\n${lines.join('\n')}`;

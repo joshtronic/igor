@@ -12,8 +12,18 @@ for (const [name, value] of Object.entries(ts.SyntaxKind)) {
 
 const byName = new Map<string, string>(Object.entries(labels));
 
-export function syntaxLabel(kind: ts.SyntaxKind): string {
-  const name = kindNames.get(kind) ?? String(kind);
-  const words = name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
-  return byName.get(name) ?? words;
+export function syntaxName(kind: ts.SyntaxKind): string {
+  return kindNames.get(kind) ?? String(kind);
+}
+
+export function syntaxLabel(kind: ts.SyntaxKind): string | undefined {
+  const name = syntaxName(kind);
+  const label = byName.get(name);
+  if (label !== undefined) {
+    return label;
+  }
+  const isAmbiguous = /Keyword$/.test(name);
+  return isAmbiguous
+    ? undefined
+    : name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 }
