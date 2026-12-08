@@ -1,5 +1,9 @@
 const evidenceLine = /^## Evidence\n\nOn `([0-9a-f]{7})`\.$/gm;
 
+const sizeLine = /^📏 .*?\+(\d+) −(\d+)/gm;
+
+const sizeLimit = 400;
+
 const ciLine = /^(✅|❌) `check` (\w+) on `([0-9a-f]{7})`/gm;
 
 function last(pattern: RegExp, body: string): RegExpExecArray | undefined {
@@ -16,6 +20,13 @@ export function bodyProblems(body: string, branchSha: string): string[] {
     problems.push('the body has no evidence line');
   } else if (ran !== sha) {
     problems.push(`evidence ran on ${ran}, but the branch is at ${sha}`);
+  }
+  const size = last(sizeLine, body);
+  const changed = Number(size?.[1] ?? 0) + Number(size?.[2] ?? 0);
+  if (!size) {
+    problems.push('the body has no size line');
+  } else if (changed > sizeLimit) {
+    problems.push(`the PR changes ${changed} lines; the limit is ${sizeLimit}`);
   }
   const ci = last(ciLine, body);
   if (!ci) {

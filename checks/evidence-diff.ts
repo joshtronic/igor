@@ -32,6 +32,18 @@ export function addedLines(root: string, base: string): Added {
   return added;
 }
 
+const lockFiles = [
+  'bun.lock',
+  'bun.lockb',
+  'package-lock.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+];
+
+function isLockFile(path: string): boolean {
+  return lockFiles.includes(path.split('/').at(-1) ?? '');
+}
+
 export function diffSize(root: string, base: string): string {
   const stat = run(root, [
     'git',
@@ -42,7 +54,8 @@ export function diffSize(root: string, base: string): string {
   const rows = stat
     .split('\n')
     .filter(Boolean)
-    .map((r) => r.split('\t'));
+    .map((r) => r.split('\t'))
+    .filter((r) => !isLockFile(r[2] ?? ''));
   const plus = rows.reduce((sum, r) => sum + (Number(r[0]) || 0), 0);
   const minus = rows.reduce((sum, r) => sum + (Number(r[1]) || 0), 0);
   const tests = rows.filter((r) => isTest(r[2] ?? '')).length;

@@ -3,11 +3,13 @@ import { bodyProblems } from './pr-body.ts';
 
 const sha = 'abc1234';
 
-function body(evidenceSha: string, ciSha: string): string {
+function body(evidenceSha: string, ciSha: string, size = '+10 −5'): string {
   return [
     'Intro.',
     '## Evidence',
     `On \`${evidenceSha}\`.`,
+    '### Changes',
+    `📏 3 files changed, ${size} (1 test file)`,
     '### CI',
     `✅ \`check\` pass on \`${ciSha}\`: https://example.com/run`,
   ].join('\n\n');
@@ -32,6 +34,7 @@ test('CI from another commit is refused', () => {
 test('a body without evidence or CI is refused', () => {
   expect(bodyProblems('Intro only.', sha)).toEqual([
     'the body has no evidence line',
+    'the body has no size line',
     'the body has no CI line',
   ]);
 });
@@ -53,4 +56,14 @@ test('a quoted evidence or CI line in the intro is not the real one', () => {
   expect(bodyProblems(real, sha)).toEqual([]);
   const wrong = body('def5678', 'def5678').replace('Intro.', body(sha, sha));
   expect(bodyProblems(wrong, sha)).toHaveLength(2);
+});
+
+test('a PR over 400 changed lines is refused', () => {
+  expect(bodyProblems(body(sha, sha, '+300 −101'), sha)).toEqual([
+    'the PR changes 401 lines; the limit is 400',
+  ]);
+});
+
+test('a PR of exactly 400 changed lines passes', () => {
+  expect(bodyProblems(body(sha, sha, '+300 −100'), sha)).toEqual([]);
 });
