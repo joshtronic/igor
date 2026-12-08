@@ -6,6 +6,18 @@ const sizeLimit = 400;
 
 const ciLine = /^(✅|❌) `check` (\w+) on `([0-9a-f]{7})`/gm;
 
+const failedRow = /^\| \[([^\]]+)\]\(#evidence-[\w-]+\) \| ❌/gm;
+
+function failedRows(body: string): string[] {
+  const start = last(evidenceLine, body)?.index ?? body.length;
+  return [
+    ...body.slice(start).matchAll(failedRow),
+  ]
+    .map((row) => row[1])
+    .filter((name) => name !== 'Red')
+    .map((name) => `the evidence shows ${name} failed`);
+}
+
 function last(pattern: RegExp, body: string): RegExpExecArray | undefined {
   return [
     ...body.matchAll(pattern),
@@ -21,6 +33,7 @@ export function bodyProblems(body: string, branchSha: string): string[] {
   } else if (ran !== sha) {
     problems.push(`evidence ran on ${ran}, but the branch is at ${sha}`);
   }
+  problems.push(...failedRows(body));
   const size = last(sizeLine, body);
   const changed = Number(size?.[1] ?? 0) + Number(size?.[2] ?? 0);
   if (!size) {
