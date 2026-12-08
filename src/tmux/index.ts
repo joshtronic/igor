@@ -9,7 +9,6 @@ import {
   setFolder,
   setSummary,
   showOverview,
-  stampWindows,
 } from './windows.ts';
 
 export type { Worker };
@@ -23,7 +22,6 @@ export {
   setSummary,
   showOverview,
   socketPath,
-  stampWindows,
   stopServer,
 };
 
