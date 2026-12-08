@@ -12,6 +12,7 @@ test('the demo has items in every state', () => {
     'checking',
     'done',
     'queued',
+    'shelved',
     'stuck',
     'waiting',
     'working',

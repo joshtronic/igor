@@ -110,6 +110,24 @@ export function pushBranch(repo: string, branch: string): Ran {
   ]);
 }
 
+function hasRef(repo: string, ref: string): boolean {
+  return run(repo, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    ref,
+  ]).ok;
+}
+
+export function fetchBranch(repo: string, branch: string): Ran {
+  return run(repo, [
+    'fetch',
+    '-q',
+    'origin',
+    `+refs/heads/${branch}:refs/remotes/origin/${branch}`,
+  ]);
+}
+
 export function worktreeOf(stateDir: string, itemId: number): string {
   return join(stateDir, 'worktrees', String(itemId));
 }
@@ -126,13 +144,8 @@ export function createWorktree(
   const branch = branchOf(item);
   const path = worktreeOf(stateDir, item.id);
   if (!existsSync(path)) {
-    const hasBranch = run(repo, [
-      'rev-parse',
-      '--verify',
-      '--quiet',
-      branch,
-    ]).ok;
-    const add = hasBranch
+    const remote = `refs/remotes/origin/${branch}`;
+    const add = hasRef(repo, branch)
       ? [
           path,
           branch,
@@ -141,7 +154,7 @@ export function createWorktree(
           '-b',
           branch,
           path,
-          base,
+          hasRef(repo, remote) ? remote : base,
         ];
     run(repo, [
       'worktree',

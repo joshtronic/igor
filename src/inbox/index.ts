@@ -8,7 +8,8 @@ export type InboxFilter = {
 };
 
 function isForOperator(item: ItemState): boolean {
-  return item.with?.type === 'operator' || item.stuck !== null;
+  const isAsking = item.with?.type === 'operator' || item.stuck !== null;
+  return isAsking && item.shelved === null;
 }
 
 export function operatorInbox(

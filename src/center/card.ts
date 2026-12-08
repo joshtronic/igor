@@ -51,6 +51,9 @@ function statusOf(s: Store, item: ItemState, isUp: boolean): Status {
   if (item.abandoned !== null) {
     return 'abandoned';
   }
+  if (item.shelved !== null) {
+    return 'shelved';
+  }
   if (item.stuck !== null) {
     return 'stuck';
   }
@@ -106,6 +109,7 @@ function tierOf(item: ItemState): string {
 function noteOf(s: Store, item: ItemState, status: Status): string {
   return (
     (item.abandoned === null ? undefined : `abandoned: ${item.abandoned}`)
+    ?? (item.shelved === null ? undefined : `shelved: ${item.shelved}`)
     ?? item.stuck
     ?? bouncedNote(item)
     ?? waitNote(s, item)
@@ -137,6 +141,11 @@ export function cardOf(
     id: item.id,
     note: noteOf(s, item, status),
     project: project?.name ?? '?',
+    ...(item.restoresAt === null
+      ? {}
+      : {
+          restoresAt: item.restoresAt,
+        }),
     since: age(at, now),
     step: item.step,
     steps: w.steps.map((x) => x.name),

@@ -1,4 +1,5 @@
 import type { Result } from './keys.ts';
+import { inStop, typed } from './stop.ts';
 import type { View } from './view.ts';
 import { selected } from './view.ts';
 
@@ -6,13 +7,6 @@ const kinds: Record<string, 'push' | 'retry'> = {
   'push back': 'push',
   retry: 'retry',
 };
-
-function typed(text: string, key: string): string {
-  if (key === '\x7f') {
-    return text.slice(0, -1);
-  }
-  return key.length === 1 && key >= ' ' ? `${text}${key}` : text;
-}
 
 function inFilter(view: View, key: string): Result {
   if (key === '\x1b') {
@@ -83,74 +77,6 @@ function inIdea(view: View, text: string, key: string): Result {
       prompt,
     },
   };
-}
-
-type Prompt = NonNullable<View['prompt']>;
-
-function asking(view: View, prompt: Prompt): Result {
-  return {
-    view: {
-      ...view,
-      prompt,
-    },
-  };
-}
-
-function inReason(view: View, prompt: Prompt, id: number, key: string): Result {
-  const reason = prompt.text.trim();
-  if (key === '\r' && reason !== '') {
-    return asking(view, {
-      reason,
-      label: 'Delete the branch? (y/N)',
-      stage: 'delete',
-      text: '',
-    });
-  }
-  if (key === '\r') {
-    return asking(view, prompt);
-  }
-  return asking(view, {
-    ...prompt,
-    label: `Abandon #${id}, reason`,
-    text: typed(prompt.text, key),
-  });
-}
-
-function inStop(view: View, prompt: Prompt, key: string): Result {
-  const closed = {
-    ...view,
-    prompt: undefined,
-  };
-  const id = selected(view)?.id ?? 0;
-  if (key === '\x1b') {
-    return {
-      view: closed,
-    };
-  }
-  if (prompt.stage === 'reason') {
-    return inReason(view, prompt, id, key);
-  }
-  if (prompt.stage === 'delete') {
-    const action = {
-      deleteBranch: key === 'y',
-      itemId: id,
-      kind: 'abandon' as const,
-      text: prompt.reason ?? '',
-    };
-    return {
-      action,
-      view: closed,
-    };
-  }
-  return key === 'a'
-    ? asking(view, {
-        label: `Abandon #${id}, reason`,
-        stage: 'reason',
-        text: '',
-      })
-    : {
-        view: closed,
-      };
 }
 
 export function inPrompt(view: View, key: string): Result {

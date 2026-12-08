@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createItem, move } from '../item/index.ts';
+import { createItem, move, shelve } from '../item/index.ts';
 import { scratchStore } from '../testing/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -85,5 +85,11 @@ test('done items are not in the inbox', () => {
     move(scratch.store(), w, id, outcome);
   }
   move(scratch.store(), w, id, 'success');
+  expect(ids()).toEqual([]);
+});
+
+test('shelved items are not in the inbox', () => {
+  const id = create(scratch.projectId(), 'success');
+  shelve(scratch.store(), w, id, 'later');
   expect(ids()).toEqual([]);
 });
