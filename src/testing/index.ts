@@ -159,7 +159,7 @@ function callOf(v: unknown): GhCall {
 export function fakeGh(): FakeGh {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'igor-gh-')));
   repos.push(dir);
-  const fixture = join(import.meta.dir, '../forge/fixtures/fake-gh.ts');
+  const fixture = join(import.meta.dir, '../demo/fake-gh.ts');
   const bin = join(dir, 'gh');
   writeFileSync(
     bin,

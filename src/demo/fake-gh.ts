@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { isRecord, parseJson } from '../../json/index.ts';
+import { isRecord, parseJson } from '../json/index.ts';
 
 const [dir = '', ...args] = Bun.argv.slice(2);
 
