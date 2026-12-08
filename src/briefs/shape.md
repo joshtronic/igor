@@ -26,6 +26,16 @@ Return a spec with these fields:
 Keep the scope to the idea. If the idea is really several changes, spec
 the first one and say in notes what is left.
 
+When the context says the first build passed the 400-line cap, plan the
+item as slices instead:
+
+- slices: an ordered list, each with a title, the files it covers and
+  its own spec in the shape above. Each slice must fit in 400 changed
+  lines, tests included, and build on the ones before it. Slice 1 keeps
+  the code already written for its files; draw it from that code.
+
+The top-level fields then describe the whole item.
+
 Do not write code for the project in this run, and do not ask questions:
 nobody is there to answer. If something is unclear, make the smallest
 reasonable call and say so in notes.

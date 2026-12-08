@@ -15,6 +15,7 @@ export type RunNote = {
   ok: boolean;
   outcome: string;
   conflicts?: Conflicts;
+  files?: string[];
   log?: string;
   note?: string;
   reason?: string;
