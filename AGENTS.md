@@ -33,6 +33,8 @@
   `bun checks/cli.ts evidence <base> <ref>` from the bottom branch's
   checkout, not from the branch being described.
 - `bun checks/cli.ts pr-body <body> <sha>` must pass before a PR
-  description is published.
+  description is published. It refuses a PR over 400 changed lines
+  (lock files and pure renames left out): slice the work before
+  building, so a PR never has to be split after.
 - The intro is the only prose. Every claim in it must be true of the
   code; re-read it against the evidence before publishing.
