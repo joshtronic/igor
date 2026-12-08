@@ -4,7 +4,7 @@ import { briefs } from '../briefs/index.ts';
 import { claudeEngine } from '../engine/index.ts';
 import { IgorError } from '../errors/index.ts';
 import { waitingLine } from '../inbox/index.ts';
-import type { Worked } from '../runner/index.ts';
+import type { Locked, Worked } from '../runner/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Ctx } from './commands.ts';
@@ -14,7 +14,24 @@ function workedLine(done: Worked): string {
   return `#${done.itemId} ${done.step}: ${done.outcome}${why}`;
 }
 
+function projectsOf(c: Ctx): Locked[] {
+  const all = c.store.projects();
+  const at = c.args.indexOf('--project');
+  if (at < 0) {
+    return all;
+  }
+  const name = c.args[at + 1] ?? '';
+  const found = all.find((p) => p.name === name);
+  if (!found) {
+    throw new IgorError('cli', `no project named ${name}`);
+  }
+  return [
+    found,
+  ];
+}
+
 export async function work(c: Ctx): Promise<number> {
+  const projects = projectsOf(c);
   const tokenFile = join(c.env.configDir, 'claude-token');
   if (!existsSync(tokenFile)) {
     throw new IgorError(
@@ -32,11 +49,12 @@ export async function work(c: Ctx): Promise<number> {
       claudeBin: c.env.claudeBin,
     }),
     ghBin: c.env.ghBin,
+    projectId: c.args.includes('--project') ? projects[0]?.id : undefined,
     stateDir: c.env.stateDir,
     store: c.store,
   };
   const once = c.args.includes('--once');
-  return await withLock(c.env.stateDir, async () => {
+  return await withLock(c.env.stateDir, projects, async () => {
     let said = '';
     do {
       const done = await workOnce(deps);
