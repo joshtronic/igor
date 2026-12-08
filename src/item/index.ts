@@ -81,6 +81,17 @@ export function move(
     if (refused) {
       fail(refused);
     }
+    const specStep = w.steps.find((x) => x.artifact === 'spec')?.name;
+    if (outcome === 'approve' && state.proposed !== undefined && specStep) {
+      s.append({
+        itemId,
+        data: {
+          artifact: state.proposed,
+          step: specStep,
+        },
+        type: 'artifact.settled',
+      });
+    }
     const to = nextStep(w, state.step, outcome);
     if (to === null) {
       fail(`item #${itemId} at ${state.step} has no ${outcome} edge`);
