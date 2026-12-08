@@ -1,5 +1,7 @@
 import { join } from 'node:path';
+import type { Worker } from './windows.ts';
 import {
+  ensureWorkers,
   liveWindow,
   selectedItem,
   selectItem,
@@ -9,7 +11,10 @@ import {
   stampWindows,
 } from './windows.ts';
 
+export type { Worker };
+
 export {
+  ensureWorkers,
   liveWindow,
   selectedItem,
   selectItem,
