@@ -74,26 +74,6 @@ export function selectedItem(t: Tmux, session: string): number | undefined {
   return selected === '' ? undefined : Number(selected);
 }
 
-export function stampWindows(
-  t: Tmux,
-  session: string,
-  steps: Record<number, string>,
-): void {
-  for (const w of windowsOf(t, session)) {
-    const step = steps[Number(w.item)];
-    if (w.item !== '' && step !== undefined) {
-      t([
-        'set-option',
-        '-w',
-        '-t',
-        w.id,
-        '@igor-step',
-        step,
-      ]);
-    }
-  }
-}
-
 export function setSummary(t: Tmux, session: string, text: string): void {
   t([
     'set-option',
