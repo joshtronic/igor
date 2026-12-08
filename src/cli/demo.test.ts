@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { itemState } from '../item/index.ts';
 import { openStore } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
-import { seedDemo } from './demo.ts';
+import { nextIdea, seedDemo } from './demo.ts';
 
 test('the demo seeds two real repos with work at several steps', async () => {
   const root = mkdtempSync(join(tmpdir(), 'igor-demo-test-'));
@@ -26,6 +26,13 @@ test('the demo seeds two real repos with work at several steps', async () => {
     'shape',
   ]);
   expect(states[3]?.after).toBe(3);
+  await nextIdea(env, root, 0);
+  await nextIdea(env, root, 1);
+  const added = s.items().slice(4);
+  expect(added.map((i) => itemState(s, changeWorkflow, i.id).title)).toEqual([
+    'Log slow requests',
+    'Add a sitemap',
+  ]);
   s.close();
   rmSync(root, {
     force: true,
