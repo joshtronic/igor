@@ -24,14 +24,14 @@ import {
   selectItem,
   sessionName,
   setFolder,
-  setSummary,
   showOverview,
-  stampWindows,
   tmuxOn,
 } from '../tmux/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { dirsOf } from './dirs.ts';
 import { follow, itemFolder } from './folder.ts';
+import type { Place } from './status.ts';
+import { openWorkers, statusBar } from './status.ts';
 
 const socket = process.env.IGOR_TMUX_SOCKET;
 
@@ -148,32 +148,13 @@ export async function sidebar(): Promise<void> {
   s.close();
 }
 
-function statusBar(s: Store, now: Date): void {
-  const cards = s
-    .items()
-    .map((i) => cardOf(s, w, i.id, now, isWorkerUp(stateDir(), i.projectId)));
-  stampWindows(
+function place(): Place {
+  return {
+    igor,
     t,
-    sessionName,
-    Object.fromEntries(
-      cards.map((c) => [
-        c.id,
-        c.status === 'stuck' ? 'stuck' : c.step,
-      ]),
-    ),
-  );
-  function count(statuses: string[]): number {
-    return cards.filter((c) => statuses.includes(c.status)).length;
-  }
-  const needs = count([
-    'stuck',
-    'waiting',
-  ]);
-  const working = count([
-    'working',
-    'checking',
-  ]);
-  setSummary(t, sessionName, `needs you ${needs} · working ${working}`);
+    session: sessionName,
+    stateDir: stateDir(),
+  };
 }
 
 export async function board(): Promise<void> {
@@ -181,7 +162,15 @@ export async function board(): Promise<void> {
   const toFolder = follow((folder) => setFolder(t, sessionName, folder));
   const tick: Ticker = (view) => {
     if (view.frame % 10 === 0) {
-      statusBar(s, new Date());
+      statusBar(
+        place(),
+        s,
+        s
+          .items()
+          .map((i) =>
+            cardOf(s, w, i.id, new Date(), isWorkerUp(stateDir(), i.projectId)),
+          ),
+      );
     }
     const id = selected(view)?.id;
     toFolder(id === undefined ? undefined : itemFolder(s, stateDir(), id));
@@ -228,6 +217,9 @@ export async function attach(): Promise<number> {
     cwd: process.cwd(),
   });
   applyConfig(t, configFile);
+  const s = store();
+  openWorkers(place(), s);
+  s.close();
   const isInside = process.env.TMUX !== undefined && socket === undefined;
   const server = socket
     ? [
