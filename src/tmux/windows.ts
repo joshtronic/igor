@@ -3,7 +3,14 @@ import type { Tmux } from './index.ts';
 type Window = {
   id: string;
   item: string;
+  project: string;
   role: string;
+};
+
+export type Worker = {
+  command: string;
+  cwd: string;
+  name: string;
 };
 
 function windowsOf(t: Tmux, session: string): Window[] {
@@ -12,15 +19,16 @@ function windowsOf(t: Tmux, session: string): Window[] {
     '-t',
     `=${session}`,
     '-F',
-    '#{window_id}\t#{@igor-window}\t#{@igor-item}',
+    '#{window_id}\t#{@igor-window}\t#{@igor-item}\t#{@igor-project}',
   ])
     .out.split('\n')
     .filter(Boolean)
     .map((line) => {
-      const [id = '', role = '', item = ''] = line.split('\t');
+      const [id = '', role = '', item = '', project = ''] = line.split('\t');
       return {
         id,
         item,
+        project,
         role,
       };
     });
@@ -105,4 +113,59 @@ export function setFolder(t: Tmux, session: string, folder: string): void {
     '-c',
     folder,
   ]);
+}
+
+function openWorker(t: Tmux, session: string, worker: Worker): void {
+  const window = t([
+    'new-window',
+    '-d',
+    '-t',
+    `=${session}:`,
+    '-n',
+    `[${worker.name}] worker`,
+    '-c',
+    worker.cwd,
+    '-P',
+    '-F',
+    '#{window_id}',
+    worker.command,
+  ]).out;
+  for (const [option, value] of [
+    [
+      'remain-on-exit',
+      'on',
+    ],
+    [
+      '@igor-window',
+      'worker',
+    ],
+    [
+      '@igor-project',
+      worker.name,
+    ],
+  ]) {
+    t([
+      'set-option',
+      '-w',
+      '-t',
+      window,
+      option ?? '',
+      value ?? '',
+    ]);
+  }
+}
+
+export function ensureWorkers(
+  t: Tmux,
+  session: string,
+  workers: Worker[],
+): void {
+  const open = windowsOf(t, session)
+    .filter((w) => w.role === 'worker')
+    .map((w) => w.project);
+  for (const worker of workers) {
+    if (!open.includes(worker.name)) {
+      openWorker(t, session, worker);
+    }
+  }
 }
