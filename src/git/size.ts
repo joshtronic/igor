@@ -44,3 +44,32 @@ export function changedLines(dir: string, base: string): number {
 export function changedFiles(dir: string, base: string): string[] {
   return changes(dir, base).map((c) => `${c.path} (${c.lines})`);
 }
+
+export function keepOnly(dir: string, base: string, keep: string[]): void {
+  for (const { path } of changes(dir, base)) {
+    if (!keep.includes(path)) {
+      const isInBase = run(dir, [
+        'cat-file',
+        '-e',
+        `${base}:${path}`,
+      ]).ok;
+      run(
+        dir,
+        isInBase
+          ? [
+              'checkout',
+              base,
+              '--',
+              path,
+            ]
+          : [
+              'rm',
+              '-q',
+              '-f',
+              '--',
+              path,
+            ],
+      );
+    }
+  }
+}

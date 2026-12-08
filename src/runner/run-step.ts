@@ -7,6 +7,7 @@ import {
   commitWork,
   conflictsLeft,
   createWorktree,
+  keepOnly,
 } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { itemState, settle } from '../item/index.ts';
@@ -14,7 +15,7 @@ import { isRecord } from '../json/index.ts';
 import type { BuildPushbacks } from '../pushback/index.ts';
 import { resolveFromBuild } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
-import { failed, moved, record, recorded, runCount } from './record.ts';
+import { failed, moved, record, recorded, runCount, runsOf } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { scratchWorktree } from './scratch.ts';
@@ -98,7 +99,21 @@ function workdir(ctx: Ctx, artifact: string, seq: number): string {
   const base = `origin/${cfg.defaultBranch}`;
   return artifact === 'spec'
     ? scratchWorktree(project.path, deps.stateDir, item.id, seq, base)
-    : createWorktree(project.path, deps.stateDir, item, base).path;
+    : startFromProbe(
+        ctx,
+        createWorktree(project.path, deps.stateDir, item, base).path,
+        base,
+      );
+}
+
+function startFromProbe(ctx: Ctx, path: string, base: string): string {
+  const last = runsOf(ctx.deps.store, ctx.item.id, 'build').at(-1);
+  const spec = ctx.item.artifacts.spec;
+  const files = isRecord(spec) && Array.isArray(spec.files) ? spec.files : [];
+  if (last?.outcome === 'capped' && files.length > 0) {
+    keepOnly(path, base, files.map(String));
+  }
+  return path;
 }
 
 function committed(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
