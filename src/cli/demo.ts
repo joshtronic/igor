@@ -134,6 +134,48 @@ async function seeded(env: Env, name: string, list: string[]): Promise<void> {
   }
 }
 
+const later: [
+  string,
+  string,
+][] = [
+  [
+    'api',
+    'Log slow requests',
+  ],
+  [
+    'site',
+    'Add a sitemap',
+  ],
+  [
+    'api',
+    'Cache the user lookups',
+  ],
+  [
+    'site',
+    'Add a page for missing links',
+  ],
+];
+
+export async function nextIdea(
+  env: Record<string, string>,
+  root: string,
+  n: number,
+): Promise<void> {
+  const [project = 'api', idea = ''] = later[n % later.length] ?? [];
+  await runCommand(
+    [
+      'idea',
+      idea,
+    ],
+    {
+      configDir: env.IGOR_CONFIG_DIR ?? '',
+      cwd: join(root, 'code', project),
+      stateDir: env.IGOR_STATE_DIR ?? '',
+    },
+    quiet,
+  );
+}
+
 export async function seedDemo(root: string): Promise<Record<string, string>> {
   const env = prepared(root);
   for (const [name, list] of ideas) {
