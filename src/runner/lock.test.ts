@@ -1,61 +1,143 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import { isWorkerUp, withLock } from './lock.ts';
 
+const api = {
+  id: 1,
+  name: 'api',
+};
+
+const site = {
+  id: 2,
+  name: 'site',
+};
+
 function stateDir(): string {
   return mkdtempSync(join(tmpdir(), 'igor-lock-'));
 }
 
-test('a second igor work while the first runs is refused', async () => {
-  const dir = stateDir();
-  await withLock(dir, async () => {
-    await expect(withLock(dir, () => Promise.resolve(1))).rejects.toThrow(
-      'igor work is already running',
-    );
+function lockOf(dir: string, id: number): string {
+  mkdirSync(join(dir, 'locks'), {
+    recursive: true,
   });
+  return join(dir, 'locks', `${id}.lock`);
+}
+
+test('a second worker for the same project is refused, by name', async () => {
+  const dir = stateDir();
+  await withLock(
+    dir,
+    [
+      api,
+    ],
+    async () => {
+      await expect(
+        withLock(
+          dir,
+          [
+            api,
+          ],
+          () => Promise.resolve(1),
+        ),
+      ).rejects.toThrow('a worker is already running for api');
+    },
+  );
+});
+
+test('workers for different projects run at the same time', async () => {
+  const dir = stateDir();
+  const both = await withLock(
+    dir,
+    [
+      api,
+    ],
+    () =>
+      withLock(
+        dir,
+        [
+          site,
+        ],
+        () => Promise.resolve('both'),
+      ),
+  );
+  expect(both).toBe('both');
+});
+
+test('a worker for several projects takes none if one is held', async () => {
+  const dir = stateDir();
+  writeFileSync(lockOf(dir, 2), `${process.pid}\n`);
+  await expect(
+    withLock(
+      dir,
+      [
+        api,
+        site,
+      ],
+      () => Promise.resolve(1),
+    ),
+  ).rejects.toThrow('a worker is already running for site');
+  expect(existsSync(lockOf(dir, 1))).toBe(false);
 });
 
 test('a lock left by a dead process is taken over', async () => {
   const dir = stateDir();
-  writeFileSync(join(dir, 'work.lock'), '999999\n');
-  expect(await withLock(dir, () => Promise.resolve('ran'))).toBe('ran');
+  writeFileSync(lockOf(dir, 1), '999999\n');
+  const ran = await withLock(
+    dir,
+    [
+      api,
+    ],
+    () => Promise.resolve('ran'),
+  );
+  expect(ran).toBe('ran');
 });
 
 test('the lock is gone afterwards, even when the work throws', async () => {
   const dir = stateDir();
   await expect(
-    withLock(dir, () => Promise.reject(new IgorError('runner', 'boom'))),
+    withLock(
+      dir,
+      [
+        api,
+      ],
+      () => Promise.reject(new IgorError('runner', 'boom')),
+    ),
   ).rejects.toThrow('boom');
-  expect(existsSync(join(dir, 'work.lock'))).toBe(false);
-  expect(await withLock(dir, () => Promise.resolve(2))).toBe(2);
+  expect(existsSync(lockOf(dir, 1))).toBe(false);
 });
 
 test("another user's live process keeps its lock", async () => {
   const dir = stateDir();
-  writeFileSync(join(dir, 'work.lock'), '1\n');
-  await expect(withLock(dir, () => Promise.resolve(1))).rejects.toThrow(
-    'igor work is already running',
-  );
+  writeFileSync(lockOf(dir, 1), '1\n');
+  await expect(
+    withLock(
+      dir,
+      [
+        api,
+      ],
+      () => Promise.resolve(1),
+    ),
+  ).rejects.toThrow('a worker is already running for api');
 });
 
-test('an unwritable state folder fails with its own error', async () => {
-  const dir = join(stateDir(), 'missing');
-  await expect(withLock(dir, () => Promise.resolve(1))).rejects.toThrow(
-    'ENOENT',
-  );
-});
-
-test('the worker is up only while a live process holds the lock', async () => {
+test('a worker is up per project, only while it holds the lock', async () => {
   const dir = stateDir();
-  expect(isWorkerUp(dir)).toBe(false);
-  await withLock(dir, () => {
-    expect(isWorkerUp(dir)).toBe(true);
-    return Promise.resolve();
-  });
-  expect(isWorkerUp(dir)).toBe(false);
-  writeFileSync(join(dir, 'work.lock'), '999999\n');
-  expect(isWorkerUp(dir)).toBe(false);
+  expect(isWorkerUp(dir, 1)).toBe(false);
+  await withLock(
+    dir,
+    [
+      api,
+    ],
+    () => {
+      expect(isWorkerUp(dir, 1)).toBe(true);
+      expect(isWorkerUp(dir, 2)).toBe(false);
+      return Promise.resolve();
+    },
+  );
+  expect(isWorkerUp(dir, 1)).toBe(false);
+  writeFileSync(lockOf(dir, 1), '999999\n');
+  expect(isWorkerUp(dir, 1)).toBe(false);
 });

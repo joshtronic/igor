@@ -1,4 +1,10 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 
@@ -15,7 +21,16 @@ function isAlive(pid: number): boolean {
   }
 }
 
-function take(file: string): void {
+export type Locked = {
+  id: number;
+  name: string;
+};
+
+function lockOf(stateDir: string, projectId: number): string {
+  return join(stateDir, 'locks', `${projectId}.lock`);
+}
+
+function take(file: string, name: string): void {
   try {
     writeFileSync(file, `${process.pid}\n`, {
       flag: 'wx',
@@ -26,28 +41,34 @@ function take(file: string): void {
     }
     const holder = Number(readFileSync(file, 'utf8').trim());
     if (isAlive(holder)) {
-      throw new IgorError('runner', 'igor work is already running');
+      throw new IgorError('runner', `a worker is already running for ${name}`);
     }
     writeFileSync(file, `${process.pid}\n`);
   }
 }
 
-export function isWorkerUp(stateDir: string): boolean {
-  const file = join(stateDir, 'work.lock');
+export function isWorkerUp(stateDir: string, projectId: number): boolean {
+  const file = lockOf(stateDir, projectId);
   return existsSync(file) && isAlive(Number(readFileSync(file, 'utf8').trim()));
 }
 
 export async function withLock<T>(
   stateDir: string,
+  projects: Locked[],
   fn: () => Promise<T>,
 ): Promise<T> {
-  const file = join(stateDir, 'work.lock');
+  mkdirSync(join(stateDir, 'locks'), {
+    recursive: true,
+  });
   using release = new DisposableStack();
-  take(file);
-  release.defer(() =>
-    rmSync(file, {
-      force: true,
-    }),
-  );
+  for (const p of projects) {
+    const file = lockOf(stateDir, p.id);
+    take(file, p.name);
+    release.defer(() =>
+      rmSync(file, {
+        force: true,
+      }),
+    );
+  }
   return await fn();
 }

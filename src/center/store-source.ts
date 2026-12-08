@@ -40,7 +40,7 @@ function attempt(run: () => string): string {
 export type SourceOptions = {
   abandon?: (itemId: number, reason: string, deleteBranch: boolean) => string;
   help?: () => string;
-  isWorkerUp?: () => boolean;
+  isWorkerUp?: (projectId: number) => boolean;
   now?: () => Date;
   open?: (itemId: number) => string;
   projectId?: number;
@@ -144,8 +144,11 @@ export function storeSource(
 ): Source {
   const now = options.now ?? ((): Date => new Date());
   function cards(): Card[] {
-    const isUp = options.isWorkerUp?.() ?? true;
-    return s.items().map((i) => cardOf(s, w, i.id, now(), isUp));
+    return s
+      .items()
+      .map((i) =>
+        cardOf(s, w, i.id, now(), options.isWorkerUp?.(i.projectId) ?? true),
+      );
   }
   const handlers = handlersFor(s, w, options);
   return {
