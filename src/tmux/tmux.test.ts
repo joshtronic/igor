@@ -12,7 +12,6 @@ import {
   setFolder,
   setSummary,
   showOverview,
-  stampWindows,
   stopServer,
   tmuxOn,
 } from './index.ts';
@@ -174,29 +173,6 @@ test('the summary is set for the status bar', () => {
       '@igor-summary',
     ]).out,
   ).toBe('needs you 2 · running 1');
-});
-
-test('windows are stamped with their item step', () => {
-  ensureSession(t, 'eight', overview);
-  openItem(t, 'eight', item(7));
-  openItem(t, 'eight', item(8));
-  stampWindows(t, 'eight', {
-    7: 'approve',
-    8: 'stuck',
-  });
-  expect(
-    t([
-      'list-windows',
-      '-t',
-      '=eight',
-      '-F',
-      '#{@igor-item}:#{@igor-step}',
-    ]).out.split('\n'),
-  ).toEqual([
-    ':',
-    '7:approve',
-    '8:stuck',
-  ]);
 });
 
 function everythingBut(session: string): string {

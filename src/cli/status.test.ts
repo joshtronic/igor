@@ -71,12 +71,10 @@ test('the summary counts what needs you and what is working', () => {
     {
       id: 1,
       status: 'stuck',
-      step: 'gates',
     },
     {
       id: 2,
       status: 'checking',
-      step: 'ship',
     },
   ]);
   expect(shown('two', '#{@igor-summary}')).toEqual([
