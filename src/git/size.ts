@@ -8,7 +8,12 @@ const lockFiles = [
   'yarn.lock',
 ];
 
-export function changedLines(dir: string, base: string): number {
+type Changed = {
+  lines: number;
+  path: string;
+};
+
+function changes(dir: string, base: string): Changed[] {
   run(dir, [
     'add',
     '-A',
@@ -21,12 +26,21 @@ export function changedLines(dir: string, base: string): number {
     base,
   ])
     .out.split('\n')
-    .map((row) => row.split('\t'))
-    .filter(
-      ([, , path = '']) => !lockFiles.includes(path.split('/').at(-1) ?? ''),
-    )
-    .reduce(
-      (sum, [plus, minus]) => sum + (Number(plus) || 0) + (Number(minus) || 0),
-      0,
-    );
+    .filter(Boolean)
+    .map((row) => {
+      const [plus = '', minus = '', path = ''] = row.split('\t');
+      return {
+        path,
+        lines: (Number(plus) || 0) + (Number(minus) || 0),
+      };
+    })
+    .filter((c) => !lockFiles.includes(c.path.split('/').at(-1) ?? ''));
+}
+
+export function changedLines(dir: string, base: string): number {
+  return changes(dir, base).reduce((sum, c) => sum + c.lines, 0);
+}
+
+export function changedFiles(dir: string, base: string): string[] {
+  return changes(dir, base).map((c) => `${c.path} (${c.lines})`);
 }
