@@ -40,7 +40,7 @@ export type World = {
   seen: RunRequest[];
   stateDir: string;
   store: Store;
-  work: (script?: Script) => ReturnType<typeof workOnce>;
+  work: (script?: Script, projectId?: number) => ReturnType<typeof workOnce>;
 };
 
 export function ok(artifact: unknown): (req: RunRequest) => RunResult {
@@ -65,7 +65,7 @@ export const happy: Script = {
   shape: ok(spec),
 };
 
-function registered(store: Store): {
+export function registered(store: Store): {
   projectId: number;
   repo: string;
 } {
@@ -103,8 +103,9 @@ export function world(): World {
     seen,
     stateDir,
     store,
-    work: (script = happy) =>
+    work: (script = happy, projectId = undefined) =>
       workOnce({
+        projectId,
         stateDir,
         store,
         briefs: {

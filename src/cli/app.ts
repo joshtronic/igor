@@ -132,7 +132,7 @@ function sourceFor(s: Store, open: (itemId: number) => string): Source {
     open,
     abandon: (itemId, reason, deleteBranch) =>
       abandonItem(deps, itemId, reason, deleteBranch),
-    isWorkerUp: () => isWorkerUp(stateDir()),
+    isWorkerUp: (projectId) => isWorkerUp(stateDir(), projectId),
     projectId: here(s),
     restore: (itemId) => restoreItem(deps, itemId),
     selection: {
@@ -149,8 +149,9 @@ export async function sidebar(): Promise<void> {
 }
 
 function statusBar(s: Store, now: Date): void {
-  const isUp = isWorkerUp(stateDir());
-  const cards = s.items().map((i) => cardOf(s, w, i.id, now, isUp));
+  const cards = s
+    .items()
+    .map((i) => cardOf(s, w, i.id, now, isWorkerUp(stateDir(), i.projectId)));
   stampWindows(
     t,
     sessionName,
