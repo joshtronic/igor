@@ -1,12 +1,12 @@
 import { afterAll, expect, test } from 'bun:test';
-import { ensureSession, ensureWorkers, tmuxOn } from './index.ts';
+import { ensureSession, ensureWorkers, stopServer, tmuxOn } from './index.ts';
 
-const t = tmuxOn(`igor-workers-${process.pid}`);
+const server = `igor-workers-${process.pid}`;
+
+const t = tmuxOn(server);
 
 afterAll(() => {
-  t([
-    'kill-server',
-  ]);
+  stopServer(server);
 });
 
 const overview = {
