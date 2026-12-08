@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { createItem, itemState } from '../item/index.ts';
+import { createItem, itemState, setAfter } from '../item/index.ts';
 import { happy, registered, spec, step, toReview, w, world } from './world.ts';
 
 test('the shape run works in a scratch worktree; then approve', async () => {
@@ -52,4 +52,13 @@ test("one project's worker leaves other projects' items alone", async () => {
   const otherId = createItem(x.store, other, 'Add a footer');
   expect((await x.work(happy, other))?.itemId).toBe(otherId);
   expect(step(x)).toBe('shape');
+});
+
+test('an item after an unfinished one waits for it', async () => {
+  const x = world();
+  const project = itemState(x.store, w, x.itemId).projectId;
+  const next = createItem(x.store, project, 'Add a footer');
+  setAfter(x.store, w, next, x.itemId);
+  expect((await x.work())?.itemId).toBe(x.itemId);
+  expect(await x.work()).toBeNull();
 });

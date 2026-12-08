@@ -1,4 +1,4 @@
-import { itemState } from '../item/index.ts';
+import { isHeld, itemState } from '../item/index.ts';
 import { readConfig } from '../project/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { withLock } from './lock.ts';
@@ -39,7 +39,8 @@ function ctxFor(deps: RunnerDeps, itemId: number, now: Date): Ctx | undefined {
   const w = changeWorkflow;
   const item = itemState(deps.store, w, itemId);
   const isMine = item.with !== null && item.with.type !== 'operator';
-  const isPaused = item.stuck !== null || item.shelved !== null;
+  const isPaused =
+    item.stuck !== null || item.shelved !== null || isHeld(deps.store, w, item);
   if (!isMine || isPaused || isWaiting(deps.store, item, now)) {
     return undefined;
   }
