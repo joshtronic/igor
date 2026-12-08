@@ -65,7 +65,7 @@ export async function work(c: Ctx): Promise<number> {
       const done = await workOnce(deps);
       const line = done
         ? workedLine(done)
-        : waitingLine(c.store, changeWorkflow);
+        : waitingLine(c.store, changeWorkflow, deps.projectId);
       if (line !== said) {
         c.io.out(line);
       }

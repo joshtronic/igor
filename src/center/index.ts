@@ -1,4 +1,3 @@
-import { demoSource, tick } from './demo.ts';
 import { onKey, splitKeys } from './keys.ts';
 import { keyHelp, render } from './render.ts';
 import { paint } from './spans.ts';
@@ -9,7 +8,7 @@ import type { View } from './view.ts';
 import { selected } from './view.ts';
 
 export type { Source };
-export { cardOf, demoSource, keyHelp, selected, storeSource, tick };
+export { cardOf, keyHelp, selected, storeSource };
 
 export type Ticker = (view: View) => View;
 

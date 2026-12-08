@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { logError } from '../log/index.ts';
 import { attach, board, session, sidebar, stateDir } from './app.ts';
 import { commandNames, runCommand } from './commands.ts';
-import { seedDemo } from './demo.ts';
+import { nextIdea, seedDemo } from './demo.ts';
 import { dirsOf } from './dirs.ts';
 import type { Child } from './supervise.ts';
 import { linesOf } from './supervise.ts';
@@ -46,7 +46,13 @@ if (command === 'demo') {
       ],
     },
   );
+  let n = 0;
+  const feed = setInterval(() => {
+    void nextIdea(demoEnv, root, n);
+    n += 1;
+  }, 45000);
   const code = await ran.exited;
+  clearInterval(feed);
   Bun.spawnSync([
     'tmux',
     '-L',
