@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
 import { itemState, move } from '../item/index.ts';
@@ -144,4 +144,55 @@ test('shape after a capped build is asked to split it', async () => {
   expect(context).toContain('The first build passed the 400-line cap');
   expect(context).toContain('- big.txt (401)');
   expect(context).toContain('- big.txt: bigger than it looked');
+});
+
+test('slice 1 starts from the probe, keeping only its own files', async () => {
+  const x = world();
+  await toBuild(x);
+  await x.work({
+    build: (req) => {
+      writeFileSync(join(req.cwd, 'feature.txt'), 'dark\n');
+      return big(req);
+    },
+  });
+  await x.work({
+    shape: ok({
+      ...spec,
+      slices: [
+        {
+          spec,
+          files: [
+            'feature.txt',
+          ],
+          title: 'The feature',
+        },
+        {
+          spec,
+          files: [
+            'big.txt',
+          ],
+          title: 'The rest',
+        },
+      ],
+    }),
+  });
+  move(x.store, w, x.itemId, 'approve');
+  const kept: boolean[] = [];
+  await x.work({
+    build: (req) => {
+      kept.push(
+        existsSync(join(req.cwd, 'feature.txt')),
+        existsSync(join(req.cwd, 'big.txt')),
+      );
+      return ok({
+        commit: 'feat: the feature',
+        pushbacks: [],
+        summary: 'Done.',
+      })(req);
+    },
+  });
+  expect(kept).toEqual([
+    true,
+    false,
+  ]);
 });
