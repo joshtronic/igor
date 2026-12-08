@@ -197,7 +197,7 @@ function events(db: Database, filter: EventFilter): Event[] {
     .map(toEvent);
 }
 
-function openDatabase(dir: string): Database {
+function openDatabase(dir: string, busyMs: number): Database {
   mkdirSync(dir, {
     recursive: true,
   });
@@ -205,14 +205,14 @@ function openDatabase(dir: string): Database {
     strict: true,
   });
   db.run('PRAGMA journal_mode = WAL');
-  db.run('PRAGMA busy_timeout = 5000');
+  db.run(`PRAGMA busy_timeout = ${busyMs}`);
   db.run('PRAGMA foreign_keys = ON');
   migrate(db);
   return db;
 }
 
-export function openStore(dir: string): Store {
-  const db = openDatabase(dir);
+export function openStore(dir: string, busyMs = 5000): Store {
+  const db = openDatabase(dir, busyMs);
   return {
     addItem: (projectId) => addItem(db, projectId),
     addProject: (p) => addProject(db, p),
@@ -222,6 +222,6 @@ export function openStore(dir: string): Store {
     item: (id) => item(db, id),
     items: () => items(db),
     projects: () => projects(db),
-    transaction: (fn) => db.transaction(fn)(),
+    transaction: (fn) => db.transaction(fn).immediate(),
   };
 }
