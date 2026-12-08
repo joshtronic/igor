@@ -119,3 +119,29 @@ test('a later build past 400 lines stops the item', async () => {
     'build run failed: the build passed 400 lines',
   );
 });
+
+test('shape after a capped build is asked to split it', async () => {
+  const x = world();
+  await toBuild(x);
+  await x.work({
+    build: (req) => {
+      big(req);
+      return ok({
+        commit: 'feat: too much',
+        pushbacks: [],
+        summary: 'Ran out of room.',
+        surprises: [
+          {
+            file: 'big.txt',
+            note: 'bigger than it looked',
+          },
+        ],
+      })(req);
+    },
+  });
+  await x.work();
+  const context = x.seen.at(-1)?.context ?? '';
+  expect(context).toContain('The first build passed the 400-line cap');
+  expect(context).toContain('- big.txt (401)');
+  expect(context).toContain('- big.txt: bigger than it looked');
+});

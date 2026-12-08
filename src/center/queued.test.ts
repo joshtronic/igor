@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { setAfter } from '../item/index.ts';
+import { move, setAfter } from '../item/index.ts';
 import { itemAt, scratchStore } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { storeSource } from './store-source.ts';
@@ -67,4 +67,34 @@ test('an item the build sent back says it proposes a new spec', () => {
     .view()
     .cards.find((c) => c.id === id);
   expect(card?.note).toBe('The build proposes a revised spec');
+});
+
+test('an item waiting with a split says how many slices', () => {
+  const id = itemAt(scratch, w, []);
+  scratch.store().append({
+    data: {
+      artifact: {
+        slices: [
+          {
+            files: [],
+            spec: {},
+            title: 'One',
+          },
+          {
+            files: [],
+            spec: {},
+            title: 'Two',
+          },
+        ],
+      },
+      step: 'shape',
+    },
+    itemId: id,
+    type: 'artifact.settled',
+  });
+  move(scratch.store(), w, id, 'success');
+  const card = storeSource(scratch.store(), w)
+    .view()
+    .cards.find((c) => c.id === id);
+  expect(card?.note).toBe('Split into 2 slices');
 });
