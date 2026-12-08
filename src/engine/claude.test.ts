@@ -197,3 +197,23 @@ test('the run removes its scratch folder when it is done', async () => {
   expect(settings).toContain('igor-run-');
   expect(existsSync(dirname(settings ?? ''))).toBe(false);
 });
+
+test('a capped run carries the cap hook on edits; others have none', () => {
+  const capped = engineSettings(
+    request({
+      cap: {
+        base: 'origin/main',
+        lines: 400,
+      },
+    }),
+  );
+  expect(capped.hooks).toMatchObject({
+    PreToolUse: [
+      {
+        matcher: 'Edit|Write|MultiEdit|NotebookEdit',
+      },
+    ],
+  });
+  expect(JSON.stringify(capped.hooks)).toContain('origin/main');
+  expect(engineSettings(request()).hooks).toBeUndefined();
+});
