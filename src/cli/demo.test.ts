@@ -1,0 +1,34 @@
+import { expect, test } from 'bun:test';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { itemState } from '../item/index.ts';
+import { openStore } from '../store/index.ts';
+import { changeWorkflow } from '../workflow/index.ts';
+import { seedDemo } from './demo.ts';
+
+test('the demo seeds two real repos with work at several steps', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'igor-demo-test-'));
+  const env = await seedDemo(root);
+  expect(env.IGOR_TMUX_SOCKET).toBe('igor-demo');
+  const token = join(env.IGOR_CONFIG_DIR ?? '', 'claude-token');
+  expect(statSync(token).mode & 0o777).toBe(0o600);
+  const s = openStore(env.IGOR_STATE_DIR ?? '');
+  expect(s.projects().map((p) => p.name)).toEqual([
+    'api',
+    'site',
+  ]);
+  const states = s.items().map((i) => itemState(s, changeWorkflow, i.id));
+  expect(states.map((i) => i.step)).toEqual([
+    'approve',
+    'approve',
+    'shape',
+    'shape',
+  ]);
+  expect(states[3]?.after).toBe(3);
+  s.close();
+  rmSync(root, {
+    force: true,
+    recursive: true,
+  });
+});
