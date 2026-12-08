@@ -4,16 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
-import { ensureSession, tmuxOn } from '../tmux/index.ts';
+import { ensureSession, stopServer, tmuxOn } from '../tmux/index.ts';
 import type { Place } from './status.ts';
 import { statusBar } from './status.ts';
 
-const t = tmuxOn(`igor-status-${process.pid}`);
+const server = `igor-status-${process.pid}`;
+
+const t = tmuxOn(server);
 
 afterAll(() => {
-  t([
-    'kill-server',
-  ]);
+  stopServer(server);
 });
 
 function setUp(session: string): {
