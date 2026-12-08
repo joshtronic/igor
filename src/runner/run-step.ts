@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunResult } from '../engine/index.ts';
 import {
+  changedFiles,
   changedLines,
   commitWork,
   conflictsLeft,
@@ -17,6 +18,7 @@ import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { scratchWorktree } from './scratch.ts';
+import { splitNotes } from './split-notes.ts';
 import type { Ctx, Worked } from './types.ts';
 
 const summaryCap = 600;
@@ -60,6 +62,7 @@ export function contextFor(s: Store, item: ItemState): string {
           ...open,
         ]),
     ...failureNotes(s, item),
+    ...splitNotes(s, item),
   ].join('\n');
 }
 
@@ -129,7 +132,8 @@ function isFirstBuild(ctx: Ctx): boolean {
 }
 
 function tooBig(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
-  if (changedLines(cwd, `origin/${ctx.cfg.defaultBranch}`) <= capLines) {
+  const base = `origin/${ctx.cfg.defaultBranch}`;
+  if (changedLines(cwd, base) <= capLines) {
     return undefined;
   }
   if (!isFirstBuild(ctx)) {
@@ -142,6 +146,7 @@ function tooBig(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
   }
   settle(ctx.deps.store, ctx.w, ctx.item.id, capped(ran.artifact));
   record(ctx, {
+    files: changedFiles(cwd, base),
     log: ran.log,
     ok: true,
     outcome: 'capped',
