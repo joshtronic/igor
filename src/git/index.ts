@@ -12,7 +12,7 @@ import {
   updateBranch,
 } from './update.ts';
 
-export { changedFiles, changedLines } from './size.ts';
+export { changedFiles, changedLines, keepOnly } from './size.ts';
 export type { Updated };
 export {
   conflictsLeft,
