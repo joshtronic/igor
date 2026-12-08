@@ -11,6 +11,7 @@ export type ItemState = {
   id: number;
   openPushbacks: Pushback[];
   projectId: number;
+  proposed: unknown;
   restoresAt: string | null;
   shelved: string | null;
   step: string;
@@ -64,6 +65,7 @@ export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
     id: item.id,
     openPushbacks: h.open,
     projectId: item.projectId,
+    proposed: h.proposed,
     restoresAt: isOpen ? null : restoreStep(w, h.step, h.isOnOrigin),
     shelved: h.shelved ?? null,
     step: h.step,

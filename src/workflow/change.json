@@ -29,7 +29,8 @@
       },
       "artifact": "build",
       "next": {
-        "success": "gates"
+        "success": "gates",
+        "revise": "approve"
       }
     },
     {
