@@ -1,0 +1,95 @@
+import { expect, test } from 'bun:test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Store } from '../store/index.ts';
+import { openStore } from '../store/index.ts';
+import type { Child } from './supervise.ts';
+import { linesOf, supervise } from './supervise.ts';
+
+async function* said(lines: string[]): AsyncGenerator<string> {
+  for (const line of lines) {
+    yield await Promise.resolve(line);
+  }
+}
+
+function child(lines: string[], killed: string[], name: string): Child {
+  return {
+    exited: Promise.resolve(0),
+    kill: (): number => killed.push(name),
+    streams: [
+      said(lines),
+    ],
+  };
+}
+
+function store(): Store {
+  const s = openStore(mkdtempSync(join(tmpdir(), 'igor-supervise-')));
+  s.addProject({
+    name: 'api',
+    path: '/api',
+  });
+  return s;
+}
+
+test('plain work runs a worker per project, prefixing its lines', async () => {
+  const s = store();
+  const out: string[] = [];
+  const killed: string[] = [];
+  let rounds = 0;
+  const ran = supervise(
+    {
+      out: (line): number => out.push(line),
+      sleep: (): Promise<void> => {
+        rounds += 1;
+        if (rounds === 1) {
+          s.addProject({
+            name: 'site',
+            path: '/site',
+          });
+        }
+        return rounds < 3 ? Promise.resolve() : Promise.reject('stop');
+      },
+    },
+    s,
+    (name) =>
+      child(
+        [
+          `#1 build: ${name}`,
+        ],
+        killed,
+        name,
+      ),
+  );
+  await expect(ran).rejects.toBe('stop');
+  expect(out.toSorted()).toEqual([
+    '[api] #1 build: api',
+    '[api] worker stopped (exit 0)',
+    '[site] #1 build: site',
+    '[site] worker stopped (exit 0)',
+  ]);
+  expect(killed).toEqual([
+    'api',
+    'site',
+  ]);
+});
+
+async function read(
+  stream: ReadableStream<Uint8Array> | null,
+): Promise<string[]> {
+  const lines: string[] = [];
+  for await (const line of linesOf(stream)) {
+    lines.push(line);
+  }
+  return lines;
+}
+
+test('a stream is read by line, with or without a last newline', async () => {
+  const both = [
+    'one',
+    'two',
+  ];
+  expect(await read(new Response('one\ntwo\n').body)).toEqual(both);
+  expect(await read(new Response('one\ntwo').body)).toEqual(both);
+  expect(await read(null)).toEqual([]);
+});

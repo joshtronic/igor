@@ -1,5 +1,6 @@
 import { IgorError } from '../errors/index.ts';
 import type { Store } from '../store/index.ts';
+import type { Start } from './supervise.ts';
 
 export type Env = {
   configDir: string;
@@ -14,6 +15,7 @@ export type Io = {
   out: (line: string) => void;
   sleep: (ms: number) => Promise<void>;
   stdin: () => Promise<string>;
+  start?: Start;
 };
 
 export type Ctx = {
