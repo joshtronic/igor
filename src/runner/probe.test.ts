@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
 import { itemState, move } from '../item/index.ts';
@@ -10,7 +10,7 @@ const revised = {
   goal: 'A dark mode, stored per user',
 };
 
-function probes(proposed: unknown): (req: RunRequest) => RunResult {
+function builds(proposed: unknown): (req: RunRequest) => RunResult {
   return (req) => {
     writeFileSync(join(req.cwd, 'feature.txt'), 'dark\n');
     return ok({
@@ -32,7 +32,7 @@ test('a build proposing a new spec keeps its code and asks again', async () => {
   const x = world();
   await toBuild(x);
   const done = await x.work({
-    build: probes(revised),
+    build: builds(revised),
   });
   expect(done?.outcome).toBe('revise');
   expect(step(x)).toBe('approve');
@@ -46,7 +46,7 @@ test('a build whose spec is unchanged goes on to gates', async () => {
   const x = world();
   await toBuild(x);
   const done = await x.work({
-    build: probes(spec),
+    build: builds(spec),
   });
   expect(done?.outcome).toBe('success');
   expect(step(x)).toBe('gates');
@@ -56,7 +56,7 @@ test('pushing back on a proposed spec sends it to shape', async () => {
   const x = world();
   await toBuild(x);
   await x.work({
-    build: probes(revised),
+    build: builds(revised),
   });
   move(x.store, w, x.itemId, 'pushback');
   expect(step(x)).toBe('shape');
@@ -78,121 +78,33 @@ function big(req: RunRequest): RunResult {
   })(req);
 }
 
-test('a build runs with a 400-line cap on its edits', async () => {
+test('a one-shot runs with no cap on its edits', async () => {
   const x = world();
   await toBuild(x);
   await x.work();
-  expect(x.seen.at(-1)?.cap).toEqual({
-    base: 'origin/main',
-    lines: 400,
-  });
+  expect(Object.keys(x.seen.at(-1) ?? {})).not.toContain('cap');
 });
 
-test('the first build past 400 lines goes to shape to be split', async () => {
+test('a one-shot past 400 lines stops as oversized', async () => {
   const x = world();
   await toBuild(x);
   const done = await x.work({
     build: big,
   });
-  expect(done?.outcome).toBe('capped');
-  expect(step(x)).toBe('shape');
-});
-
-test('a later build past 400 lines stops the item', async () => {
-  const x = world();
-  await toBuild(x);
-  x.store.append({
-    data: {
-      result: {
-        ok: true,
-        outcome: 'success',
-      },
-      step: 'build',
-    },
-    itemId: x.itemId,
-    type: 'run.recorded',
-  });
-  await x.work({
-    build: big,
-  });
+  expect(done?.outcome).toBe('recorded');
   expect(itemState(x.store, w, x.itemId).stuck).toBe(
-    'build run failed: the build passed 400 lines',
+    'build run failed: the one-shot is 401 lines, past 400',
   );
 });
 
-test('shape after a capped build is asked to split it', async () => {
+test('a one-shot past 400 lines that revises the spec asks again', async () => {
   const x = world();
   await toBuild(x);
   await x.work({
     build: (req) => {
       big(req);
-      return ok({
-        commit: 'feat: too much',
-        pushbacks: [],
-        summary: 'Ran out of room.',
-        surprises: [
-          {
-            file: 'big.txt',
-            note: 'bigger than it looked',
-          },
-        ],
-      })(req);
+      return builds(revised)(req);
     },
   });
-  await x.work();
-  const context = x.seen.at(-1)?.context ?? '';
-  expect(context).toContain('The first build passed the 400-line cap');
-  expect(context).toContain('- big.txt (401)');
-  expect(context).toContain('- big.txt: bigger than it looked');
-});
-
-test('slice 1 starts from the probe, keeping only its own files', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work({
-    build: (req) => {
-      writeFileSync(join(req.cwd, 'feature.txt'), 'dark\n');
-      return big(req);
-    },
-  });
-  await x.work({
-    shape: ok({
-      ...spec,
-      slices: [
-        {
-          spec,
-          files: [
-            'feature.txt',
-          ],
-          title: 'The feature',
-        },
-        {
-          spec,
-          files: [
-            'big.txt',
-          ],
-          title: 'The rest',
-        },
-      ],
-    }),
-  });
-  move(x.store, w, x.itemId, 'approve');
-  const kept: boolean[] = [];
-  await x.work({
-    build: (req) => {
-      kept.push(
-        existsSync(join(req.cwd, 'feature.txt')),
-        existsSync(join(req.cwd, 'big.txt')),
-      );
-      return ok({
-        commit: 'feat: the feature',
-        pushbacks: [],
-        summary: 'Done.',
-      })(req);
-    },
-  });
-  expect(kept).toEqual([
-    true,
-    false,
-  ]);
+  expect(step(x)).toBe('approve');
 });

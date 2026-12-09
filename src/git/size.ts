@@ -41,10 +41,6 @@ export function changedLines(dir: string, base: string): number {
   return changes(dir, base).reduce((sum, c) => sum + c.lines, 0);
 }
 
-export function changedFiles(dir: string, base: string): string[] {
-  return changes(dir, base).map((c) => `${c.path} (${c.lines})`);
-}
-
 export function keepOnly(dir: string, base: string, keep: string[]): void {
   for (const { path } of changes(dir, base)) {
     if (!keep.includes(path)) {
