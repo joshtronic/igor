@@ -1,5 +1,5 @@
 import type { ItemState } from '../item/index.ts';
-import { itemState } from '../item/index.ts';
+import { childrenOf, itemState, partOf } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Event, Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
@@ -47,6 +47,19 @@ function stopped(item: ItemState): string[] {
       ];
 }
 
+function familyLines(s: Store, w: Workflow, item: ItemState): string[] {
+  const family = item.family;
+  if (family) {
+    return [
+      `${partOf(family)} of #${family.parent}`,
+    ];
+  }
+  return childrenOf(s, w, item.id).map(
+    (c) =>
+      `${c.family ? partOf(c.family) : ''} #${c.id} ${c.title} · at ${c.step}`,
+  );
+}
+
 export function showItem(s: Store, w: Workflow, id: number): string {
   const item = itemState(s, w, id);
   const holder = holderOf(item);
@@ -58,6 +71,7 @@ export function showItem(s: Store, w: Workflow, id: number): string {
       : [
           `after #${item.after}`,
         ]),
+    ...familyLines(s, w, item),
     ...stopped(item),
     ...(item.stuck
       ? [
