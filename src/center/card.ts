@@ -1,5 +1,5 @@
 import type { ItemState } from '../item/index.ts';
-import { isHeld, itemState, slicesOf } from '../item/index.ts';
+import { isHeld, itemState } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
@@ -119,11 +119,6 @@ function queuedNote(item: ItemState, q: Queue): string {
   return q.isUp ? 'waiting its turn' : `no worker for ${q.project}`;
 }
 
-function splitNote(item: ItemState): string | undefined {
-  const n = slicesOf(item.artifacts.spec).length;
-  return n === 0 ? undefined : `Split into ${n} slices`;
-}
-
 function noteOf(s: Store, item: ItemState, status: Status, q: Queue): string {
   return (
     (item.abandoned === null ? undefined : `abandoned: ${item.abandoned}`)
@@ -132,7 +127,6 @@ function noteOf(s: Store, item: ItemState, status: Status, q: Queue): string {
     ?? bouncedNote(item)
     ?? waitNote(s, item)
     ?? (status === 'queued' ? queuedNote(item, q) : undefined)
-    ?? splitNote(item)
     ?? (item.proposed === undefined
       ? undefined
       : 'The build proposes a revised spec')
