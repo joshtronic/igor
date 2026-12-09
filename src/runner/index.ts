@@ -1,6 +1,7 @@
 import { baseOf, isHeld, itemState } from '../item/index.ts';
 import { readConfig } from '../project/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
+import { featureStep } from './feature-step.ts';
 import { withLock } from './lock.ts';
 import { gatesStep, proofStep } from './machine.ts';
 import { prStep } from './pr-step.ts';
@@ -32,6 +33,9 @@ function stepFor(ctx: Ctx): Promise<Worked> | Worked {
   }
   if (actor?.type === 'pr') {
     return prStep(ctx);
+  }
+  if (actor?.type === 'feature') {
+    return featureStep(ctx);
   }
   return actor?.type === 'proof' ? proofStep(ctx) : shipStep(ctx);
 }

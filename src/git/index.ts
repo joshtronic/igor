@@ -255,6 +255,15 @@ export function commitWork(dir: string, message: string): Ran {
   ]);
 }
 
+export function pushRef(repo: string, ref: string, branch: string): Ran {
+  return run(repo, [
+    'push',
+    '-q',
+    'origin',
+    `${ref}:refs/heads/${branch}`,
+  ]);
+}
+
 export function branchAt(dir: string, branch: string, ref = 'HEAD'): Ran {
   return run(dir, [
     'branch',

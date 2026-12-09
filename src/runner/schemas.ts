@@ -95,8 +95,12 @@ const schemas: Record<string, Schema> = {
   spec: specSchema,
 };
 
+function schemaOf(artifact: string): Schema | undefined {
+  return schemas[artifact === 'slices' ? 'build' : artifact];
+}
+
 export function schemaFor(artifact: string): object | undefined {
-  return schemas[artifact];
+  return schemaOf(artifact);
 }
 
 function problem(schema: Schema, v: unknown, at: string): string | undefined {
@@ -131,6 +135,6 @@ export function formatProblem(
   artifact: string,
   v: unknown,
 ): string | undefined {
-  const schema = schemas[artifact];
+  const schema = schemaOf(artifact);
   return schema ? problem(schema, v, artifact) : undefined;
 }
