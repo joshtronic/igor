@@ -43,6 +43,19 @@ export function childrenOf(s: Store, w: Workflow, parent: number): ItemState[] {
     .filter((i) => i.family?.parent === parent);
 }
 
+export function belowOf(
+  s: Store,
+  w: Workflow,
+  item: ItemState,
+): ItemState | undefined {
+  const slice = item.family?.slice;
+  return typeof slice === 'number' && item.family
+    ? childrenOf(s, w, item.family.parent).find(
+        (c) => c.family?.slice === slice - 1,
+      )
+    : undefined;
+}
+
 export function featureBranchOf(item: ItemState): string {
   return `${branchOf(item)}-feature`;
 }
