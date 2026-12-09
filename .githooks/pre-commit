@@ -1,4 +1,4 @@
 #!/bin/sh
 set -eu
 bun checks/cli.ts fix-staged
-bun checks/cli.ts gate
+bun checks/cli.ts gate --staged
