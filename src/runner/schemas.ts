@@ -92,22 +92,7 @@ const schemas: Record<string, Schema> = {
       'surprises',
     ],
   ),
-  spec: shape(
-    {
-      ...specFields,
-      slices: list(
-        shape({
-          files: list(text),
-          spec: specSchema,
-          title: text,
-        }),
-      ),
-    },
-    [
-      'notes',
-      'slices',
-    ],
-  ),
+  spec: specSchema,
 };
 
 export function schemaFor(artifact: string): object | undefined {
