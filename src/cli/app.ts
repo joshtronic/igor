@@ -32,6 +32,7 @@ import {
 import { changeWorkflow } from '../workflow/index.ts';
 import { dirsOf } from './dirs.ts';
 import { follow, itemFolder } from './folder.ts';
+import { quoted, selfCommand } from './self.ts';
 import type { Place } from './status.ts';
 import { openWorkers, statusBar } from './status.ts';
 
@@ -60,26 +61,8 @@ function here(s: Store): number | undefined {
   return s.projects().find((p) => p.path === repo)?.id;
 }
 
-function quoted(word: string): string {
-  return `'${word.replaceAll("'", "'\\''")}'`;
-}
-
 function igor(...args: string[]): string {
-  const env = [
-    `IGOR_STATE_DIR=${quoted(stateDir())}`,
-    ...(socket
-      ? [
-          `IGOR_TMUX_SOCKET=${quoted(socket)}`,
-        ]
-      : []),
-  ];
-  return [
-    'env',
-    ...env,
-    quoted(process.execPath),
-    quoted(Bun.main),
-    ...args.map(quoted),
-  ].join(' ');
+  return selfCommand(stateDir(), socket, ...args);
 }
 
 function openInWindow(s: Store, itemId: number): string {
