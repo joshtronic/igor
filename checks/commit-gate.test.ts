@@ -89,6 +89,7 @@ test('the commit gate swaps the full suite for the related tests', () => {
     [
       'bun',
       'test',
+      '--timeout=30000',
       'src/a/a.test.ts',
     ],
   ]);
