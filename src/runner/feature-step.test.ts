@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test';
-import { createChild, itemState, move, settle } from '../item/index.ts';
+import { chmodSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  childrenOf,
+  createChild,
+  itemState,
+  move,
+  settle,
+} from '../item/index.ts';
 import { git } from '../testing/index.ts';
 import { runsOf } from './record.ts';
 import type { World } from './world.ts';
@@ -130,4 +138,86 @@ test('a refused merge, failed open or unreadable checks stop it', async () => {
     await x.work();
     expect(itemState(x.store, w, x.itemId).stuck).toContain(out);
   }
+});
+
+function commitTo(
+  x: World,
+  branch: string,
+  text: string,
+  file = 'shared.txt',
+): string {
+  git(x.repo, 'fetch', '-q', 'origin');
+  git(x.repo, 'switch', '-q', '-C', 'scratch', `origin/${branch}`);
+  writeFileSync(join(x.repo, file), `${text}\n`);
+  git(x.repo, 'add', file);
+  git(x.repo, 'commit', '-q', '-m', `feat: ${text}`);
+  git(x.repo, 'push', '-q', 'origin', `HEAD:refs/heads/${branch}`);
+  const sha = git(x.repo, 'rev-parse', 'HEAD');
+  git(x.repo, 'switch', '-q', 'operator');
+  return sha;
+}
+
+function openSlice(x: World): void {
+  createChild(x.store, w, {
+    base: feature,
+    branch: 'igor/1-add-a-dark-mode-1',
+    merges: [],
+    parent: x.itemId,
+    slice: 1,
+    step: 'review',
+    summary: 'Slice 1.',
+    title: 'feat: slice 1',
+  });
+}
+
+test('the feature branch takes a clean merge of main', async () => {
+  const x = world();
+  atFeature(x);
+  openSlice(x);
+  for (const text of [
+    'later',
+    'later still',
+  ]) {
+    const sha = commitTo(x, 'main', text);
+    x.clock.now = new Date(x.clock.now.getTime() + 120_000);
+    await x.work();
+    git(x.repo, 'fetch', '-q', 'origin');
+    expect(git(x.repo, 'branch', '-r', '--contains', sha)).toContain(feature);
+  }
+  expect(step(x)).toBe('feature');
+});
+
+test('a merge of main the commit hooks refuse stops the parent', async () => {
+  const x = world();
+  atFeature(x);
+  commitTo(x, feature, 'apart', 'apart.txt');
+  commitTo(x, 'main', 'later');
+  const hook = join(x.repo, '.git', 'hooks', 'commit-msg');
+  writeFileSync(hook, '#!/bin/sh\necho "bad message" >&2\nexit 1\n');
+  chmodSync(hook, 0o755);
+  await x.work();
+  expect(itemState(x.store, w, x.itemId).stuck).toContain('bad message');
+});
+
+test('a conflict with main becomes a child that goes to build', async () => {
+  const x = world();
+  atFeature(x);
+  openSlice(x);
+  commitTo(x, feature, 'from the feature');
+  commitTo(x, 'main', 'from main');
+  await x.work();
+  const sync = childrenOf(x.store, w, x.itemId).at(-1);
+  expect(sync?.family).toMatchObject({
+    base: feature,
+    merges: [
+      'main',
+    ],
+    slice: null,
+  });
+  expect(sync?.title).toBe('chore: merge main into the feature');
+  await x.work();
+  expect(itemState(x.store, w, sync?.id ?? 0).step).toBe('build');
+  x.clock.now = new Date(x.clock.now.getTime() + 120_000);
+  await x.work();
+  expect(childrenOf(x.store, w, x.itemId)).toHaveLength(2);
 });
