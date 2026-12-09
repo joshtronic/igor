@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createChild, itemState, move, settle } from '../item/index.ts';
 import { git } from '../testing/index.ts';
+import { runsOf } from './record.ts';
 import type { World } from './world.ts';
 import { step, w, world } from './world.ts';
 
@@ -80,6 +81,9 @@ test('pending checks on the feature PR wait', async () => {
     ]),
   );
   await x.work();
+  expect(runsOf(x.store, x.itemId, 'feature').at(-1)?.reason).toBe(
+    'waiting on checks',
+  );
   expect(step(x)).toBe('feature');
   expect(itemState(x.store, w, x.itemId).stuck).toBeNull();
   expect(verbs(x)).not.toContain('pr merge');
