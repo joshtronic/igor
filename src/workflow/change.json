@@ -30,8 +30,7 @@
       "artifact": "build",
       "next": {
         "success": "gates",
-        "revise": "approve",
-        "capped": "shape"
+        "revise": "approve"
       }
     },
     {
