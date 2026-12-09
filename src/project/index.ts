@@ -24,8 +24,11 @@ export type ProjectConfig = {
 
 const defaultMerge = 'chore: merge {base}';
 
-export function mergeMessage(cfg: ProjectConfig): string {
-  return cfg.merge.replaceAll('{base}', cfg.defaultBranch);
+export function mergeMessage(
+  cfg: ProjectConfig,
+  base = cfg.defaultBranch,
+): string {
+  return cfg.merge.replaceAll('{base}', base);
 }
 
 function fail(message: string): never {
