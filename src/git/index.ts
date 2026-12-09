@@ -198,19 +198,6 @@ export function diffStat(repo: string, base: string, branch: string): DiffStat {
   };
 }
 
-export function writtenFiles(dir: string): string[] {
-  return run(dir, [
-    'status',
-    '--porcelain',
-    '--ignored',
-    '--untracked-files=all',
-  ])
-    .out.split('\n')
-    .filter(Boolean)
-    .map((line) => line.replace(/^[ !?ACDMRTU]{1,2} /, ''))
-    .sort();
-}
-
 export function commitMsgHook(repo: string, message: string): Ran {
   const dir = mkdtempSync(join(tmpdir(), 'igor-msg-'));
   const file = join(dir, 'message');
