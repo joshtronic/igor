@@ -3,6 +3,10 @@ import { isRecord } from '../json/index.ts';
 import type { Event } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 import { outcomes } from '../workflow/index.ts';
+import type { Family } from './created.ts';
+import { familyOf, startOf } from './created.ts';
+
+export type { Family };
 
 export type Failure = {
   reason: string;
@@ -27,6 +31,7 @@ export type History = {
       }
     | undefined;
   failures: Record<string, number>;
+  family: Family | undefined;
   isOnOrigin: boolean;
   lastReason: Failure | undefined;
   open: Pushback[];
@@ -50,11 +55,18 @@ export function fail(message: string): never {
   throw new IgorError('item', message);
 }
 
-function created(h: History, data: Data): Malformed | undefined {
+function created(h: History, data: Data, w: Workflow): Malformed | undefined {
   if (typeof data.idea !== 'string' || typeof data.title !== 'string') {
     return malformed;
   }
+  const family = data.family === undefined ? undefined : familyOf(data.family);
+  const step = startOf(data.step, w);
+  if ((data.family !== undefined && !family) || step === undefined) {
+    return malformed;
+  }
   h.title = data.title;
+  h.family = family;
+  h.step = step;
   return undefined;
 }
 
@@ -248,6 +260,7 @@ export function replay(events: Event[], w: Workflow): History {
     bounced: undefined,
     failedRun: undefined,
     failures: {},
+    family: undefined,
     isOnOrigin: false,
     lastReason: undefined,
     open: [],
