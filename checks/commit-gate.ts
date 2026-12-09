@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { gateSteps } from './evidence.ts';
-import { isTest, run } from './evidence-run.ts';
+import { isTest, run, testTimeout } from './evidence-run.ts';
 import { runGate } from './hermetic.ts';
 
 const importPath = /from '(\.{1,2}\/[^']+)'/g;
@@ -50,6 +50,7 @@ export function commitSteps(
     [
       'bun',
       'test',
+      testTimeout,
       ...related,
     ],
   ];
