@@ -82,7 +82,8 @@ test('a stopped run says so instead of an exit code', () => {
 });
 
 test('a full suite that is stopped says so', () => {
-  const part = fullSuite(hangingTests(), new Map(), 3000);
+  const dir = hangingTests();
+  const part = fullSuite(dir, new Map(), runTests(dir, [], true, 3000));
   expect(part.summary).toBe(
     '❌ timed out after 3s: 0 passed, 1 failed, 0 skipped',
   );

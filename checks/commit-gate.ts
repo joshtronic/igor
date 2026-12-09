@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
-import { gateSteps } from './evidence.ts';
+import { gateSteps, suiteStep } from './evidence.ts';
 import { isTest, run, testTimeout } from './evidence-run.ts';
 import { runGate } from './hermetic.ts';
 
@@ -39,9 +39,7 @@ export function commitSteps(
   packageJson: string,
   related: string[],
 ): string[][] {
-  const steps = gateSteps(packageJson).filter(
-    (s) => s.join(' ') !== 'bun run test',
-  );
+  const steps = gateSteps(packageJson).filter((s) => s.join(' ') !== suiteStep);
   if (related.length === 0) {
     return steps;
   }
