@@ -1,3 +1,4 @@
+import type { PrRequest } from '../forge/index.ts';
 import { forgeNames, openPr, prBody } from '../forge/index.ts';
 import { branchOf, fetchBase, hasBase, pushBranch } from '../git/index.ts';
 import { settle } from '../item/index.ts';
@@ -46,8 +47,21 @@ function isStillApproved(ctx: Ctx): boolean {
   );
 }
 
+export function openSettled(ctx: Ctx, req: PrRequest): number | Worked {
+  const { deps, item, project } = ctx;
+  const pr = openPr(deps.ghBin ?? 'gh', project.path, req);
+  if (!pr.ok) {
+    return stopped(ctx, 'pr_failed', pr.out);
+  }
+  settle(deps.store, ctx.w, item.id, {
+    number: pr.number,
+    url: pr.url,
+  });
+  return pr.number;
+}
+
 export function prStep(ctx: Ctx): Worked {
-  const { cfg, deps, item, project } = ctx;
+  const { cfg, item, project } = ctx;
   if (cfg.forge !== 'github') {
     const name = forgeNames[cfg.forge];
     return stopped(ctx, 'refused', `${name} isn't supported yet`);
@@ -63,19 +77,15 @@ export function prStep(ctx: Ctx): Worked {
   if (!pushed.ok) {
     return stopped(ctx, 'push_failed', pushed.out);
   }
-  const pr = openPr(deps.ghBin ?? 'gh', project.path, {
+  const pr = openSettled(ctx, {
     branch,
     base: ctx.base,
     body: prBody(item.id, item.artifacts),
     title: item.title,
   });
-  if (!pr.ok) {
-    return stopped(ctx, 'pr_failed', pr.out);
+  if (typeof pr !== 'number') {
+    return pr;
   }
-  settle(deps.store, ctx.w, item.id, {
-    number: pr.number,
-    url: pr.url,
-  });
   const outcome = isStillApproved(ctx) ? 'approved' : 'success';
   record(ctx, {
     outcome,

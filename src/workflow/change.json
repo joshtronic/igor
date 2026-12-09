@@ -52,7 +52,8 @@
       },
       "next": {
         "success": "done"
-      }
+      },
+      "artifact": "feature"
     },
     {
       "name": "gates",
