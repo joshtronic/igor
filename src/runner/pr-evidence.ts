@@ -1,0 +1,150 @@
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { join } from 'node:path';
+import { evidenceBody, openPr, prChecks } from '../forge/index.ts';
+import { headOf, pushBranch } from '../git/index.ts';
+import { itemState, settle } from '../item/index.ts';
+import { isRecord } from '../json/index.ts';
+import { isStillApproved, openSettled } from './pr-step.ts';
+import { moved, record, recorded } from './record.ts';
+import type { Ctx, Worked } from './types.ts';
+
+const placeholder = '⏳ Evidence and CI are running.';
+
+const ciWaitMs = 60 * 1000;
+
+function stopped(ctx: Ctx, outcome: string, reason: string): Worked {
+  return recorded(ctx, {
+    outcome,
+    reason,
+    ok: false,
+  });
+}
+
+function introOf(ctx: Ctx): string {
+  const { spec, build } = ctx.item.artifacts;
+  const goal = isRecord(spec) ? spec.goal : undefined;
+  const summary = isRecord(build) ? build.summary : undefined;
+  return [
+    goal,
+    summary,
+  ]
+    .filter((x): x is string => typeof x === 'string')
+    .join('\n\n');
+}
+
+function ciLines(names: string[], sha: string, url: string): string {
+  return names.length === 0
+    ? `✅ no checks reported on \`${sha}\``
+    : names
+        .map((n) => `✅ \`${n}\` pass on \`${sha}\`: ${url}/checks`)
+        .join('\n');
+}
+
+function scratchFor(ctx: Ctx): string {
+  const dir = join(ctx.deps.stateDir, 'scratch', String(ctx.item.id));
+  mkdirSync(dir, {
+    recursive: true,
+  });
+  return mkdtempSync(join(dir, 'body-'));
+}
+
+function prOf(ctx: Ctx): unknown {
+  return itemState(ctx.deps.store, ctx.w, ctx.item.id).artifacts.pr;
+}
+
+function opened(ctx: Ctx, branch: string, head: string): number | Worked {
+  const known = ctx.item.artifacts.pr;
+  if (isRecord(known) && known.head === head) {
+    return Number(known.number);
+  }
+  const n = openSettled(ctx, {
+    branch,
+    base: ctx.base,
+    body: placeholder,
+    title: ctx.item.title,
+  });
+  if (typeof n === 'number') {
+    const pr = prOf(ctx);
+    settle(ctx.deps.store, ctx.w, ctx.item.id, {
+      ...(isRecord(pr) ? pr : {}),
+      head,
+      number: n,
+    });
+  }
+  return n;
+}
+
+function published(ctx: Ctx, branch: string, names: string[]): Worked {
+  const { cfg, deps, item, project } = ctx;
+  const sha = headOf(project.path, branch).slice(0, 7);
+  const pr = prOf(ctx);
+  const url = isRecord(pr) ? String(pr.url) : '';
+  const made = evidenceBody(
+    {
+      bodyCheck: cfg.bodyCheck ?? [],
+      evidence: cfg.evidence ?? [],
+    },
+    {
+      sha,
+      base: ctx.base,
+      ci: ciLines(names, sha, url),
+      head: branch,
+      intro: introOf(ctx),
+      repo: project.path,
+      scratch: scratchFor(ctx),
+      tooling: cfg.defaultBranch,
+    },
+  );
+  if (!made.ok) {
+    return stopped(ctx, 'body_refused', made.out);
+  }
+  const edited = openPr(deps.ghBin ?? 'gh', project.path, {
+    branch,
+    base: ctx.base,
+    body: made.body,
+    title: item.title,
+  });
+  if (!edited.ok) {
+    return stopped(ctx, 'pr_failed', edited.out);
+  }
+  const outcome = isStillApproved(ctx) ? 'approved' : 'success';
+  record(ctx, {
+    outcome,
+    ok: true,
+  });
+  return moved(ctx, outcome);
+}
+
+export function evidencePr(ctx: Ctx, branch: string): Worked {
+  const { deps, project } = ctx;
+  const pushed = pushBranch(project.path, branch);
+  if (!pushed.ok) {
+    return stopped(ctx, 'push_failed', pushed.out);
+  }
+  const n = opened(ctx, branch, headOf(project.path, branch));
+  if (typeof n !== 'number') {
+    return n;
+  }
+  const checks = prChecks(deps.ghBin ?? 'gh', project.path, n);
+  if (checks.state === 'pending') {
+    return recorded(ctx, {
+      note: 'waiting on CI',
+      ok: false,
+      outcome: 'checks_pending',
+      reason: 'waiting on CI',
+      waitUntil: new Date(ctx.now.getTime() + ciWaitMs).toISOString(),
+    });
+  }
+  if (checks.state === 'fail') {
+    const reason = `checks failed: ${checks.names.join(', ')}`;
+    record(ctx, {
+      reason,
+      ok: true,
+      outcome: 'fail',
+    });
+    return moved(ctx, 'fail', reason);
+  }
+  return checks.state === 'unknown'
+    ? stopped(ctx, 'checks_unknown', checks.out)
+    : published(ctx, branch, checks.names);
+}

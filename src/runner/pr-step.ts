@@ -3,6 +3,7 @@ import { forgeNames, openPr, prBody } from '../forge/index.ts';
 import { branchOf, fetchBase, hasBase, pushBranch } from '../git/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
+import { evidencePr } from './pr-evidence.ts';
 import { moved, record, recorded, waitOnBelow } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
 
@@ -32,7 +33,7 @@ export function behind(ctx: Ctx, branch: string): Worked | undefined {
   return moved(ctx, 'behind', reason);
 }
 
-function isStillApproved(ctx: Ctx): boolean {
+export function isStillApproved(ctx: Ctx): boolean {
   const moves = ctx.deps.store
     .events({
       itemId: ctx.item.id,
@@ -72,6 +73,9 @@ export function prStep(ctx: Ctx): Worked {
     ?? behind(ctx, branch);
   if (stale) {
     return stale;
+  }
+  if (cfg.evidence && cfg.bodyCheck) {
+    return evidencePr(ctx, branch);
   }
   const pushed = pushBranch(project.path, branch);
   if (!pushed.ok) {
