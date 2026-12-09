@@ -197,3 +197,49 @@ test('the run removes its scratch folder when it is done', async () => {
   expect(settings).toContain('igor-run-');
   expect(existsSync(dirname(settings ?? ''))).toBe(false);
 });
+
+test('a slicing run carries the cut hooks; others carry none', () => {
+  const settings = engineSettings(
+    request({
+      cut: {
+        command: 'igor hook --item 7',
+      },
+    }),
+  );
+  const edits = 'Edit|Write|MultiEdit|NotebookEdit';
+  expect(settings.hooks).toEqual({
+    PostToolUse: [
+      {
+        hooks: [
+          {
+            command: 'igor hook --item 7 warn',
+            type: 'command',
+          },
+        ],
+        matcher: edits,
+      },
+    ],
+    PreToolUse: [
+      {
+        hooks: [
+          {
+            command: 'igor hook --item 7 edit',
+            type: 'command',
+          },
+        ],
+        matcher: edits,
+      },
+      {
+        hooks: [
+          {
+            command: 'igor hook --item 7 bash',
+            timeout: 900,
+            type: 'command',
+          },
+        ],
+        matcher: 'Bash',
+      },
+    ],
+  });
+  expect(engineSettings(request()).hooks).toBeUndefined();
+});
