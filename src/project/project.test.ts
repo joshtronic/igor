@@ -164,8 +164,10 @@ const badFields: Record<string, unknown> = {
   allowHosts: [
     1,
   ],
+  bodyCheck: [],
   checks: 'lint',
   defaultBranch: '',
+  evidence: 'bun evidence',
   forge: 'yolo',
   gates: [
     {
