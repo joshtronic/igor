@@ -2,12 +2,10 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunResult } from '../engine/index.ts';
 import {
-  changedFiles,
   changedLines,
   commitWork,
   conflictsLeft,
   createWorktree,
-  keepOnly,
 } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { itemState, settle } from '../item/index.ts';
@@ -15,11 +13,10 @@ import { isRecord } from '../json/index.ts';
 import type { BuildPushbacks } from '../pushback/index.ts';
 import { resolveFromBuild } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
-import { failed, moved, record, recorded, runCount, runsOf } from './record.ts';
+import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { scratchWorktree } from './scratch.ts';
-import { splitNotes } from './split-notes.ts';
 import type { Ctx, Worked } from './types.ts';
 
 const summaryCap = 600;
@@ -63,11 +60,10 @@ export function contextFor(s: Store, item: ItemState): string {
           ...open,
         ]),
     ...failureNotes(s, item),
-    ...splitNotes(s, item),
   ].join('\n');
 }
 
-function capped(artifact: unknown): unknown {
+function trimmed(artifact: unknown): unknown {
   if (!isRecord(artifact) || typeof artifact.summary !== 'string') {
     return artifact;
   }
@@ -99,21 +95,7 @@ function workdir(ctx: Ctx, artifact: string, seq: number): string {
   const base = `origin/${cfg.defaultBranch}`;
   return artifact === 'spec'
     ? scratchWorktree(project.path, deps.stateDir, item.id, seq, base)
-    : startFromProbe(
-        ctx,
-        createWorktree(project.path, deps.stateDir, item, base).path,
-        base,
-      );
-}
-
-function startFromProbe(ctx: Ctx, path: string, base: string): string {
-  const last = runsOf(ctx.deps.store, ctx.item.id, 'build').at(-1);
-  const spec = ctx.item.artifacts.spec;
-  const files = isRecord(spec) && Array.isArray(spec.files) ? spec.files : [];
-  if (last?.outcome === 'capped' && files.length > 0) {
-    keepOnly(path, base, files.map(String));
-  }
-  return path;
+    : createWorktree(project.path, deps.stateDir, item, base).path;
 }
 
 function committed(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
@@ -131,42 +113,18 @@ function committed(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
   return commit.ok ? undefined : hookFailed(ctx, ran, commit.out);
 }
 
-const capLines = 400;
+export const oneShotLimit = 400;
 
-function isFirstBuild(ctx: Ctx): boolean {
-  return !ctx.deps.store
-    .events({
-      itemId: ctx.item.id,
-    })
-    .some(
-      (e) =>
-        e.type === 'run.recorded'
-        && isRecord(e.data)
-        && e.data.step === 'build',
-    );
-}
-
-function tooBig(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
-  const base = `origin/${ctx.cfg.defaultBranch}`;
-  if (changedLines(cwd, base) <= capLines) {
-    return undefined;
-  }
-  if (!isFirstBuild(ctx)) {
-    return recorded(ctx, {
-      log: ran.log,
-      ok: false,
-      outcome: 'too_big',
-      reason: `the build passed ${capLines} lines`,
-    });
-  }
-  settle(ctx.deps.store, ctx.w, ctx.item.id, capped(ran.artifact));
-  record(ctx, {
-    files: changedFiles(cwd, base),
-    log: ran.log,
-    ok: true,
-    outcome: 'capped',
-  });
-  return moved(ctx, 'capped');
+function oversized(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
+  const lines = changedLines(cwd, `origin/${ctx.cfg.defaultBranch}`);
+  return lines > oneShotLimit
+    ? recorded(ctx, {
+        log: ran.log,
+        ok: false,
+        outcome: 'oversized',
+        reason: `the one-shot is ${lines} lines, past ${oneShotLimit}`,
+      })
+    : undefined;
 }
 
 function settled(
@@ -184,21 +142,22 @@ function settled(
       reason: `artifact failed its format check: ${problem}`,
     });
   }
-  const refused =
-    artifact === 'build'
-      ? (committed(ctx, ran, cwd) ?? tooBig(ctx, ran, cwd))
-      : undefined;
+  const refused = artifact === 'build' ? committed(ctx, ran, cwd) : undefined;
   if (refused) {
     return refused;
   }
-  settle(ctx.deps.store, ctx.w, ctx.item.id, capped(ran.artifact));
+  settle(ctx.deps.store, ctx.w, ctx.item.id, trimmed(ran.artifact));
   if (artifact === 'build') {
     resolveFromBuild(ctx.deps.store, ctx.item.id, pushbacksOf(ran.artifact));
   }
-  const outcome =
-    itemState(ctx.deps.store, ctx.w, ctx.item.id).proposed === undefined
-      ? 'success'
-      : 'revise';
+  const isRevised =
+    itemState(ctx.deps.store, ctx.w, ctx.item.id).proposed !== undefined;
+  const tooBig =
+    artifact === 'build' && !isRevised ? oversized(ctx, ran, cwd) : undefined;
+  if (tooBig) {
+    return tooBig;
+  }
+  const outcome = isRevised ? 'revise' : 'success';
   record(ctx, {
     outcome,
     log: ran.log,
@@ -224,14 +183,6 @@ export async function runStep(
     step,
     allowHosts: cfg.allowHosts,
     brief: deps.briefs[step] ?? '',
-    ...(artifact === 'build'
-      ? {
-          cap: {
-            base: `origin/${cfg.defaultBranch}`,
-            lines: capLines,
-          },
-        }
-      : {}),
     context: contextFor(deps.store, item),
     logPath: join(logDir, `${seq}-${step}.jsonl`),
     maxTurns: runMaxTurns,
