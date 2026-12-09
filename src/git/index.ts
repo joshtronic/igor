@@ -33,6 +33,9 @@ export type DiffStat = {
 export type Titled = {
   id: number;
   title: string;
+  family?: {
+    branch: string;
+  } | null;
 };
 
 const slugLength = 40;
@@ -51,6 +54,9 @@ function slugOf(title: string): string {
 }
 
 export function branchOf(item: Titled): string {
+  if (item.family) {
+    return item.family.branch;
+  }
   const slug = slugOf(item.title);
   return slug === '' ? `igor/${item.id}` : `igor/${item.id}-${slug}`;
 }

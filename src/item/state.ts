@@ -1,6 +1,6 @@
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
-import type { Failure, Pushback } from './history.ts';
+import type { Failure, Family, Pushback } from './history.ts';
 import { fail, replay, stuckReason } from './history.ts';
 
 export type ItemState = {
@@ -8,6 +8,7 @@ export type ItemState = {
   after: number | null;
   artifacts: Record<string, unknown>;
   bounced: Failure | null;
+  family: Family | null;
   id: number;
   openPushbacks: Pushback[];
   projectId: number;
@@ -62,6 +63,7 @@ export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
     after: h.after ?? null,
     artifacts: h.artifacts,
     bounced: h.bounced ?? null,
+    family: h.family ?? null,
     id: item.id,
     openPushbacks: h.open,
     projectId: item.projectId,

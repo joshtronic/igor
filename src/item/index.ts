@@ -1,12 +1,19 @@
 import type { Store } from '../store/index.ts';
 import type { Outcome, Workflow } from '../workflow/index.ts';
 import { nextStep } from '../workflow/index.ts';
-import type { Failure, Pushback } from './history.ts';
+import type { Failure, Family, Pushback } from './history.ts';
 import { fail } from './history.ts';
 import type { ItemState } from './state.ts';
 import { closed, itemState, reasoned, shelvedNote } from './state.ts';
 
 export { isHeld, setAfter } from './after.ts';
+export type { Child } from './family.ts';
+export {
+  baseOf,
+  childrenOf,
+  createChild,
+  featureBranchOf,
+} from './family.ts';
 export { itemState, restoreStep } from './state.ts';
 export type { Abandoned } from './stop.ts';
 export {
@@ -17,7 +24,7 @@ export {
   resume,
   shelve,
 } from './stop.ts';
-export type { Failure, ItemState, Pushback };
+export type { Failure, Family, ItemState, Pushback };
 
 const titleLength = 50;
 
