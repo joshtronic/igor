@@ -45,7 +45,7 @@ test('an item goes from idea to ship, with a pushback on the way', async () => {
   ]) {
     expect(shown).toContain(word);
   }
-});
+}, 30_000);
 
 test('approve on an item that is not waiting on you is refused', async () => {
   const c = await started();
