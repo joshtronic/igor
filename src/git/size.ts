@@ -40,32 +40,3 @@ function changes(dir: string, base: string): Changed[] {
 export function changedLines(dir: string, base: string): number {
   return changes(dir, base).reduce((sum, c) => sum + c.lines, 0);
 }
-
-export function keepOnly(dir: string, base: string, keep: string[]): void {
-  for (const { path } of changes(dir, base)) {
-    if (!keep.includes(path)) {
-      const isInBase = run(dir, [
-        'cat-file',
-        '-e',
-        `${base}:${path}`,
-      ]).ok;
-      run(
-        dir,
-        isInBase
-          ? [
-              'checkout',
-              base,
-              '--',
-              path,
-            ]
-          : [
-              'rm',
-              '-q',
-              '-f',
-              '--',
-              path,
-            ],
-      );
-    }
-  }
-}

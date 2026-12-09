@@ -1,15 +1,12 @@
 import type { Store } from '../store/index.ts';
 import type { Outcome, Workflow } from '../workflow/index.ts';
 import { nextStep } from '../workflow/index.ts';
-import { setAfter } from './after.ts';
 import type { Failure, Pushback } from './history.ts';
 import { fail } from './history.ts';
-import { slicesOf } from './split.ts';
 import type { ItemState } from './state.ts';
 import { closed, itemState, reasoned, shelvedNote } from './state.ts';
 
 export { isHeld, setAfter } from './after.ts';
-export { slicesOf } from './split.ts';
 export { itemState, restoreStep } from './state.ts';
 export type { Abandoned } from './stop.ts';
 export {
@@ -92,20 +89,6 @@ function settleSpec(
 function takeApproved(s: Store, w: Workflow, state: ItemState): void {
   if (state.proposed !== undefined) {
     settleSpec(s, w, state.id, state.proposed);
-  }
-  const [first, ...rest] = slicesOf(state.artifacts.spec);
-  if (!first) {
-    return;
-  }
-  settleSpec(s, w, state.id, first.spec);
-  let before = state.id;
-  for (const slice of rest) {
-    const id = createItem(s, state.projectId, slice.title);
-    settleSpec(s, w, id, slice.spec);
-    move(s, w, id, 'success');
-    move(s, w, id, 'approve');
-    setAfter(s, w, id, before);
-    before = id;
   }
 }
 
