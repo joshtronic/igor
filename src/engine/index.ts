@@ -11,6 +11,9 @@ export type RunRequest = {
   schema: object;
   step: string;
   timeoutMs: number;
+  cut?: {
+    command: string;
+  };
 };
 
 export type Outcome =
