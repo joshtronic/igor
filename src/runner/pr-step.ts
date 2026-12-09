@@ -2,7 +2,7 @@ import { forgeNames, openPr, prBody } from '../forge/index.ts';
 import { branchOf, fetchBase, hasBase, pushBranch } from '../git/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
-import { moved, record, recorded } from './record.ts';
+import { moved, record, recorded, waitOnBelow } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
 
 function stopped(ctx: Ctx, outcome: string, reason: string): Worked {
@@ -53,7 +53,9 @@ export function prStep(ctx: Ctx): Worked {
     return stopped(ctx, 'refused', `${name} isn't supported yet`);
   }
   const branch = branchOf(item);
-  const stale = behind(ctx, branch);
+  const stale =
+    waitOnBelow(ctx, (b) => b.artifacts.pr !== undefined, "'s PR")
+    ?? behind(ctx, branch);
   if (stale) {
     return stale;
   }

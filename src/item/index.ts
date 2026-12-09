@@ -10,6 +10,7 @@ export { isHeld, setAfter } from './after.ts';
 export type { Child } from './family.ts';
 export {
   baseOf,
+  belowOf,
   childrenOf,
   createChild,
   featureBranchOf,
