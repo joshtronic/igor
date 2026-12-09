@@ -53,6 +53,8 @@ test('the change workflow loads, in order', () => {
     'shape',
     'approve',
     'build',
+    'slice',
+    'feature',
     'gates',
     'proof',
     'pr',
@@ -95,6 +97,8 @@ test('every actor in the change workflow has a type', () => {
     'igor',
     'operator',
     'igor',
+    'igor',
+    'feature',
     'gates',
     'proof',
     'pr',
@@ -122,6 +126,10 @@ test('the steps igor works and their artifacts', () => {
     [
       'build',
       'build',
+    ],
+    [
+      'slice',
+      'slices',
     ],
   ]);
 });
@@ -240,7 +248,7 @@ test('asking about a step that does not exist throws', () => {
   expect(() => nextStep(workflow, 'nowhere', 'success')).toThrow(/nowhere/);
 });
 
-test('gates, proof, pr and ship each leave an artifact', () => {
+test('gates, proof, pr and ship leave an artifact; feature none', () => {
   const made = workflow.steps
     .filter((s) => s.actor.type !== 'igor' && s.actor.type !== 'operator')
     .map((s) => [
@@ -248,6 +256,10 @@ test('gates, proof, pr and ship each leave an artifact', () => {
       s.artifact,
     ]);
   expect(made).toEqual([
+    [
+      'feature',
+      undefined,
+    ],
     [
       'gates',
       'gates',

@@ -17,6 +17,12 @@ import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { scratchWorktree } from './scratch.ts';
+import {
+  cutLeftover,
+  prepareSlicing,
+  sliceNotes,
+  sliceRequest,
+} from './slice-step.ts';
 import type { Ctx, Worked } from './types.ts';
 
 const summaryCap = 600;
@@ -93,6 +99,9 @@ function pushbacksOf(artifact: unknown): BuildPushbacks {
 function workdir(ctx: Ctx, artifact: string, seq: number): string {
   const { deps, item, project } = ctx;
   const base = `origin/${ctx.base}`;
+  if (artifact === 'slices') {
+    return prepareSlicing(ctx);
+  }
   return artifact === 'spec'
     ? scratchWorktree(project.path, deps.stateDir, item.id, seq, base)
     : createWorktree(project.path, deps.stateDir, item, base).path;
@@ -117,14 +126,29 @@ export const oneShotLimit = 400;
 
 function oversized(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
   const lines = changedLines(cwd, `origin/${ctx.base}`);
-  return lines > oneShotLimit
-    ? recorded(ctx, {
-        log: ran.log,
-        ok: false,
-        outcome: 'oversized',
-        reason: `the one-shot is ${lines} lines, past ${oneShotLimit}`,
-      })
-    : undefined;
+  if (lines <= oneShotLimit) {
+    return undefined;
+  }
+  const reason = `the one-shot is ${lines} lines, past ${oneShotLimit}`;
+  record(ctx, {
+    reason,
+    log: ran.log,
+    ok: true,
+    outcome: 'oversized',
+  });
+  return moved(ctx, 'oversized', reason);
+}
+
+function afterSettled(
+  ctx: Ctx,
+  ran: RunResult,
+  artifact: string,
+  cwd: string,
+): Worked | undefined {
+  if (artifact === 'build') {
+    return oversized(ctx, ran, cwd);
+  }
+  return artifact === 'slices' ? cutLeftover(ctx, ran, cwd) : undefined;
 }
 
 function settled(
@@ -152,10 +176,9 @@ function settled(
   }
   const isRevised =
     itemState(ctx.deps.store, ctx.w, ctx.item.id).proposed !== undefined;
-  const tooBig =
-    artifact === 'build' && !isRevised ? oversized(ctx, ran, cwd) : undefined;
-  if (tooBig) {
-    return tooBig;
+  const stopped = isRevised ? undefined : afterSettled(ctx, ran, artifact, cwd);
+  if (stopped) {
+    return stopped;
   }
   const outcome = isRevised ? 'revise' : 'success';
   record(ctx, {
@@ -183,11 +206,15 @@ export async function runStep(
     step,
     allowHosts: cfg.allowHosts,
     brief: deps.briefs[step] ?? '',
-    context: contextFor(deps.store, item),
+    context: [
+      contextFor(deps.store, item),
+      ...(artifact === 'slices' ? sliceNotes(ctx) : []),
+    ].join('\n'),
     logPath: join(logDir, `${seq}-${step}.jsonl`),
     maxTurns: runMaxTurns,
     schema: schemaFor(artifact) ?? {},
     timeoutMs: runTimeoutMs,
+    ...(artifact === 'slices' ? sliceRequest(ctx) : {}),
   });
   if (itemState(deps.store, ctx.w, item.id).abandoned !== null) {
     return {

@@ -85,16 +85,14 @@ test('a one-shot runs with no cap on its edits', async () => {
   expect(Object.keys(x.seen.at(-1) ?? {})).not.toContain('cap');
 });
 
-test('a one-shot past 400 lines stops as oversized', async () => {
+test('a one-shot past 400 lines goes to the slice build', async () => {
   const x = world();
   await toBuild(x);
   const done = await x.work({
     build: big,
   });
-  expect(done?.outcome).toBe('recorded');
-  expect(itemState(x.store, w, x.itemId).stuck).toBe(
-    'build run failed: the one-shot is 401 lines, past 400',
-  );
+  expect(done?.reason).toBe('the one-shot is 401 lines, past 400');
+  expect(step(x)).toBe('slice');
 });
 
 test('a one-shot past 400 lines that revises the spec asks again', async () => {
