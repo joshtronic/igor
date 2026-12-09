@@ -12,7 +12,7 @@ import { createItem, itemState } from '../item/index.ts';
 import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
-import { scratchRepo, withOrigin } from '../testing/index.ts';
+import { git, scratchRepo, withOrigin } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { openSession } from './index.ts';
 
@@ -65,13 +65,21 @@ function open(s: Setup): Promise<string> {
   );
 }
 
-const writesPlan = 'mkdir -p docs && printf "# Plan\\n" > docs/plan.md';
+const writesPlan =
+  'mkdir -p .igor-plans && printf "# Plan\\n" > .igor-plans/reminders.md';
+
+const planMode = [
+  '--permission-mode',
+  'plan',
+  '--settings',
+  '{"plansDirectory":".igor-plans"}',
+];
 
 test('a first session opens claude in the item worktree', async () => {
   const s = setup('true');
   await open(s);
   const [call] = s.calls();
-  const [cwd, flag, id, name, label, prompt] = call ?? [];
+  const [cwd, flag, id, name, label, ...rest] = call ?? [];
   expect(cwd).toBe(
     realpathSync(join(s.stateDir, 'worktrees', String(s.itemId))),
   );
@@ -84,7 +92,8 @@ test('a first session opens claude in the item worktree', async () => {
     '-n',
     `#${s.itemId} shape`,
   ]);
-  expect(prompt).toContain('Reminders');
+  expect(rest.slice(0, 4)).toEqual(planMode);
+  expect(rest[4]).toContain('Reminders');
 });
 
 test('a second session resumes the first', async () => {
@@ -95,10 +104,11 @@ test('a second session resumes the first', async () => {
   expect(second?.slice(1)).toEqual([
     '--resume',
     first?.[2] ?? '',
+    ...planMode,
   ]);
 });
 
-test('markdown written in a shaping session settles the spec', async () => {
+test('the plan from plan mode settles the spec', async () => {
   const s = setup(writesPlan);
   const said = await open(s);
   const state = itemState(s.store, changeWorkflow, s.itemId);
@@ -106,7 +116,7 @@ test('markdown written in a shaping session settles the spec', async () => {
   expect(state.step).toBe('approve');
   expect(state.artifacts.spec).toMatchObject({
     files: {
-      'docs/plan.md': '# Plan\n',
+      'reminders.md': '# Plan\n',
     },
   });
 });
@@ -125,5 +135,15 @@ test('a session past shaping leaves the item where it is', async () => {
   await open(s);
   const said = await open(s);
   expect(said).toBe(`#${s.itemId} session closed; still at approve`);
+  expect(s.calls()[1]).not.toContain('--permission-mode');
   expect(itemState(s.store, changeWorkflow, s.itemId).step).toBe('approve');
+});
+
+test("the plans folder never reaches the item's commits", async () => {
+  const s = setup(writesPlan);
+  await open(s);
+  const tree = join(s.stateDir, 'worktrees', String(s.itemId));
+  expect(git(tree, 'check-ignore', '.igor-plans/reminders.md')).toBe(
+    '.igor-plans/reminders.md',
+  );
 });
