@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
-import { childrenOf, itemState, move } from '../item/index.ts';
+import { childrenOf, createChild, itemState, move } from '../item/index.ts';
 import { git } from '../testing/index.ts';
 import { runsOf } from './record.ts';
 import type { World } from './world.ts';
@@ -132,4 +132,25 @@ test('a last slice the commit hooks refuse is tried again', async () => {
   );
   expect(step(x)).toBe('slice');
   expect(itemState(x.store, w, x.itemId).stuck).toBeNull();
+});
+
+test('a slice run lists the slices cut so far', async () => {
+  const x = world();
+  await toSlice(x);
+  createChild(x.store, w, {
+    base: feature,
+    branch: 'igor/1-add-a-dark-mode-1',
+    merges: [],
+    parent: x.itemId,
+    slice: 1,
+    step: 'gates',
+    summary: 'The first part.',
+    title: 'feat: the first part',
+  });
+  await x.work({
+    slice: slices(true),
+  });
+  expect(x.seen.at(-1)?.context).toContain(
+    'Slices cut so far:\n- slice 1: feat: the first part',
+  );
 });

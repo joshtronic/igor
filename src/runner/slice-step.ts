@@ -79,9 +79,19 @@ export function sliceRequest(ctx: Ctx): Partial<RunRequest> {
 }
 
 export function sliceNotes(ctx: Ctx): string[] {
+  const cut = childrenOf(ctx.deps.store, ctx.w, ctx.item.id).map(
+    (c) => `- slice ${c.family?.slice}: ${c.title}`,
+  );
   return [
     '',
     `The one-shot's diff, your reference: ${referenceOf(ctx)}`,
+    ...(cut.length === 0
+      ? []
+      : [
+          '',
+          'Slices cut so far:',
+          ...cut,
+        ]),
   ];
 }
 
