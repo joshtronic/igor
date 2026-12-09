@@ -1,6 +1,7 @@
 const evidenceLine = /^## Evidence\n\nOn `([0-9a-f]{7})`\.$/gm;
 
-const sizeLine = /^📏 .*?\+(\d+) −(\d+)/gm;
+const sizeLine =
+  /^📏 .*?\+(\d+) −(\d+)[^\n]*?(, all through \d+ merged PRs)?$/gm;
 
 const sizeLimit = 400;
 
@@ -38,7 +39,7 @@ export function bodyProblems(body: string, branchSha: string): string[] {
   const changed = Number(size?.[1] ?? 0) + Number(size?.[2] ?? 0);
   if (!size) {
     problems.push('the body has no size line');
-  } else if (changed > sizeLimit) {
+  } else if (changed > sizeLimit && !size[3]) {
     problems.push(`the PR changes ${changed} lines; the limit is ${sizeLimit}`);
   }
   const ci = last(ciLine, body);
