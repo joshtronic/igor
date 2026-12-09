@@ -248,7 +248,7 @@ test('asking about a step that does not exist throws', () => {
   expect(() => nextStep(workflow, 'nowhere', 'success')).toThrow(/nowhere/);
 });
 
-test('gates, proof, pr and ship leave an artifact; feature none', () => {
+test('feature, gates, proof, pr and ship each leave an artifact', () => {
   const made = workflow.steps
     .filter((s) => s.actor.type !== 'igor' && s.actor.type !== 'operator')
     .map((s) => [
@@ -258,7 +258,7 @@ test('gates, proof, pr and ship leave an artifact; feature none', () => {
   expect(made).toEqual([
     [
       'feature',
-      undefined,
+      'feature',
     ],
     [
       'gates',
