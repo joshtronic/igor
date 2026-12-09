@@ -44,6 +44,27 @@ function isLockFile(path: string): boolean {
   return lockFiles.includes(path.split('/').at(-1) ?? '');
 }
 
+function countOf(root: string, base: string, only: string[]): number {
+  return Number(
+    run(root, [
+      'git',
+      'rev-list',
+      '--count',
+      '--first-parent',
+      ...only,
+      `${base}..HEAD`,
+    ]).out.trim(),
+  );
+}
+
+function throughMerges(root: string, base: string): string {
+  const merges = countOf(root, base, [
+    '--merges',
+  ]);
+  const isAllMerges = merges > 0 && merges === countOf(root, base, []);
+  return isAllMerges ? `, all through ${merges} merged PRs` : '';
+}
+
 export function diffSize(root: string, base: string): string {
   const stat = run(root, [
     'git',
@@ -60,8 +81,9 @@ export function diffSize(root: string, base: string): string {
   const minus = rows.reduce((sum, r) => sum + (Number(r[1]) || 0), 0);
   const tests = rows.filter((r) => isTest(r[2] ?? '')).length;
   const noun = tests === 1 ? 'test file' : 'test files';
-  const lines = `+${plus} −${minus}`;
-  return `📏 ${rows.length} files changed, ${lines} (${tests} ${noun})`;
+  const lines = `+${plus} −${minus} (${tests} ${noun})`;
+  const merged = throughMerges(root, base);
+  return `📏 ${rows.length} files changed, ${lines}${merged}`;
 }
 
 function dependencies(root: string, ref: string): Record<string, string> {
