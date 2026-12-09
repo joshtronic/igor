@@ -22,6 +22,7 @@ const actorTypes = [
   'proof',
   'pr',
   'ship',
+  'feature',
 ] as const;
 
 export type Actor = {
