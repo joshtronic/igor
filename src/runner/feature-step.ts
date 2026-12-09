@@ -1,15 +1,23 @@
+import { existsSync } from 'node:fs';
 import { mergePr, prChecks } from '../forge/index.ts';
 import {
+  branchAt,
   branchOf,
   deleteBranch,
+  fetchBase,
   fetchBranch,
+  gitOutput,
+  hasBase,
   headOf,
+  pushRef,
   removeWorktree,
+  updateBranch,
   worktreeOf,
 } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
-import { childrenOf, featureBranchOf } from '../item/index.ts';
+import { childrenOf, createChild, featureBranchOf } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
+import { mergeMessage } from '../project/index.ts';
 import { openSettled } from './pr-step.ts';
 import { moved, record, recorded } from './record.ts';
 import { cleanUpItem } from './scratch.ts';
@@ -57,6 +65,7 @@ function cleanUp(ctx: Ctx): void {
   const { deps, item, project } = ctx;
   cleanUpItem(project.path, deps.stateDir, item);
   removeWorktree(project.path, `${worktreeOf(deps.stateDir, item.id)}-slices`);
+  removeWorktree(project.path, `${worktreeOf(deps.stateDir, item.id)}-feature`);
   deleteBranch(project.path, `${branchOf(item)}-slices`);
 }
 
@@ -107,8 +116,97 @@ function landed(ctx: Ctx, children: ItemState[]): Worked {
   return merged(ctx, pr, branch);
 }
 
+function syncChild(ctx: Ctx, files: string[]): Worked {
+  const { cfg, deps, item, project } = ctx;
+  const main = cfg.defaultBranch;
+  const feature = featureBranchOf(item);
+  const syncs = childrenOf(deps.store, ctx.w, item.id).filter(
+    (c) => c.family?.slice === null,
+  );
+  const branch = `${branchOf(item)}-sync-${syncs.length + 1}`;
+  branchAt(project.path, branch, `origin/${feature}`);
+  const where = files.join(', ');
+  const id = createChild(deps.store, ctx.w, {
+    branch,
+    base: feature,
+    merges: [
+      main,
+    ],
+    parent: item.id,
+    slice: null,
+    step: 'gates',
+    summary: `Merges ${main} into the feature branch, conflicting in ${where}.`,
+    title: `chore: merge ${main} into the feature`,
+  });
+  return wait(
+    ctx,
+    'conflicts',
+    `conflicts with ${main} in ${files.join(', ')}; #${id} resolves them`,
+  );
+}
+
+function featureTree(ctx: Ctx, feature: string): string {
+  const dir = `${worktreeOf(ctx.deps.stateDir, ctx.item.id)}-feature`;
+  const at = `origin/${feature}`;
+  if (existsSync(dir)) {
+    gitOutput(dir, [
+      'checkout',
+      '-q',
+      '--detach',
+      at,
+    ]);
+  } else {
+    gitOutput(ctx.project.path, [
+      'worktree',
+      'add',
+      '-q',
+      '--detach',
+      dir,
+      at,
+    ]);
+  }
+  return dir;
+}
+
+function keepCurrent(ctx: Ctx, children: ItemState[]): Worked | undefined {
+  const { cfg, item, project } = ctx;
+  const main = cfg.defaultBranch;
+  const feature = featureBranchOf(item);
+  const isSyncing = children.some(
+    (c) => c.family?.slice === null && c.step !== 'done',
+  );
+  fetchBase(project.path, main);
+  fetchBranch(project.path, feature);
+  if (isSyncing || hasBase(project.path, `origin/${feature}`, main)) {
+    return undefined;
+  }
+  const dir = featureTree(ctx, feature);
+  const updated = updateBranch(
+    project.path,
+    dir,
+    main,
+    mergeMessage(cfg, main),
+  );
+  if (updated.state === 'conflicts') {
+    gitOutput(dir, [
+      'merge',
+      '--abort',
+    ]);
+    return syncChild(ctx, updated.files);
+  }
+  if ('out' in updated) {
+    return stop(ctx, 'update_failed', updated.out);
+  }
+  const pushed = pushRef(dir, 'HEAD', feature);
+  return pushed.ok ? undefined : stop(ctx, 'push_failed', pushed.out);
+}
+
 export function featureStep(ctx: Ctx): Worked {
   const children = childrenOf(ctx.deps.store, ctx.w, ctx.item.id);
+  const stale = keepCurrent(ctx, children);
+  if (stale) {
+    return stale;
+  }
   const open = children.filter(
     (c) => c.step !== 'done' && c.abandoned === null,
   );

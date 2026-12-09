@@ -19,7 +19,19 @@ function whyGate(g: GateResult): string {
 }
 
 function behind(ctx: Ctx, path: string): Worked | undefined {
-  const base = ctx.base;
+  for (const base of [
+    ctx.base,
+    ...(ctx.item.family?.merges ?? []),
+  ]) {
+    const stopped = behindOn(ctx, path, base);
+    if (stopped) {
+      return stopped;
+    }
+  }
+  return undefined;
+}
+
+function behindOn(ctx: Ctx, path: string, base: string): Worked | undefined {
   const message = mergeMessage(ctx.cfg, base);
   const updated = updateBranch(ctx.project.path, path, base, message);
   if (updated.state === 'refused') {
