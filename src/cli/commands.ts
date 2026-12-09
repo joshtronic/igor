@@ -13,6 +13,7 @@ import { changeWorkflow } from '../workflow/index.ts';
 import { afterCommand } from './after.ts';
 import type { Command, Ctx, Env, Io } from './ctx.ts';
 import { idOf, onItem, refuse, textOf, usage } from './ctx.ts';
+import { hook } from './hook.ts';
 import { showItem } from './show.ts';
 import { stopCommands } from './stop.ts';
 import { work } from './work.ts';
@@ -136,6 +137,7 @@ function approve(c: Ctx, id: number): string {
 }
 
 const commands: Record<string, Command> = {
+  hook,
   idea,
   inbox,
   init,

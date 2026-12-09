@@ -19,7 +19,46 @@ type Settings = {
     defaultMode: string;
   };
   sandbox: Record<string, unknown>;
+  hooks?: Record<string, unknown>;
 };
+
+const edits = 'Edit|Write|MultiEdit|NotebookEdit';
+
+const cutTimeoutSeconds = 900;
+
+function hookOn(matcher: string, command: string, timeout?: number): unknown {
+  return {
+    matcher,
+    hooks: [
+      {
+        command,
+        type: 'command',
+        ...(timeout === undefined
+          ? {}
+          : {
+              timeout,
+            }),
+      },
+    ],
+  };
+}
+
+function cutHooks(req: RunRequest): Pick<Settings, 'hooks'> {
+  const command = req.cut?.command;
+  return command === undefined
+    ? {}
+    : {
+        hooks: {
+          PostToolUse: [
+            hookOn(edits, `${command} warn`),
+          ],
+          PreToolUse: [
+            hookOn(edits, `${command} edit`),
+            hookOn('Bash', `${command} bash`, cutTimeoutSeconds),
+          ],
+        },
+      };
+}
 
 export function claudeArgs(
   req: RunRequest,
@@ -50,6 +89,7 @@ export function claudeArgs(
 
 export function engineSettings(req: RunRequest): Settings {
   return {
+    ...cutHooks(req),
     autoMemoryEnabled: false,
     permissions: {
       blockWritesOutsideWorkingDirectories: true,
