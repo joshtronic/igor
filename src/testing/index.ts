@@ -97,6 +97,25 @@ export function scratchRepo(branch = 'main'): string {
   return dir;
 }
 
+export function slicingWorktree(
+  repo: string,
+  stateDir: string,
+  itemId: number,
+): string {
+  const dir = join(stateDir, 'worktrees', `${itemId}-slices`);
+  git(
+    repo,
+    'worktree',
+    'add',
+    '-q',
+    '-b',
+    `igor/${itemId}-slices`,
+    dir,
+    'main',
+  );
+  return dir;
+}
+
 export function withOrigin(repo: string): string {
   const origin = realpathSync(mkdtempSync(join(tmpdir(), 'igor-origin-')));
   repos.push(origin);
