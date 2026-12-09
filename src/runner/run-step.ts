@@ -91,8 +91,8 @@ function pushbacksOf(artifact: unknown): BuildPushbacks {
 }
 
 function workdir(ctx: Ctx, artifact: string, seq: number): string {
-  const { cfg, deps, item, project } = ctx;
-  const base = `origin/${cfg.defaultBranch}`;
+  const { deps, item, project } = ctx;
+  const base = `origin/${ctx.base}`;
   return artifact === 'spec'
     ? scratchWorktree(project.path, deps.stateDir, item.id, seq, base)
     : createWorktree(project.path, deps.stateDir, item, base).path;
@@ -116,7 +116,7 @@ function committed(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
 export const oneShotLimit = 400;
 
 function oversized(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
-  const lines = changedLines(cwd, `origin/${ctx.cfg.defaultBranch}`);
+  const lines = changedLines(cwd, `origin/${ctx.base}`);
   return lines > oneShotLimit
     ? recorded(ctx, {
         log: ran.log,

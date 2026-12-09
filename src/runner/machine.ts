@@ -19,8 +19,8 @@ function whyGate(g: GateResult): string {
 }
 
 function behind(ctx: Ctx, path: string): Worked | undefined {
-  const base = ctx.cfg.defaultBranch;
-  const message = mergeMessage(ctx.cfg);
+  const base = ctx.base;
+  const message = mergeMessage(ctx.cfg, base);
   const updated = updateBranch(ctx.project.path, path, base, message);
   if (updated.state === 'refused') {
     return recorded(ctx, {
@@ -60,7 +60,7 @@ export function gatesStep(ctx: Ctx): Worked {
     project.path,
     deps.stateDir,
     item,
-    `origin/${cfg.defaultBranch}`,
+    `origin/${ctx.base}`,
   );
   const stopped = behind(ctx, path);
   if (stopped) {
@@ -101,12 +101,8 @@ function gatesOf(value: unknown): GateResult[] {
 }
 
 export function proofStep(ctx: Ctx): Worked {
-  const { cfg, deps, item, project } = ctx;
-  const diff = diffStat(
-    project.path,
-    `origin/${cfg.defaultBranch}`,
-    branchOf(item),
-  );
+  const { deps, item, project } = ctx;
+  const diff = diffStat(project.path, `origin/${ctx.base}`, branchOf(item));
   const proof = buildProof('low', gatesOf(item.artifacts.gates), diff);
   settle(deps.store, ctx.w, item.id, proof);
   record(ctx, {
