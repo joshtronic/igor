@@ -22,6 +22,7 @@ export type Worked = {
 };
 
 export type Ctx = {
+  base: string;
   cfg: ProjectConfig;
   deps: RunnerDeps;
   item: ItemState;

@@ -1,4 +1,4 @@
-import { isHeld, itemState } from '../item/index.ts';
+import { baseOf, isHeld, itemState } from '../item/index.ts';
 import { readConfig } from '../project/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { withLock } from './lock.ts';
@@ -45,16 +45,19 @@ function ctxFor(deps: RunnerDeps, itemId: number, now: Date): Ctx | undefined {
     return undefined;
   }
   const project = deps.store.projects().find((p) => p.id === item.projectId);
-  return project
-    ? {
-        deps,
-        item,
-        now,
-        project,
-        w,
-        cfg: readConfig(project.path),
-      }
-    : undefined;
+  if (!project) {
+    return undefined;
+  }
+  const cfg = readConfig(project.path);
+  return {
+    cfg,
+    deps,
+    item,
+    now,
+    project,
+    w,
+    base: baseOf(deps.store, w, item, cfg.defaultBranch),
+  };
 }
 
 export async function workOnce(deps: RunnerDeps): Promise<Worked | null> {
