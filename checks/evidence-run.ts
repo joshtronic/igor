@@ -228,3 +228,37 @@ export function shortRef(root: string, ref: string): string {
     ref,
   ]).out.trim();
 }
+
+export function testFiles(
+  root: string,
+  base: string,
+): [
+  string,
+  string,
+][] {
+  return run(root, [
+    'git',
+    'diff',
+    '--name-status',
+    '-M',
+    `${base}...HEAD`,
+  ])
+    .out.split('\n')
+    .filter(Boolean)
+    .map(
+      (
+        line,
+      ): [
+        string,
+        string,
+      ] => {
+        const parts = line.split('\t');
+        const now = parts.at(-1) ?? '';
+        return [
+          parts[0]?.startsWith('R') ? (parts[1] ?? now) : now,
+          now,
+        ];
+      },
+    )
+    .filter(([was, now]) => isTest(was) || isTest(now));
+}
