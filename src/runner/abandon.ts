@@ -2,7 +2,7 @@ import { IgorError } from '../errors/index.ts';
 import { closePr, findOpenPr } from '../forge/index.ts';
 import { branchOf, deleteRemoteBranch, hasRemoteBranch } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
-import { abandon, checkAbandon } from '../item/index.ts';
+import { abandon, checkAbandon, childrenOf } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { cleanUpItem } from './scratch.ts';
@@ -83,6 +83,12 @@ export function abandonItem(
   deleteBranch: boolean,
 ): string {
   const item = checkAbandon(deps.store, changeWorkflow, itemId, reason);
+  const open = childrenOf(deps.store, changeWorkflow, itemId).filter(
+    (c) => c.abandoned === null && c.step !== 'done',
+  );
+  for (const child of open) {
+    abandonItem(deps, child.id, reason, deleteBranch);
+  }
   const { branch, repo } = placeOf(deps.store, item);
   const hasPr = item.artifacts.pr !== undefined;
   if (hasPr) {

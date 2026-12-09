@@ -14,15 +14,15 @@ function stopped(ctx: Ctx, outcome: string, reason: string): Worked {
 }
 
 export function behind(ctx: Ctx, branch: string): Worked | undefined {
-  const { cfg, project } = ctx;
-  const fetched = fetchBase(project.path, cfg.defaultBranch);
+  const { project } = ctx;
+  const fetched = fetchBase(project.path, ctx.base);
   if (!fetched.ok) {
     return stopped(ctx, 'update_failed', fetched.out);
   }
-  if (hasBase(project.path, branch, cfg.defaultBranch)) {
+  if (hasBase(project.path, branch, ctx.base)) {
     return undefined;
   }
-  const reason = `${cfg.defaultBranch} moved; bringing the branch up to date`;
+  const reason = `${ctx.base} moved; bringing the branch up to date`;
   record(ctx, {
     reason,
     ok: true,
@@ -63,7 +63,7 @@ export function prStep(ctx: Ctx): Worked {
   }
   const pr = openPr(deps.ghBin ?? 'gh', project.path, {
     branch,
-    base: cfg.defaultBranch,
+    base: ctx.base,
     body: prBody(item.id, item.artifacts),
     title: item.title,
   });
