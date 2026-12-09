@@ -111,6 +111,7 @@ export function world(): World {
         briefs: {
           build: 'You build.',
           shape: 'You shape.',
+          slice: 'You slice.',
         },
         engine: fakeEngine(
           Object.fromEntries(

@@ -30,7 +30,28 @@
       "artifact": "build",
       "next": {
         "success": "gates",
+        "revise": "approve",
+        "oversized": "slice"
+      }
+    },
+    {
+      "name": "slice",
+      "actor": {
+        "type": "igor"
+      },
+      "artifact": "slices",
+      "next": {
+        "success": "feature",
         "revise": "approve"
+      }
+    },
+    {
+      "name": "feature",
+      "actor": {
+        "type": "feature"
+      },
+      "next": {
+        "success": "done"
       }
     },
     {
