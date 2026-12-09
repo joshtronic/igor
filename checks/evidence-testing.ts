@@ -8,7 +8,6 @@ import {
   isTest,
   runTests,
   shortRef,
-  testRunLimit,
 } from './evidence-run.ts';
 import type { Listed, TestChanges } from './evidence-tests.ts';
 import { listed, movedList, testCount, testList } from './evidence-tests.ts';
@@ -136,12 +135,7 @@ function byFile(list: Case[]): string {
     .join('\n\n');
 }
 
-export function fullSuite(
-  root: string,
-  added: Added,
-  limit = testRunLimit,
-): Part {
-  const ran = runTests(root, [], true, limit);
+export function fullSuite(root: string, added: Added, ran: TestRun): Part {
   const failed = ran.cases.filter((c) => !(c.passed || c.skipped)).length;
   const skipped = ran.cases.filter((c) => c.skipped).length;
   const passed = ran.cases.length - failed - skipped;
