@@ -56,6 +56,10 @@ export function belowOf(
     : undefined;
 }
 
+export function partOf(family: Family): string {
+  return family.slice === null ? 'sync' : `slice ${family.slice}`;
+}
+
 export function featureBranchOf(item: ItemState): string {
   return `${branchOf(item)}-feature`;
 }

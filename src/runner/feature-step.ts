@@ -210,7 +210,8 @@ export function featureStep(ctx: Ctx): Worked {
   const open = children.filter(
     (c) => c.step !== 'done' && c.abandoned === null,
   );
+  const merged = `${children.length - open.length} of ${children.length}`;
   return open.length > 0
-    ? wait(ctx, 'slices_open', `waiting on ${open.length} open slices`)
+    ? wait(ctx, 'slices_open', `${merged} slices merged`)
     : landed(ctx, children);
 }
