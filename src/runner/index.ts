@@ -11,8 +11,9 @@ import { shipStep } from './ship-step.ts';
 import type { Ctx, RunnerDeps, Worked } from './types.ts';
 
 export type { AbandonDeps } from './abandon.ts';
-
 export { abandonItem } from './abandon.ts';
+export type { Cut, CutDeps } from './cut.ts';
+export { cutSlice } from './cut.ts';
 export type { Locked } from './lock.ts';
 export { isWorkerUp } from './lock.ts';
 export { restoreItem } from './restore.ts';

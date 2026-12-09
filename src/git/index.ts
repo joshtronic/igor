@@ -254,3 +254,12 @@ export function commitWork(dir: string, message: string): Ran {
     message,
   ]);
 }
+
+export function branchAt(dir: string, branch: string, ref = 'HEAD'): Ran {
+  return run(dir, [
+    'branch',
+    '-f',
+    branch,
+    ref,
+  ]);
+}
