@@ -221,3 +221,14 @@ test('a conflict with main becomes a child that goes to build', async () => {
   await x.work();
   expect(childrenOf(x.store, w, x.itemId)).toHaveLength(2);
 });
+
+test('the parent says how many slices have merged', async () => {
+  const x = world();
+  atFeature(x);
+  doneSlice(x, 1);
+  openSlice(x);
+  await x.work();
+  expect(String(runsOf(x.store, x.itemId, 'feature').at(-1)?.reason)).toBe(
+    '1 of 2 slices merged',
+  );
+});

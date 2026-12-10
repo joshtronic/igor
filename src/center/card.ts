@@ -1,5 +1,5 @@
 import type { ItemState } from '../item/index.ts';
-import { isHeld, itemState } from '../item/index.ts';
+import { isHeld, itemState, partOf } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
@@ -135,6 +135,14 @@ function noteOf(s: Store, item: ItemState, status: Status, q: Queue): string {
   );
 }
 
+function titleOf(item: ItemState): string {
+  const family = item.family;
+  if (!family) {
+    return item.title;
+  }
+  return `#${family.parent} ${partOf(family)}: ${item.title}`;
+}
+
 export function cardOf(
   s: Store,
   w: Workflow,
@@ -170,6 +178,6 @@ export function cardOf(
     step: item.step,
     steps: w.steps.map((x) => x.name),
     tier: tierOf(item),
-    title: item.title,
+    title: titleOf(item),
   };
 }
