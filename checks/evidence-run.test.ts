@@ -26,9 +26,9 @@ test('a test run past its limit is stopped, keeping its failures', () => {
       'a.test.ts',
     ],
     false,
-    3000,
+    3_000,
   );
-  expect(ran.timedOutAfter).toBe(3000);
+  expect(ran.timedOutAfter).toBe(3_000);
   expect(ran.cases).toEqual([
     {
       file: 'a.test.ts',
@@ -56,7 +56,7 @@ test('a test with no result from a stopped run is not a failure', () => {
     },
     {
       cases: [],
-      timedOutAfter: 600000,
+      timedOutAfter: 600_000,
     },
   );
   expect(shown.lines).toEqual([
@@ -70,7 +70,7 @@ test('a stopped run says so instead of an exit code', () => {
     outcome({
       code: 1,
       out: '',
-      timedOutAfter: 600000,
+      timedOutAfter: 600_000,
     }),
   ).toBe('timed out after 600s ❌');
   expect(
@@ -82,7 +82,7 @@ test('a stopped run says so instead of an exit code', () => {
 });
 
 test('a full suite that is stopped says so', () => {
-  const part = fullSuite(hangingTests(), new Map(), 3000);
+  const part = fullSuite(hangingTests(), new Map(), 3_000);
   expect(part.summary).toBe(
     '❌ timed out after 3s: 0 passed, 1 failed, 0 skipped',
   );

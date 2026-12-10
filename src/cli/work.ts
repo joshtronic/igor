@@ -73,7 +73,7 @@ export async function work(c: Ctx): Promise<number> {
       }
       said = done ? '' : line;
       if (!(done || once)) {
-        await c.io.sleep(10000);
+        await c.io.sleep(10_000);
       }
     } while (!once);
     return 0;

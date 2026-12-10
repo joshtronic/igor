@@ -10,7 +10,7 @@ const scratch = scratchStore();
 const w = changeWorkflow;
 
 function now(): Date {
-  return new Date(Date.now() + 3 * 3600 * 1000);
+  return new Date(Date.now() + 3 * 3_600 * 1_000);
 }
 
 function create(...outcomes: Outcome[]): number {
@@ -175,8 +175,8 @@ test('ages read as now, minutes, hours and days', () => {
   }
   expect(at(0)).toBe('now');
   expect(storeSource(scratch.store(), w).view().cards[0]?.since).toBe('now');
-  expect(at(5 * 60000)).toBe('5m');
-  expect(at(2 * 86400000)).toBe('2d');
+  expect(at(5 * 60_000)).toBe('5m');
+  expect(at(2 * 86_400_000)).toBe('2d');
 });
 
 test('a done item reads as done', () => {

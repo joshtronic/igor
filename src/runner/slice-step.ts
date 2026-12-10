@@ -15,7 +15,7 @@ import { recorded } from './record.ts';
 import { hookFailed } from './retry-notes.ts';
 import type { Ctx, Worked } from './types.ts';
 
-const sliceTimeoutMs = 2 * 60 * 60 * 1000;
+const sliceTimeoutMs = 2 * 60 * 60 * 1_000;
 
 const sliceMaxTurns = 200;
 
