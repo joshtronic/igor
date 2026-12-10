@@ -80,12 +80,13 @@ function service(root: string, files: string[]): ts.LanguageService {
     getCurrentDirectory: () => root,
     getDefaultLibFileName: ts.getDefaultLibFilePath,
     getScriptFileNames: () => files.map((f) => join(root, f)),
-    getScriptSnapshot: (f) =>
-      existsSync(f)
-        ? ts.ScriptSnapshot.fromString(readFileSync(f, 'utf8'))
+    getScriptSnapshot: (path) =>
+      existsSync(path)
+        ? ts.ScriptSnapshot.fromString(readFileSync(path, 'utf8'))
         : undefined,
     getScriptVersion: () => '1',
-    readFile: (f) => (existsSync(f) ? readFileSync(f, 'utf8') : undefined),
+    readFile: (path) =>
+      existsSync(path) ? readFileSync(path, 'utf8') : undefined,
   });
 }
 
@@ -105,10 +106,11 @@ function isImportOrExport(source: ts.SourceFile, at: number): boolean {
 function callSites(
   root: string,
   ls: ts.LanguageService,
-  c: Changed,
+  changed: Changed,
   added: Added,
 ): string[] {
-  const refs = ls.findReferences(join(root, c.file), c.offset) ?? [];
+  const refs =
+    ls.findReferences(join(root, changed.file), changed.offset) ?? [];
   return refs
     .flatMap((r) => r.references)
     .filter((r) => !r.isDefinition)

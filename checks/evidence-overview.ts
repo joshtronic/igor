@@ -5,8 +5,8 @@ export type Part = {
   text: string;
 };
 
-export function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`;
+export function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 
 export function listCount(text: string): number {
@@ -14,8 +14,8 @@ export function listCount(text: string): number {
 }
 
 export function counted(text: string): string {
-  const n = listCount(text);
-  return n === 0 ? 'none' : String(n);
+  const count = listCount(text);
+  return count === 0 ? 'none' : String(count);
 }
 
 export function callerSummary(text: string): string {

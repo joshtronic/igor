@@ -92,14 +92,14 @@ function tally(
       result.existing.add(keyOf(file, name));
       continue;
     }
-    const x = {
+    const touched = {
       file,
       name,
       isChanged: was !== undefined,
     };
-    result.touched.push(x);
+    result.touched.push(touched);
     if (!was) {
-      added.push(x);
+      added.push(touched);
     }
   }
   const gone = [
@@ -128,11 +128,11 @@ function renamed(
   const old = before.get(name);
   let best: Touched | undefined;
   let top = renameAt;
-  for (const x of added.filter((a) => a.renamedFrom === undefined)) {
-    const code = after.get(x.name);
+  for (const touched of added.filter((a) => a.renamedFrom === undefined)) {
+    const code = after.get(touched.name);
     const score = old && code ? sharedChecks(old, code) : 0;
     if (score > top) {
-      best = x;
+      best = touched;
       top = score;
     }
   }
@@ -171,60 +171,60 @@ function moves(before: Tests, after: Tests, touched: Touched[]): Moved[] {
   return found;
 }
 
-export function testCount(t: TestChanges): string {
-  const changed = t.touched.filter((x) => x.isChanged).length;
-  const renames = t.touched.filter((x) => x.renamedFrom).length;
+export function testCount(changes: TestChanges): string {
+  const changed = changes.touched.filter((x) => x.isChanged).length;
+  const renames = changes.touched.filter((x) => x.renamedFrom).length;
   const counts = [
-    `${t.touched.length - changed - renames} added`,
+    `${changes.touched.length - changed - renames} added`,
     `${changed} changed`,
     `${renames} renamed`,
-    `${t.removed.length} removed`,
+    `${changes.removed.length} removed`,
   ];
   return counts.join(', ');
 }
 
-function label(x: Touched): string {
-  if (x.renamedFrom) {
-    return `${x.name} (renamed from "${x.renamedFrom}")`;
+function label(touched: Touched): string {
+  if (touched.renamedFrom) {
+    return `${touched.name} (renamed from "${touched.renamedFrom}")`;
   }
-  return x.isChanged ? `${x.name} (changed)` : x.name;
+  return touched.isChanged ? `${touched.name} (changed)` : touched.name;
 }
 
 function shortened(check: string): string {
   return check.length > 100 ? `${check.slice(0, 99)}…` : check;
 }
 
-export function movedList(t: TestChanges): string {
-  if (t.moved.length === 0) {
+export function movedList(changes: TestChanges): string {
+  if (changes.moved.length === 0) {
     return '';
   }
-  const lines = t.moved.map(
+  const lines = changes.moved.map(
     (m) => `- \`${shortened(m.check)}\` from "${m.from}" into "${m.into}"`,
   );
   return `↪ Checks that moved to another test:\n\n${lines.join('\n')}`;
 }
 
-function namesIn(t: TestChanges, file: string): string[] {
+function namesIn(changes: TestChanges, file: string): string[] {
   return [
-    ...t.touched.filter((x) => x.file === file).map(label),
-    ...t.removed
+    ...changes.touched.filter((x) => x.file === file).map(label),
+    ...changes.removed
       .filter((x) => x.file === file)
       .map((x) => `${x.name} (removed)`),
   ];
 }
 
-export function testList(t: TestChanges): string {
+export function testList(changes: TestChanges): string {
   const files = [
     ...new Set(
       [
-        ...t.touched,
-        ...t.removed,
+        ...changes.touched,
+        ...changes.removed,
       ].map((x) => x.file),
     ),
   ];
   return files
     .map((f) => {
-      const names = namesIn(t, f).map((n) => `- ${n}`);
+      const names = namesIn(changes, f).map((n) => `- ${n}`);
       return `**${f}**\n\n${names.join('\n')}`;
     })
     .join('\n\n');
@@ -232,9 +232,13 @@ export function testList(t: TestChanges): string {
 
 type Results = Pick<TestRun, 'cases' | 'timedOutAfter'>;
 
-function missing(t: TestChanges, results: Results, ran: Set<string>): string[] {
+function missing(
+  changes: TestChanges,
+  results: Results,
+  ran: Set<string>,
+): string[] {
   const { cases } = results;
-  return t.touched
+  return changes.touched
     .filter((x) => !ran.has(keyOf(x.file, x.name)))
     .map((x) => {
       if (results.timedOutAfter !== undefined) {
@@ -248,26 +252,26 @@ function missing(t: TestChanges, results: Results, ran: Set<string>): string[] {
     });
 }
 
-export function listed(t: TestChanges, results: Results): Listed {
+export function listed(changes: TestChanges, results: Results): Listed {
   const { cases } = results;
   const byKey = new Map(
-    t.touched.map((x) => [
+    changes.touched.map((x) => [
       keyOf(x.file, x.name),
       x,
     ]),
   );
   const shown = cases.filter(
-    (c) => !(c.passed && t.existing.has(keyOf(c.file, c.name))),
+    (c) => !(c.passed && changes.existing.has(keyOf(c.file, c.name))),
   );
   const lines = shown.map((c) => {
-    const x = byKey.get(keyOf(c.file, c.name));
-    const name = x ? label(x) : c.name;
+    const touched = byKey.get(keyOf(c.file, c.name));
+    const name = touched ? label(touched) : c.name;
     return caseLine(c, name);
   });
   const ran = new Set(cases.map((c) => keyOf(c.file, c.name)));
   const all = [
     ...lines,
-    ...missing(t, results, ran),
+    ...missing(changes, results, ran),
   ];
   return {
     failed: all.filter((l) => l.startsWith('- ❌')).length,
