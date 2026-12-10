@@ -35,11 +35,11 @@ export function span(text: string, style?: Style, bare?: string): Span {
   };
 }
 
-function cut(s: Span, length: number): Span {
+function cut(piece: Span, length: number): Span {
   return {
-    ...s,
-    bare: s.bare?.slice(0, length),
-    text: s.text.slice(0, length),
+    ...piece,
+    bare: piece.bare?.slice(0, length),
+    text: piece.text.slice(0, length),
   };
 }
 
@@ -52,13 +52,13 @@ export function fit(line: Line, width: number): Line {
   let used = 0;
   const total = lengthOf(line);
   const room = total > width ? width - 1 : width;
-  for (const s of line) {
+  for (const piece of line) {
     const left = room - used;
     if (left <= 0) {
       break;
     }
-    out.push(s.text.length > left ? cut(s, left) : s);
-    used += Math.min(s.text.length, left);
+    out.push(piece.text.length > left ? cut(piece, left) : piece);
+    used += Math.min(piece.text.length, left);
   }
   if (total > width) {
     out.push(span('…', 'dim'));

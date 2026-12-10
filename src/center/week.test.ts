@@ -8,14 +8,14 @@ import { weekLine } from './week.ts';
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function now(): Date {
   return new Date(Date.now() + 1_000);
 }
 
-function shipped(s: Store): void {
-  const id = createItem(s, scratch.projectId(), 'Dark mode');
+function shipped(store: Store): void {
+  const id = createItem(store, scratch.projectId(), 'Dark mode');
   for (const outcome of [
     'success',
     'approve',
@@ -26,26 +26,26 @@ function shipped(s: Store): void {
     'approve',
     'success',
   ] as const) {
-    move(s, w, id, outcome);
+    move(store, workflow, id, outcome);
   }
 }
 
 test('the week line counts shipped, pushbacks, retries and stuck', () => {
-  const s = scratch.store();
-  shipped(s);
-  const id = createItem(s, scratch.projectId(), 'Light mode');
-  move(s, w, id, 'success');
-  pushBack(s, w, id, 'too dark');
-  expect(weekLine(s, w, now())).toBe(
+  const store = scratch.store();
+  shipped(store);
+  const id = createItem(store, scratch.projectId(), 'Light mode');
+  move(store, workflow, id, 'success');
+  pushBack(store, workflow, id, 'too dark');
+  expect(weekLine(store, workflow, now())).toBe(
     'this week: shipped 1 · pushbacks 1 · retried 0 · stuck 0',
   );
 });
 
 test('events older than a week are not counted', () => {
-  const s = scratch.store();
-  shipped(s);
+  const store = scratch.store();
+  shipped(store);
   const later = new Date(Date.now() + 8 * 24 * 3_600 * 1_000);
-  expect(weekLine(s, w, later)).toBe(
+  expect(weekLine(store, workflow, later)).toBe(
     'this week: shipped 0 · pushbacks 0 · retried 0 · stuck 0',
   );
 });
