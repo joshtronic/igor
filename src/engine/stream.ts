@@ -46,7 +46,7 @@ function resetOf(all: Record<string, unknown>[]): string | undefined {
     .map((e) => (isRecord(e.rate_limit_info) ? e.rate_limit_info : {}))
     .find((info) => info.status === 'rejected');
   return limit
-    ? new Date(Number(limit.resetsAt) * 1000).toISOString()
+    ? new Date(Number(limit.resetsAt) * 1_000).toISOString()
     : undefined;
 }
 

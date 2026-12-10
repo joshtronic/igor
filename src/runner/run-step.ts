@@ -27,7 +27,7 @@ import type { Ctx, Worked } from './types.ts';
 
 const summaryCap = 600;
 
-const runTimeoutMs = 30 * 60 * 1000;
+const runTimeoutMs = 30 * 60 * 1_000;
 
 const runMaxTurns = 60;
 

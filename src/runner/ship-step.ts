@@ -7,7 +7,7 @@ import { moved, record, recorded, waitOnBelow } from './record.ts';
 import { cleanUpItem } from './scratch.ts';
 import type { Ctx, Worked } from './types.ts';
 
-const checkWaitMs = 60 * 1000;
+const checkWaitMs = 60 * 1_000;
 
 function bounce(ctx: Ctx, reason: string): Worked {
   record(ctx, {

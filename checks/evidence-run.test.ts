@@ -7,7 +7,7 @@ import { fullSuite } from './evidence-testing.ts';
 import { listed } from './evidence-tests.ts';
 import { outcome } from './evidence-text.ts';
 
-const stopAfter = 8000;
+const stopAfter = 8_000;
 
 function hangingTests(): string {
   const dir = mkdtempSync(join(tmpdir(), 'igor-hang-'));
@@ -58,7 +58,7 @@ test('a test with no result from a stopped run is not a failure', () => {
     },
     {
       cases: [],
-      timedOutAfter: 600000,
+      timedOutAfter: 600_000,
     },
   );
   expect(shown.lines).toEqual([
@@ -72,7 +72,7 @@ test('a stopped run says so instead of an exit code', () => {
     outcome({
       code: 1,
       out: '',
-      timedOutAfter: 600000,
+      timedOutAfter: 600_000,
     }),
   ).toBe('timed out after 600s ❌');
   expect(

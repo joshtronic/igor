@@ -106,7 +106,7 @@ test('ship waits while the checks are still running', async () => {
   expect(stuck(x)).toBeNull();
   expect(merges(x)).toEqual([]);
   expect(await x.work()).toBeNull();
-  x.clock.now = new Date(x.clock.now.getTime() + 60 * 1000);
+  x.clock.now = new Date(x.clock.now.getTime() + 60 * 1_000);
   x.gh.reply(
     'pr checks',
     JSON.stringify([

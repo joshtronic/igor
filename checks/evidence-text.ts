@@ -10,7 +10,7 @@ export function mark(code: number): string {
 
 export function outcome(ran: Ran): string {
   if (ran.timedOutAfter !== undefined) {
-    return `timed out after ${ran.timedOutAfter / 1000}s ❌`;
+    return `timed out after ${ran.timedOutAfter / 1_000}s ❌`;
   }
   return `exit ${ran.code} ${mark(ran.code)}`;
 }

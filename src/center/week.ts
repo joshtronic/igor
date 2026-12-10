@@ -3,7 +3,7 @@ import { isRecord } from '../json/index.ts';
 import type { Event, Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 
-const weekMs = 7 * 24 * 3600 * 1000;
+const weekMs = 7 * 24 * 3_600 * 1_000;
 
 function isShipped(e: Event): boolean {
   return e.type === 'item.moved' && isRecord(e.data) && e.data.to === 'done';
