@@ -1,8 +1,8 @@
 import type { Tmux } from './index.ts';
 
-function sidebarWidth(t: Tmux, window: string): string {
+function sidebarWidth(tmux: Tmux, window: string): string {
   const total = Number(
-    t([
+    tmux([
       'display-message',
       '-p',
       '-t',
@@ -14,18 +14,18 @@ function sidebarWidth(t: Tmux, window: string): string {
 }
 
 export function addSidebar(
-  t: Tmux,
+  tmux: Tmux,
   window: string,
   pane: string,
   command: string,
 ): string {
-  const sidebar = t([
+  const sidebar = tmux([
     'split-window',
     '-h',
     '-b',
     '-d',
     '-l',
-    sidebarWidth(t, window),
+    sidebarWidth(tmux, window),
     '-t',
     pane,
     '-P',
@@ -33,7 +33,7 @@ export function addSidebar(
     '#{pane_id}',
     command,
   ]).out;
-  t([
+  tmux([
     'set-option',
     '-p',
     '-t',
@@ -44,8 +44,8 @@ export function addSidebar(
   return sidebar;
 }
 
-export function sessionPane(t: Tmux, window: string): string {
-  const panes = t([
+export function sessionPane(tmux: Tmux, window: string): string {
+  const panes = tmux([
     'list-panes',
     '-t',
     window,
@@ -56,8 +56,8 @@ export function sessionPane(t: Tmux, window: string): string {
   return found.split('\t')[0] ?? '';
 }
 
-function itemWindows(t: Tmux, session: string): string[] {
-  return t([
+function itemWindows(tmux: Tmux, session: string): string[] {
+  return tmux([
     'list-windows',
     '-t',
     `=${session}`,
@@ -69,8 +69,8 @@ function itemWindows(t: Tmux, session: string): string[] {
     .map((line) => line.split('\t')[0] ?? '');
 }
 
-function roles(t: Tmux, window: string): string[] {
-  return t([
+function roles(tmux: Tmux, window: string): string[] {
+  return tmux([
     'list-panes',
     '-t',
     window,
@@ -79,30 +79,38 @@ function roles(t: Tmux, window: string): string[] {
   ]).out.split('\n');
 }
 
-export function mendWindows(t: Tmux, session: string, sidebar: string): void {
-  for (const window of itemWindows(t, session)) {
-    const panes = roles(t, window);
+export function mendWindows(
+  tmux: Tmux,
+  session: string,
+  sidebar: string,
+): void {
+  for (const window of itemWindows(tmux, session)) {
+    const panes = roles(tmux, window);
     if (!panes.includes('')) {
-      t([
+      tmux([
         'kill-window',
         '-t',
         window,
       ]);
     } else if (!panes.includes('sidebar')) {
-      addSidebar(t, window, sessionPane(t, window), sidebar);
+      addSidebar(tmux, window, sessionPane(tmux, window), sidebar);
     }
   }
 }
 
-export function installMend(t: Tmux, session: string, command: string): void {
-  t([
+export function installMend(
+  tmux: Tmux,
+  session: string,
+  command: string,
+): void {
+  tmux([
     'set-option',
     '-t',
     `=${session}:`,
     '@igor-mend',
     command,
   ]);
-  t([
+  tmux([
     'set-hook',
     '-t',
     `=${session}:`,
