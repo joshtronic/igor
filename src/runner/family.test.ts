@@ -5,7 +5,7 @@ import { createChild, itemState } from '../item/index.ts';
 import { git } from '../testing/index.ts';
 import { abandonItem } from './index.ts';
 import type { World } from './world.ts';
-import { newWorld, workflow } from './world.ts';
+import { createWorld, workflow } from './world.ts';
 
 const feature = 'igor/1-add-a-dark-mode-feature';
 
@@ -46,7 +46,7 @@ async function toChildPr(world: World): Promise<number> {
 }
 
 test('gates merge the slice base in, not main', async () => {
-  const world = newWorld();
+  const world = createWorld();
   const id = sliceOne(world);
   await world.work();
   await world.work();
@@ -56,7 +56,7 @@ test('gates merge the slice base in, not main', async () => {
 });
 
 test("a slice's PR is opened against its base", async () => {
-  const world = newWorld();
+  const world = createWorld();
   const id = await toChildPr(world);
   const create = world.gh.calls().find((c) => c.args[1] === 'create');
   expect(create?.args.slice(0, 6)).toEqual([
@@ -71,7 +71,7 @@ test("a slice's PR is opened against its base", async () => {
 });
 
 test('abandoning a parent abandons its open children', () => {
-  const world = newWorld();
+  const world = createWorld();
   const id = sliceOne(world);
   abandonItem(
     {

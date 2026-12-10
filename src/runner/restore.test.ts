@@ -12,7 +12,7 @@ import {
   toBuild,
   toReview,
   workflow as w,
-  newWorld as world,
+  createWorld as world,
 } from './world.ts';
 
 function deps(x: World): Parameters<typeof restoreItem>[0] {
