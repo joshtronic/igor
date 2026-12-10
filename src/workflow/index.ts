@@ -10,7 +10,6 @@ export const outcomes = [
   'behind',
   'approved',
   'revise',
-  'oversized',
   'sliced',
 ] as const;
 
