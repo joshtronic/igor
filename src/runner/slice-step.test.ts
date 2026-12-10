@@ -51,7 +51,7 @@ test('slicing starts from main, with cut hooks and a reference', async () => {
   });
   const req = world.seen.at(-1);
   expect(req?.cwd).toBe(join(world.stateDir, 'worktrees', '1-slices'));
-  expect(req?.cut?.command).toBe('igor hook --item 1');
+  expect(req?.cut?.command).toBe('igor hook --item 1 --base main');
   expect(req?.brief).toBe('You slice.');
   const reference = join(world.stateDir, 'items', '1', 'reference.diff');
   expect(req?.context).toContain(reference);
