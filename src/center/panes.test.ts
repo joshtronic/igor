@@ -7,18 +7,18 @@ import { storeSource } from './store-source.ts';
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function create(...outcomes: Outcome[]): number {
-  return itemAt(scratch, w, outcomes);
+  return itemAt(scratch, workflow, outcomes);
 }
 
-function source(): ReturnType<typeof storeSource> {
-  return storeSource(scratch.store(), w);
+function createSource(): ReturnType<typeof storeSource> {
+  return storeSource(scratch.store(), workflow);
 }
 
 function cards(): ReturnType<ReturnType<typeof storeSource>['view']>['cards'] {
-  return source().view().cards;
+  return createSource().view().cards;
 }
 
 function started(id: number, step: string): void {
@@ -38,29 +38,29 @@ test('the item the worker started is working, while the worker runs', () => {
     note: 'Igor is opening the PR',
     status: 'working',
   });
-  const idle = storeSource(scratch.store(), w, {
+  const idle = storeSource(scratch.store(), workflow, {
     isWorkerUp: () => false,
   });
   expect(idle.view().cards[0]?.status).toBe('queued');
-  move(scratch.store(), w, id, 'success');
+  move(scratch.store(), workflow, id, 'success');
   expect(cards()[0]?.status).toBe('waiting');
 });
 
 test('the view carries the week in its strip', () => {
-  expect(source().view().stats).toStartWith('this week: shipped 0');
+  expect(createSource().view().stats).toStartWith('this week: shipped 0');
 });
 
 test('the view moves to the pane of the selected item', () => {
   create('success');
   const id = create();
   started(id, 'shape');
-  const s = storeSource(scratch.store(), w, {
+  const source = storeSource(scratch.store(), workflow, {
     selection: {
       get: () => id,
       set: () => undefined,
     },
   });
-  expect(s.reload(s.view())).toMatchObject({
+  expect(source.reload(source.view())).toMatchObject({
     cursor: 0,
     pane: 'working',
   });
@@ -68,12 +68,12 @@ test('the view moves to the pane of the selected item', () => {
 
 test('a view whose pane empties moves to the first pane with cards', () => {
   create();
-  const s = source();
+  const source = createSource();
   const finished = {
-    ...s.view(),
+    ...source.view(),
     pane: 'finished' as const,
   };
-  expect(s.reload(finished).pane).toBe('backlog');
+  expect(source.reload(finished).pane).toBe('backlog');
 });
 
 test('an abandoned item is finished, with its reason as the note', () => {
@@ -87,23 +87,23 @@ test('an abandoned item is finished, with its reason as the note', () => {
     itemId: id,
     type: 'item.abandoned',
   });
-  const s = source();
+  const source = createSource();
   expect(cards().find((c) => c.id === id)).toMatchObject({
     note: 'abandoned: not now',
     restoresAt: 'approve',
     status: 'abandoned',
   });
   const done = {
-    ...s.view(),
+    ...source.view(),
     pane: 'finished' as const,
   };
-  expect(s.reload(done).cards.some((c) => c.id === id)).toBe(true);
+  expect(source.reload(done).cards.some((c) => c.id === id)).toBe(true);
 });
 
 test('abandoning goes through the command center it was given', () => {
   const id = create('success');
   const asked: unknown[] = [];
-  const given = storeSource(scratch.store(), w, {
+  const given = storeSource(scratch.store(), workflow, {
     abandon: (itemId, reason, deleteBranch): string => {
       asked.push([
         itemId,
@@ -127,7 +127,7 @@ test('abandoning goes through the command center it was given', () => {
       true,
     ],
   ]);
-  expect(source().act(action)).toBe(
+  expect(createSource().act(action)).toBe(
     'abandoning works only in the real command center',
   );
 });
@@ -135,10 +135,10 @@ test('abandoning goes through the command center it was given', () => {
 test('a shelved item waits in the backlog, with its reason as the note', () => {
   const queued = create('success', 'approve');
   const id = create('success');
-  shelve(scratch.store(), w, id, 'after the launch');
-  const s = source();
-  const backlog = s.reload({
-    ...s.view(),
+  shelve(scratch.store(), workflow, id, 'after the launch');
+  const source = createSource();
+  const backlog = source.reload({
+    ...source.view(),
     pane: 'backlog' as const,
   });
   expect(
@@ -163,29 +163,29 @@ test('a shelved item waits in the backlog, with its reason as the note', () => {
 
 test('shelve and resume act on the store, restore on what it was given', () => {
   const id = create('success');
-  const s = source();
+  const source = createSource();
   expect(
-    s.act({
+    source.act({
       itemId: id,
       kind: 'shelve',
       text: 'later',
     }),
   ).toBe(`#${id} shelved`);
   expect(
-    s.act({
+    source.act({
       itemId: id,
       kind: 'resume',
     }),
   ).toBe(`#${id} resumed at approve`);
-  expect(itemState(scratch.store(), w, id).shelved).toBeNull();
+  expect(itemState(scratch.store(), workflow, id).shelved).toBeNull();
   const restore = {
     itemId: id,
     kind: 'restore' as const,
   };
-  expect(s.act(restore)).toBe(
+  expect(source.act(restore)).toBe(
     'restoring works only in the real command center',
   );
-  const given = storeSource(scratch.store(), w, {
+  const given = storeSource(scratch.store(), workflow, {
     restore: (itemId): string => `#${itemId} restored`,
   });
   expect(given.act(restore)).toBe(`#${id} restored`);
