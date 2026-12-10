@@ -19,12 +19,12 @@ export function addedLines(root: string, base: string): Added {
       file = line.replace(/^\+\+\+ (b\/)?/, '');
       continue;
     }
-    const m = hunk.exec(line);
-    if (m) {
-      const start = Number(m[1]);
+    const match = hunk.exec(line);
+    if (match) {
+      const start = Number(match[1]);
       const lines = added.get(file) ?? new Set<number>();
-      for (let n = 0; n < Number(m[2] ?? 1); n += 1) {
-        lines.add(start + n);
+      for (let offset = 0; offset < Number(match[2] ?? 1); offset += 1) {
+        lines.add(start + offset);
       }
       added.set(file, lines);
     }

@@ -19,11 +19,11 @@ export function command(parts: string[]): string {
   return `\`${parts.join(' ')}\``;
 }
 
-export function caseLine(c: Case, name = c.name): string {
-  if (c.skipped) {
+export function caseLine(testCase: Case, name = testCase.name): string {
+  if (testCase.skipped) {
     return `- ⏭️ ${name} (skipped)`;
   }
-  return `- ${c.passed ? '✅' : '❌'} ${name}`;
+  return `- ${testCase.passed ? '✅' : '❌'} ${name}`;
 }
 
 export function caseList(list: Case[]): string {

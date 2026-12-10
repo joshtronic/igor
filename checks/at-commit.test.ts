@@ -94,18 +94,18 @@ test('withCommit brings node_modules along', async () => {
 });
 
 test('pushedCommits lists each pushed commit once, skipping deletes', () => {
-  const a = 'a'.repeat(40);
-  const b = 'b'.repeat(40);
+  const first = 'a'.repeat(40);
+  const second = 'b'.repeat(40);
   const stdin = [
-    `refs/heads/one ${a} refs/heads/one ${zero}`,
-    `refs/heads/two ${b} refs/heads/two ${a}`,
-    `refs/heads/three ${a} refs/heads/three ${zero}`,
-    `(delete) ${zero} refs/heads/gone ${b}`,
+    `refs/heads/one ${first} refs/heads/one ${zero}`,
+    `refs/heads/two ${second} refs/heads/two ${first}`,
+    `refs/heads/three ${first} refs/heads/three ${zero}`,
+    `(delete) ${zero} refs/heads/gone ${second}`,
     '',
   ].join('\n');
   expect(pushedCommits(stdin)).toEqual([
-    a,
-    b,
+    first,
+    second,
   ]);
 });
 
