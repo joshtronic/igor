@@ -8,13 +8,13 @@ import { logError } from './index.ts';
 
 const now = new Date('2026-12-04T12:00:00Z');
 
-function logged(e: unknown): {
+function logged(error: unknown): {
   entries: unknown[];
   line: string;
   path: string;
 } {
   const dir = join(mkdtempSync(join(tmpdir(), 'igor-log-')), 'state');
-  const line = logError(dir, e, now);
+  const line = logError(dir, error, now);
   const path = join(dir, 'igor.log');
   const entries = readFileSync(path, 'utf8')
     .split('\n')
@@ -53,8 +53,8 @@ test('a failed cleanup keeps the error it would have hidden', () => {
   let thrown: unknown;
   try {
     work();
-  } catch (e) {
-    thrown = e;
+  } catch (error) {
+    thrown = error;
   }
   const { entries, line } = logged(thrown);
   expect(entries[0]).toMatchObject({
@@ -69,10 +69,10 @@ test('a failed cleanup keeps the error it would have hidden', () => {
 });
 
 test('an error that wraps another logs its cause', () => {
-  const e = new TypeError('outer', {
+  const error = new TypeError('outer', {
     cause: new RangeError('inner'),
   });
-  expect(logged(e).entries[0]).toMatchObject({
+  expect(logged(error).entries[0]).toMatchObject({
     cause: {
       message: 'inner',
     },

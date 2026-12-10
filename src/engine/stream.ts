@@ -11,32 +11,32 @@ function events(lines: string[], note: Note): Record<string, unknown>[] {
       return [];
     }
     try {
-      const e = parseJson(line, 'a stream line');
-      return isRecord(e)
+      const parsed = parseJson(line, 'a stream line');
+      return isRecord(parsed)
         ? [
-            e,
+            parsed,
           ]
         : [];
-    } catch (e) {
-      note(`igor: stream line ${i + 1} is not JSON: ${headline(e)}`);
+    } catch (error) {
+      note(`igor: stream line ${i + 1} is not JSON: ${headline(error)}`);
       return [];
     }
   });
 }
 
-function headline(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+function headline(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
-function text(v: unknown): string {
-  return typeof v === 'string' ? v : '';
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }
 
 function usageOf(result: Record<string, unknown>): Parsed['usage'] {
-  const u = isRecord(result.usage) ? result.usage : {};
+  const usage = isRecord(result.usage) ? result.usage : {};
   return {
-    inputTokens: Number(u.input_tokens) || 0,
-    outputTokens: Number(u.output_tokens) || 0,
+    inputTokens: Number(usage.input_tokens) || 0,
+    outputTokens: Number(usage.output_tokens) || 0,
   };
 }
 

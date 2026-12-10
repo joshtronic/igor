@@ -35,12 +35,12 @@ const saved = existsSync(store)
   ? parseJson(readFileSync(store, 'utf8'), store)
   : {};
 
-for (const [branch, n] of Object.entries(isRecord(saved) ? saved : {})) {
-  prs[branch] = Number(n);
+for (const [branch, value] of Object.entries(isRecord(saved) ? saved : {})) {
+  prs[branch] = Number(value);
 }
 
-function urlOf(n: number): string {
-  return `https://github.com/someone/repo/pull/${n}`;
+function urlOf(prNumber: number): string {
+  return `https://github.com/someone/repo/pull/${prNumber}`;
 }
 
 function flag(name: string): string {
@@ -98,24 +98,24 @@ if (verb === 'view') {
 }
 
 if (verb === 'list') {
-  const n = prs[flag('--head')];
+  const prNumber = prs[flag('--head')];
   const found =
-    n === undefined
+    prNumber === undefined
       ? []
       : [
           {
-            number: n,
-            url: urlOf(n),
+            number: prNumber,
+            url: urlOf(prNumber),
           },
         ];
   console.log(JSON.stringify(found));
 }
 
 if (verb === 'create') {
-  const n = Object.keys(prs).length + 1;
-  prs[flag('--head')] = n;
+  const prNumber = Object.keys(prs).length + 1;
+  prs[flag('--head')] = prNumber;
   writeFileSync(store, JSON.stringify(prs));
-  console.log(urlOf(n));
+  console.log(urlOf(prNumber));
 }
 
 const shut = join(dir, 'closed.json');
@@ -133,11 +133,11 @@ function closedPrs(): Record<string, number> {
 }
 
 if (verb === 'close') {
-  const n = Number(args[2]);
+  const prNumber = Number(args[2]);
   const shelf = closedPrs();
   for (const [branch, open] of Object.entries(prs)) {
-    if (open === n) {
-      shelf[branch] = n;
+    if (open === prNumber) {
+      shelf[branch] = prNumber;
       delete prs[branch];
     }
   }
@@ -146,10 +146,10 @@ if (verb === 'close') {
 }
 
 if (verb === 'reopen') {
-  const n = Number(args[2]);
+  const prNumber = Number(args[2]);
   for (const [branch, was] of Object.entries(closedPrs())) {
-    if (was === n) {
-      prs[branch] = n;
+    if (was === prNumber) {
+      prs[branch] = prNumber;
     }
   }
   writeFileSync(store, JSON.stringify(prs));
