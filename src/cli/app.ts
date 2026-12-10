@@ -46,7 +46,7 @@ export function stateDir(): string {
   return dirsOf(process.env, homedir()).state;
 }
 
-function stateStore(): Store {
+function openStateStore(): Store {
   mkdirSync(stateDir(), {
     recursive: true,
   });
@@ -128,7 +128,7 @@ function sourceFor(store: Store, open: (itemId: number) => string): Source {
 }
 
 export async function sidebar(): Promise<void> {
-  const store = stateStore();
+  const store = openStateStore();
   await runCenter(sourceFor(store, (itemId) => openFromSidebar(store, itemId)));
   store.close();
 }
@@ -143,7 +143,7 @@ function place(): Place {
 }
 
 export async function board(): Promise<void> {
-  const store = stateStore();
+  const store = openStateStore();
   const toFolder = follow((folder) => setFolder(tmux, sessionName, folder));
   const tick: Ticker = (view) => {
     if (view.frame % 10 === 0) {
@@ -178,7 +178,7 @@ export async function board(): Promise<void> {
 }
 
 export async function session(itemId: number): Promise<void> {
-  const store = stateStore();
+  const store = openStateStore();
   const said = await openSession(
     {
       stateDir: stateDir(),
@@ -213,7 +213,7 @@ export async function attach(): Promise<number> {
   });
   applyConfig(tmux, configFile);
   installMend(tmux, sessionName, igor('mend'));
-  const store = stateStore();
+  const store = openStateStore();
   openWorkers(place(), store);
   store.close();
   const isInside = process.env.TMUX !== undefined && socket === undefined;
