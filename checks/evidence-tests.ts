@@ -4,7 +4,7 @@ import { caseLine } from './evidence-text.ts';
 import type { TestCode } from './test-code.ts';
 import { checkKey, sharedChecks, testsIn } from './test-code.ts';
 
-type Touched = {
+export type Touched = {
   file: string;
   isChanged: boolean;
   name: string;
@@ -174,7 +174,7 @@ export function testCount(changes: TestChanges): string {
   return counts.join(', ');
 }
 
-function label(touched: Touched): string {
+export function label(touched: Touched): string {
   if (touched.renamedFrom) {
     return `${touched.name} (renamed from "${touched.renamedFrom}")`;
   }
