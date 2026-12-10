@@ -107,7 +107,7 @@ test('a build closes only the open pushbacks it lists, on its item', () => {
 
 test('a 300KB note comes back whole', () => {
   const id = at('success');
-  const note = 'n'.repeat(300 * 1024);
+  const note = 'n'.repeat(300 * 1_024);
   pushBack(scratch.store(), w, id, note);
   expect(state(id).openPushbacks[0]?.note).toBe(note);
 });

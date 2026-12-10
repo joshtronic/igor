@@ -1,8 +1,10 @@
+import type { PrRequest } from '../forge/index.ts';
 import { forgeNames, openPr, prBody } from '../forge/index.ts';
 import { branchOf, fetchBase, hasBase, pushBranch } from '../git/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
-import { moved, record, recorded } from './record.ts';
+import { evidencePr } from './pr-evidence.ts';
+import { moved, record, recorded, waitOnBelow } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
 
 function stopped(ctx: Ctx, outcome: string, reason: string): Worked {
@@ -14,15 +16,15 @@ function stopped(ctx: Ctx, outcome: string, reason: string): Worked {
 }
 
 export function behind(ctx: Ctx, branch: string): Worked | undefined {
-  const { cfg, project } = ctx;
-  const fetched = fetchBase(project.path, cfg.defaultBranch);
+  const { project } = ctx;
+  const fetched = fetchBase(project.path, ctx.base);
   if (!fetched.ok) {
     return stopped(ctx, 'update_failed', fetched.out);
   }
-  if (hasBase(project.path, branch, cfg.defaultBranch)) {
+  if (hasBase(project.path, branch, ctx.base)) {
     return undefined;
   }
-  const reason = `${cfg.defaultBranch} moved; bringing the branch up to date`;
+  const reason = `${ctx.base} moved; bringing the branch up to date`;
   record(ctx, {
     reason,
     ok: true,
@@ -31,7 +33,7 @@ export function behind(ctx: Ctx, branch: string): Worked | undefined {
   return moved(ctx, 'behind', reason);
 }
 
-function isStillApproved(ctx: Ctx): boolean {
+export function isStillApproved(ctx: Ctx): boolean {
   const moves = ctx.deps.store
     .events({
       itemId: ctx.item.id,
@@ -46,27 +48,9 @@ function isStillApproved(ctx: Ctx): boolean {
   );
 }
 
-export function prStep(ctx: Ctx): Worked {
-  const { cfg, deps, item, project } = ctx;
-  if (cfg.forge !== 'github') {
-    const name = forgeNames[cfg.forge];
-    return stopped(ctx, 'refused', `${name} isn't supported yet`);
-  }
-  const branch = branchOf(item);
-  const stale = behind(ctx, branch);
-  if (stale) {
-    return stale;
-  }
-  const pushed = pushBranch(project.path, branch);
-  if (!pushed.ok) {
-    return stopped(ctx, 'push_failed', pushed.out);
-  }
-  const pr = openPr(deps.ghBin ?? 'gh', project.path, {
-    branch,
-    base: cfg.defaultBranch,
-    body: prBody(item.id, item.artifacts),
-    title: item.title,
-  });
+export function openSettled(ctx: Ctx, req: PrRequest): number | Worked {
+  const { deps, item, project } = ctx;
+  const pr = openPr(deps.ghBin ?? 'gh', project.path, req);
   if (!pr.ok) {
     return stopped(ctx, 'pr_failed', pr.out);
   }
@@ -74,6 +58,38 @@ export function prStep(ctx: Ctx): Worked {
     number: pr.number,
     url: pr.url,
   });
+  return pr.number;
+}
+
+export function prStep(ctx: Ctx): Worked {
+  const { cfg, item, project } = ctx;
+  if (cfg.forge !== 'github') {
+    const name = forgeNames[cfg.forge];
+    return stopped(ctx, 'refused', `${name} isn't supported yet`);
+  }
+  const branch = branchOf(item);
+  const stale =
+    waitOnBelow(ctx, (b) => b.artifacts.pr !== undefined, "'s PR")
+    ?? behind(ctx, branch);
+  if (stale) {
+    return stale;
+  }
+  if (cfg.evidence && cfg.bodyCheck) {
+    return evidencePr(ctx, branch);
+  }
+  const pushed = pushBranch(project.path, branch);
+  if (!pushed.ok) {
+    return stopped(ctx, 'push_failed', pushed.out);
+  }
+  const pr = openSettled(ctx, {
+    branch,
+    base: ctx.base,
+    body: prBody(item.id, item.artifacts),
+    title: item.title,
+  });
+  if (typeof pr !== 'number') {
+    return pr;
+  }
   const outcome = isStillApproved(ctx) ? 'approved' : 'success';
   record(ctx, {
     outcome,

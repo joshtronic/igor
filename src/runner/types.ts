@@ -12,6 +12,7 @@ export type RunnerDeps = {
   ghBin?: string;
   now?: () => Date;
   projectId?: number;
+  self?: string;
 };
 
 export type Worked = {
@@ -22,6 +23,7 @@ export type Worked = {
 };
 
 export type Ctx = {
+  base: string;
   cfg: ProjectConfig;
   deps: RunnerDeps;
   item: ItemState;

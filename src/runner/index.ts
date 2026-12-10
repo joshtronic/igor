@@ -1,6 +1,7 @@
-import { isHeld, itemState } from '../item/index.ts';
+import { baseOf, isHeld, itemState } from '../item/index.ts';
 import { readConfig } from '../project/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
+import { featureStep } from './feature-step.ts';
 import { withLock } from './lock.ts';
 import { gatesStep, proofStep } from './machine.ts';
 import { prStep } from './pr-step.ts';
@@ -11,8 +12,9 @@ import { shipStep } from './ship-step.ts';
 import type { Ctx, RunnerDeps, Worked } from './types.ts';
 
 export type { AbandonDeps } from './abandon.ts';
-
 export { abandonItem } from './abandon.ts';
+export type { Cut, CutDeps } from './cut.ts';
+export { cutSlice } from './cut.ts';
 export type { Locked } from './lock.ts';
 export { isWorkerUp } from './lock.ts';
 export { restoreItem } from './restore.ts';
@@ -32,6 +34,9 @@ function stepFor(ctx: Ctx): Promise<Worked> | Worked {
   if (actor?.type === 'pr') {
     return prStep(ctx);
   }
+  if (actor?.type === 'feature') {
+    return featureStep(ctx);
+  }
   return actor?.type === 'proof' ? proofStep(ctx) : shipStep(ctx);
 }
 
@@ -45,16 +50,19 @@ function ctxFor(deps: RunnerDeps, itemId: number, now: Date): Ctx | undefined {
     return undefined;
   }
   const project = deps.store.projects().find((p) => p.id === item.projectId);
-  return project
-    ? {
-        deps,
-        item,
-        now,
-        project,
-        w,
-        cfg: readConfig(project.path),
-      }
-    : undefined;
+  if (!project) {
+    return undefined;
+  }
+  const cfg = readConfig(project.path);
+  return {
+    cfg,
+    deps,
+    item,
+    now,
+    project,
+    w,
+    base: baseOf(deps.store, w, item, cfg.defaultBranch),
+  };
 }
 
 export async function workOnce(deps: RunnerDeps): Promise<Worked | null> {

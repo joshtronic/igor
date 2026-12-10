@@ -211,7 +211,7 @@ function openDatabase(dir: string, busyMs: number): Database {
   return db;
 }
 
-export function openStore(dir: string, busyMs = 5000): Store {
+export function openStore(dir: string, busyMs = 5_000): Store {
   const db = openDatabase(dir, busyMs);
   return {
     addItem: (projectId) => addItem(db, projectId),

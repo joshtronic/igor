@@ -9,7 +9,6 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
-import { capHook } from './cap.ts';
 import type { Engine, RunRequest, RunResult } from './index.ts';
 import { parseStream } from './stream.ts';
 
@@ -23,24 +22,42 @@ type Settings = {
   hooks?: Record<string, unknown>;
 };
 
-function capHooks(req: RunRequest): Pick<Settings, 'hooks'> {
-  return req.cap
-    ? {
+const edits = 'Edit|Write|MultiEdit|NotebookEdit';
+
+const cutTimeoutSeconds = 900;
+
+function hookOn(matcher: string, command: string, timeout?: number): unknown {
+  return {
+    matcher,
+    hooks: [
+      {
+        command,
+        type: 'command',
+        ...(timeout === undefined
+          ? {}
+          : {
+              timeout,
+            }),
+      },
+    ],
+  };
+}
+
+function cutHooks(req: RunRequest): Pick<Settings, 'hooks'> {
+  const command = req.cut?.command;
+  return command === undefined
+    ? {}
+    : {
         hooks: {
+          PostToolUse: [
+            hookOn(edits, `${command} warn`),
+          ],
           PreToolUse: [
-            {
-              hooks: [
-                {
-                  command: capHook(req.cap.base, req.cap.lines),
-                  type: 'command',
-                },
-              ],
-              matcher: 'Edit|Write|MultiEdit|NotebookEdit',
-            },
+            hookOn(edits, `${command} edit`),
+            hookOn('Bash', `${command} bash`, cutTimeoutSeconds),
           ],
         },
-      }
-    : {};
+      };
 }
 
 export function claudeArgs(
@@ -72,7 +89,7 @@ export function claudeArgs(
 
 export function engineSettings(req: RunRequest): Settings {
   return {
-    ...capHooks(req),
+    ...cutHooks(req),
     autoMemoryEnabled: false,
     permissions: {
       blockWritesOutsideWorkingDirectories: true,

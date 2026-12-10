@@ -8,6 +8,7 @@ import type { Locked, Worked } from '../runner/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Ctx } from './commands.ts';
+import { selfCommand } from './self.ts';
 import { supervise } from './supervise.ts';
 
 function workedLine(done: Worked): string {
@@ -55,6 +56,7 @@ export async function work(c: Ctx): Promise<number> {
     }),
     ghBin: c.env.ghBin,
     projectId: c.args.includes('--project') ? projects[0]?.id : undefined,
+    self: selfCommand(c.env.stateDir, undefined),
     stateDir: c.env.stateDir,
     store: c.store,
   };
@@ -71,7 +73,7 @@ export async function work(c: Ctx): Promise<number> {
       }
       said = done ? '' : line;
       if (!(done || once)) {
-        await c.io.sleep(10000);
+        await c.io.sleep(10_000);
       }
     } while (!once);
     return 0;

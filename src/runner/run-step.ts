@@ -2,12 +2,10 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunResult } from '../engine/index.ts';
 import {
-  changedFiles,
   changedLines,
   commitWork,
   conflictsLeft,
   createWorktree,
-  keepOnly,
 } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { itemState, settle } from '../item/index.ts';
@@ -15,16 +13,21 @@ import { isRecord } from '../json/index.ts';
 import type { BuildPushbacks } from '../pushback/index.ts';
 import { resolveFromBuild } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
-import { failed, moved, record, recorded, runCount, runsOf } from './record.ts';
+import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { scratchWorktree } from './scratch.ts';
-import { splitNotes } from './split-notes.ts';
+import {
+  cutLeftover,
+  prepareSlicing,
+  sliceNotes,
+  sliceRequest,
+} from './slice-step.ts';
 import type { Ctx, Worked } from './types.ts';
 
 const summaryCap = 600;
 
-const runTimeoutMs = 30 * 60 * 1000;
+const runTimeoutMs = 30 * 60 * 1_000;
 
 const runMaxTurns = 60;
 
@@ -63,11 +66,10 @@ export function contextFor(s: Store, item: ItemState): string {
           ...open,
         ]),
     ...failureNotes(s, item),
-    ...splitNotes(s, item),
   ].join('\n');
 }
 
-function capped(artifact: unknown): unknown {
+function trimmed(artifact: unknown): unknown {
   if (!isRecord(artifact) || typeof artifact.summary !== 'string') {
     return artifact;
   }
@@ -95,25 +97,14 @@ function pushbacksOf(artifact: unknown): BuildPushbacks {
 }
 
 function workdir(ctx: Ctx, artifact: string, seq: number): string {
-  const { cfg, deps, item, project } = ctx;
-  const base = `origin/${cfg.defaultBranch}`;
+  const { deps, item, project } = ctx;
+  const base = `origin/${ctx.base}`;
+  if (artifact === 'slices') {
+    return prepareSlicing(ctx);
+  }
   return artifact === 'spec'
     ? scratchWorktree(project.path, deps.stateDir, item.id, seq, base)
-    : startFromProbe(
-        ctx,
-        createWorktree(project.path, deps.stateDir, item, base).path,
-        base,
-      );
-}
-
-function startFromProbe(ctx: Ctx, path: string, base: string): string {
-  const last = runsOf(ctx.deps.store, ctx.item.id, 'build').at(-1);
-  const spec = ctx.item.artifacts.spec;
-  const files = isRecord(spec) && Array.isArray(spec.files) ? spec.files : [];
-  if (last?.outcome === 'capped' && files.length > 0) {
-    keepOnly(path, base, files.map(String));
-  }
-  return path;
+    : createWorktree(project.path, deps.stateDir, item, base).path;
 }
 
 function committed(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
@@ -131,42 +122,33 @@ function committed(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
   return commit.ok ? undefined : hookFailed(ctx, ran, commit.out);
 }
 
-const capLines = 400;
+export const oneShotLimit = 400;
 
-function isFirstBuild(ctx: Ctx): boolean {
-  return !ctx.deps.store
-    .events({
-      itemId: ctx.item.id,
-    })
-    .some(
-      (e) =>
-        e.type === 'run.recorded'
-        && isRecord(e.data)
-        && e.data.step === 'build',
-    );
-}
-
-function tooBig(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
-  const base = `origin/${ctx.cfg.defaultBranch}`;
-  if (changedLines(cwd, base) <= capLines) {
+function oversized(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
+  const lines = changedLines(cwd, `origin/${ctx.base}`);
+  if (lines <= oneShotLimit) {
     return undefined;
   }
-  if (!isFirstBuild(ctx)) {
-    return recorded(ctx, {
-      log: ran.log,
-      ok: false,
-      outcome: 'too_big',
-      reason: `the build passed ${capLines} lines`,
-    });
-  }
-  settle(ctx.deps.store, ctx.w, ctx.item.id, capped(ran.artifact));
+  const reason = `the one-shot is ${lines} lines, past ${oneShotLimit}`;
   record(ctx, {
-    files: changedFiles(cwd, base),
+    reason,
     log: ran.log,
     ok: true,
-    outcome: 'capped',
+    outcome: 'oversized',
   });
-  return moved(ctx, 'capped');
+  return moved(ctx, 'oversized', reason);
+}
+
+function afterSettled(
+  ctx: Ctx,
+  ran: RunResult,
+  artifact: string,
+  cwd: string,
+): Worked | undefined {
+  if (artifact === 'build') {
+    return oversized(ctx, ran, cwd);
+  }
+  return artifact === 'slices' ? cutLeftover(ctx, ran, cwd) : undefined;
 }
 
 function settled(
@@ -184,21 +166,21 @@ function settled(
       reason: `artifact failed its format check: ${problem}`,
     });
   }
-  const refused =
-    artifact === 'build'
-      ? (committed(ctx, ran, cwd) ?? tooBig(ctx, ran, cwd))
-      : undefined;
+  const refused = artifact === 'build' ? committed(ctx, ran, cwd) : undefined;
   if (refused) {
     return refused;
   }
-  settle(ctx.deps.store, ctx.w, ctx.item.id, capped(ran.artifact));
+  settle(ctx.deps.store, ctx.w, ctx.item.id, trimmed(ran.artifact));
   if (artifact === 'build') {
     resolveFromBuild(ctx.deps.store, ctx.item.id, pushbacksOf(ran.artifact));
   }
-  const outcome =
-    itemState(ctx.deps.store, ctx.w, ctx.item.id).proposed === undefined
-      ? 'success'
-      : 'revise';
+  const isRevised =
+    itemState(ctx.deps.store, ctx.w, ctx.item.id).proposed !== undefined;
+  const stopped = isRevised ? undefined : afterSettled(ctx, ran, artifact, cwd);
+  if (stopped) {
+    return stopped;
+  }
+  const outcome = isRevised ? 'revise' : 'success';
   record(ctx, {
     outcome,
     log: ran.log,
@@ -224,19 +206,15 @@ export async function runStep(
     step,
     allowHosts: cfg.allowHosts,
     brief: deps.briefs[step] ?? '',
-    ...(artifact === 'build'
-      ? {
-          cap: {
-            base: `origin/${cfg.defaultBranch}`,
-            lines: capLines,
-          },
-        }
-      : {}),
-    context: contextFor(deps.store, item),
+    context: [
+      contextFor(deps.store, item),
+      ...(artifact === 'slices' ? sliceNotes(ctx) : []),
+    ].join('\n'),
     logPath: join(logDir, `${seq}-${step}.jsonl`),
     maxTurns: runMaxTurns,
     schema: schemaFor(artifact) ?? {},
     timeoutMs: runTimeoutMs,
+    ...(artifact === 'slices' ? sliceRequest(ctx) : {}),
   });
   if (itemState(deps.store, ctx.w, item.id).abandoned !== null) {
     return {

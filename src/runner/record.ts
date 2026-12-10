@@ -1,6 +1,6 @@
 import type { RunResult } from '../engine/index.ts';
 import type { ItemState } from '../item/index.ts';
-import { move } from '../item/index.ts';
+import { belowOf, move } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Outcome } from '../workflow/index.ts';
@@ -28,7 +28,7 @@ const outageWaits = [
   15,
 ];
 
-const minute = 60 * 1000;
+const minute = 60 * 1_000;
 
 export function record(ctx: Ctx, note: RunNote): void {
   ctx.deps.store.append({
@@ -91,6 +91,27 @@ export function moved(ctx: Ctx, outcome: Outcome, reason?: string): Worked {
           reason,
         }),
   };
+}
+
+const sliceWaitMs = 60 * 1_000;
+
+export function waitOnBelow(
+  ctx: Ctx,
+  isReady: (below: ItemState) => boolean,
+  what: string,
+): Worked | undefined {
+  const below = belowOf(ctx.deps.store, ctx.w, ctx.item);
+  if (!below || isReady(below)) {
+    return undefined;
+  }
+  const reason = `waiting on slice ${below.family?.slice}${what}`;
+  return recorded(ctx, {
+    reason,
+    note: reason,
+    ok: false,
+    outcome: 'slice_below',
+    waitUntil: new Date(ctx.now.getTime() + sliceWaitMs).toISOString(),
+  });
 }
 
 export function recorded(ctx: Ctx, note: RunNote): Worked {

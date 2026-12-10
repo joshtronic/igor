@@ -62,6 +62,6 @@ export async function supervise(
         void relay(io, name, child);
       }
     }
-    await io.sleep(10000);
+    await io.sleep(10_000);
   }
 }
