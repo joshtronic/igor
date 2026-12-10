@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { evidenceAt, prePush } from './at-commit.ts';
+import { stagedGate } from './commit-gate.ts';
 import {
   cleanMessage,
   commitProblems,
@@ -79,7 +80,10 @@ async function run(): Promise<Report> {
       };
     case 'gate':
       return {
-        code: runGate(root, gateSteps(await packageJson())),
+        code:
+          arg === '--staged'
+            ? stagedGate(root)
+            : runGate(root, gateSteps(await packageJson())),
         stderr: [],
         stdout: [],
       };
