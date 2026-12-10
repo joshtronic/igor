@@ -29,11 +29,11 @@ export type Source = {
 function attempt(run: () => string): string {
   try {
     return run();
-  } catch (e) {
-    if (e instanceof IgorError) {
-      return e.message.replace(/^\[\w+\] /, '');
+  } catch (error) {
+    if (error instanceof IgorError) {
+      return error.message.replace(/^\[\w+\] /, '');
     }
-    throw e;
+    throw error;
   }
 }
 
@@ -83,74 +83,89 @@ function focused(view: View, itemId: number | undefined): View {
 
 function onItem(
   fn: (itemId: number, text: string) => string,
-): (a: Action) => string {
-  return (a) =>
-    attempt(() => fn('itemId' in a ? a.itemId : 0, 'text' in a ? a.text : ''));
+): (action: Action) => string {
+  return (action) =>
+    attempt(() =>
+      fn(
+        'itemId' in action ? action.itemId : 0,
+        'text' in action ? action.text : '',
+      ),
+    );
 }
 
 function handlersFor(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   options: SourceOptions,
-): Record<Action['kind'], (a: Action) => string> {
-  const { open, projectId } = options;
+): Record<Action['kind'], (action: Action) => string> {
+  const { abandon, open, projectId } = options;
   return {
-    abandon: (a) =>
-      options.abandon && a.kind === 'abandon'
-        ? attempt(
-            () => options.abandon?.(a.itemId, a.text, a.deleteBranch) ?? '',
+    abandon: (action) =>
+      abandon && action.kind === 'abandon'
+        ? attempt(() =>
+            abandon(action.itemId, action.text, action.deleteBranch),
           )
         : 'abandoning works only in the real command center',
     approve: onItem((id) => {
-      return `#${id} approved; now at ${move(s, w, id, 'approve').step}`;
+      const { step } = move(store, workflow, id, 'approve');
+      return `#${id} approved; now at ${step}`;
     }),
     help: () => (options.help ? options.help() : keyHelp.join(' · ')),
-    idea: (a): string => {
+    idea: (action): string => {
       if (projectId === undefined) {
         return 'run igor init in a repo to add ideas there';
       }
-      const id = createItem(s, projectId, 'text' in a ? a.text : '');
+      const text = 'text' in action ? action.text : '';
+      const id = createItem(store, projectId, text);
       return open ? open(id) : `#${id} added`;
     },
-    open: (a) =>
-      open && 'itemId' in a
-        ? open(a.itemId)
+    open: (action) =>
+      open && 'itemId' in action
+        ? open(action.itemId)
         : 'sessions open only in the real command center',
     push: onItem((id, text) => {
-      pushBack(s, w, id, text);
-      return `#${id} pushed back to ${itemState(s, w, id).step}`;
+      pushBack(store, workflow, id, text);
+      return `#${id} pushed back to ${itemState(store, workflow, id).step}`;
     }),
     quit: () => '',
-    restore: (a) =>
-      options.restore && 'itemId' in a
-        ? attempt(() => options.restore?.(a.itemId) ?? '')
+    restore: (action) =>
+      options.restore && 'itemId' in action
+        ? attempt(() => options.restore?.(action.itemId) ?? '')
         : 'restoring works only in the real command center',
-    resume: onItem((id) => `#${id} resumed at ${resume(s, w, id).step}`),
+    resume: onItem(
+      (id) => `#${id} resumed at ${resume(store, workflow, id).step}`,
+    ),
     retry: onItem((id, text) => {
-      retry(s, w, id, text);
+      retry(store, workflow, id, text);
       return `#${id} retried`;
     }),
     shelve: onItem((id, text) => {
-      shelve(s, w, id, text);
+      shelve(store, workflow, id, text);
       return `#${id} shelved`;
     }),
   };
 }
 
 export function storeSource(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   options: SourceOptions = {},
 ): Source {
   const now = options.now ?? ((): Date => new Date());
   function cards(): Card[] {
-    return s
+    return store
       .items()
       .map((i) =>
-        cardOf(s, w, i.id, now(), options.isWorkerUp?.(i.projectId) ?? true),
+        cardOf(
+          store,
+          workflow,
+          i.id,
+          now(),
+          options.isWorkerUp?.(i.projectId) ?? true,
+        ),
       );
   }
-  const handlers = handlersFor(s, w, options);
+  const handlers = handlersFor(store, workflow, options);
   return {
     act: (action): string => handlers[action.kind](action),
     reload: (view): View =>
@@ -169,7 +184,7 @@ export function storeSource(
       frame: 0,
       instance: 'local',
       pane: 'needs',
-      stats: weekLine(s, w, now()),
+      stats: weekLine(store, workflow, now()),
     }),
   };
 }
