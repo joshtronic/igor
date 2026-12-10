@@ -96,7 +96,7 @@ const schemas: Record<string, Schema> = {
 };
 
 function schemaOf(artifact: string): Schema | undefined {
-  return schemas[artifact === 'slices' ? 'build' : artifact];
+  return schemas[artifact];
 }
 
 export function schemaFor(artifact: string): object | undefined {

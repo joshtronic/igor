@@ -3,7 +3,6 @@ import { mergePr, prChecks } from '../forge/index.ts';
 import {
   branchAt,
   branchOf,
-  deleteBranch,
   fetchBase,
   fetchBranch,
   gitOutput,
@@ -64,9 +63,7 @@ function bodyOf(ctx: Ctx, children: ItemState[]): string {
 function cleanUp(ctx: Ctx): void {
   const { deps, item, project } = ctx;
   cleanUpItem(project.path, deps.stateDir, item);
-  removeWorktree(project.path, `${worktreeOf(deps.stateDir, item.id)}-slices`);
   removeWorktree(project.path, `${worktreeOf(deps.stateDir, item.id)}-feature`);
-  deleteBranch(project.path, `${branchOf(item)}-slices`);
 }
 
 function merged(ctx: Ctx, prNumber: number, branch: string): Worked {
