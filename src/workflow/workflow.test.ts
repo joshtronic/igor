@@ -33,10 +33,10 @@ function minimal(): Workflow {
 }
 
 function patchStep(index: number, patch: Record<string, unknown>): unknown {
-  const w = minimal();
+  const base = minimal();
   return {
-    ...w,
-    steps: w.steps.map((s, i) =>
+    ...base,
+    steps: base.steps.map((s, i) =>
       i === index
         ? {
             ...s,
@@ -139,65 +139,65 @@ test('a valid minimal workflow loads', () => {
 });
 
 test('loading refuses an edge to a missing step', () => {
-  const w = patchStep(0, {
+  const patched = patchStep(0, {
     next: {
       success: 'nowhere',
     },
   });
-  expect(() => loadWorkflow(w)).toThrow(/nowhere/);
+  expect(() => loadWorkflow(patched)).toThrow(/nowhere/);
 });
 
 test('loading refuses a duplicate step name', () => {
-  const w = minimal();
+  const base = minimal();
   const twice = {
-    ...w,
+    ...base,
     steps: [
-      ...w.steps,
-      w.steps[1],
+      ...base.steps,
+      base.steps[1],
     ],
   };
   expect(() => loadWorkflow(twice)).toThrow(/duplicate step b/);
 });
 
 test('loading refuses an unknown actor type', () => {
-  const w = patchStep(1, {
+  const patched = patchStep(1, {
     actor: {
       type: 'intern',
     },
   });
-  expect(() => loadWorkflow(w)).toThrow(/actor/);
+  expect(() => loadWorkflow(patched)).toThrow(/actor/);
 });
 
 test('loading refuses an actor that is a bare string', () => {
-  const w = patchStep(1, {
+  const patched = patchStep(1, {
     actor: 'operator',
   });
-  expect(() => loadWorkflow(w)).toThrow(/actor/);
+  expect(() => loadWorkflow(patched)).toThrow(/actor/);
 });
 
 test('loading refuses the old role actor', () => {
-  const w = patchStep(0, {
+  const patched = patchStep(0, {
     actor: {
       role: 'pm',
       type: 'role',
     },
   });
-  expect(() => loadWorkflow(w)).toThrow(/unknown type "role"/);
+  expect(() => loadWorkflow(patched)).toThrow(/unknown type "role"/);
 });
 
 test('loading refuses an actor with extra fields', () => {
-  const w = patchStep(1, {
+  const patched = patchStep(1, {
     actor: {
       model: 'x',
       type: 'operator',
     },
   });
-  expect(() => loadWorkflow(w)).toThrow(/model/);
+  expect(() => loadWorkflow(patched)).toThrow(/model/);
 });
 
 test('loading refuses a missing first step', () => {
-  const { first: _, ...w } = minimal();
-  expect(() => loadWorkflow(w)).toThrow(/first/);
+  const { first: _, ...withoutFirst } = minimal();
+  expect(() => loadWorkflow(withoutFirst)).toThrow(/first/);
 });
 
 test('loading refuses a first step that does not exist', () => {
@@ -210,29 +210,29 @@ test('loading refuses a first step that does not exist', () => {
 });
 
 test('loading refuses an unknown outcome', () => {
-  const w = patchStep(1, {
+  const patched = patchStep(1, {
     next: {
       maybe: 'a',
     },
   });
-  expect(() => loadWorkflow(w)).toThrow(/maybe/);
+  expect(() => loadWorkflow(patched)).toThrow(/maybe/);
 });
 
 test('loading refuses next that is not an object', () => {
-  const w = patchStep(0, {
+  const patched = patchStep(0, {
     next: 'b',
   });
-  expect(() => loadWorkflow(w)).toThrow(/step a next must be an object/);
+  expect(() => loadWorkflow(patched)).toThrow(/step a next must be an object/);
 });
 
 test('loading refuses a step that is not an object', () => {
-  const w = {
+  const broken = {
     ...minimal(),
     steps: [
       'a',
     ],
   };
-  expect(() => loadWorkflow(w)).toThrow(/each step must be an object/);
+  expect(() => loadWorkflow(broken)).toThrow(/each step must be an object/);
 });
 
 test('loading refuses something that is not a workflow at all', () => {
