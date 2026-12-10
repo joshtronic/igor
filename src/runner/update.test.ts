@@ -6,13 +6,13 @@ import { itemState, retry } from '../item/index.ts';
 import { git, hook, mainMoves, setMerge } from '../testing/index.ts';
 import type { World } from './world.ts';
 import {
+  createWorld,
   happy,
   ok,
   step,
   stuck,
   toBuild,
-  workflow as w,
-  createWorld as world,
+  workflow,
 } from './world.ts';
 
 const branch = 'igor/1-add-a-dark-mode';
@@ -27,72 +27,74 @@ function resolves(req: RunRequest): RunResult {
 }
 
 test('the item branch starts from origin, not the local checkout', async () => {
-  const x = world();
-  mainMoves(x.repo, 'later.txt', 'later\n');
-  git(x.repo, 'fetch', '-q', 'origin');
-  await toBuild(x);
-  await x.work();
-  expect(git(x.repo, 'show', `${branch}:later.txt`)).toBe('later');
+  const world = createWorld();
+  mainMoves(world.repo, 'later.txt', 'later\n');
+  git(world.repo, 'fetch', '-q', 'origin');
+  await toBuild(world);
+  await world.work();
+  expect(git(world.repo, 'show', `${branch}:later.txt`)).toBe('later');
 });
 
 test('gates merge a main that moved, then gate the merged branch', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work();
-  mainMoves(x.repo, 'other.txt', 'other\n');
-  await x.work();
-  expect(step(x)).toBe('proof');
-  expect(git(x.repo, 'show', `${branch}:other.txt`)).toBe('other');
-  await x.work();
-  expect(itemState(x.store, w, x.itemId).artifacts.proof).toMatchObject({
+  const world = createWorld();
+  await toBuild(world);
+  await world.work();
+  mainMoves(world.repo, 'other.txt', 'other\n');
+  await world.work();
+  expect(step(world)).toBe('proof');
+  expect(git(world.repo, 'show', `${branch}:other.txt`)).toBe('other');
+  await world.work();
+  expect(
+    itemState(world.store, workflow, world.itemId).artifacts.proof,
+  ).toMatchObject({
     files: 1,
   });
 });
 
 test('a conflict with main goes back to build, naming the files', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work();
-  mainMoves(x.repo, 'feature.txt', 'light\n');
-  expect(await x.work()).toMatchObject({
+  const world = createWorld();
+  await toBuild(world);
+  await world.work();
+  mainMoves(world.repo, 'feature.txt', 'light\n');
+  expect(await world.work()).toMatchObject({
     outcome: 'fail',
     reason: 'conflicts with main in feature.txt',
     step: 'gates',
   });
-  expect(step(x)).toBe('build');
-  expect(stuck(x)).toBeNull();
+  expect(step(world)).toBe('build');
+  expect(stuck(world)).toBeNull();
 });
 
 test('the build resolves the conflict, and Igor ends the merge', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work();
-  mainMoves(x.repo, 'feature.txt', 'light\n');
-  await x.work();
-  await x.work({
+  const world = createWorld();
+  await toBuild(world);
+  await world.work();
+  mainMoves(world.repo, 'feature.txt', 'light\n');
+  await world.work();
+  await world.work({
     ...happy,
     build: resolves,
   });
-  expect(x.seen.at(-1)?.context).toContain(
+  expect(world.seen.at(-1)?.context).toContain(
     'These files conflict with main: feature.txt',
   );
-  const wt = join(x.stateDir, 'worktrees', '1');
+  const wt = join(world.stateDir, 'worktrees', '1');
   expect(readFileSync(join(wt, 'feature.txt'), 'utf8')).toBe(
     'dark and light\n',
   );
   expect(
     git(wt, 'rev-list', '--parents', '-1', 'HEAD').split(' '),
   ).toHaveLength(3);
-  await x.work();
-  expect(step(x)).toBe('proof');
+  await world.work();
+  expect(step(world)).toBe('proof');
 });
 
 test('a build that leaves conflict markers stops the item', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work();
-  mainMoves(x.repo, 'feature.txt', 'light\n');
-  await x.work();
+  const world = createWorld();
+  await toBuild(world);
+  await world.work();
+  mainMoves(world.repo, 'feature.txt', 'light\n');
+  await world.work();
   const untouched = ok({
     commit: 'chore: nothing',
     pushbacks: [],
@@ -100,67 +102,67 @@ test('a build that leaves conflict markers stops the item', async () => {
   });
   expect(
     (
-      await x.work({
+      await world.work({
         ...happy,
         build: untouched,
       })
     )?.outcome,
   ).toBe('recorded');
-  expect(step(x)).toBe('build');
-  expect(stuck(x)).toContain('conflict markers left in feature.txt');
+  expect(step(world)).toBe('build');
+  expect(stuck(world)).toContain('conflict markers left in feature.txt');
 });
 
 test('an origin that cannot be reached stops the item at gates', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work();
-  git(x.repo, 'remote', 'set-url', 'origin', join(x.repo, 'gone.git'));
-  expect((await x.work())?.outcome).toBe('recorded');
-  expect(step(x)).toBe('gates');
-  expect(stuck(x)).toContain('gone.git');
+  const world = createWorld();
+  await toBuild(world);
+  await world.work();
+  git(world.repo, 'remote', 'set-url', 'origin', join(world.repo, 'gone.git'));
+  expect((await world.work())?.outcome).toBe('recorded');
+  expect(step(world)).toBe('gates');
+  expect(stuck(world)).toContain('gone.git');
 });
 
-async function moved(x: World): Promise<void> {
-  await toBuild(x);
-  await x.work();
-  mainMoves(x.repo, 'other.txt', 'other\n');
-  await x.work();
+async function moved(world: World): Promise<void> {
+  await toBuild(world);
+  await world.work();
+  mainMoves(world.repo, 'other.txt', 'other\n');
+  await world.work();
 }
 
-function subject(x: World): string {
-  return git(x.repo, 'log', '-1', '--format=%s', branch);
+function subject(world: World): string {
+  return git(world.repo, 'log', '-1', '--format=%s', branch);
 }
 
 test("gates merge main with Igor's merge message", async () => {
-  const x = world();
-  await moved(x);
-  expect(subject(x)).toBe('chore: merge main');
+  const world = createWorld();
+  await moved(world);
+  expect(subject(world)).toBe('chore: merge main');
 });
 
 test('the config can name its own merge message', async () => {
-  const x = world();
-  setMerge(x.repo, 'Merge {base} into this branch');
-  await moved(x);
-  expect(subject(x)).toBe('Merge main into this branch');
+  const world = createWorld();
+  setMerge(world.repo, 'Merge {base} into this branch');
+  await moved(world);
+  expect(subject(world)).toBe('Merge main into this branch');
 });
 
 test('a hook refusing the merge message stops the item at gates', async () => {
-  const x = world();
+  const world = createWorld();
   hook(
-    x.repo,
+    world.repo,
     'commit-msg',
     'grep -q "^chore: merge" "$1" && { echo "no chores" >&2; exit 1; }; exit 0',
   );
-  await moved(x);
-  expect(step(x)).toBe('gates');
-  expect(stuck(x)).toContain('no chores');
-  expect(stuck(x)).toContain('edit "merge" in .igor/config.json');
-  const wt = join(x.stateDir, 'worktrees', '1');
+  await moved(world);
+  expect(step(world)).toBe('gates');
+  expect(stuck(world)).toContain('no chores');
+  expect(stuck(world)).toContain('edit "merge" in .igor/config.json');
+  const wt = join(world.stateDir, 'worktrees', '1');
   expect(existsSync(join(wt, '.git'))).toBe(true);
   expect(git(wt, 'status', '--porcelain')).toBe('');
-  setMerge(x.repo, 'Merge {base}');
-  retry(x.store, w, x.itemId, 'renamed the merge message');
-  await x.work();
-  expect(step(x)).toBe('proof');
-  expect(subject(x)).toBe('Merge main');
+  setMerge(world.repo, 'Merge {base}');
+  retry(world.store, workflow, world.itemId, 'renamed the merge message');
+  await world.work();
+  expect(step(world)).toBe('proof');
+  expect(subject(world)).toBe('Merge main');
 });
