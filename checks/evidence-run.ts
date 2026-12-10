@@ -30,6 +30,8 @@ export type TestRun = Ran & {
 
 export const testRunLimit = 600000;
 
+export const testTimeout = '--timeout=30000';
+
 const testCase = new RegExp(
   '<testcase name="([^"]*)"[^>]*?file="([^"]*)"[^>]*?'
     + '(?:/>|>([\\s\\S]*?)</testcase>)',
@@ -123,6 +125,7 @@ export function runTests(
   const command = [
     'bun',
     'test',
+    testTimeout,
     '--reporter=junit',
     `--reporter-outfile=${report}`,
     ...coverageFlags(dir, isCovered),
