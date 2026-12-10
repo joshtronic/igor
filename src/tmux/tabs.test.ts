@@ -11,14 +11,14 @@ import {
 
 const server = `igor-tabs-${process.pid}`;
 
-const t = tmuxOn(server);
+const tmux = tmuxOn(server);
 
 afterAll(() => {
   stopServer(server);
 });
 
 function tabs(): string[] {
-  return t([
+  return tmux([
     'list-windows',
     '-t',
     `=${sessionName}`,
@@ -28,12 +28,12 @@ function tabs(): string[] {
 }
 
 test('each tab leads with its window number, joined by a colon', () => {
-  ensureSession(t, sessionName, {
+  ensureSession(tmux, sessionName, {
     board: 'sleep 64',
     cwd: '/',
   });
-  applyConfig(t, configFile);
-  openItem(t, sessionName, {
+  applyConfig(tmux, configFile);
+  openItem(tmux, sessionName, {
     command: 'sleep 65',
     cwd: '/',
     itemId: 7,
@@ -48,7 +48,7 @@ test('each tab leads with its window number, joined by a colon', () => {
 test('no tab carries an emoji; the robot stays on the igor label', () => {
   const emoji = /\p{Extended_Pictographic}/u;
   expect(tabs().filter((tab) => emoji.test(tab))).toEqual([]);
-  const bar = t([
+  const bar = tmux([
     'show-options',
     '-v',
     '-t',

@@ -18,14 +18,14 @@ import {
 
 const server = `igor-test-${process.pid}`;
 
-const t = tmuxOn(server);
+const tmux = tmuxOn(server);
 
 afterAll(() => {
   stopServer(server);
 });
 
 function windows(session: string): string[] {
-  return t([
+  return tmux([
     'list-windows',
     '-t',
     `=${session}`,
@@ -35,7 +35,7 @@ function windows(session: string): string[] {
 }
 
 function activePane(session: string): string {
-  return t([
+  return tmux([
     'display-message',
     '-p',
     '-t',
@@ -60,16 +60,16 @@ function item(id: number): Shown {
 }
 
 test('ensureSession starts the overview once, one board pane', () => {
-  ensureSession(t, 'one', overview);
-  ensureSession(t, 'one', overview);
+  ensureSession(tmux, 'one', overview);
+  ensureSession(tmux, 'one', overview);
   expect(windows('one')).toEqual([
     'overview:1:active',
   ]);
 });
 
 test('openItem opens a named window with a sidebar on the left', () => {
-  ensureSession(t, 'two', overview);
-  openItem(t, 'two', item(7));
+  ensureSession(tmux, 'two', overview);
+  openItem(tmux, 'two', item(7));
   expect(windows('two')).toEqual([
     'overview:1:',
     '#7 shape:2:active',
@@ -78,10 +78,10 @@ test('openItem opens a named window with a sidebar on the left', () => {
 });
 
 test('opening a live item goes to its window; others keep theirs', () => {
-  ensureSession(t, 'three', overview);
-  openItem(t, 'three', item(7));
-  openItem(t, 'three', item(8));
-  openItem(t, 'three', item(7));
+  ensureSession(tmux, 'three', overview);
+  openItem(tmux, 'three', item(7));
+  openItem(tmux, 'three', item(8));
+  openItem(tmux, 'three', item(7));
   expect(windows('three')).toEqual([
     'overview:1:',
     '#7 shape:2:active',
@@ -90,51 +90,51 @@ test('opening a live item goes to its window; others keep theirs', () => {
 });
 
 test('going to a live item focuses its session, not its sidebar', () => {
-  ensureSession(t, 'seven', overview);
-  openItem(t, 'seven', item(7));
-  t([
+  ensureSession(tmux, 'seven', overview);
+  openItem(tmux, 'seven', item(7));
+  tmux([
     'select-pane',
     '-L',
     '-t',
     '=seven:',
   ]);
-  openItem(t, 'seven', item(8));
-  openItem(t, 'seven', item(7));
+  openItem(tmux, 'seven', item(8));
+  openItem(tmux, 'seven', item(7));
   expect(activePane('seven')).toBe('"sleep 61":0');
 });
 
 test('liveWindow knows which items have a window', () => {
-  ensureSession(t, 'four', overview);
-  openItem(t, 'four', item(7));
-  expect(liveWindow(t, 'four', 7)).toMatch(/^@\d+$/);
-  expect(liveWindow(t, 'four', 8)).toBeUndefined();
+  ensureSession(tmux, 'four', overview);
+  openItem(tmux, 'four', item(7));
+  expect(liveWindow(tmux, 'four', 7)).toMatch(/^@\d+$/);
+  expect(liveWindow(tmux, 'four', 8)).toBeUndefined();
 });
 
 test('showOverview goes back to the overview window', () => {
-  ensureSession(t, 'five', overview);
-  openItem(t, 'five', item(7));
-  showOverview(t, 'five');
+  ensureSession(tmux, 'five', overview);
+  openItem(tmux, 'five', item(7));
+  showOverview(tmux, 'five');
   expect(windows('five')[0]).toBe('overview:1:active');
 });
 
 test('the selection is shared across the session', () => {
-  ensureSession(t, 'six', overview);
-  expect(selectedItem(t, 'six')).toBeUndefined();
-  selectItem(t, 'six', 7);
-  expect(selectedItem(t, 'six')).toBe(7);
+  ensureSession(tmux, 'six', overview);
+  expect(selectedItem(tmux, 'six')).toBeUndefined();
+  selectItem(tmux, 'six', 7);
+  expect(selectedItem(tmux, 'six')).toBe(7);
 });
 
 test('going to an item window selects that item', () => {
-  ensureSession(t, sessionName, overview);
-  applyConfig(t, configFile);
-  openItem(t, sessionName, item(9));
-  expect(selectedItem(t, sessionName)).toBe(9);
-  showOverview(t, sessionName);
-  expect(selectedItem(t, sessionName)).toBe(9);
+  ensureSession(tmux, sessionName, overview);
+  applyConfig(tmux, configFile);
+  openItem(tmux, sessionName, item(9));
+  expect(selectedItem(tmux, sessionName)).toBe(9);
+  showOverview(tmux, sessionName);
+  expect(selectedItem(tmux, sessionName)).toBe(9);
 });
 
 function folderOf(session: string): string {
-  return t([
+  return tmux([
     'display-message',
     '-p',
     '-t',
@@ -144,28 +144,28 @@ function folderOf(session: string): string {
 }
 
 test('setFolder moves where new panes open, in that session only', () => {
-  ensureSession(t, 'ten', overview);
-  ensureSession(t, 'eleven', overview);
-  setFolder(t, 'ten', '/tmp');
+  ensureSession(tmux, 'ten', overview);
+  ensureSession(tmux, 'eleven', overview);
+  setFolder(tmux, 'ten', '/tmp');
   expect(folderOf('ten')).toBe('/tmp');
   expect(folderOf('eleven')).toBe('/');
 });
 
 test('setFolder leaves no client attached', () => {
-  ensureSession(t, 'twelve', overview);
-  setFolder(t, 'twelve', '/tmp');
+  ensureSession(tmux, 'twelve', overview);
+  setFolder(tmux, 'twelve', '/tmp');
   expect(
-    t([
+    tmux([
       'list-clients',
     ]).out,
   ).toBe('');
 });
 
 test('the summary is set for the status bar', () => {
-  ensureSession(t, 'nine', overview);
-  setSummary(t, 'nine', 'needs you 2 · running 1');
+  ensureSession(tmux, 'nine', overview);
+  setSummary(tmux, 'nine', 'needs you 2 · running 1');
   expect(
-    t([
+    tmux([
       'show-options',
       '-v',
       '-t',
@@ -177,26 +177,26 @@ test('the summary is set for the status bar', () => {
 
 function everythingBut(session: string): string {
   return [
-    t([
+    tmux([
       'show-options',
       '-g',
     ]).out,
-    t([
+    tmux([
       'show-options',
       '-gw',
     ]).out,
-    t([
+    tmux([
       'show-options',
       '-s',
     ]).out,
-    t([
+    tmux([
       'list-keys',
     ]).out,
-    t([
+    tmux([
       'show-hooks',
       '-g',
     ]).out,
-    t([
+    tmux([
       'show-options',
       '-t',
       `=${session}:`,
@@ -205,13 +205,13 @@ function everythingBut(session: string): string {
 }
 
 test('the config changes only the igor session', () => {
-  ensureSession(t, sessionName, overview);
-  ensureSession(t, 'mine', overview);
+  ensureSession(tmux, sessionName, overview);
+  ensureSession(tmux, 'mine', overview);
   const before = everythingBut('mine');
-  applyConfig(t, configFile);
+  applyConfig(tmux, configFile);
   expect(everythingBut('mine')).toBe(before);
   expect(
-    t([
+    tmux([
       'show-options',
       '-t',
       `=${sessionName}:`,

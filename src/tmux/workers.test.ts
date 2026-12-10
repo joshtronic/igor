@@ -3,7 +3,7 @@ import { ensureSession, ensureWorkers, stopServer, tmuxOn } from './index.ts';
 
 const server = `igor-workers-${process.pid}`;
 
-const t = tmuxOn(server);
+const tmux = tmuxOn(server);
 
 afterAll(() => {
   stopServer(server);
@@ -15,7 +15,7 @@ const overview = {
 };
 
 function windows(session: string): string[] {
-  return t([
+  return tmux([
     'list-windows',
     '-t',
     `=${session}`,
@@ -38,9 +38,9 @@ const workers = [
 ];
 
 test('each project gets one worker window, in its folder', () => {
-  ensureSession(t, 'one', overview);
-  ensureWorkers(t, 'one', workers);
-  ensureWorkers(t, 'one', workers);
+  ensureSession(tmux, 'one', overview);
+  ensureWorkers(tmux, 'one', workers);
+  ensureWorkers(tmux, 'one', workers);
   expect(windows('one')).toEqual([
     'overview|/|0',
     '[api] worker|/usr|0',
@@ -49,7 +49,7 @@ test('each project gets one worker window, in its folder', () => {
 });
 
 test('a worker that exits keeps its window, so it is not reopened', () => {
-  ensureSession(t, 'two', overview);
+  ensureSession(tmux, 'two', overview);
   const quits = [
     {
       command: 'true',
@@ -57,9 +57,9 @@ test('a worker that exits keeps its window, so it is not reopened', () => {
       name: 'api',
     },
   ];
-  ensureWorkers(t, 'two', quits);
+  ensureWorkers(tmux, 'two', quits);
   Bun.sleepSync(300);
-  ensureWorkers(t, 'two', quits);
+  ensureWorkers(tmux, 'two', quits);
   expect(windows('two').slice(1)).toEqual([
     '[api] worker||1',
   ]);
