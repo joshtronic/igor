@@ -13,21 +13,21 @@ function isForOperator(item: ItemState): boolean {
 }
 
 export function operatorInbox(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   filter: InboxFilter = {},
 ): ItemState[] {
   const names = new Map(
-    s.projects().map((p) => [
+    store.projects().map((p) => [
       p.id,
       p.name,
     ]),
   );
   const wanted = filter.projects;
-  const items = s
+  const items = store
     .items()
     .filter((i) => !wanted || wanted.includes(names.get(i.projectId) ?? ''))
-    .map((i) => itemState(s, w, i.id))
+    .map((i) => itemState(store, workflow, i.id))
     .filter(isForOperator);
   return [
     ...items.filter((i) => i.stuck !== null),
@@ -35,8 +35,12 @@ export function operatorInbox(
   ];
 }
 
-export function waitingLine(s: Store, w: Workflow, projectId?: number): string {
-  const mine = operatorInbox(s, w).filter(
+export function waitingLine(
+  store: Store,
+  workflow: Workflow,
+  projectId?: number,
+): string {
+  const mine = operatorInbox(store, workflow).filter(
     (i) => projectId === undefined || i.projectId === projectId,
   );
   const items = mine.map((i) =>

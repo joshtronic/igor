@@ -5,18 +5,18 @@ export type PrArtifacts = {
   spec?: unknown;
 };
 
-function texts(v: unknown): string[] {
-  return Array.isArray(v) ? v.map(String) : [];
+function texts(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(String) : [];
 }
 
-function records(v: unknown): Record<string, unknown>[] {
-  return Array.isArray(v) ? v.filter(isRecord) : [];
+function records(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
-function paragraph(v: unknown): string[] {
-  return typeof v === 'string'
+function paragraph(value: unknown): string[] {
+  return typeof value === 'string'
     ? [
-        v,
+        value,
         '',
       ]
     : [];

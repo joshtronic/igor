@@ -167,11 +167,11 @@ export type FakeGh = {
   reply: (command: string, out: string, code?: number) => void;
 };
 
-function callOf(v: unknown): GhCall {
-  const args = isRecord(v) && Array.isArray(v.args) ? v.args : [];
+function callOf(value: unknown): GhCall {
+  const args = isRecord(value) && Array.isArray(value.args) ? value.args : [];
   return {
     args: args.map(String),
-    stdin: isRecord(v) ? String(v.stdin ?? '') : '',
+    stdin: isRecord(value) ? String(value.stdin ?? '') : '',
   };
 }
 
@@ -216,13 +216,13 @@ afterAll(() => {
 
 export function itemAt(
   scratch: Scratch,
-  w: Workflow,
+  workflow: Workflow,
   outcomes: Outcome[],
   idea = 'Dark mode',
 ): number {
   const id = createItem(scratch.store(), scratch.projectId(), idea);
   for (const outcome of outcomes) {
-    move(scratch.store(), w, id, outcome);
+    move(scratch.store(), workflow, id, outcome);
   }
   return id;
 }
