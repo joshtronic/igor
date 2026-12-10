@@ -6,7 +6,7 @@ import { git, slicingWorktree } from '../testing/index.ts';
 import type { Cut } from './index.ts';
 import { cutSlice } from './index.ts';
 import type { World } from './world.ts';
-import { newWorld, workflow } from './world.ts';
+import { createWorld, workflow } from './world.ts';
 
 function slicing(world: World): string {
   return slicingWorktree(world.repo, world.stateDir, world.itemId);
@@ -26,7 +26,7 @@ function cut(world: World, dir: string, title: string): Cut {
 }
 
 test('igor cut commits the slice and makes a child at gates', () => {
-  const world = newWorld();
+  const world = createWorld();
   const dir = slicing(world);
   writeFileSync(join(dir, 'one.txt'), 'one\n');
   expect(cut(world, dir, 'feat: slice one').message).toBe(
@@ -47,7 +47,7 @@ test('igor cut commits the slice and makes a child at gates', () => {
 });
 
 test('the second cut is based on the first slice', () => {
-  const world = newWorld();
+  const world = createWorld();
   const dir = slicing(world);
   writeFileSync(join(dir, 'one.txt'), 'one\n');
   cut(world, dir, 'feat: slice one');
@@ -59,7 +59,7 @@ test('the second cut is based on the first slice', () => {
 });
 
 test('a cut the commit hooks refuse keeps the work and says why', () => {
-  const world = newWorld();
+  const world = createWorld();
   const dir = slicing(world);
   const hook = join(world.repo, '.git', 'hooks', 'pre-commit');
   writeFileSync(hook, '#!/bin/sh\necho "tests fail" >&2\nexit 1\n');
@@ -74,7 +74,7 @@ test('a cut the commit hooks refuse keeps the work and says why', () => {
 });
 
 test('a cut with nothing new says so', () => {
-  const world = newWorld();
+  const world = createWorld();
   const done = cut(world, slicing(world), 'feat: nothing');
   expect(done).toEqual({
     message: 'Nothing to cut: no changes since the last slice.',

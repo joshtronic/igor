@@ -29,7 +29,7 @@ function card(id: number, over: Partial<Card> = {}): Card {
   };
 }
 
-function newView(over: Partial<View> = {}): View {
+function createView(over: Partial<View> = {}): View {
   return {
     cards: [
       card(9),
@@ -69,14 +69,14 @@ test('every stacked line is exactly the screen width', () => {
     40,
     99,
   ]) {
-    for (const line of screen(newView(), cols)) {
+    for (const line of screen(createView(), cols)) {
       expect(line).toHaveLength(cols);
     }
   }
 });
 
 test('below 100 columns the sections stack in pipeline order', () => {
-  const text = screen(newView()).join('\n');
+  const text = screen(createView()).join('\n');
   const order = [
     '┌ Needs you 2 ',
     '#7 ',
@@ -93,28 +93,28 @@ test('below 100 columns the sections stack in pipeline order', () => {
 });
 
 test('a card shows status, project, age, step squares, tier and note', () => {
-  const text = screen(newView()).join('\n');
+  const text = screen(createView()).join('\n');
   expect(text).toMatch(/✗ #7 +acme\/api +1h/);
   expect(text).toMatch(/■■■✕□□□ gates +low/);
   expect(text).toContain('note for #7');
 });
 
 test('the selected card is marked with a bar on each of its lines', () => {
-  const lines = screen(newView()).filter((l) => l.startsWith('│▌'));
+  const lines = screen(createView()).filter((l) => l.startsWith('│▌'));
   expect(lines).toHaveLength(3);
   expect(lines[0]).toContain('#7 ');
 });
 
 test('a working card spins with the frame, a queued one waits', () => {
-  expect(screen(newView()).join('\n')).toContain('⠋ #14');
+  expect(screen(createView()).join('\n')).toContain('⠋ #14');
   expect(
     screen(
-      newView({
+      createView({
         frame: 1,
       }),
     ).join('\n'),
   ).toContain('⠙ #14');
-  expect(screen(newView()).join('\n')).toContain('· #15');
+  expect(screen(createView()).join('\n')).toContain('· #15');
 });
 
 test('an empty section says so', () => {
@@ -125,7 +125,7 @@ test('an empty section says so', () => {
   ];
   expect(
     screen(
-      newView({
+      createView({
         cards,
       }),
     ).join('\n'),
@@ -140,7 +140,7 @@ test('a long list scrolls to keep the selected card in view', () => {
     (_, i) => card(i + 1),
   );
   const text = screen(
-    newView({
+    createView({
       cards,
       cursor: 15,
     }),
@@ -151,14 +151,14 @@ test('a long list scrolls to keep the selected card in view', () => {
 });
 
 test('the key line, or a prompt or message in its place', () => {
-  expect(screen(newView()).at(-1)).toStartWith(' ? keys');
+  expect(screen(createView()).at(-1)).toStartWith(' ? keys');
   const prompt = {
     label: 'push back',
     text: 'too big',
   };
   expect(
     screen(
-      newView({
+      createView({
         prompt,
       }),
     ).at(-1),
@@ -170,14 +170,14 @@ test('the key line, or a prompt or message in its place', () => {
   };
   expect(
     screen(
-      newView({
+      createView({
         prompt: question,
       }),
     ).at(-1),
   ).toStartWith(' Delete the branch? (y/N) ');
   expect(
     screen(
-      newView({
+      createView({
         message: 'TODO: soon',
       }),
     ).at(-1),
