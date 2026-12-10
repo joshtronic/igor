@@ -63,23 +63,46 @@ function gitNames(root: string, args: string[]): string[] {
     .filter(Boolean);
 }
 
-export function stagedGate(root: string): number {
-  const staged = gitNames(root, [
-    'diff',
-    '--cached',
-    '--name-only',
-    '--diff-filter=ACMR',
-  ]);
+export function changedGate(root: string, changed: string[]): number {
   const tests = new Map(
     gitNames(root, [
       'ls-files',
     ])
       .filter(isTest)
-      .map((f) => [
-        f,
-        readFileSync(join(root, f), 'utf8'),
+      .map((file) => [
+        file,
+        readFileSync(join(root, file), 'utf8'),
       ]),
   );
   const pkg = readFileSync(join(root, 'package.json'), 'utf8');
-  return runGate(root, commitSteps(pkg, relatedTests(staged, tests)));
+  return runGate(root, commitSteps(pkg, relatedTests(changed, tests)));
+}
+
+export function stagedGate(root: string): number {
+  return changedGate(
+    root,
+    gitNames(root, [
+      'diff',
+      '--cached',
+      '--name-only',
+      '--diff-filter=ACMR',
+    ]),
+  );
+}
+
+export function commitGate(root: string, sha: string): number {
+  return changedGate(
+    root,
+    gitNames(root, [
+      'diff-tree',
+      '-r',
+      '--root',
+      '-m',
+      '--first-parent',
+      '--no-commit-id',
+      '--name-only',
+      '--diff-filter=ACMR',
+      sha,
+    ]),
+  );
 }
