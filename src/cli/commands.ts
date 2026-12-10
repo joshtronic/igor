@@ -44,16 +44,16 @@ function init(ctx: Ctx): number {
   const gates: GateCommand[] = [];
   const paths: string[] = [];
   let forge: Forge | undefined;
-  for (let index = 0; index < ctx.args.length; index += 1) {
-    const arg = ctx.args[index] ?? '';
-    const value = ctx.args[index + 1] ?? '';
+  for (let i = 0; i < ctx.args.length; i += 1) {
+    const arg = ctx.args[i] ?? '';
+    const value = ctx.args[i + 1] ?? '';
     if (
       [
         '--forge',
         '--gate',
       ].includes(arg)
     ) {
-      index += 1;
+      i += 1;
     }
     if (arg === '--forge') {
       forge = isForge(value) ? value : undefined;
