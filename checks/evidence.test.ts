@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { join } from 'node:path';
 import { git, scratchRepo } from '../src/testing/index.ts';
 import { evidence, gateSteps } from './evidence.ts';
 import { checks } from './index.ts';
@@ -89,6 +90,36 @@ test('the gate is a table with a row per step', async () => {
   expect(out).toContain('| `sh -c echo fine` | ✅ |');
   expect(out).toContain('| `sh -c echo broke; exit 1` | ❌ exit 1 |');
   expect(out).toContain('```\nbroke\n```');
+});
+
+function scripts(dir: string, coverage: string): Promise<number> {
+  return Bun.write(
+    join(dir, 'package.json'),
+    JSON.stringify({
+      scripts: {
+        coverage,
+        test: 'exit 7',
+      },
+    }),
+  );
+}
+
+test('the gate takes the suite from the full suite run', async () => {
+  const { base, dir } = await fixedAdd();
+  const steps = [
+    [
+      'bun',
+      'run',
+      'test',
+    ],
+  ];
+  await scripts(dir, 'echo covered');
+  const out = section(await evidence(dir, base, steps), 'Gate');
+  expect(out).toContain('| `bun run test` | ✅ |');
+  await scripts(dir, 'echo below; exit 3');
+  const low = section(await evidence(dir, base, steps), 'Gate');
+  expect(low).toContain('| `bun run test` | ❌ exit 3 |');
+  expect(low).toContain('below');
 });
 
 test('evidence says so when no test files changed', async () => {
