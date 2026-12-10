@@ -58,9 +58,11 @@ async function heard(
   const err: string[] = [];
   const code = await hook({
     args: [
-      kind,
       '--item',
       String(world.itemId),
+      '--base',
+      'main',
+      kind,
     ],
     env: {
       configDir: world.stateDir,
