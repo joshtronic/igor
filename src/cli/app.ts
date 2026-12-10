@@ -108,9 +108,9 @@ function help(): string {
 
 function sourceFor(store: Store, open: (itemId: number) => string): Source {
   const deps = {
+    store,
     ghBin: process.env.IGOR_GH_BIN,
     stateDir: stateDir(),
-    store: store,
   };
   return storeSource(store, workflow, {
     help,
@@ -136,9 +136,9 @@ export async function sidebar(): Promise<void> {
 function place(): Place {
   return {
     igor,
+    tmux,
     session: sessionName,
     stateDir: stateDir(),
-    t: tmux,
   };
 }
 
@@ -181,9 +181,9 @@ export async function session(itemId: number): Promise<void> {
   const store = openStateStore();
   const said = await openSession(
     {
+      store,
+      workflow,
       stateDir: stateDir(),
-      store: store,
-      workflow: workflow,
     },
     itemId,
   );

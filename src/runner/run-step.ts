@@ -170,12 +170,12 @@ function settled(
   if (refused) {
     return refused;
   }
-  settle(ctx.deps.store, ctx.w, ctx.item.id, trimmed(ran.artifact));
+  settle(ctx.deps.store, ctx.workflow, ctx.item.id, trimmed(ran.artifact));
   if (artifact === 'build') {
     resolveFromBuild(ctx.deps.store, ctx.item.id, pushbacksOf(ran.artifact));
   }
   const isRevised =
-    itemState(ctx.deps.store, ctx.w, ctx.item.id).proposed !== undefined;
+    itemState(ctx.deps.store, ctx.workflow, ctx.item.id).proposed !== undefined;
   const stopped = isRevised ? undefined : afterSettled(ctx, ran, artifact, cwd);
   if (stopped) {
     return stopped;
@@ -216,7 +216,7 @@ export async function runStep(
     timeoutMs: runTimeoutMs,
     ...(artifact === 'slices' ? sliceRequest(ctx) : {}),
   });
-  if (itemState(deps.store, ctx.w, item.id).abandoned !== null) {
+  if (itemState(deps.store, ctx.workflow, item.id).abandoned !== null) {
     return {
       step,
       itemId: item.id,

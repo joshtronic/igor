@@ -69,7 +69,7 @@ function bash(ctx: Ctx, input: Input, parent: number): number {
       parent,
       cwd: input.cwd,
       store: ctx.store,
-      w: changeWorkflow,
+      workflow: changeWorkflow,
     },
     match[1] ?? match[2] ?? '',
     match[3] ?? match[4] ?? '',
