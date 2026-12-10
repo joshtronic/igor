@@ -170,3 +170,35 @@ test('evidence names its commit and ignores the work tree', async () => {
   expect(out).toContain('| `test ! -f b.txt` | ✅ |');
   expect(out).not.toContain('igor-commit-');
 });
+
+test('pre-push runs the tests the commit touches, not the suite', async () => {
+  const dir = scratchRepo();
+  const failing =
+    "import { expect, test } from 'bun:test';\n"
+    + "import { value } from './value.ts';\n"
+    + "test('value', () => expect(value).toBe(2));\n";
+  const broken = commit(
+    dir,
+    {
+      'other.test.ts': failing.replace('./value.ts', './other.ts'),
+      'package.json': JSON.stringify({
+        scripts: {
+          check: 'true && bun run test',
+          test: 'exit 1',
+        },
+      }),
+      'value.test.ts': failing,
+      'value.ts': 'export const value = 1;\n',
+    },
+    'feat: value',
+  );
+  const fixed = commit(
+    dir,
+    {
+      'value.ts': 'export const value = 2;\n',
+    },
+    'fix: value',
+  );
+  expect(await prePush(dir, pushOf(broken))).not.toBe(0);
+  expect(await prePush(dir, pushOf(fixed))).toBe(0);
+});
