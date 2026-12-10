@@ -28,7 +28,7 @@ export type TestRun = Ran & {
   lcov: string;
 };
 
-export const testRunLimit = 600000;
+export const testRunLimit = 600_000;
 
 const testCase = new RegExp(
   '<testcase name="([^"]*)"[^>]*?file="([^"]*)"[^>]*?'

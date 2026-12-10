@@ -28,7 +28,7 @@ const outageWaits = [
   15,
 ];
 
-const minute = 60 * 1000;
+const minute = 60 * 1_000;
 
 export function record(ctx: Ctx, note: RunNote): void {
   ctx.deps.store.append({
@@ -93,7 +93,7 @@ export function moved(ctx: Ctx, outcome: Outcome, reason?: string): Worked {
   };
 }
 
-const sliceWaitMs = 60 * 1000;
+const sliceWaitMs = 60 * 1_000;
 
 export function waitOnBelow(
   ctx: Ctx,

@@ -56,7 +56,7 @@ export function runGates(
   cfg: ProjectConfig,
   worktree: string,
   logDir: string,
-  timeoutMs = 600000,
+  timeoutMs = 600_000,
 ): GateResult[] {
   mkdirSync(logDir, {
     recursive: true,

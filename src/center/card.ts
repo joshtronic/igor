@@ -13,7 +13,7 @@ const notes: Record<string, string> = {
 };
 
 function age(from: string | undefined, now: Date): string {
-  const minutes = Math.floor((now.getTime() - Date.parse(from ?? '')) / 60000);
+  const minutes = Math.floor((now.getTime() - Date.parse(from ?? '')) / 60_000);
   if (!(minutes >= 1)) {
     return 'now';
   }

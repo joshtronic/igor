@@ -11,7 +11,7 @@ const scratch = scratchStore();
 const w = changeWorkflow;
 
 function now(): Date {
-  return new Date(Date.now() + 1000);
+  return new Date(Date.now() + 1_000);
 }
 
 function shipped(s: Store): void {
@@ -44,7 +44,7 @@ test('the week line counts shipped, pushbacks, retries and stuck', () => {
 test('events older than a week are not counted', () => {
   const s = scratch.store();
   shipped(s);
-  const later = new Date(Date.now() + 8 * 24 * 3600 * 1000);
+  const later = new Date(Date.now() + 8 * 24 * 3_600 * 1_000);
   expect(weekLine(s, w, later)).toBe(
     'this week: shipped 0 · pushbacks 0 · retried 0 · stuck 0',
   );

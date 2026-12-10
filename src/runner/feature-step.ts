@@ -23,7 +23,7 @@ import { moved, record, recorded } from './record.ts';
 import { cleanUpItem } from './scratch.ts';
 import type { Ctx, Worked } from './types.ts';
 
-const featureWaitMs = 60 * 1000;
+const featureWaitMs = 60 * 1_000;
 
 function wait(ctx: Ctx, outcome: string, reason: string): Worked {
   return recorded(ctx, {

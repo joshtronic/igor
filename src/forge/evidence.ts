@@ -34,7 +34,7 @@ type Ran = {
   out: string;
 };
 
-const evidenceTimeoutMs = 30 * 60 * 1000;
+const evidenceTimeoutMs = 30 * 60 * 1_000;
 
 function filled(cmd: string[], values: Record<string, string>): string[] {
   return cmd.map((arg) =>
