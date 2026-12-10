@@ -6,7 +6,7 @@ import { createItem } from '../item/index.ts';
 import { openStore } from '../store/index.ts';
 import { follow, itemFolder } from './folder.ts';
 
-function newWorld(): {
+function createWorld(): {
   itemId: number;
   s: ReturnType<typeof openStore>;
   state: string;
@@ -25,7 +25,7 @@ function newWorld(): {
 }
 
 test("an item's folder is its project root until it has a worktree", () => {
-  const { itemId, s: store, state } = newWorld();
+  const { itemId, s: store, state } = createWorld();
   expect(itemFolder(store, state, itemId)).toBe('/code/api');
   mkdirSync(join(state, 'worktrees', String(itemId)), {
     recursive: true,
@@ -36,7 +36,7 @@ test("an item's folder is its project root until it has a worktree", () => {
 });
 
 test('an unknown item has no folder', () => {
-  const { s: store, state } = newWorld();
+  const { s: store, state } = createWorld();
   expect(itemFolder(store, state, 99)).toBeUndefined();
 });
 
