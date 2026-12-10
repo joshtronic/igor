@@ -24,7 +24,7 @@ afterEach(async () => {
   });
 });
 
-function newProject(path = '/repos/igor'): Project {
+function createProject(path = '/repos/igor'): Project {
   return store.addProject({
     path,
     name: 'igor',
@@ -52,7 +52,7 @@ test('opening a new folder creates igor.db', async () => {
 });
 
 test('reopening keeps the data', () => {
-  const project = newProject();
+  const project = createProject();
   store.append(event(store.addItem(project.id)));
   store.close();
   store = openStore(dir);
@@ -63,7 +63,7 @@ test('reopening keeps the data', () => {
 });
 
 test('append returns an increasing id and an ISO time', () => {
-  const project = newProject();
+  const project = createProject();
   const item = store.addItem(project.id);
   const first = store.append(event(item));
   const second = store.append(event(item));
@@ -72,7 +72,7 @@ test('append returns an increasing id and an ISO time', () => {
 });
 
 test('events for one item come back in order', () => {
-  const project = newProject();
+  const project = createProject();
   const one = store.addItem(project.id);
   const two = store.addItem(project.id);
   store.append(
@@ -104,7 +104,7 @@ test('events for one item come back in order', () => {
 });
 
 test('data round-trips a nested object and a 300KB string', () => {
-  const project = newProject();
+  const project = createProject();
   const big = 'x'.repeat(300_000);
   const data = {
     big,
@@ -132,7 +132,7 @@ test('the store has no way to change or remove history', () => {
 });
 
 test('the database refuses to change or remove events and items', () => {
-  const project = newProject();
+  const project = createProject();
   store.append(event(store.addItem(project.id)));
   raw((db) => {
     expect(() => db.run("UPDATE events SET type = 'x'")).toThrow();
@@ -145,12 +145,12 @@ test('the database refuses to change or remove events and items', () => {
 });
 
 test('a second project with the same path is refused', () => {
-  newProject();
-  expect(() => newProject()).toThrow();
+  createProject();
+  expect(() => createProject()).toThrow();
 });
 
 test('an item knows its project', () => {
-  const created = newProject('/repos/a');
+  const created = createProject('/repos/a');
   const id = store.addItem(created.id);
   expect(store.item(id)).toEqual({
     id,
@@ -164,8 +164,8 @@ test('an item knows its project', () => {
 });
 
 test('item ids are one counter across all projects', () => {
-  const first = newProject('/repos/a');
-  const second = newProject('/repos/b');
+  const first = createProject('/repos/a');
+  const second = createProject('/repos/b');
   expect(store.addItem(first.id)).toBe(1);
   expect(store.addItem(second.id)).toBe(2);
   store.close();
@@ -184,7 +184,7 @@ test('a database from a newer igor is refused', () => {
 });
 
 test('an event with unreadable data says which event', () => {
-  const project = newProject();
+  const project = createProject();
   const item = store.addItem(project.id);
   raw((db) =>
     db.run(
@@ -239,7 +239,7 @@ test('every table names its primary key after itself', () => {
 });
 
 test('times must be exact UTC ISO timestamps', () => {
-  const project = newProject();
+  const project = createProject();
   const item = store.addItem(project.id);
   raw((db) => {
     for (const bad of [
@@ -265,11 +265,11 @@ test('times must be exact UTC ISO timestamps', () => {
 });
 
 test('a transaction returns what its function returns', () => {
-  expect(store.transaction(() => newProject().id)).toBe(1);
+  expect(store.transaction(() => createProject().id)).toBe(1);
 });
 
 test('a failed transaction leaves nothing behind', () => {
-  const { id } = newProject();
+  const { id } = createProject();
   expect(() =>
     store.transaction(() => {
       store.addItem(id);
@@ -280,7 +280,7 @@ test('a failed transaction leaves nothing behind', () => {
 });
 
 test('a transaction holds the write lock from its start', () => {
-  const project = newProject();
+  const project = createProject();
   const other = openStore(dir, 50);
   store.transaction(() => {
     expect(() => other.addItem(project.id)).toThrow('database is locked');

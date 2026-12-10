@@ -6,8 +6,8 @@ import { git } from '../testing/index.ts';
 import { abandonItem, restoreItem } from './index.ts';
 import type { World } from './world.ts';
 import {
+  createWorld,
   happy,
-  newWorld,
   ok,
   step,
   toBuild,
@@ -35,7 +35,7 @@ function reopens(world: World): string[][] {
 }
 
 test('restoring puts the item back where it was, PR reopened', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   abandon(world);
   expect(itemState(world.store, workflow, world.itemId).restoresAt).toBe(
@@ -57,7 +57,7 @@ test('restoring puts the item back where it was, PR reopened', async () => {
 });
 
 test('with its branch deleted, a restored item restarts at build', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   abandon(world, true);
   expect(itemState(world.store, workflow, world.itemId).restoresAt).toBe(
@@ -75,14 +75,14 @@ test('with its branch deleted, a restored item restarts at build', async () => {
 });
 
 test('an item abandoned before any push comes back as it was', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await world.work();
   abandon(world, true);
   expect(restoreItem(deps(world), world.itemId)).toBe('#1 restored at approve');
 });
 
 test('restoring checks origin, not what abandoning saw', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   abandon(world);
   git(world.repo, 'push', '-q', 'origin', '--delete', 'igor/1-add-a-dark-mode');
@@ -90,7 +90,7 @@ test('restoring checks origin, not what abandoning saw', async () => {
 });
 
 test('a PR that will not reopen leaves the item abandoned', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   abandon(world);
   world.gh.reply('pr reopen', 'HTTP 422: cannot reopen', 1);
@@ -101,7 +101,7 @@ test('a PR that will not reopen leaves the item abandoned', async () => {
 });
 
 test('only an abandoned item can be restored', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await world.work();
   expect(() => restoreItem(deps(world), world.itemId)).toThrow(
     'item #1 is not abandoned',
@@ -109,7 +109,7 @@ test('only an abandoned item can be restored', async () => {
 });
 
 test('Igor does not work a shelved item until it is resumed', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   shelve(world.store, workflow, world.itemId, 'later');
   expect(await world.work()).toBeNull();
@@ -118,7 +118,7 @@ test('Igor does not work a shelved item until it is resumed', async () => {
 });
 
 test('a run that ends after shelving still moves the item', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work({
     ...happy,
