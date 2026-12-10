@@ -11,7 +11,7 @@ import {
 import { git } from '../testing/index.ts';
 import { runsOf } from './record.ts';
 import type { World } from './world.ts';
-import { newWorld, step, workflow } from './world.ts';
+import { createWorld, step, workflow } from './world.ts';
 
 const feature = 'igor/1-add-a-dark-mode-feature';
 
@@ -57,7 +57,7 @@ function verbs(world: World): string[] {
 }
 
 test('once every slice is done the feature PR merges on green', async () => {
-  const world = newWorld();
+  const world = createWorld();
   atFeature(world);
   doneSlice(world, 1);
   doneSlice(world, 2);
@@ -76,7 +76,7 @@ test('once every slice is done the feature PR merges on green', async () => {
 });
 
 test('pending checks on the feature PR wait', async () => {
-  const world = newWorld();
+  const world = createWorld();
   atFeature(world);
   doneSlice(world, 1);
   world.gh.reply(
@@ -98,7 +98,7 @@ test('pending checks on the feature PR wait', async () => {
 });
 
 test('failed checks on the feature PR stop it with their names', async () => {
-  const world = newWorld();
+  const world = createWorld();
   atFeature(world);
   doneSlice(world, 1);
   world.gh.reply(
@@ -131,7 +131,7 @@ test('a refused merge, failed open or unreadable checks stop it', async () => {
       'HTTP 502: bad gateway',
     ],
   ] as const) {
-    const world = newWorld();
+    const world = createWorld();
     atFeature(world);
     doneSlice(world, 1);
     world.gh.reply(command, out, 1);
@@ -171,7 +171,7 @@ function openSlice(world: World): void {
 }
 
 test('the feature branch takes a clean merge of main', async () => {
-  const world = newWorld();
+  const world = createWorld();
   atFeature(world);
   openSlice(world);
   for (const text of [
@@ -190,7 +190,7 @@ test('the feature branch takes a clean merge of main', async () => {
 });
 
 test('a merge of main the commit hooks refuse stops the parent', async () => {
-  const world = newWorld();
+  const world = createWorld();
   atFeature(world);
   commitTo(world, feature, 'apart', 'apart.txt');
   commitTo(world, 'main', 'later');
@@ -204,7 +204,7 @@ test('a merge of main the commit hooks refuse stops the parent', async () => {
 });
 
 test('a conflict with main becomes a child that goes to build', async () => {
-  const world = newWorld();
+  const world = createWorld();
   atFeature(world);
   openSlice(world);
   commitTo(world, feature, 'from the feature');
@@ -227,7 +227,7 @@ test('a conflict with main becomes a child that goes to build', async () => {
 });
 
 test('the parent says how many slices have merged', async () => {
-  const world = newWorld();
+  const world = createWorld();
   atFeature(world);
   doneSlice(world, 1);
   openSlice(world);

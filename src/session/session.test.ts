@@ -31,7 +31,7 @@ function callsIn(log: string): string[][] {
     .map((c) => c.trimEnd().split('\n'));
 }
 
-function newSetup(script: string): Setup {
+function createSetup(script: string): Setup {
   const dir = mkdtempSync(join(tmpdir(), 'igor-session-'));
   const stateDir = join(dir, 'state');
   const store = openStore(stateDir);
@@ -76,7 +76,7 @@ const planMode = [
 ];
 
 test('a first session opens claude in the item worktree', async () => {
-  const setup = newSetup('true');
+  const setup = createSetup('true');
   await open(setup);
   const [call] = setup.calls();
   const [cwd, flag, id, name, label, ...rest] = call ?? [];
@@ -97,7 +97,7 @@ test('a first session opens claude in the item worktree', async () => {
 });
 
 test('a second session resumes the first', async () => {
-  const setup = newSetup('true');
+  const setup = createSetup('true');
   await open(setup);
   await open(setup);
   const [first, second] = setup.calls();
@@ -109,7 +109,7 @@ test('a second session resumes the first', async () => {
 });
 
 test('the plan from plan mode settles the spec', async () => {
-  const setup = newSetup(writesPlan);
+  const setup = createSetup(writesPlan);
   const said = await open(setup);
   const state = itemState(setup.store, changeWorkflow, setup.itemId);
   expect(said).toBe(
@@ -124,7 +124,7 @@ test('the plan from plan mode settles the spec', async () => {
 });
 
 test('a session that writes no markdown settles nothing', async () => {
-  const setup = newSetup('printf "x" > notes.txt');
+  const setup = createSetup('printf "x" > notes.txt');
   const said = await open(setup);
   expect(said).toBe(
     `#${setup.itemId} has no plan yet; enter picks the session back up`,
@@ -135,7 +135,7 @@ test('a session that writes no markdown settles nothing', async () => {
 });
 
 test('a session past shaping leaves the item where it is', async () => {
-  const setup = newSetup(writesPlan);
+  const setup = createSetup(writesPlan);
   await open(setup);
   const said = await open(setup);
   expect(said).toBe(`#${setup.itemId} session closed; still at approve`);
@@ -154,7 +154,7 @@ test('plan mode stays in shaping', async () => {
 });
 
 test("the plans folder never reaches the item's commits", async () => {
-  const setup = newSetup(writesPlan);
+  const setup = createSetup(writesPlan);
   await open(setup);
   const tree = join(setup.stateDir, 'worktrees', String(setup.itemId));
   expect(git(tree, 'check-ignore', '.igor-plans/reminders.md')).toBe(
