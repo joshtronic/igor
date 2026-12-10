@@ -15,6 +15,7 @@ import { noClones } from './no-clones.ts';
 import { noComments } from './no-comments.ts';
 import { noFinally } from './no-finally.ts';
 import { noRawError } from './no-raw-error.ts';
+import { oneLetterNames } from './one-letter-names.ts';
 import { preferIncludes } from './prefer-includes.ts';
 import { sortedObjectKeys } from './sorted-object-keys.ts';
 import { sortedTypeMembers } from './sorted-type-members.ts';
@@ -41,6 +42,7 @@ export const checks: Check[] = [
   fileNames,
   noClones,
   booleanNames,
+  oneLetterNames,
   caughtErrors,
   noFinally,
   fillerTestNames,

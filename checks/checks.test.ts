@@ -158,6 +158,19 @@ test('boolean-names finds boolean functions without a prefix', async () => {
   ]);
 });
 
+test('one-letter-names finds one-letter names outside callbacks', async () => {
+  expect(await lines('one-letter-names')).toEqual([
+    'refused.ts:1',
+    'refused.ts:15',
+    'refused.ts:16',
+    'refused.ts:2',
+    'refused.ts:23',
+    'refused.ts:28',
+    'refused.ts:6',
+    'refused.ts:9',
+  ]);
+});
+
 test('sorted-type-members finds members out of order', async () => {
   const findings = await run('sorted-type-members');
   expect(findings.map((f) => `${f.file}:${f.line} ${f.message}`)).toEqual([
