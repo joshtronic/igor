@@ -23,17 +23,17 @@ function child(lines: string[], killed: string[], name: string): Child {
   };
 }
 
-function store(): Store {
-  const s = openStore(mkdtempSync(join(tmpdir(), 'igor-supervise-')));
-  s.addProject({
+function createStore(): Store {
+  const store = openStore(mkdtempSync(join(tmpdir(), 'igor-supervise-')));
+  store.addProject({
     name: 'api',
     path: '/api',
   });
-  return s;
+  return store;
 }
 
 test('plain work runs a worker per project, prefixing its lines', async () => {
-  const s = store();
+  const store = createStore();
   const out: string[] = [];
   const killed: string[] = [];
   let rounds = 0;
@@ -43,7 +43,7 @@ test('plain work runs a worker per project, prefixing its lines', async () => {
       sleep: (): Promise<void> => {
         rounds += 1;
         if (rounds === 1) {
-          s.addProject({
+          store.addProject({
             name: 'site',
             path: '/site',
           });
@@ -51,7 +51,7 @@ test('plain work runs a worker per project, prefixing its lines', async () => {
         return rounds < 3 ? Promise.resolve() : Promise.reject('stop');
       },
     },
-    s,
+    store,
     (name) =>
       child(
         [
