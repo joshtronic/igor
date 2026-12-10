@@ -10,45 +10,45 @@ type Logged = {
   suppressed?: Logged;
 };
 
-function described(e: unknown): Logged {
-  if (e instanceof SuppressedError) {
+function described(error: unknown): Logged {
+  if (error instanceof SuppressedError) {
     return {
-      cause: described(e.error),
-      message: e.message,
-      suppressed: described(e.suppressed),
+      cause: described(error.error),
+      message: error.message,
+      suppressed: described(error.suppressed),
     };
   }
-  if (!(e instanceof Error)) {
+  if (!(error instanceof Error)) {
     return {
-      message: String(e),
+      message: String(error),
     };
   }
   return {
-    message: e.message,
-    stack: e.stack,
-    ...(e instanceof IgorError
+    message: error.message,
+    stack: error.stack,
+    ...(error instanceof IgorError
       ? {
-          area: e.area,
+          area: error.area,
         }
       : {}),
-    ...(e.cause === undefined
+    ...(error.cause === undefined
       ? {}
       : {
-          cause: described(e.cause),
+          cause: described(error.cause),
         }),
   };
 }
 
-function headline(e: unknown): string {
-  if (e instanceof SuppressedError) {
-    return headline(e.suppressed);
+function headline(error: unknown): string {
+  if (error instanceof SuppressedError) {
+    return headline(error.suppressed);
   }
-  return e instanceof Error ? e.message : String(e);
+  return error instanceof Error ? error.message : String(error);
 }
 
 export function logError(
   stateDir: string,
-  e: unknown,
+  error: unknown,
   now = new Date(),
 ): string {
   mkdirSync(stateDir, {
@@ -57,10 +57,10 @@ export function logError(
   const file = join(stateDir, 'igor.log');
   const entry = {
     at: now.toISOString(),
-    ...described(e),
+    ...described(error),
   };
   appendFileSync(file, `${JSON.stringify(entry)}\n`, {
     mode: 0o600,
   });
-  return `igor: ${headline(e)} (logged to ${file})`;
+  return `igor: ${headline(error)} (logged to ${file})`;
 }

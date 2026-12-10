@@ -94,11 +94,11 @@ function bucketsOf(list: unknown[]): Checks {
       };
 }
 
-export function prChecks(bin: string, repo: string, n: number): Checks {
+export function prChecks(bin: string, repo: string, prNumber: number): Checks {
   const ran = gh(bin, repo, [
     'pr',
     'checks',
-    String(n),
+    String(prNumber),
     '--json',
     'name,bucket',
   ]);
@@ -117,11 +117,15 @@ export function prChecks(bin: string, repo: string, n: number): Checks {
       };
 }
 
-function mergeCommit(bin: string, repo: string, n: number): string | undefined {
+function mergeCommit(
+  bin: string,
+  repo: string,
+  prNumber: number,
+): string | undefined {
   const ran = gh(bin, repo, [
     'pr',
     'view',
-    String(n),
+    String(prNumber),
     '--json',
     'mergeCommit',
   ]);
@@ -135,7 +139,7 @@ function mergeCommit(bin: string, repo: string, n: number): string | undefined {
 export function mergePr(
   bin: string,
   repo: string,
-  n: number,
+  prNumber: number,
   head: string,
 ): Merged {
   const method = mergeMethod(bin, repo);
@@ -145,7 +149,7 @@ export function mergePr(
   const merged = gh(bin, repo, [
     'pr',
     'merge',
-    String(n),
+    String(prNumber),
     method,
     '--match-head-commit',
     head,
@@ -157,7 +161,7 @@ export function mergePr(
       refused: true,
     };
   }
-  const sha = mergeCommit(bin, repo, n);
+  const sha = mergeCommit(bin, repo, prNumber);
   return sha
     ? {
         sha,
