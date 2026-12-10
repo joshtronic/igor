@@ -17,7 +17,9 @@
 
 - PRs are opened in merge order, so their numbers read bottom to top.
 - Never rebase or force-push a pushed branch.
-- The pre-push hook gates each pushed commit in its own worktree.
+- The pre-push hook gates each pushed commit in its own worktree with
+  types, lint, the checks and the tests the commit touches. The full
+  suite runs once, in CI.
 
 ## Fixtures
 
@@ -28,9 +30,10 @@
 
 ## Evidence
 
-- Evidence is generated, never written: run
-  `bun checks/cli.ts evidence <base> <ref>` from the bottom branch's
-  checkout, not from the branch being described.
+- Evidence is generated, never written. CI's `check` job generates it
+  on every PR with main's tooling, against the PR's base branch, and
+  uploads it as the `evidence` artifact
+  (`gh run download <run> -n evidence`).
 - `bun checks/cli.ts pr-body <body> <sha>` must pass before a PR
   description is published. It refuses a PR over 400 changed lines
   (lock files and pure renames left out): a build is sliced into
