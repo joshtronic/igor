@@ -39,7 +39,7 @@ function sliceOne(world: World): number {
 async function toChildPr(world: World): Promise<number> {
   const id = sliceOne(world);
   await world.work();
-  for (let index = 0; index < 3; index += 1) {
+  for (let i = 0; i < 3; i += 1) {
     await world.work();
   }
   return id;

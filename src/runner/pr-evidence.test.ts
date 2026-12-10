@@ -38,7 +38,7 @@ function withEvidence(
 async function toPr(world: World): Promise<void> {
   await world.work();
   move(world.store, workflow, world.itemId, 'approve');
-  for (let index = 0; index < 3; index += 1) {
+  for (let i = 0; i < 3; i += 1) {
     await world.work();
   }
 }
