@@ -11,7 +11,7 @@ const req: RunRequest = {
   maxTurns: 1,
   schema: {},
   step: 'shape',
-  timeoutMs: 1000,
+  timeoutMs: 1_000,
 };
 
 test('a fake engine answers each step from its script', async () => {

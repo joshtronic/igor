@@ -143,7 +143,7 @@ export function fullSuite(root: string, added: Added, ran: TestRun): Part {
   const count =
     ran.timedOutAfter === undefined
       ? `${mark(failed)} ${counts}`
-      : `❌ timed out after ${ran.timedOutAfter / 1000}s: ${counts}`;
+      : `❌ timed out after ${ran.timedOutAfter / 1_000}s: ${counts}`;
   const all = `<details><summary>All tests</summary>\n\n${byFile(ran.cases)}`;
   return {
     id: 'full-suite',

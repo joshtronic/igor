@@ -10,7 +10,7 @@ import type { Ctx, Worked } from './types.ts';
 
 const placeholder = '⏳ Evidence and CI are running.';
 
-const ciWaitMs = 60 * 1000;
+const ciWaitMs = 60 * 1_000;
 
 function stopped(ctx: Ctx, outcome: string, reason: string): Worked {
   return recorded(ctx, {

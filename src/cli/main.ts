@@ -51,7 +51,7 @@ if (command === 'demo') {
   const feed = setInterval(() => {
     void nextIdea(demoEnv, root, n);
     n += 1;
-  }, 45000);
+  }, 45_000);
   const code = await ran.exited;
   clearInterval(feed);
   stopServer('igor-demo');

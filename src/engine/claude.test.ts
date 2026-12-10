@@ -29,7 +29,7 @@ function request(over: Partial<RunRequest> = {}): RunRequest {
       type: 'object',
     },
     step: 'shape',
-    timeoutMs: 5000,
+    timeoutMs: 5_000,
     ...over,
   };
 }
@@ -63,7 +63,7 @@ test('claudeArgs asks for stream-json under igor-only settings', () => {
 });
 
 test('claudeArgs never carries the brief or the context', () => {
-  const context = 'x'.repeat(300 * 1024);
+  const context = 'x'.repeat(300 * 1_024);
   const args = claudeArgs(
     request({
       context,
@@ -72,7 +72,7 @@ test('claudeArgs never carries the brief or the context', () => {
     files,
   );
   expect(args.join(' ')).not.toContain('a secret brief');
-  expect(args.every((a) => Buffer.byteLength(a) < 4096)).toBe(true);
+  expect(args.every((a) => Buffer.byteLength(a) < 4_096)).toBe(true);
 });
 
 test('the settings sandbox the run to its worktree and hosts', () => {
@@ -128,7 +128,7 @@ test('a run that outlives its timeout is timeout', async () => {
     }),
   );
   expect(ran.result).toBe('timeout');
-  expect(Date.now() - started).toBeLessThan(2000);
+  expect(Date.now() - started).toBeLessThan(2_000);
 });
 
 test('an exit with no result is a crash with its stderr', async () => {
