@@ -29,5 +29,5 @@ export type Ctx = {
   item: ItemState;
   now: Date;
   project: Project;
-  w: Workflow;
+  workflow: Workflow;
 };

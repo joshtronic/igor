@@ -12,7 +12,7 @@ export type CutDeps = {
   cwd: string;
   parent: number;
   store: Store;
-  w: Workflow;
+  workflow: Workflow;
 };
 
 export type Cut = {
@@ -41,14 +41,14 @@ export function cutSlice(deps: CutDeps, title: string, summary: string): Cut {
       ].join('\n'),
     );
   }
-  const parent = itemState(deps.store, deps.w, deps.parent);
-  const slices = childrenOf(deps.store, deps.w, deps.parent).filter(
+  const parent = itemState(deps.store, deps.workflow, deps.parent);
+  const slices = childrenOf(deps.store, deps.workflow, deps.parent).filter(
     (c) => c.family?.slice !== null,
   );
   const sliceNumber = slices.length + 1;
   const branch = `${branchOf(parent)}-${sliceNumber}`;
   branchAt(deps.cwd, branch);
-  const id = createChild(deps.store, deps.w, {
+  const id = createChild(deps.store, deps.workflow, {
     branch,
     summary,
     title,

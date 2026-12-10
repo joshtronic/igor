@@ -15,10 +15,10 @@ function slicing(world: World): string {
 function cut(world: World, dir: string, title: string): Cut {
   return cutSlice(
     {
+      workflow,
       cwd: dir,
       parent: world.itemId,
       store: world.store,
-      w: workflow,
     },
     title,
     `${title}, in full.`,

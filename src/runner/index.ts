@@ -24,7 +24,7 @@ export { formatProblem, schemaFor, withLock };
 function stepFor(ctx: Ctx): Promise<Worked> | Worked {
   const actor = ctx.item.with;
   const artifact =
-    ctx.w.steps.find((s) => s.name === ctx.item.step)?.artifact ?? '';
+    ctx.workflow.steps.find((s) => s.name === ctx.item.step)?.artifact ?? '';
   if (actor?.type === 'igor') {
     return runStep(ctx, ctx.item.step, artifact);
   }
@@ -62,8 +62,8 @@ function ctxFor(deps: RunnerDeps, itemId: number, now: Date): Ctx | undefined {
     item,
     now,
     project,
+    workflow,
     base: baseOf(deps.store, workflow, item, cfg.defaultBranch),
-    w: workflow,
   };
 }
 

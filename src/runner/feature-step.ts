@@ -120,13 +120,13 @@ function syncChild(ctx: Ctx, files: string[]): Worked {
   const { cfg, deps, item, project } = ctx;
   const main = cfg.defaultBranch;
   const feature = featureBranchOf(item);
-  const syncs = childrenOf(deps.store, ctx.w, item.id).filter(
+  const syncs = childrenOf(deps.store, ctx.workflow, item.id).filter(
     (c) => c.family?.slice === null,
   );
   const branch = `${branchOf(item)}-sync-${syncs.length + 1}`;
   branchAt(project.path, branch, `origin/${feature}`);
   const where = files.join(', ');
-  const id = createChild(deps.store, ctx.w, {
+  const id = createChild(deps.store, ctx.workflow, {
     branch,
     base: feature,
     merges: [
@@ -202,7 +202,7 @@ function keepCurrent(ctx: Ctx, children: ItemState[]): Worked | undefined {
 }
 
 export function featureStep(ctx: Ctx): Worked {
-  const children = childrenOf(ctx.deps.store, ctx.w, ctx.item.id);
+  const children = childrenOf(ctx.deps.store, ctx.workflow, ctx.item.id);
   const stale = keepCurrent(ctx, children);
   if (stale) {
     return stale;
