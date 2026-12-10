@@ -37,32 +37,32 @@ function fail(message: string): never {
   throw new IgorError('project', message);
 }
 
-function strings(v: unknown): string[] | undefined {
-  return Array.isArray(v) && v.every((x) => typeof x === 'string')
-    ? v
+function strings(value: unknown): string[] | undefined {
+  return Array.isArray(value) && value.every((x) => typeof x === 'string')
+    ? value
     : undefined;
 }
 
-function command(v: unknown): Command | undefined {
-  if (!isRecord(v) || typeof v.name !== 'string') {
+function command(value: unknown): Command | undefined {
+  if (!isRecord(value) || typeof value.name !== 'string') {
     return undefined;
   }
-  const cmd = strings(v.cmd);
+  const cmd = strings(value.cmd);
   return cmd && cmd.length > 0
     ? {
         cmd,
-        name: v.name,
+        name: value.name,
       }
     : undefined;
 }
 
-function commands(v: unknown): Command[] | undefined {
-  const list = Array.isArray(v) ? v.map(command) : undefined;
+function commands(value: unknown): Command[] | undefined {
+  const list = Array.isArray(value) ? value.map(command) : undefined;
   return list?.every((c) => c !== undefined) ? list : undefined;
 }
 
-function nonEmpty(v: unknown): string | undefined {
-  return typeof v === 'string' && v !== '' ? v : undefined;
+function nonEmpty(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
 function configPath(repo: string): string {
@@ -76,13 +76,15 @@ function parsed(path: string): Record<string, unknown> {
   try {
     const json = parseJson(readFileSync(path, 'utf8'), path);
     return isRecord(json) ? json : {};
-  } catch (e) {
-    return fail(`${path}: ${e instanceof Error ? e.message : 'unreadable'}`);
+  } catch (error) {
+    return fail(
+      `${path}: ${error instanceof Error ? error.message : 'unreadable'}`,
+    );
   }
 }
 
-function commandOf(path: string, v: unknown, field: string): string[] {
-  const cmd = strings(v);
+function commandOf(path: string, value: unknown, field: string): string[] {
+  const cmd = strings(value);
   return cmd && cmd.length > 0 ? cmd : fail(`${path}: bad ${field}`);
 }
 
@@ -214,7 +216,7 @@ function checkMerge(repo: string): void {
 }
 
 export function initProject(
-  s: Store,
+  store: Store,
   path: string,
   gates: Command[],
   forge?: Forge,
@@ -228,10 +230,10 @@ export function initProject(
   }
   writeConfig(repo, gates, forgeFor(repo, forge));
   checkMerge(repo);
-  const known = s.projects().find((p) => p.path === repo);
+  const known = store.projects().find((p) => p.path === repo);
   return (
     known
-    ?? s.addProject({
+    ?? store.addProject({
       name: repo.split('/').at(-1) ?? repo,
       path: repo,
     })
