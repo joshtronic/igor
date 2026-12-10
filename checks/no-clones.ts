@@ -12,13 +12,12 @@ function isTest(file: string): boolean {
   return /\.test\.tsx?$/.test(file);
 }
 
-function finding({ a: first, b: second, tokens }: Clone): Finding {
-  const from = `${first.file}:${first.start}-${first.end}`;
+function finding({ a, b, tokens }: Clone): Finding {
   return {
     check: name,
-    file: second.file,
-    line: second.start,
-    message: `${tokens} tokens copied from ${from}`,
+    file: b.file,
+    line: b.start,
+    message: `${tokens} tokens copied from ${a.file}:${a.start}-${a.end}`,
   };
 }
 
