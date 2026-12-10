@@ -1,0 +1,42 @@
+{
+  "allowHosts": [
+    "registry.npmjs.org"
+  ],
+  "bodyCheck": [
+    "bun",
+    "checks/cli.ts",
+    "pr-body",
+    "{file}",
+    "{sha}"
+  ],
+  "checks": [],
+  "defaultBranch": "main",
+  "evidence": [
+    "bun",
+    "run",
+    "--silent",
+    "evidence",
+    "{base}",
+    "{head}"
+  ],
+  "forge": "github",
+  "gates": [
+    {
+      "cmd": [
+        "bun",
+        "install",
+        "--frozen-lockfile"
+      ],
+      "name": "install"
+    },
+    {
+      "cmd": [
+        "bun",
+        "run",
+        "check"
+      ],
+      "name": "check"
+    }
+  ],
+  "workflow": "change"
+}

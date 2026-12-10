@@ -12,7 +12,7 @@ import {
   updateBranch,
 } from './update.ts';
 
-export { changedFiles, changedLines, keepOnly } from './size.ts';
+export { changedLines } from './size.ts';
 export type { Updated };
 export {
   conflictsLeft,
@@ -33,6 +33,9 @@ export type DiffStat = {
 export type Titled = {
   id: number;
   title: string;
+  family?: {
+    branch: string;
+  } | null;
 };
 
 const slugLength = 40;
@@ -51,6 +54,9 @@ function slugOf(title: string): string {
 }
 
 export function branchOf(item: Titled): string {
+  if (item.family) {
+    return item.family.branch;
+  }
   const slug = slugOf(item.title);
   return slug === '' ? `igor/${item.id}` : `igor/${item.id}-${slug}`;
 }
@@ -192,19 +198,6 @@ export function diffStat(repo: string, base: string, branch: string): DiffStat {
   };
 }
 
-export function writtenFiles(dir: string): string[] {
-  return run(dir, [
-    'status',
-    '--porcelain',
-    '--ignored',
-    '--untracked-files=all',
-  ])
-    .out.split('\n')
-    .filter(Boolean)
-    .map((line) => line.replace(/^[ !?ACDMRTU]{1,2} /, ''))
-    .sort();
-}
-
 export function commitMsgHook(repo: string, message: string): Ran {
   const dir = mkdtempSync(join(tmpdir(), 'igor-msg-'));
   const file = join(dir, 'message');
@@ -246,5 +239,23 @@ export function commitWork(dir: string, message: string): Ran {
     '-q',
     '-m',
     message,
+  ]);
+}
+
+export function pushRef(repo: string, ref: string, branch: string): Ran {
+  return run(repo, [
+    'push',
+    '-q',
+    'origin',
+    `${ref}:refs/heads/${branch}`,
+  ]);
+}
+
+export function branchAt(dir: string, branch: string, ref = 'HEAD'): Ran {
+  return run(dir, [
+    'branch',
+    '-f',
+    branch,
+    ref,
   ]);
 }

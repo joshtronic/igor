@@ -198,22 +198,48 @@ test('the run removes its scratch folder when it is done', async () => {
   expect(existsSync(dirname(settings ?? ''))).toBe(false);
 });
 
-test('a capped run carries the cap hook on edits; others have none', () => {
-  const capped = engineSettings(
+test('a slicing run carries the cut hooks; others carry none', () => {
+  const settings = engineSettings(
     request({
-      cap: {
-        base: 'origin/main',
-        lines: 400,
+      cut: {
+        command: 'igor hook --item 7',
       },
     }),
   );
-  expect(capped.hooks).toMatchObject({
+  const edits = 'Edit|Write|MultiEdit|NotebookEdit';
+  expect(settings.hooks).toEqual({
+    PostToolUse: [
+      {
+        hooks: [
+          {
+            command: 'igor hook --item 7 warn',
+            type: 'command',
+          },
+        ],
+        matcher: edits,
+      },
+    ],
     PreToolUse: [
       {
-        matcher: 'Edit|Write|MultiEdit|NotebookEdit',
+        hooks: [
+          {
+            command: 'igor hook --item 7 edit',
+            type: 'command',
+          },
+        ],
+        matcher: edits,
+      },
+      {
+        hooks: [
+          {
+            command: 'igor hook --item 7 bash',
+            timeout: 900,
+            type: 'command',
+          },
+        ],
+        matcher: 'Bash',
       },
     ],
   });
-  expect(JSON.stringify(capped.hooks)).toContain('origin/main');
   expect(engineSettings(request()).hooks).toBeUndefined();
 });

@@ -20,12 +20,17 @@ export type ProjectConfig = {
   gates: Command[];
   merge: string;
   workflow: 'change';
+  bodyCheck?: string[];
+  evidence?: string[];
 };
 
 const defaultMerge = 'chore: merge {base}';
 
-export function mergeMessage(cfg: ProjectConfig): string {
-  return cfg.merge.replaceAll('{base}', cfg.defaultBranch);
+export function mergeMessage(
+  cfg: ProjectConfig,
+  base = cfg.defaultBranch,
+): string {
+  return cfg.merge.replaceAll('{base}', base);
 }
 
 function fail(message: string): never {
@@ -76,13 +81,48 @@ function parsed(path: string): Record<string, unknown> {
   }
 }
 
+function commandOf(path: string, v: unknown, field: string): string[] {
+  const cmd = strings(v);
+  return cmd && cmd.length > 0 ? cmd : fail(`${path}: bad ${field}`);
+}
+
+function evidenceOf(
+  path: string,
+  data: Record<string, unknown>,
+): Pick<ProjectConfig, 'bodyCheck' | 'evidence'> {
+  const evidence =
+    data.evidence === undefined
+      ? undefined
+      : commandOf(path, data.evidence, 'evidence');
+  const bodyCheck =
+    data.bodyCheck === undefined
+      ? undefined
+      : commandOf(path, data.bodyCheck, 'bodyCheck');
+  if (evidence && bodyCheck) {
+    return {
+      bodyCheck,
+      evidence,
+    };
+  }
+  if (!(evidence || bodyCheck)) {
+    return {};
+  }
+  return fail(
+    evidence
+      ? `${path}: bad bodyCheck: it comes with evidence`
+      : `${path}: bad evidence: it comes with bodyCheck`,
+  );
+}
+
 export function readConfig(repo: string): ProjectConfig {
   const path = configPath(repo);
   const data = parsed(path);
   function need<T>(value: T | undefined, field: string): T {
     return value === undefined ? fail(`${path}: bad ${field}`) : value;
   }
+  const pair = evidenceOf(path, data);
   return {
+    ...pair,
     allowHosts: need(strings(data.allowHosts), 'allowHosts'),
     checks: need(commands(data.checks), 'checks'),
     defaultBranch: need(nonEmpty(data.defaultBranch), 'defaultBranch'),

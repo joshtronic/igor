@@ -31,8 +31,29 @@
       "next": {
         "success": "gates",
         "revise": "approve",
-        "capped": "shape"
+        "oversized": "slice"
       }
+    },
+    {
+      "name": "slice",
+      "actor": {
+        "type": "igor"
+      },
+      "artifact": "slices",
+      "next": {
+        "success": "feature",
+        "revise": "approve"
+      }
+    },
+    {
+      "name": "feature",
+      "actor": {
+        "type": "feature"
+      },
+      "next": {
+        "success": "done"
+      },
+      "artifact": "feature"
     },
     {
       "name": "gates",
@@ -63,7 +84,8 @@
       "next": {
         "success": "review",
         "behind": "gates",
-        "approved": "ship"
+        "approved": "ship",
+        "fail": "build"
       },
       "artifact": "pr"
     },
