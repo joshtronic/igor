@@ -95,3 +95,17 @@ test('a failed row quoted in the intro is not the evidence', () => {
   ]).replace('Intro.', `Intro.\n\n${quoted}`);
   expect(bodyProblems(clean, sha)).toEqual([]);
 });
+
+test('a size over 400 that all came through merged PRs passes', () => {
+  const merged = body(sha, sha, '+500 −20').replace(
+    '(1 test file)',
+    '(1 test file), all through 3 merged PRs',
+  );
+  expect(bodyProblems(merged, sha)).toEqual([]);
+});
+
+test('a size over 400 without merged PRs is refused', () => {
+  expect(bodyProblems(body(sha, sha, '+500 −20'), sha)).toEqual([
+    'the PR changes 520 lines; the limit is 400',
+  ]);
+});
