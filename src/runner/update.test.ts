@@ -6,8 +6,8 @@ import { itemState, retry } from '../item/index.ts';
 import { git, hook, mainMoves, setMerge } from '../testing/index.ts';
 import type { World } from './world.ts';
 import {
+  createWorld,
   happy,
-  newWorld,
   ok,
   step,
   stuck,
@@ -27,7 +27,7 @@ function resolves(req: RunRequest): RunResult {
 }
 
 test('the item branch starts from origin, not the local checkout', async () => {
-  const world = newWorld();
+  const world = createWorld();
   mainMoves(world.repo, 'later.txt', 'later\n');
   git(world.repo, 'fetch', '-q', 'origin');
   await toBuild(world);
@@ -36,7 +36,7 @@ test('the item branch starts from origin, not the local checkout', async () => {
 });
 
 test('gates merge a main that moved, then gate the merged branch', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work();
   mainMoves(world.repo, 'other.txt', 'other\n');
@@ -52,7 +52,7 @@ test('gates merge a main that moved, then gate the merged branch', async () => {
 });
 
 test('a conflict with main goes back to build, naming the files', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work();
   mainMoves(world.repo, 'feature.txt', 'light\n');
@@ -66,7 +66,7 @@ test('a conflict with main goes back to build, naming the files', async () => {
 });
 
 test('the build resolves the conflict, and Igor ends the merge', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work();
   mainMoves(world.repo, 'feature.txt', 'light\n');
@@ -90,7 +90,7 @@ test('the build resolves the conflict, and Igor ends the merge', async () => {
 });
 
 test('a build that leaves conflict markers stops the item', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work();
   mainMoves(world.repo, 'feature.txt', 'light\n');
@@ -113,7 +113,7 @@ test('a build that leaves conflict markers stops the item', async () => {
 });
 
 test('an origin that cannot be reached stops the item at gates', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work();
   git(world.repo, 'remote', 'set-url', 'origin', join(world.repo, 'gone.git'));
@@ -134,20 +134,20 @@ function subject(world: World): string {
 }
 
 test("gates merge main with Igor's merge message", async () => {
-  const world = newWorld();
+  const world = createWorld();
   await moved(world);
   expect(subject(world)).toBe('chore: merge main');
 });
 
 test('the config can name its own merge message', async () => {
-  const world = newWorld();
+  const world = createWorld();
   setMerge(world.repo, 'Merge {base} into this branch');
   await moved(world);
   expect(subject(world)).toBe('Merge main into this branch');
 });
 
 test('a hook refusing the merge message stops the item at gates', async () => {
-  const world = newWorld();
+  const world = createWorld();
   hook(
     world.repo,
     'commit-msg',

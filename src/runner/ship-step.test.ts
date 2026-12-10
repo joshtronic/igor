@@ -5,8 +5,8 @@ import { itemState, move } from '../item/index.ts';
 import { git, mainMoves } from '../testing/index.ts';
 import type { World } from './world.ts';
 import {
+  createWorld,
   leftovers,
-  newWorld,
   step,
   stuck,
   toReview,
@@ -18,7 +18,7 @@ const branch = 'igor/1-add-a-dark-mode';
 const mergeSha = 'f00dfeed00000000000000000000000000000000';
 
 async function approved(): Promise<World> {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   move(world.store, workflow, world.itemId, 'approve');
   return world;
