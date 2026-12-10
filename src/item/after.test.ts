@@ -69,17 +69,13 @@ test('an item with no after is never held', () => {
 });
 
 test('an item cannot come after itself or make a loop', () => {
-  const first = create();
-  const second = create();
-  const third = create();
-  expect(() => after(first, first)).toThrow(
-    `item #${first} can't come after itself`,
-  );
-  after(second, first);
-  after(third, second);
-  expect(() => after(first, third)).toThrow(
-    `#${first} after #${third} would make a loop`,
-  );
+  const a = create();
+  const b = create();
+  const c = create();
+  expect(() => after(a, a)).toThrow(`item #${a} can't come after itself`);
+  after(b, a);
+  after(c, b);
+  expect(() => after(a, c)).toThrow(`#${a} after #${c} would make a loop`);
 });
 
 test('an item cannot come after one in another project', () => {
