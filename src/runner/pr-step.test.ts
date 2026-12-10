@@ -11,7 +11,7 @@ const branch = 'igor/1-add-a-dark-mode';
 
 async function toPr(world: World): Promise<void> {
   await toBuild(world);
-  for (let index = 0; index < 3; index += 1) {
+  for (let i = 0; i < 3; i += 1) {
     await world.work();
   }
   expect(step(world)).toBe('pr');
@@ -60,7 +60,7 @@ test('a pushback lands as new commits on the same PR', async () => {
   await world.work();
   const first = remoteHead(world);
   pushBack(world.store, workflow, world.itemId, 'too dark');
-  for (let index = 0; index < 4; index += 1) {
+  for (let i = 0; i < 4; i += 1) {
     await world.work({
       build: (req) => {
         writeFileSync(join(req.cwd, 'feature.txt'), 'dimmer\n');
@@ -104,7 +104,7 @@ test('main moving after the gates sends the item back to them', async () => {
   });
   expect(step(world)).toBe('gates');
   expect(stuck(world)).toBeNull();
-  for (let index = 0; index < 3; index += 1) {
+  for (let i = 0; i < 3; i += 1) {
     await world.work();
   }
   expect(step(world)).toBe('review');
