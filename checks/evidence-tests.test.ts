@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
+import { git, scratchRepo } from '../src/testing/index.ts';
 import { evidence } from './evidence.ts';
-import { change, gate, section } from './testing/evidence.ts';
+import { change, gate, section, stage } from './testing/evidence.ts';
 
 const head = "import { expect, test } from 'bun:test';\n";
 
@@ -205,4 +206,17 @@ test('a test that keeps only half its checks is not a rename', async () => {
   );
   expect(out).toContain('1 added, 0 changed, 0 renamed, 1 removed');
   expect(out).toContain('- `expect(1).toBe(1);` from "both" into "first"');
+});
+
+test('tests in a renamed file are not taken for new ones', async () => {
+  const dir = scratchRepo();
+  await stage(dir, {
+    'old.test.ts': `${head}test('kept', ${sums});\n`,
+  });
+  git(dir, 'commit', '-q', '-m', 'test: old');
+  const base = git(dir, 'rev-parse', 'HEAD');
+  git(dir, 'mv', 'old.test.ts', 'new.test.ts');
+  git(dir, 'commit', '-q', '-m', 'refactor: rename');
+  const out = section(await evidence(dir, base, gate), 'Testing');
+  expect(out).toContain('0 added, 0 changed, 0 renamed, 0 removed');
 });
