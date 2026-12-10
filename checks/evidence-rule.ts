@@ -97,7 +97,9 @@ export function breach(
   changes: TestChanges,
   results: Results,
 ): Breach | undefined {
-  const held = changes.touched.filter((x) => x.renamedFrom === undefined);
+  const held = changes.touched.filter(
+    (x) => x.renamedFrom === undefined && (rule === 'strict' || !x.isChanged),
+  );
   const bad = held
     .map((touched) => ({
       touched,
