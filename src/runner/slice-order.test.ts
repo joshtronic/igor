@@ -33,6 +33,14 @@ async function waited(world: World, id: number, step: string): Promise<string> {
   return String(runsOf(world.store, id, step).at(-1)?.reason);
 }
 
+test('a slice waits at pr until the build has finished cutting', async () => {
+  const world = createWorld();
+  const one = slice(world, 1, 'pr');
+  expect(await waited(world, one, 'pr')).toBe(
+    'waiting on the build to finish cutting',
+  );
+});
+
 test("slice 2 waits at pr until slice 1's PR is open", async () => {
   const world = createWorld();
   slice(world, 1, 'review');

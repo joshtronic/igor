@@ -1,6 +1,6 @@
 import type { RunResult } from '../engine/index.ts';
 import type { ItemState } from '../item/index.ts';
-import { belowOf, move } from '../item/index.ts';
+import { belowOf, itemState, move } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Outcome } from '../workflow/index.ts';
@@ -113,6 +113,27 @@ export function waitOnBelow(
     note: reason,
     ok: false,
     outcome: 'slice_below',
+    waitUntil: new Date(ctx.now.getTime() + sliceWaitMs).toISOString(),
+  });
+}
+
+function isCutting(ctx: Ctx, parentId: number): boolean {
+  const parent = itemState(ctx.deps.store, ctx.workflow, parentId);
+  const step = ctx.workflow.steps.find((s) => s.name === parent.step);
+  return parent.step !== 'done' && step?.actor.type !== 'feature';
+}
+
+export function waitOnCutting(ctx: Ctx): Worked | undefined {
+  const family = ctx.item.family;
+  if (typeof family?.slice !== 'number' || !isCutting(ctx, family.parent)) {
+    return undefined;
+  }
+  const reason = 'waiting on the build to finish cutting';
+  return recorded(ctx, {
+    reason,
+    note: reason,
+    ok: false,
+    outcome: 'cutting',
     waitUntil: new Date(ctx.now.getTime() + sliceWaitMs).toISOString(),
   });
 }

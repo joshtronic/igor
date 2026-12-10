@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createChild, itemState } from '../item/index.ts';
+import { createChild, itemState, move } from '../item/index.ts';
 import { git } from '../testing/index.ts';
 import { abandonItem } from './index.ts';
 import type { World } from './world.ts';
@@ -38,6 +38,24 @@ function sliceOne(world: World): number {
 
 async function toChildPr(world: World): Promise<number> {
   const id = sliceOne(world);
+  createChild(world.store, workflow, {
+    base: 'igor/slice-1',
+    branch: 'igor/slice-2',
+    merges: [],
+    parent: world.itemId,
+    slice: 2,
+    step: 'gates',
+    summary: 'The second slice.',
+    title: 'Slice two',
+  });
+  for (const outcome of [
+    'success',
+    'approve',
+    'oversized',
+    'success',
+  ] as const) {
+    move(world.store, workflow, world.itemId, outcome);
+  }
   await world.work();
   for (let i = 0; i < 3; i += 1) {
     await world.work();
@@ -59,13 +77,15 @@ test("a slice's PR is opened against its base", async () => {
   const world = createWorld();
   const id = await toChildPr(world);
   const create = world.gh.calls().find((c) => c.args[1] === 'create');
-  expect(create?.args.slice(0, 6)).toEqual([
+  expect(create?.args.slice(0, 8)).toEqual([
     'pr',
     'create',
     '--base',
     feature,
     '--head',
     'igor/slice-1',
+    '--title',
+    'Slice one (1/2)',
   ]);
   expect(itemState(world.store, workflow, id).step).toBe('review');
 });
