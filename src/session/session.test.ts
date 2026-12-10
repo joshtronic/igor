@@ -145,7 +145,7 @@ test('a session past shaping leaves the item where it is', async () => {
 });
 
 test('plan mode stays in shaping', async () => {
-  const setup = newSetup(writesPlan);
+  const setup = createSetup(writesPlan);
   await open(setup);
   await open(setup);
   const [shaping, later] = setup.calls();
