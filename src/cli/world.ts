@@ -104,7 +104,7 @@ export async function started(): Promise<Cli> {
 }
 
 export async function work(cli: Cli, times: number): Promise<void> {
-  for (let index = 0; index < times; index += 1) {
+  for (let i = 0; i < times; i += 1) {
     expect((await cli.run('work', '--once')).code).toBe(0);
   }
 }
