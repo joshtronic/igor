@@ -9,7 +9,7 @@ import {
   step,
   toReview,
   workflow as w,
-  newWorld as world,
+  createWorld as world,
 } from './world.ts';
 
 test('the shape run works in a scratch worktree; then approve', async () => {

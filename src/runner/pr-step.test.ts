@@ -10,7 +10,7 @@ import {
   stuck,
   toBuild,
   workflow as w,
-  newWorld as world,
+  createWorld as world,
 } from './world.ts';
 
 const branch = 'igor/1-add-a-dark-mode';
