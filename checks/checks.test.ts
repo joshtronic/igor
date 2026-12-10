@@ -158,9 +158,10 @@ test('boolean-names finds boolean functions without a prefix', async () => {
   ]);
 });
 
-test('one-letter-names allows callbacks, counters and a, b pairs', async () => {
+test('one-letter-names covers members; counters and pairs pass', async () => {
   expect(await lines('one-letter-names')).toEqual([
     'refused.ts:1',
+    'refused.ts:15',
     'refused.ts:15',
     'refused.ts:16',
     'refused.ts:2',
@@ -171,6 +172,9 @@ test('one-letter-names allows callbacks, counters and a, b pairs', async () => {
     'refused.ts:39',
     'refused.ts:43',
     'refused.ts:43',
+    'refused.ts:48',
+    'refused.ts:52',
+    'refused.ts:56',
     'refused.ts:6',
     'refused.ts:9',
   ]);

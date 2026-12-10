@@ -1,5 +1,7 @@
 import { join } from 'node:path';
 import { evidenceAt, prePush } from './at-commit.ts';
+import type { Printed } from './ci-evidence.ts';
+import { ciEvidence } from './ci-evidence.ts';
 import { stagedGate } from './commit-gate.ts';
 import {
   cleanMessage,
@@ -66,33 +68,51 @@ async function packageJson(): Promise<string> {
   return Bun.file(join(root, 'package.json')).text();
 }
 
+function printed({ code, out }: Printed): Report {
+  return {
+    code,
+    stderr:
+      code === 0
+        ? []
+        : [
+            out,
+          ],
+    stdout:
+      code === 0
+        ? [
+            out,
+          ]
+        : [],
+  };
+}
+
+function exited(code: number): Report {
+  return {
+    code,
+    stderr: [],
+    stdout: [],
+  };
+}
+
 async function run(): Promise<Report> {
   switch (command) {
+    case 'ci-evidence':
+      return printed(ciEvidence(root, arg));
     case 'coverage':
       return coverageReport(files, process.argv.includes('--update'));
     case 'evidence':
-      return {
+      return printed({
         code: 0,
-        stderr: [],
-        stdout: [
-          await evidenceAt(root, arg || 'origin/main', ref),
-        ],
-      };
+        out: await evidenceAt(root, arg || 'origin/main', ref),
+      });
     case 'gate':
-      return {
-        code:
-          arg === '--staged'
-            ? stagedGate(root)
-            : runGate(root, gateSteps(await packageJson())),
-        stderr: [],
-        stdout: [],
-      };
+      return exited(
+        arg === '--staged'
+          ? stagedGate(root)
+          : runGate(root, gateSteps(await packageJson())),
+      );
     case 'pre-push':
-      return {
-        code: await prePush(root, await Bun.stdin.text()),
-        stderr: [],
-        stdout: [],
-      };
+      return exited(await prePush(root, await Bun.stdin.text()));
     case 'pr-body':
       return prBody(arg, ref);
     case 'fix':
