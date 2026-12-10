@@ -6,21 +6,21 @@ import { changeWorkflow } from '../workflow/index.ts';
 import type { AbandonDeps } from './abandon.ts';
 import { placeOf, refuse } from './abandon.ts';
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function prNumber(artifact: unknown): number | undefined {
-  const n =
+  const value =
     typeof artifact === 'object' && artifact !== null && 'number' in artifact
       ? artifact.number
       : undefined;
-  return typeof n === 'number' ? n : undefined;
+  return typeof value === 'number' ? value : undefined;
 }
 
 export function restoreItem(deps: AbandonDeps, itemId: number): string {
-  const item = checkRestore(deps.store, w, itemId);
+  const item = checkRestore(deps.store, workflow, itemId);
   const { branch, repo } = placeOf(deps.store, item);
   const isOnOrigin = hasRemoteBranch(repo, branch);
-  const step = restoreStep(w, item.step, isOnOrigin);
+  const step = restoreStep(workflow, item.step, isOnOrigin);
   const pr = prNumber(item.artifacts.pr);
   if (isOnOrigin && pr !== undefined) {
     const reopened = reopenPr(deps.ghBin ?? 'gh', repo, pr);
@@ -32,7 +32,7 @@ export function restoreItem(deps: AbandonDeps, itemId: number): string {
     fetchBranch(repo, branch);
     createWorktree(repo, deps.stateDir, item, readConfig(repo).defaultBranch);
   }
-  restore(deps.store, w, itemId, step);
+  restore(deps.store, workflow, itemId, step);
   const note =
     step === item.step
       ? ''

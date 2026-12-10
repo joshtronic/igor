@@ -5,7 +5,7 @@ import { createChild, itemState } from '../item/index.ts';
 import { git } from '../testing/index.ts';
 import { abandonItem } from './index.ts';
 import type { World } from './world.ts';
-import { w, world } from './world.ts';
+import { workflow as w, newWorld as world } from './world.ts';
 
 const feature = 'igor/1-add-a-dark-mode-feature';
 

@@ -12,7 +12,7 @@ import { fakeGh, git, scratchRepo, withOrigin } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { workOnce } from './index.ts';
 
-export const w = changeWorkflow;
+export const workflow = changeWorkflow;
 
 export const spec = {
   doneWhen: [
@@ -84,7 +84,7 @@ export function registered(store: Store): {
   };
 }
 
-export function world(): World {
+export function newWorld(): World {
   const stateDir = mkdtempSync(join(tmpdir(), 'igor-runner-'));
   const store = openStore(stateDir);
   const { projectId, repo } = registered(store);
@@ -130,21 +130,23 @@ export function world(): World {
   };
 }
 
-export function leftovers(x: World): string[] {
+export function leftovers(world: World): string[] {
   const left = [
-    existsSync(join(x.stateDir, 'worktrees', '1')) ? 'worktree' : '',
-    existsSync(join(x.stateDir, 'scratch', '1')) ? 'scratch' : '',
-    git(x.repo, 'branch', '--list', 'igor/1-*') === '' ? '' : 'local branch',
+    existsSync(join(world.stateDir, 'worktrees', '1')) ? 'worktree' : '',
+    existsSync(join(world.stateDir, 'scratch', '1')) ? 'scratch' : '',
+    git(world.repo, 'branch', '--list', 'igor/1-*') === ''
+      ? ''
+      : 'local branch',
   ];
   return left.filter(Boolean);
 }
 
-export function step(x: World): string {
-  return itemState(x.store, w, x.itemId).step;
+export function step(world: World): string {
+  return itemState(world.store, workflow, world.itemId).step;
 }
 
-export function stuck(x: World): string | null {
-  return itemState(x.store, w, x.itemId).stuck;
+export function stuck(world: World): string | null {
+  return itemState(world.store, workflow, world.itemId).stuck;
 }
 
 export function fails(result: RunResult['result'], extra = {}): Script {
@@ -159,14 +161,14 @@ export function fails(result: RunResult['result'], extra = {}): Script {
   };
 }
 
-export async function toBuild(x: World): Promise<void> {
-  await x.work();
-  move(x.store, w, x.itemId, 'approve');
+export async function toBuild(world: World): Promise<void> {
+  await world.work();
+  move(world.store, workflow, world.itemId, 'approve');
 }
 
-export async function toReview(x: World): Promise<void> {
-  await toBuild(x);
-  for (let i = 0; i < 4; i += 1) {
-    await x.work();
+export async function toReview(world: World): Promise<void> {
+  await toBuild(world);
+  for (let index = 0; index < 4; index += 1) {
+    await world.work();
   }
 }

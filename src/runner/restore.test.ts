@@ -5,7 +5,15 @@ import { itemState, resume, shelve } from '../item/index.ts';
 import { git } from '../testing/index.ts';
 import { abandonItem, restoreItem } from './index.ts';
 import type { World } from './world.ts';
-import { happy, ok, step, toBuild, toReview, w, world } from './world.ts';
+import {
+  happy,
+  ok,
+  step,
+  toBuild,
+  toReview,
+  workflow as w,
+  newWorld as world,
+} from './world.ts';
 
 function deps(x: World): Parameters<typeof restoreItem>[0] {
   return {

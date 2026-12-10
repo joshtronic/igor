@@ -100,7 +100,7 @@ export function cutLeftover(
   ran: RunResult,
   cwd: string,
 ): Worked | undefined {
-  const a = isRecord(ran.artifact) ? ran.artifact : {};
+  const artifact = isRecord(ran.artifact) ? ran.artifact : {};
   const done = cutSlice(
     {
       cwd,
@@ -108,8 +108,8 @@ export function cutLeftover(
       store: ctx.deps.store,
       w: ctx.w,
     },
-    String(a.commit ?? ''),
-    String(a.summary ?? ''),
+    String(artifact.commit ?? ''),
+    String(artifact.summary ?? ''),
   );
   if (!(done.ok || done.message.startsWith('Nothing'))) {
     return hookFailed(ctx, ran, done.message);
