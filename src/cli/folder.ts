@@ -3,11 +3,11 @@ import { worktreeOf } from '../git/index.ts';
 import type { Store } from '../store/index.ts';
 
 export function itemFolder(
-  s: Store,
+  store: Store,
   stateDir: string,
   itemId: number,
 ): string | undefined {
-  const item = s.item(itemId);
+  const item = store.item(itemId);
   if (!item) {
     return undefined;
   }
@@ -15,7 +15,7 @@ export function itemFolder(
   if (existsSync(worktree)) {
     return worktree;
   }
-  return s.projects().find((p) => p.id === item.projectId)?.path;
+  return store.projects().find((p) => p.id === item.projectId)?.path;
 }
 
 export function follow(

@@ -159,9 +159,9 @@ const later: [
 export async function nextIdea(
   env: Record<string, string>,
   root: string,
-  n: number,
+  count: number,
 ): Promise<void> {
-  const [project = 'api', idea = ''] = later[n % later.length] ?? [];
+  const [project = 'api', idea = ''] = later[count % later.length] ?? [];
   await runCommand(
     [
       'idea',

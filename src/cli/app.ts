@@ -38,36 +38,36 @@ import { openWorkers, statusBar } from './status.ts';
 
 const socket = process.env.IGOR_TMUX_SOCKET;
 
-const t = tmuxOn(socket);
+const tmux = tmuxOn(socket);
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 export function stateDir(): string {
   return dirsOf(process.env, homedir()).state;
 }
 
-function store(): Store {
+function stateStore(): Store {
   mkdirSync(stateDir(), {
     recursive: true,
   });
   return openStore(stateDir());
 }
 
-function here(s: Store): number | undefined {
+function here(store: Store): number | undefined {
   const repo = gitOutput(process.cwd(), [
     'rev-parse',
     '--show-toplevel',
   ])?.trim();
-  return s.projects().find((p) => p.path === repo)?.id;
+  return store.projects().find((p) => p.path === repo)?.id;
 }
 
 function igor(...args: string[]): string {
   return selfCommand(stateDir(), socket, ...args);
 }
 
-function openInWindow(s: Store, itemId: number): string {
-  const { step, title } = itemState(s, w, itemId);
-  openItem(t, sessionName, {
+function openInWindow(store: Store, itemId: number): string {
+  const { step, title } = itemState(store, workflow, itemId);
+  openItem(tmux, sessionName, {
     itemId,
     command: igor('session', String(itemId)),
     cwd: process.cwd(),
@@ -77,11 +77,11 @@ function openInWindow(s: Store, itemId: number): string {
   return `#${itemId} open at ${step}`;
 }
 
-function openFromSidebar(s: Store, itemId: number): string {
-  if (liveWindow(t, sessionName, itemId)) {
-    return openInWindow(s, itemId);
+function openFromSidebar(store: Store, itemId: number): string {
+  if (liveWindow(tmux, sessionName, itemId)) {
+    return openInWindow(store, itemId);
   }
-  showOverview(t, sessionName);
+  showOverview(tmux, sessionName);
   return `#${itemId} is in the overview`;
 }
 
@@ -92,7 +92,7 @@ function help(): string {
     quoted('%s\\n'),
     ...lines.map(quoted),
   ].join(' ');
-  t([
+  tmux([
     'display-popup',
     '-E',
     '-T',
@@ -106,82 +106,88 @@ function help(): string {
   return '';
 }
 
-function sourceFor(s: Store, open: (itemId: number) => string): Source {
+function sourceFor(store: Store, open: (itemId: number) => string): Source {
   const deps = {
     ghBin: process.env.IGOR_GH_BIN,
     stateDir: stateDir(),
-    store: s,
+    store: store,
   };
-  return storeSource(s, w, {
+  return storeSource(store, workflow, {
     help,
     open,
     abandon: (itemId, reason, deleteBranch) =>
       abandonItem(deps, itemId, reason, deleteBranch),
     isWorkerUp: (projectId) => isWorkerUp(stateDir(), projectId),
-    projectId: here(s),
+    projectId: here(store),
     restore: (itemId) => restoreItem(deps, itemId),
     selection: {
-      get: () => selectedItem(t, sessionName),
-      set: (itemId) => selectItem(t, sessionName, itemId),
+      get: () => selectedItem(tmux, sessionName),
+      set: (itemId) => selectItem(tmux, sessionName, itemId),
     },
   });
 }
 
 export async function sidebar(): Promise<void> {
-  const s = store();
-  await runCenter(sourceFor(s, (itemId) => openFromSidebar(s, itemId)));
-  s.close();
+  const store = stateStore();
+  await runCenter(sourceFor(store, (itemId) => openFromSidebar(store, itemId)));
+  store.close();
 }
 
 function place(): Place {
   return {
     igor,
-    t,
     session: sessionName,
     stateDir: stateDir(),
+    t: tmux,
   };
 }
 
 export async function board(): Promise<void> {
-  const s = store();
-  const toFolder = follow((folder) => setFolder(t, sessionName, folder));
+  const store = stateStore();
+  const toFolder = follow((folder) => setFolder(tmux, sessionName, folder));
   const tick: Ticker = (view) => {
     if (view.frame % 10 === 0) {
       statusBar(
         place(),
-        s,
-        s
+        store,
+        store
           .items()
           .map((i) =>
-            cardOf(s, w, i.id, new Date(), isWorkerUp(stateDir(), i.projectId)),
+            cardOf(
+              store,
+              workflow,
+              i.id,
+              new Date(),
+              isWorkerUp(stateDir(), i.projectId),
+            ),
           ),
       );
     }
     const id = selected(view)?.id;
-    toFolder(id === undefined ? undefined : itemFolder(s, stateDir(), id));
+    toFolder(id === undefined ? undefined : itemFolder(store, stateDir(), id));
     return {
       ...view,
       frame: view.frame + 1,
     };
   };
   await runCenter(
-    sourceFor(s, (itemId) => openInWindow(s, itemId)),
+    sourceFor(store, (itemId) => openInWindow(store, itemId)),
     tick,
   );
-  s.close();
+  store.close();
 }
 
 export async function session(itemId: number): Promise<void> {
-  const s = store();
+  const store = stateStore();
   const said = await openSession(
     {
       stateDir: stateDir(),
-      store: s,
-      workflow: w,
+      store: store,
+      workflow: workflow,
     },
     itemId,
   );
-  s.close();
+  store.close();
   const inPane = tmuxOn();
   inPane([
     'display-message',
@@ -197,19 +203,19 @@ export async function session(itemId: number): Promise<void> {
 }
 
 export function mend(): void {
-  mendWindows(t, sessionName, igor('sidebar'));
+  mendWindows(tmux, sessionName, igor('sidebar'));
 }
 
 export async function attach(): Promise<number> {
-  ensureSession(t, sessionName, {
+  ensureSession(tmux, sessionName, {
     board: igor('board'),
     cwd: process.cwd(),
   });
-  applyConfig(t, configFile);
-  installMend(t, sessionName, igor('mend'));
-  const s = store();
-  openWorkers(place(), s);
-  s.close();
+  applyConfig(tmux, configFile);
+  installMend(tmux, sessionName, igor('mend'));
+  const store = stateStore();
+  openWorkers(place(), store);
+  store.close();
   const isInside = process.env.TMUX !== undefined && socket === undefined;
   const server = socket
     ? [
