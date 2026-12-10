@@ -1,7 +1,7 @@
 import { join } from 'node:path';
+import { commitGate } from './commit-gate.ts';
 import { evidence, gateSteps } from './evidence.ts';
 import { addWorktree, removeWorktree } from './evidence-run.ts';
-import { runGate } from './hermetic.ts';
 
 const deleted = /^0+$/;
 
@@ -32,9 +32,7 @@ export function pushedCommits(stdin: string): string[] {
 
 export async function prePush(root: string, stdin: string): Promise<number> {
   for (const sha of pushedCommits(stdin)) {
-    const code = await withCommit(root, sha, async (dir) =>
-      runGate(dir, await stepsAt(dir)),
-    );
+    const code = await withCommit(root, sha, (dir) => commitGate(dir, sha));
     if (code !== 0) {
       return code;
     }
