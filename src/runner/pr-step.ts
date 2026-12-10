@@ -54,7 +54,7 @@ export function openSettled(ctx: Ctx, req: PrRequest): number | Worked {
   if (!pr.ok) {
     return stopped(ctx, 'pr_failed', pr.out);
   }
-  settle(deps.store, ctx.w, item.id, {
+  settle(deps.store, ctx.workflow, item.id, {
     number: pr.number,
     url: pr.url,
   });
