@@ -9,8 +9,8 @@ type Files = {
   lcov: string;
 };
 
-function round(n: number): number {
-  return Math.round(n * 100) / 100;
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 function total(lcov: string, field: 'LF' | 'LH'): number {
