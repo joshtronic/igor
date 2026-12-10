@@ -65,10 +65,10 @@ test('reopening keeps the data', () => {
 test('append returns an increasing id and an ISO time', () => {
   const project = createProject();
   const item = store.addItem(project.id);
-  const first = store.append(event(item));
-  const second = store.append(event(item));
-  expect(second.id).toBeGreaterThan(first.id);
-  expect(new Date(first.createdAt).toISOString()).toBe(first.createdAt);
+  const a = store.append(event(item));
+  const b = store.append(event(item));
+  expect(b.id).toBeGreaterThan(a.id);
+  expect(new Date(a.createdAt).toISOString()).toBe(a.createdAt);
 });
 
 test('events for one item come back in order', () => {
@@ -164,13 +164,13 @@ test('an item knows its project', () => {
 });
 
 test('item ids are one counter across all projects', () => {
-  const first = createProject('/repos/a');
-  const second = createProject('/repos/b');
-  expect(store.addItem(first.id)).toBe(1);
-  expect(store.addItem(second.id)).toBe(2);
+  const a = createProject('/repos/a');
+  const b = createProject('/repos/b');
+  expect(store.addItem(a.id)).toBe(1);
+  expect(store.addItem(b.id)).toBe(2);
   store.close();
   store = openStore(dir);
-  expect(store.addItem(first.id)).toBe(3);
+  expect(store.addItem(a.id)).toBe(3);
 });
 
 test('an item for an unknown project is refused', () => {
