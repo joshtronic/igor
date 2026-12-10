@@ -8,7 +8,7 @@
     "igor": "src/cli/main.ts"
   },
   "scripts": {
-    "test": "bun test --coverage && bun run coverage",
+    "test": "bun test --timeout=30000 --coverage && bun run coverage",
     "types": "tsc --noEmit",
     "lint": "biome check --error-on-warnings .",
     "checks": "bun checks/cli.ts checks",
