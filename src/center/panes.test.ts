@@ -13,12 +13,12 @@ function create(...outcomes: Outcome[]): number {
   return itemAt(scratch, workflow, outcomes);
 }
 
-function newSource(): ReturnType<typeof storeSource> {
+function createSource(): ReturnType<typeof storeSource> {
   return storeSource(scratch.store(), workflow);
 }
 
 function cards(): ReturnType<ReturnType<typeof storeSource>['view']>['cards'] {
-  return newSource().view().cards;
+  return createSource().view().cards;
 }
 
 function started(id: number, step: string): void {
@@ -47,7 +47,7 @@ test('the item the worker started is working, while the worker runs', () => {
 });
 
 test('the view carries the week in its strip', () => {
-  expect(newSource().view().stats).toStartWith('this week: shipped 0');
+  expect(createSource().view().stats).toStartWith('this week: shipped 0');
 });
 
 test('the view moves to the pane of the selected item', () => {
@@ -68,7 +68,7 @@ test('the view moves to the pane of the selected item', () => {
 
 test('a view whose pane empties moves to the first pane with cards', () => {
   create();
-  const source = newSource();
+  const source = createSource();
   const finished = {
     ...source.view(),
     pane: 'finished' as const,
@@ -87,7 +87,7 @@ test('an abandoned item is finished, with its reason as the note', () => {
     itemId: id,
     type: 'item.abandoned',
   });
-  const source = newSource();
+  const source = createSource();
   expect(cards().find((c) => c.id === id)).toMatchObject({
     note: 'abandoned: not now',
     restoresAt: 'approve',
@@ -127,7 +127,7 @@ test('abandoning goes through the command center it was given', () => {
       true,
     ],
   ]);
-  expect(newSource().act(action)).toBe(
+  expect(createSource().act(action)).toBe(
     'abandoning works only in the real command center',
   );
 });
@@ -136,7 +136,7 @@ test('a shelved item waits in the backlog, with its reason as the note', () => {
   const queued = create('success', 'approve');
   const id = create('success');
   shelve(scratch.store(), workflow, id, 'after the launch');
-  const source = newSource();
+  const source = createSource();
   const backlog = source.reload({
     ...source.view(),
     pane: 'backlog' as const,
@@ -163,7 +163,7 @@ test('a shelved item waits in the backlog, with its reason as the note', () => {
 
 test('shelve and resume act on the store, restore on what it was given', () => {
   const id = create('success');
-  const source = newSource();
+  const source = createSource();
   expect(
     source.act({
       itemId: id,
