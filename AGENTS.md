@@ -2,14 +2,16 @@
 
 ## Review feedback
 
-- Fix forward. Feedback on a PR in a stack goes into a cleanup PR at the
-  end of the stack, never back into the PR under review. PRs already
-  pushed stay as they are.
-- A new guard (a check, a hook, a log) goes into that cleanup PR, with
-  the fixes it asks for. Tooling that produces a PR's evidence never
-  lives inside that PR: it is the next PR, and the PRs after it use it.
+- Light feedback on the PR under review (a bad test, a name, a
+  wording) is fixed in that PR, which is pushed again with fresh
+  evidence.
+- Fix forward for anything with wider reach: a new check, lint rule or
+  hook, or an evidence change. It goes into a cleanup PR at the end of
+  the stack, with the fixes it asks for, and nothing merges up through
+  the stack. Tooling that produces a PR's evidence never lives inside
+  that PR: it is the next PR, and the PRs after it use it.
 - No "later" fixes and no "candidates". A gap found while working is
-  fixed in the cleanup PR, and the PR says why.
+  fixed in one of those two places, and the PR says why.
 
 ## Stacks
 
