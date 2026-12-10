@@ -41,14 +41,18 @@ function titleOf(idea: string): string {
   return `${cut.replace(/[\s,.;:]+$/, '')}…`;
 }
 
-export function createItem(s: Store, projectId: number, idea: string): number {
+export function createItem(
+  store: Store,
+  projectId: number,
+  idea: string,
+): number {
   const title = titleOf(idea);
   if (title === '') {
     fail('an idea needs some text');
   }
-  return s.transaction(() => {
-    const itemId = s.addItem(projectId);
-    s.append({
+  return store.transaction(() => {
+    const itemId = store.addItem(projectId);
+    store.append({
       itemId,
       data: {
         idea,
@@ -79,13 +83,13 @@ function refusal(state: ItemState, outcome: Outcome): string | undefined {
 }
 
 function settleSpec(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   itemId: number,
   spec: unknown,
 ): void {
-  const step = w.steps.find((x) => x.artifact === 'spec')?.name ?? '';
-  s.append({
+  const step = workflow.steps.find((x) => x.artifact === 'spec')?.name ?? '';
+  store.append({
     itemId,
     data: {
       step,
@@ -95,28 +99,32 @@ function settleSpec(
   });
 }
 
-function takeApproved(s: Store, w: Workflow, state: ItemState): void {
+function takeApproved(
+  store: Store,
+  workflow: Workflow,
+  state: ItemState,
+): void {
   if (state.proposed !== undefined) {
-    settleSpec(s, w, state.id, state.proposed);
+    settleSpec(store, workflow, state.id, state.proposed);
   }
 }
 
 export function move(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   itemId: number,
   outcome: Outcome,
 ): ItemState {
-  return s.transaction(() => {
-    const state = itemState(s, w, itemId);
+  return store.transaction(() => {
+    const state = itemState(store, workflow, itemId);
     const refused = refusal(state, outcome);
     if (refused) {
       fail(refused);
     }
     if (outcome === 'approve') {
-      takeApproved(s, w, state);
+      takeApproved(store, workflow, state);
     }
-    const to = nextStep(w, state.step, outcome);
+    const to = nextStep(workflow, state.step, outcome);
     if (to === null) {
       fail(`item #${itemId} at ${state.step} has no ${outcome} edge`);
     }
@@ -125,27 +133,27 @@ export function move(
       to,
       from: state.step,
     };
-    s.append({
+    store.append({
       data,
       itemId,
       type: 'item.moved',
     });
-    return itemState(s, w, itemId);
+    return itemState(store, workflow, itemId);
   });
 }
 
 export function settle(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   itemId: number,
   artifact: unknown,
 ): void {
-  s.transaction(() => {
-    const { step } = itemState(s, w, itemId);
-    if (!w.steps.find((x) => x.name === step)?.artifact) {
+  store.transaction(() => {
+    const { step } = itemState(store, workflow, itemId);
+    if (!workflow.steps.find((x) => x.name === step)?.artifact) {
       fail(`step ${step} makes no artifact`);
     }
-    s.append({
+    store.append({
       itemId,
       data: {
         artifact,
