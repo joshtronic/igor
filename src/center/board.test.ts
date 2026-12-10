@@ -46,7 +46,7 @@ const cards = [
   }),
 ];
 
-function view(over: Partial<View> = {}): View {
+function newView(over: Partial<View> = {}): View {
   return {
     cards,
     cursor: 0,
@@ -59,8 +59,8 @@ function view(over: Partial<View> = {}): View {
   };
 }
 
-function screen(v: View, cols = 120, rows = 24): string[] {
-  return render(v, cols, rows).map(plain);
+function screen(view: View, cols = 120, rows = 24): string[] {
+  return render(view, cols, rows).map(plain);
 }
 
 function lineWith(lines: string[], text: string): number {
@@ -68,7 +68,7 @@ function lineWith(lines: string[], text: string): number {
 }
 
 test('from 100 columns the board shows four panes, two by two', () => {
-  const lines = screen(view());
+  const lines = screen(newView());
   const top = lineWith(lines, '┌ Needs you 2');
   expect(top).toBe(1);
   expect(lines[top]).toContain('┌ Working 2');
@@ -82,33 +82,33 @@ test('every board line is exactly the screen width', () => {
     100,
     141,
   ]) {
-    for (const line of screen(view(), cols)) {
+    for (const line of screen(newView(), cols)) {
       expect(line).toHaveLength(cols);
     }
   }
 });
 
 test('each pane lists its cards in pipeline order', () => {
-  const text = screen(view()).join('\n');
+  const text = screen(newView()).join('\n');
   expect(text.indexOf('#7 ')).toBeLessThan(text.indexOf('#9 '));
   expect(text.indexOf('#14 ')).toBeLessThan(text.indexOf('#11 '));
   expect(text.indexOf('#5 ')).toBeLessThan(text.indexOf('#3 '));
 });
 
 test('a board card is one line: status, id, step, note and age', () => {
-  const text = screen(view()).join('\n');
+  const text = screen(newView()).join('\n');
   expect(text).toMatch(/▌✗ #7 +gates +gates failed: tests +1h │/);
   expect(text).toMatch(/· #15 +shape +note for #15/);
 });
 
-function marked(v: View): string[] {
-  return screen(v).filter((l) => l.includes('▌'));
+function marked(view: View): string[] {
+  return screen(view).filter((l) => l.includes('▌'));
 }
 
 test('only the focused pane marks its selected card', () => {
-  expect(marked(view())).toHaveLength(1);
-  expect(marked(view())[0]).toContain('#7 ');
-  const finished = view({
+  expect(marked(newView())).toHaveLength(1);
+  expect(marked(newView())[0]).toContain('#7 ');
+  const finished = newView({
     pane: 'finished',
   });
   expect(marked(finished)).toHaveLength(1);
@@ -116,7 +116,7 @@ test('only the focused pane marks its selected card', () => {
 });
 
 test('the strip carries the week and the footer the main keys', () => {
-  const lines = screen(view());
+  const lines = screen(newView());
   expect(lines[0]).toStartWith(' IGOR · demo');
   expect(lines[0]?.trimEnd()).toEndWith(
     'this week: shipped 1 · pushbacks 0 · retried 0 · stuck 1',
@@ -128,7 +128,7 @@ test('the strip carries the week and the footer the main keys', () => {
 
 test('an empty pane says so', () => {
   const text = screen(
-    view({
+    newView({
       cards: [],
     }),
   ).join('\n');
@@ -144,7 +144,7 @@ test('an empty pane says so', () => {
 
 test('cards name their project once the board holds more than one', () => {
   const text = screen(
-    view({
+    newView({
       cards: [
         card(9, 'waiting'),
         card(4, 'waiting', {
@@ -159,7 +159,7 @@ test('cards name their project once the board holds more than one', () => {
 
 test('a long project name is cut to keep the column', () => {
   const text = screen(
-    view({
+    newView({
       cards: [
         card(9, 'waiting', {
           project: 'a-very-long-project-name',
@@ -175,7 +175,7 @@ test('a long project name is cut to keep the column', () => {
 
 test('a long note is cut so the card keeps its age', () => {
   const text = screen(
-    view({
+    newView({
       cards: [
         card(5, 'abandoned', {
           note: 'abandoned: '.repeat(10),

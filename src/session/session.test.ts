@@ -31,7 +31,7 @@ function callsIn(log: string): string[][] {
     .map((c) => c.trimEnd().split('\n'));
 }
 
-function setup(script: string): Setup {
+function newSetup(script: string): Setup {
   const dir = mkdtempSync(join(tmpdir(), 'igor-session-'));
   const stateDir = join(dir, 'state');
   const store = openStore(stateDir);
@@ -53,15 +53,15 @@ function setup(script: string): Setup {
   };
 }
 
-function open(s: Setup): Promise<string> {
+function open(setup: Setup): Promise<string> {
   return openSession(
     {
-      bin: s.bin,
-      stateDir: s.stateDir,
-      store: s.store,
+      bin: setup.bin,
+      stateDir: setup.stateDir,
+      store: setup.store,
       workflow: changeWorkflow,
     },
-    s.itemId,
+    setup.itemId,
   );
 }
 
@@ -76,12 +76,12 @@ const planMode = [
 ];
 
 test('a first session opens claude in the item worktree', async () => {
-  const s = setup('true');
-  await open(s);
-  const [call] = s.calls();
+  const setup = newSetup('true');
+  await open(setup);
+  const [call] = setup.calls();
   const [cwd, flag, id, name, label, ...rest] = call ?? [];
   expect(cwd).toBe(
-    realpathSync(join(s.stateDir, 'worktrees', String(s.itemId))),
+    realpathSync(join(setup.stateDir, 'worktrees', String(setup.itemId))),
   );
   expect(flag).toBe('--session-id');
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
@@ -90,17 +90,17 @@ test('a first session opens claude in the item worktree', async () => {
     label,
   ]).toEqual([
     '-n',
-    `#${s.itemId} shape`,
+    `#${setup.itemId} shape`,
   ]);
   expect(rest.slice(0, 4)).toEqual(planMode);
   expect(rest[4]).toContain('Reminders');
 });
 
 test('a second session resumes the first', async () => {
-  const s = setup('true');
-  await open(s);
-  await open(s);
-  const [first, second] = s.calls();
+  const setup = newSetup('true');
+  await open(setup);
+  await open(setup);
+  const [first, second] = setup.calls();
   expect(second?.slice(1)).toEqual([
     '--resume',
     first?.[2] ?? '',
@@ -109,10 +109,12 @@ test('a second session resumes the first', async () => {
 });
 
 test('the plan from plan mode settles the spec', async () => {
-  const s = setup(writesPlan);
-  const said = await open(s);
-  const state = itemState(s.store, changeWorkflow, s.itemId);
-  expect(said).toBe(`#${s.itemId} spec settled from 1 file; now at approve`);
+  const setup = newSetup(writesPlan);
+  const said = await open(setup);
+  const state = itemState(setup.store, changeWorkflow, setup.itemId);
+  expect(said).toBe(
+    `#${setup.itemId} spec settled from 1 file; now at approve`,
+  );
   expect(state.step).toBe('approve');
   expect(state.artifacts.spec).toMatchObject({
     files: {
@@ -122,27 +124,31 @@ test('the plan from plan mode settles the spec', async () => {
 });
 
 test('a session that writes no markdown settles nothing', async () => {
-  const s = setup('printf "x" > notes.txt');
-  const said = await open(s);
+  const setup = newSetup('printf "x" > notes.txt');
+  const said = await open(setup);
   expect(said).toBe(
-    `#${s.itemId} has no plan yet; enter picks the session back up`,
+    `#${setup.itemId} has no plan yet; enter picks the session back up`,
   );
-  expect(itemState(s.store, changeWorkflow, s.itemId).step).toBe('shape');
+  expect(itemState(setup.store, changeWorkflow, setup.itemId).step).toBe(
+    'shape',
+  );
 });
 
 test('a session past shaping leaves the item where it is', async () => {
-  const s = setup(writesPlan);
-  await open(s);
-  const said = await open(s);
-  expect(said).toBe(`#${s.itemId} session closed; still at approve`);
-  expect(s.calls()[1]).not.toContain('--permission-mode');
-  expect(itemState(s.store, changeWorkflow, s.itemId).step).toBe('approve');
+  const setup = newSetup(writesPlan);
+  await open(setup);
+  const said = await open(setup);
+  expect(said).toBe(`#${setup.itemId} session closed; still at approve`);
+  expect(setup.calls()[1]).not.toContain('--permission-mode');
+  expect(itemState(setup.store, changeWorkflow, setup.itemId).step).toBe(
+    'approve',
+  );
 });
 
 test("the plans folder never reaches the item's commits", async () => {
-  const s = setup(writesPlan);
-  await open(s);
-  const tree = join(s.stateDir, 'worktrees', String(s.itemId));
+  const setup = newSetup(writesPlan);
+  await open(setup);
+  const tree = join(setup.stateDir, 'worktrees', String(setup.itemId));
   expect(git(tree, 'check-ignore', '.igor-plans/reminders.md')).toBe(
     '.igor-plans/reminders.md',
   );
