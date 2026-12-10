@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { IgorError } from '../src/errors/index.ts';
 import { isRecord, parseJson } from '../src/json/index.ts';
 import { briefChanges } from './evidence-briefs.ts';
@@ -13,7 +15,8 @@ import {
   overview,
   plural,
 } from './evidence-overview.ts';
-import { run, shortRef } from './evidence-run.ts';
+import type { Ran, TestRun } from './evidence-run.ts';
+import { run, runTests, shortRef } from './evidence-run.ts';
 import { fullSuite, redGreen } from './evidence-testing.ts';
 import { testChanges } from './evidence-tests.ts';
 import { command, fence, mark } from './evidence-text.ts';
@@ -51,11 +54,29 @@ async function checkList(root: string): Promise<Part> {
   };
 }
 
-function gate(root: string, steps: string[][]): Part {
+export const suiteStep = 'bun run test';
+
+function afterSuite(root: string, suite: TestRun): Ran {
+  if (suite.code !== 0) {
+    return suite;
+  }
+  mkdirSync(join(root, 'coverage'), {
+    recursive: true,
+  });
+  writeFileSync(join(root, 'coverage', 'lcov.info'), suite.lcov);
+  return run(root, [
+    'bun',
+    'run',
+    'coverage',
+  ]);
+}
+
+function gate(root: string, steps: string[][], suite: TestRun): Part {
   const rows: string[] = [];
   const failures: string[] = [];
   for (const step of steps) {
-    const ran = run(root, step);
+    const ran =
+      step.join(' ') === suiteStep ? afterSuite(root, suite) : run(root, step);
     rows.push(
       `| ${command(step)} | ${ran.code === 0 ? '✅' : `❌ exit ${ran.code}`} |`,
     );
@@ -166,14 +187,15 @@ export async function evidence(
 ): Promise<string> {
   const added = addedLines(root, base);
   const { green, red, tests } = redGreen(root, base, testChanges(root, base));
+  const suite = runTests(root, [], true);
   const parts = [
     commits(root, base),
     ...(await changes(root, base, added)),
     tests,
     red,
     green,
-    fullSuite(root, added),
-    gate(root, steps),
+    fullSuite(root, added, suite),
+    gate(root, steps, suite),
     await checkList(root),
   ];
   return [

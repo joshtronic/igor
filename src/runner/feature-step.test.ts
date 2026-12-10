@@ -89,6 +89,9 @@ test('pending checks on the feature PR wait', async () => {
     ]),
   );
   await world.work();
+  expect(runsOf(world.store, world.itemId, 'feature').at(-1)?.reason).toBe(
+    'waiting on checks',
+  );
   expect(step(world)).toBe('feature');
   expect(itemState(world.store, workflow, world.itemId).stuck).toBeNull();
   expect(verbs(world)).not.toContain('pr merge');
