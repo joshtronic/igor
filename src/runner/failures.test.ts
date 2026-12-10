@@ -15,7 +15,7 @@ import {
   toBuild,
   toReview,
   workflow as w,
-  newWorld as world,
+  createWorld as world,
 } from './world.ts';
 
 test('a crash stops the item at build, in the inbox', async () => {
