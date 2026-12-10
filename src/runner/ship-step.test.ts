@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import { itemState, move } from '../item/index.ts';
 import { git, mainMoves } from '../testing/index.ts';
 import type { World } from './world.ts';
-import { leftovers, step, stuck, toReview, w, world } from './world.ts';
+import {
+  leftovers,
+  step,
+  stuck,
+  toReview,
+  workflow as w,
+  createWorld as world,
+} from './world.ts';
 
 const branch = 'igor/1-add-a-dark-mode';
 

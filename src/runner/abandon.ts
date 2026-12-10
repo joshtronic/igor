@@ -18,10 +18,10 @@ export type Place = {
   repo: string;
 };
 
-export function placeOf(s: Store, item: ItemState): Place {
+export function placeOf(store: Store, item: ItemState): Place {
   return {
     branch: branchOf(item),
-    repo: s.projects().find((p) => p.id === item.projectId)?.path ?? '',
+    repo: store.projects().find((p) => p.id === item.projectId)?.path ?? '',
   };
 }
 

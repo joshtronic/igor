@@ -11,7 +11,7 @@ import {
 import { git } from '../testing/index.ts';
 import { runsOf } from './record.ts';
 import type { World } from './world.ts';
-import { step, w, world } from './world.ts';
+import { step, workflow as w, createWorld as world } from './world.ts';
 
 const feature = 'igor/1-add-a-dark-mode-feature';
 

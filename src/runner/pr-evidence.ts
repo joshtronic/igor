@@ -57,21 +57,21 @@ function opened(ctx: Ctx, branch: string, head: string): number | Worked {
   if (isRecord(known) && known.head === head) {
     return Number(known.number);
   }
-  const n = openSettled(ctx, {
+  const prNumber = openSettled(ctx, {
     branch,
     base: ctx.base,
     body: placeholder,
     title: ctx.item.title,
   });
-  if (typeof n === 'number') {
+  if (typeof prNumber === 'number') {
     const pr = prOf(ctx);
     settle(ctx.deps.store, ctx.w, ctx.item.id, {
       ...(isRecord(pr) ? pr : {}),
       head,
-      number: n,
+      number: prNumber,
     });
   }
-  return n;
+  return prNumber;
 }
 
 function published(ctx: Ctx, branch: string, names: string[]): Worked {
@@ -121,11 +121,11 @@ export function evidencePr(ctx: Ctx, branch: string): Worked {
   if (!pushed.ok) {
     return stopped(ctx, 'push_failed', pushed.out);
   }
-  const n = opened(ctx, branch, headOf(project.path, branch));
-  if (typeof n !== 'number') {
-    return n;
+  const prNumber = opened(ctx, branch, headOf(project.path, branch));
+  if (typeof prNumber !== 'number') {
+    return prNumber;
   }
-  const checks = prChecks(deps.ghBin ?? 'gh', project.path, n);
+  const checks = prChecks(deps.ghBin ?? 'gh', project.path, prNumber);
   if (checks.state === 'pending') {
     return recorded(ctx, {
       note: 'waiting on CI',

@@ -3,7 +3,14 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
 import { itemState, move } from '../item/index.ts';
-import { ok, spec, step, toBuild, w, world } from './world.ts';
+import {
+  ok,
+  spec,
+  step,
+  toBuild,
+  workflow as w,
+  createWorld as world,
+} from './world.ts';
 
 const revised = {
   ...spec,

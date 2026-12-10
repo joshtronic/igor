@@ -12,8 +12,8 @@ import {
   step,
   toBuild,
   toReview,
-  w,
-  world,
+  workflow as w,
+  createWorld as world,
 } from './world.ts';
 
 const branch = 'igor/1-add-a-dark-mode';

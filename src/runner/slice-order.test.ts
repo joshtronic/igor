@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createChild, featureBranchOf, itemState } from '../item/index.ts';
 import { runsOf } from './record.ts';
 import type { World } from './world.ts';
-import { w, world } from './world.ts';
+import { workflow as w, createWorld as world } from './world.ts';
 
 function slice(x: World, n: number, step: string): number {
   const parent = itemState(x.store, w, x.itemId);

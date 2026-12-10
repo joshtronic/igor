@@ -5,7 +5,7 @@ import { itemState, move } from '../item/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { git } from '../testing/index.ts';
 import type { World } from './world.ts';
-import { step, w, world } from './world.ts';
+import { step, workflow as w, createWorld as world } from './world.ts';
 
 function withEvidence(x: World, check = 'grep -q "on \\`$1\\`" "$0"'): void {
   const file = join(x.repo, '.igor', 'config.json');

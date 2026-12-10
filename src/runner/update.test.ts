@@ -5,7 +5,15 @@ import type { RunRequest, RunResult } from '../engine/index.ts';
 import { itemState, retry } from '../item/index.ts';
 import { git, hook, mainMoves, setMerge } from '../testing/index.ts';
 import type { World } from './world.ts';
-import { happy, ok, step, stuck, toBuild, w, world } from './world.ts';
+import {
+  happy,
+  ok,
+  step,
+  stuck,
+  toBuild,
+  workflow as w,
+  createWorld as world,
+} from './world.ts';
 
 const branch = 'igor/1-add-a-dark-mode';
 
