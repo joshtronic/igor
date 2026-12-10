@@ -137,8 +137,8 @@ function jump(view: View, key: string): View {
 
 function nextPane(view: View, step: number): View {
   const at = panes.indexOf(view.pane);
-  for (let i = 1; i < panes.length; i += 1) {
-    const pane = panes[(at + step * i + panes.length) % panes.length];
+  for (let offset = 1; offset < panes.length; offset += 1) {
+    const pane = panes[(at + step * offset + panes.length) % panes.length];
     if (pane && inPane(view, pane).length > 0) {
       return {
         ...view,

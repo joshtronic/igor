@@ -31,8 +31,8 @@ const runEvents = [
   'run.started',
 ];
 
-function isRunning(s: Store, item: ItemState): boolean {
-  const last = s
+function isRunning(store: Store, item: ItemState): boolean {
+  const last = store
     .events({
       itemId: item.id,
     })
@@ -40,14 +40,14 @@ function isRunning(s: Store, item: ItemState): boolean {
   return last?.type === 'run.started';
 }
 
-function igorStatus(s: Store, item: ItemState, isUp: boolean): Status {
-  if (isUp && isRunning(s, item)) {
+function igorStatus(store: Store, item: ItemState, isUp: boolean): Status {
+  if (isUp && isRunning(store, item)) {
     return 'working';
   }
-  return waitNote(s, item) === undefined ? 'queued' : 'checking';
+  return waitNote(store, item) === undefined ? 'queued' : 'checking';
 }
 
-function statusOf(s: Store, item: ItemState, isUp: boolean): Status {
+function statusOf(store: Store, item: ItemState, isUp: boolean): Status {
   if (item.abandoned !== null) {
     return 'abandoned';
   }
@@ -60,7 +60,9 @@ function statusOf(s: Store, item: ItemState, isUp: boolean): Status {
   if (item.step === 'done') {
     return 'done';
   }
-  return item.with?.type === 'operator' ? 'waiting' : igorStatus(s, item, isUp);
+  return item.with?.type === 'operator'
+    ? 'waiting'
+    : igorStatus(store, item, isUp);
 }
 
 const doing: Record<string, string> = {
@@ -85,8 +87,8 @@ function bouncedNote(item: ItemState): string | undefined {
   return `${item.bounced.step} failed: ${lines.at(-1) ?? ''}`;
 }
 
-function waitNote(s: Store, item: ItemState): string | undefined {
-  const last = s
+function waitNote(store: Store, item: ItemState): string | undefined {
+  const last = store
     .events({
       itemId: item.id,
     })
@@ -112,21 +114,26 @@ type Queue = {
   project: string;
 };
 
-function queuedNote(item: ItemState, q: Queue): string {
-  if (q.isHeldNow) {
+function queuedNote(item: ItemState, queue: Queue): string {
+  if (queue.isHeldNow) {
     return `after #${item.after}`;
   }
-  return q.isUp ? 'waiting its turn' : `no worker for ${q.project}`;
+  return queue.isUp ? 'waiting its turn' : `no worker for ${queue.project}`;
 }
 
-function noteOf(s: Store, item: ItemState, status: Status, q: Queue): string {
+function noteOf(
+  store: Store,
+  item: ItemState,
+  status: Status,
+  queue: Queue,
+): string {
   return (
     (item.abandoned === null ? undefined : `abandoned: ${item.abandoned}`)
     ?? (item.shelved === null ? undefined : `shelved: ${item.shelved}`)
     ?? item.stuck
     ?? bouncedNote(item)
-    ?? waitNote(s, item)
-    ?? (status === 'queued' ? queuedNote(item, q) : undefined)
+    ?? waitNote(store, item)
+    ?? (status === 'queued' ? queuedNote(item, queue) : undefined)
     ?? (item.proposed === undefined
       ? undefined
       : 'The build proposes a revised spec')
@@ -144,17 +151,17 @@ function titleOf(item: ItemState): string {
 }
 
 export function cardOf(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   id: number,
   now: Date,
   isUp = true,
 ): Card {
-  const item = itemState(s, w, id);
-  const project = s.projects().find((p) => p.id === item.projectId);
-  const status = statusOf(s, item, isUp);
+  const item = itemState(store, workflow, id);
+  const project = store.projects().find((p) => p.id === item.projectId);
+  const status = statusOf(store, item, isUp);
   const at =
-    s
+    store
       .events({
         itemId: id,
       })
@@ -163,9 +170,9 @@ export function cardOf(
     at,
     status,
     id: item.id,
-    note: noteOf(s, item, status, {
+    note: noteOf(store, item, status, {
       isUp,
-      isHeldNow: isHeld(s, w, item),
+      isHeldNow: isHeld(store, workflow, item),
       project: project?.name ?? '?',
     }),
     project: project?.name ?? '?',
@@ -176,7 +183,7 @@ export function cardOf(
         }),
     since: age(at, now),
     step: item.step,
-    steps: w.steps.map((x) => x.name),
+    steps: workflow.steps.map((x) => x.name),
     tier: tierOf(item),
     title: titleOf(item),
   };
