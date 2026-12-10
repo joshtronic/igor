@@ -6,121 +6,129 @@ import { git } from '../testing/index.ts';
 import { abandonItem, restoreItem } from './index.ts';
 import type { World } from './world.ts';
 import {
+  createWorld,
   happy,
   ok,
   step,
   toBuild,
   toReview,
-  workflow as w,
-  createWorld as world,
+  workflow,
 } from './world.ts';
 
-function deps(x: World): Parameters<typeof restoreItem>[0] {
+function deps(world: World): Parameters<typeof restoreItem>[0] {
   return {
-    ghBin: x.gh.bin,
-    stateDir: x.stateDir,
-    store: x.store,
+    ghBin: world.gh.bin,
+    stateDir: world.stateDir,
+    store: world.store,
   };
 }
 
-function abandon(x: World, deleteBranch = false): string {
-  return abandonItem(deps(x), x.itemId, 'not now', deleteBranch);
+function abandon(world: World, deleteBranch = false): string {
+  return abandonItem(deps(world), world.itemId, 'not now', deleteBranch);
 }
 
-function reopens(x: World): string[][] {
-  return x.gh
+function reopens(world: World): string[][] {
+  return world.gh
     .calls()
     .filter((c) => c.args[1] === 'reopen')
     .map((c) => c.args);
 }
 
 test('restoring puts the item back where it was, PR reopened', async () => {
-  const x = world();
-  await toReview(x);
-  abandon(x);
-  expect(itemState(x.store, w, x.itemId).restoresAt).toBe('review');
-  expect(restoreItem(deps(x), x.itemId)).toBe('#1 restored at review');
-  expect(reopens(x)).toEqual([
+  const world = createWorld();
+  await toReview(world);
+  abandon(world);
+  expect(itemState(world.store, workflow, world.itemId).restoresAt).toBe(
+    'review',
+  );
+  expect(restoreItem(deps(world), world.itemId)).toBe('#1 restored at review');
+  expect(reopens(world)).toEqual([
     [
       'pr',
       'reopen',
       '1',
     ],
   ]);
-  const item = itemState(x.store, w, x.itemId);
+  const item = itemState(world.store, workflow, world.itemId);
   expect(item.abandoned).toBeNull();
   expect(item.with?.type).toBe('operator');
-  const worktree = join(x.stateDir, 'worktrees', '1');
+  const worktree = join(world.stateDir, 'worktrees', '1');
   expect(readFileSync(join(worktree, 'feature.txt'), 'utf8')).toBe('dark\n');
 });
 
 test('with its branch deleted, a restored item restarts at build', async () => {
-  const x = world();
-  await toReview(x);
-  abandon(x, true);
-  expect(itemState(x.store, w, x.itemId).restoresAt).toBe('build');
-  expect(restoreItem(deps(x), x.itemId)).toBe(
+  const world = createWorld();
+  await toReview(world);
+  abandon(world, true);
+  expect(itemState(world.store, workflow, world.itemId).restoresAt).toBe(
+    'build',
+  );
+  expect(restoreItem(deps(world), world.itemId)).toBe(
     '#1 restored at build; the branch was gone, so it restarts at build',
   );
-  expect(reopens(x)).toEqual([]);
-  expect(step(x)).toBe('build');
-  expect(itemState(x.store, w, x.itemId).artifacts.spec).toBeDefined();
-  expect((await x.work())?.outcome).toBe('success');
+  expect(reopens(world)).toEqual([]);
+  expect(step(world)).toBe('build');
+  expect(
+    itemState(world.store, workflow, world.itemId).artifacts.spec,
+  ).toBeDefined();
+  expect((await world.work())?.outcome).toBe('success');
 });
 
 test('an item abandoned before any push comes back as it was', async () => {
-  const x = world();
-  await x.work();
-  abandon(x, true);
-  expect(restoreItem(deps(x), x.itemId)).toBe('#1 restored at approve');
+  const world = createWorld();
+  await world.work();
+  abandon(world, true);
+  expect(restoreItem(deps(world), world.itemId)).toBe('#1 restored at approve');
 });
 
 test('restoring checks origin, not what abandoning saw', async () => {
-  const x = world();
-  await toReview(x);
-  abandon(x);
-  git(x.repo, 'push', '-q', 'origin', '--delete', 'igor/1-add-a-dark-mode');
-  expect(restoreItem(deps(x), x.itemId)).toEndWith('restarts at build');
+  const world = createWorld();
+  await toReview(world);
+  abandon(world);
+  git(world.repo, 'push', '-q', 'origin', '--delete', 'igor/1-add-a-dark-mode');
+  expect(restoreItem(deps(world), world.itemId)).toEndWith('restarts at build');
 });
 
 test('a PR that will not reopen leaves the item abandoned', async () => {
-  const x = world();
-  await toReview(x);
-  abandon(x);
-  x.gh.reply('pr reopen', 'HTTP 422: cannot reopen', 1);
-  expect(() => restoreItem(deps(x), x.itemId)).toThrow('cannot reopen');
-  expect(itemState(x.store, w, x.itemId).abandoned).toBe('not now');
+  const world = createWorld();
+  await toReview(world);
+  abandon(world);
+  world.gh.reply('pr reopen', 'HTTP 422: cannot reopen', 1);
+  expect(() => restoreItem(deps(world), world.itemId)).toThrow('cannot reopen');
+  expect(itemState(world.store, workflow, world.itemId).abandoned).toBe(
+    'not now',
+  );
 });
 
 test('only an abandoned item can be restored', async () => {
-  const x = world();
-  await x.work();
-  expect(() => restoreItem(deps(x), x.itemId)).toThrow(
+  const world = createWorld();
+  await world.work();
+  expect(() => restoreItem(deps(world), world.itemId)).toThrow(
     'item #1 is not abandoned',
   );
 });
 
 test('Igor does not work a shelved item until it is resumed', async () => {
-  const x = world();
-  await toBuild(x);
-  shelve(x.store, w, x.itemId, 'later');
-  expect(await x.work()).toBeNull();
-  resume(x.store, w, x.itemId);
-  expect((await x.work())?.outcome).toBe('success');
+  const world = createWorld();
+  await toBuild(world);
+  shelve(world.store, workflow, world.itemId, 'later');
+  expect(await world.work()).toBeNull();
+  resume(world.store, workflow, world.itemId);
+  expect((await world.work())?.outcome).toBe('success');
 });
 
 test('a run that ends after shelving still moves the item', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work({
+  const world = createWorld();
+  await toBuild(world);
+  await world.work({
     ...happy,
     build: (req) => {
-      shelve(x.store, w, x.itemId, 'later');
+      shelve(world.store, workflow, world.itemId, 'later');
       return happy.build?.(req) ?? ok({})(req);
     },
   });
-  const item = itemState(x.store, w, x.itemId);
+  const item = itemState(world.store, workflow, world.itemId);
   expect(item.shelved).toBe('later');
   expect(item.step).toBe('gates');
-  expect(await x.work()).toBeNull();
+  expect(await world.work()).toBeNull();
 });
