@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runCommand } from './commands.ts';
-import { newCli, started, work } from './world.ts';
+import { createCli, started, work } from './world.ts';
 
 test('an idea is shaped and waits in the inbox at approve', async () => {
   const cli = await started();
@@ -62,7 +62,7 @@ test('an unknown item is refused, saying so', async () => {
 });
 
 test('a failed gate says why in show', async () => {
-  const cli = newCli();
+  const cli = createCli();
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=false');
   await cli.run('idea', 'Add a dark mode');
   await work(cli, 1);
@@ -81,14 +81,14 @@ test('retry un-sticks an item, recording why', async () => {
 });
 
 test('an idea outside a registered repo is refused', async () => {
-  const cli = newCli();
+  const cli = createCli();
   const ran = await cli.run('idea', 'x');
   expect(ran.code).toBe(1);
   expect(ran.err).toContain('igor init');
 });
 
 test('a bad command or missing argument is a usage error', async () => {
-  const cli = newCli();
+  const cli = createCli();
   expect((await cli.run('frobnicate')).code).toBe(2);
   expect((await cli.run('approve')).code).toBe(2);
   expect((await cli.run('init', '--gate', 'nocommand')).code).toBe(2);
@@ -96,7 +96,7 @@ test('a bad command or missing argument is a usage error', async () => {
 });
 
 test('work with nothing to do says so', async () => {
-  const cli = newCli();
+  const cli = createCli();
   expect((await cli.run('work', '--once')).out).toBe('nothing to do');
 });
 
@@ -139,7 +139,7 @@ test('a stuck item shows why, in the inbox and in show', async () => {
   const crash = join(dir, 'claude');
   writeFileSync(crash, '#!/bin/sh\necho boom >&2\nexit 1\n');
   chmodSync(crash, 0o755);
-  const cli = newCli(crash);
+  const cli = createCli(crash);
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
   await cli.run('idea', 'Add a dark mode');
   await work(cli, 1);
@@ -164,7 +164,7 @@ test('show lists the open pushbacks', async () => {
 });
 
 test('work without a token says where to put one', async () => {
-  const cli = newCli();
+  const cli = createCli();
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
   const root = mkdtempSync(join(tmpdir(), 'igor-notoken-'));
   const ran = await runCommand(
