@@ -32,8 +32,8 @@
 
 - Evidence is generated, never written. CI's `check` job generates it
   on every PR with main's tooling, against the PR's base branch, and
-  uploads it as the `evidence` artifact
-  (`gh run download <run> -n evidence`).
+  uploads it as the `evidence` artifact. `bun run ci-evidence <ref>`
+  prints it; Igor's own config uses that.
 - `bun checks/cli.ts pr-body <body> <sha>` must pass before a PR
   description is published. It refuses a PR over 400 changed lines
   (lock files and pure renames left out): a build is sliced into
