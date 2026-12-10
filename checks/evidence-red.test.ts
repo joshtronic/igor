@@ -3,7 +3,43 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { git, scratchRepo } from '../src/testing/index.ts';
 import { evidence } from './evidence.ts';
+import { prRule } from './evidence-rule.ts';
 import { fixedAdd, gate, libRepo, section, stage } from './testing/evidence.ts';
+
+type Repo = {
+  base: string;
+  dir: string;
+};
+
+async function passingTest(subject: string): Promise<Repo> {
+  const dir = scratchRepo();
+  const base = git(dir, 'rev-parse', 'HEAD');
+  await stage(dir, {
+    'same.test.ts':
+      "import { test } from 'bun:test';\ntest('same', () => {});\n",
+  });
+  git(dir, 'commit', '-q', '-m', subject);
+  return {
+    base,
+    dir,
+  };
+}
+
+async function exportB(subject: string): Promise<Repo> {
+  const { base, dir } = await libRepo();
+  await stage(dir, {
+    'lib.test.ts':
+      "import { b } from './lib.ts';\n"
+      + "import { test } from 'bun:test';\n"
+      + "test('b', () => b);\n",
+    'lib.ts': 'export const a = 1;\nexport const b = 2;\n',
+  });
+  git(dir, 'commit', '-q', '-m', subject);
+  return {
+    base,
+    dir,
+  };
+}
 
 test('red runs the changed tests on the base, showing why', async () => {
   const { base, dir } = await fixedAdd();
@@ -15,13 +51,7 @@ test('red runs the changed tests on the base, showing why', async () => {
 });
 
 test('red that passes at the base gets a warning', async () => {
-  const dir = scratchRepo();
-  const base = git(dir, 'rev-parse', 'HEAD');
-  await stage(dir, {
-    'same.test.ts':
-      "import { test } from 'bun:test';\ntest('same', () => {});\n",
-  });
-  git(dir, 'commit', '-q', '-m', 'test: same');
+  const { base, dir } = await passingTest('test: same');
   expect(section(await evidence(dir, base, gate), '🔴 Red')).toContain(
     "⚠️ These tests pass without the change, so they don't show it.",
   );
@@ -45,15 +75,7 @@ test('a new module fails red by name, with no temp paths', async () => {
 });
 
 test('red shows a missing export, not just an exit code', async () => {
-  const { base, dir } = await libRepo();
-  await stage(dir, {
-    'lib.test.ts':
-      "import { b } from './lib.ts';\n"
-      + "import { test } from 'bun:test';\n"
-      + "test('b', () => b);\n",
-    'lib.ts': 'export const a = 1;\nexport const b = 2;\n',
-  });
-  git(dir, 'commit', '-q', '-m', 'feat: b');
+  const { base, dir } = await exportB('feat: b');
   expect(section(await evidence(dir, base, gate), '🔴 Red')).toContain(
     "SyntaxError: Export named 'b' not found",
   );
@@ -96,4 +118,66 @@ test('a helper moved into testing/ still comes along', async () => {
   const red = section(await evidence(dir, before, gate), '🔴 Red');
   expect(red).not.toContain('Cannot find module');
   expect(base).not.toBe(before);
+});
+
+test('a feat PR whose new test passes at the base is refused', async () => {
+  const { base, dir } = await passingTest('feat(x)!: same');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'docs: note');
+  const out = await evidence(dir, base, gate);
+  expect(out).toContain(
+    "| ❌ 1 of 1 pass before the change; a feat/fix PR's tests"
+      + ' must fail first |',
+  );
+  expect(section(out, '🔴 Red')).toContain(
+    "A feat/fix PR's new and changed tests must fail before the change. "
+      + 'These do not:\n\n- same',
+  );
+});
+
+test('a refactor PR whose new test fails at the base is refused', async () => {
+  const { base, dir } = await exportB('refactor: b');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'perf: b');
+  const out = await evidence(dir, base, gate);
+  expect(out).toContain(
+    "| ❌ 1 of 1 fail before the change; a refactor/style/perf PR's tests"
+      + ' must pass first |',
+  );
+  expect(section(out, '🔴 Red')).toContain('These do not:\n\n- b');
+});
+
+test('a refactor PR passing at the base renders as before', async () => {
+  const { base, dir } = await passingTest('style: same');
+  const out = await evidence(dir, base, gate);
+  expect(out).toContain('| ⚠️ 0 of 1 fail before the change, 0 skipped |');
+  expect(out).not.toContain('These do not');
+});
+
+test('the strictest commit type picks the rule', () => {
+  expect(
+    prRule([
+      'docs: a',
+      'Merge branch x',
+      'fix(y): b',
+    ]),
+  ).toBe('strict');
+  expect(
+    prRule([
+      'refactor: a',
+      'style(z)!: b',
+      'Merge x',
+    ]),
+  ).toBe('unchanged');
+  expect(
+    prRule([
+      'refactor: a',
+      'test: b',
+    ]),
+  ).toBe('none');
+  expect(
+    prRule([
+      'chore: a',
+      'no type here',
+    ]),
+  ).toBe('none');
+  expect(prRule([])).toBe('none');
 });

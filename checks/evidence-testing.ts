@@ -1,6 +1,8 @@
 import { coverage } from './evidence-coverage.ts';
 import type { Added } from './evidence-diff.ts';
 import type { Part } from './evidence-overview.ts';
+import type { Breach } from './evidence-rule.ts';
+import { breach, commitRule } from './evidence-rule.ts';
 import type { Case, TestRun } from './evidence-run.ts';
 import {
   atBase,
@@ -73,7 +75,12 @@ function testsPart(t: TestChanges): Part {
   };
 }
 
-function redPart(heading: string, block: string, shown: Listed): Part {
+function redPart(
+  heading: string,
+  block: string,
+  shown: Listed,
+  broke?: Breach,
+): Part {
   const n = shown.failed;
   const warning =
     n === 0
@@ -84,8 +91,10 @@ function redPart(heading: string, block: string, shown: Listed): Part {
   return {
     id: 'red',
     label: 'Red',
-    summary: `${n > 0 ? '❌' : '⚠️'} ${of} fail before the change, ${skipped}`,
-    text: `${heading}\n\n${block}${warning}`,
+    summary:
+      broke?.summary
+      ?? `${n > 0 ? '❌' : '⚠️'} ${of} fail before the change, ${skipped}`,
+    text: `${heading}\n\n${block}${broke ? `\n\n${broke.text}` : warning}`,
   };
 }
 
@@ -119,9 +128,10 @@ export function redGreen(root: string, base: string, t: TestChanges): Tested {
   const greenShown = listed(t, green);
   const at = shortRef(root, base);
   const heading = `#### 🔴 Red: before the change (\`${at}\`)`;
+  const broke = breach(commitRule(root, base), t, red);
   return {
     green: greenPart(testBlock(parts, green, greenShown), greenShown),
-    red: redPart(heading, testBlock(parts, red, redShown), redShown),
+    red: redPart(heading, testBlock(parts, red, redShown), redShown, broke),
     tests: testsPart(t),
   };
 }
