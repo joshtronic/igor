@@ -16,6 +16,7 @@ function cut(world: World, dir: string, title: string): Cut {
   return cutSlice(
     {
       workflow,
+      base: 'main',
       cwd: dir,
       parent: world.itemId,
       store: world.store,
@@ -44,6 +45,20 @@ test('igor cut commits the slice and makes a child at gates', () => {
   expect(git(world.repo, 'rev-parse', 'igor/1-add-a-dark-mode-1')).toBe(
     git(dir, 'rev-parse', 'HEAD'),
   );
+});
+
+test('the first cut pushes the feature branch from the base', () => {
+  const world = createWorld();
+  const dir = slicing(world);
+  writeFileSync(join(dir, 'one.txt'), 'one\n');
+  cut(world, dir, 'feat: slice one');
+  const pushed = git(
+    world.repo,
+    'ls-remote',
+    'origin',
+    'refs/heads/igor/1-add-a-dark-mode-feature',
+  );
+  expect(pushed.split('\t')[0]).toBe(git(world.repo, 'rev-parse', 'main'));
 });
 
 test('the second cut is based on the first slice', () => {

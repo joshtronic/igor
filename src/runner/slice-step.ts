@@ -69,9 +69,10 @@ export function prepareSlicing(ctx: Ctx): string {
 }
 
 export function sliceRequest(ctx: Ctx): Partial<RunRequest> {
+  const igor = ctx.deps.self ?? 'igor';
   return {
     cut: {
-      command: `${ctx.deps.self ?? 'igor'} hook --item ${ctx.item.id}`,
+      command: `${igor} hook --item ${ctx.item.id} --base ${ctx.base}`,
     },
     maxTurns: sliceMaxTurns,
     timeoutMs: sliceTimeoutMs,
@@ -104,6 +105,7 @@ export function cutLeftover(
   const done = cutSlice(
     {
       cwd,
+      base: ctx.base,
       parent: ctx.item.id,
       store: ctx.deps.store,
       workflow: ctx.workflow,
