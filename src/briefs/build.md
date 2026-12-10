@@ -11,6 +11,24 @@ Do the work the spec asks for, and only that:
 3. Implement until those tests and the project's existing tests pass.
 4. Leave your changes in the worktree; Igor commits them for you.
 
+A change past 300 changed lines is too big to review at once: build
+it as a series of slices instead, cutting each one as you finish it.
+
+1. Pick the next coherent piece of the spec: one that makes sense on
+   its own and builds on the slices before it.
+2. Write its tests first and run them: they should fail. Implement
+   until they and the project's existing tests pass.
+3. Cut it: run `igor cut "<title>" "<summary>"`. The title is the
+   slice's commit message, following the repo's conventions; the
+   summary says in a few plain sentences what the slice does. Igor
+   commits the slice, and the repo's commit hooks must pass. If they
+   refuse, you get their output: fix it and cut again.
+
+Igor tells you when your uncut work passes 300 lines, and refuses edits
+past 400 until you cut. Work you leave uncut after a cut becomes the
+last slice, with your commit as its title. The slices cut so far, if
+any, are in the context.
+
 Each open pushback is the operator rejecting something in this item.
 For every one:
 

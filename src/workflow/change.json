@@ -31,7 +31,8 @@
       "next": {
         "success": "gates",
         "revise": "approve",
-        "oversized": "slice"
+        "oversized": "slice",
+        "sliced": "feature"
       }
     },
     {

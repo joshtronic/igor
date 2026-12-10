@@ -19,8 +19,7 @@ function atFeature(world: World): void {
   for (const outcome of [
     'success',
     'approve',
-    'oversized',
-    'success',
+    'sliced',
   ] as const) {
     move(world.store, workflow, world.itemId, outcome);
   }

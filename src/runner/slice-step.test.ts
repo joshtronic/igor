@@ -114,22 +114,6 @@ test('a revised spec while slicing asks again, keeping the work', async () => {
   expect(step(world)).toBe('build');
 });
 
-test('the parent waits at feature while its slices are open', async () => {
-  const world = createWorld();
-  await toSlice(world);
-  await world.work({
-    slice: slices(true),
-  });
-  const waited = await world.work({});
-  expect(waited).toMatchObject({
-    itemId: 1,
-    outcome: 'recorded',
-    step: 'feature',
-  });
-  expect(step(world)).toBe('feature');
-  expect(itemState(world.store, workflow, world.itemId).stuck).toBeNull();
-});
-
 test('a last slice the commit hooks refuse is tried again', async () => {
   const world = createWorld();
   await toSlice(world);

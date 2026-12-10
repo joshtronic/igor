@@ -13,15 +13,19 @@ import { isRecord } from '../json/index.ts';
 import type { BuildPushbacks } from '../pushback/index.ts';
 import { resolveFromBuild } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
+import type { Outcome } from '../workflow/index.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { scratchWorktree } from './scratch.ts';
 import {
   cutLeftover,
+  cutNotes,
+  cutRequest,
+  cutRest,
+  isSliced,
   prepareSlicing,
   sliceNotes,
-  sliceRequest,
 } from './slice-step.ts';
 import type { Ctx, Worked } from './types.ts';
 
@@ -107,7 +111,12 @@ function workdir(ctx: Ctx, artifact: string, seq: number): string {
     : createWorktree(project.path, deps.stateDir, item, base).path;
 }
 
-function committed(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
+function committed(
+  ctx: Ctx,
+  ran: RunResult,
+  cwd: string,
+  sliced: boolean,
+): Worked | undefined {
   const left = conflictsLeft(cwd);
   if (left.length > 0) {
     return recorded(ctx, {
@@ -116,6 +125,9 @@ function committed(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
       outcome: 'conflicts_left',
       reason: `conflict markers left in ${left.join(', ')}`,
     });
+  }
+  if (sliced) {
+    return undefined;
   }
   const message = isRecord(ran.artifact) ? String(ran.artifact.commit) : '';
   const commit = commitWork(cwd, message);
@@ -139,12 +151,24 @@ function oversized(ctx: Ctx, ran: RunResult, cwd: string): Worked | undefined {
   return moved(ctx, 'oversized', reason);
 }
 
+function finished(ctx: Ctx, ran: RunResult, outcome: Outcome): Worked {
+  record(ctx, {
+    outcome,
+    log: ran.log,
+    ok: true,
+  });
+  return moved(ctx, outcome);
+}
+
 function afterSettled(
   ctx: Ctx,
   ran: RunResult,
   artifact: string,
   cwd: string,
 ): Worked | undefined {
+  if (artifact === 'build' && isSliced(ctx)) {
+    return cutRest(ctx, ran, cwd) ?? finished(ctx, ran, 'sliced');
+  }
   if (artifact === 'build') {
     return oversized(ctx, ran, cwd);
   }
@@ -166,7 +190,8 @@ function settled(
       reason: `artifact failed its format check: ${problem}`,
     });
   }
-  const refused = artifact === 'build' ? committed(ctx, ran, cwd) : undefined;
+  const refused =
+    artifact === 'build' ? committed(ctx, ran, cwd, isSliced(ctx)) : undefined;
   if (refused) {
     return refused;
   }
@@ -180,13 +205,7 @@ function settled(
   if (stopped) {
     return stopped;
   }
-  const outcome = isRevised ? 'revise' : 'success';
-  record(ctx, {
-    outcome,
-    log: ran.log,
-    ok: true,
-  });
-  return moved(ctx, outcome);
+  return finished(ctx, ran, isRevised ? 'revise' : 'success');
 }
 
 export async function runStep(
@@ -209,12 +228,18 @@ export async function runStep(
     context: [
       contextFor(deps.store, item),
       ...(artifact === 'slices' ? sliceNotes(ctx) : []),
+      ...(artifact === 'build' ? cutNotes(ctx) : []),
     ].join('\n'),
     logPath: join(logDir, `${seq}-${step}.jsonl`),
     maxTurns: runMaxTurns,
     schema: schemaFor(artifact) ?? {},
     timeoutMs: runTimeoutMs,
-    ...(artifact === 'slices' ? sliceRequest(ctx) : {}),
+    ...([
+      'build',
+      'slices',
+    ].includes(artifact)
+      ? cutRequest(ctx)
+      : {}),
   });
   if (itemState(deps.store, ctx.workflow, item.id).abandoned !== null) {
     return {
