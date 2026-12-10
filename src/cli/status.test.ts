@@ -18,7 +18,7 @@ afterAll(() => {
 
 function setUp(session: string): {
   place: Place;
-  s: Store;
+  store: Store;
 } {
   const stateDir = mkdtempSync(join(tmpdir(), 'igor-status-'));
   ensureSession(tmux, session, {
@@ -29,10 +29,10 @@ function setUp(session: string): {
     place: {
       session,
       stateDir,
+      tmux,
       igor: (...args: string[]): string => `sleep 68 # ${args.join(' ')}`,
-      t: tmux,
     },
-    s: openStore(stateDir),
+    store: openStore(stateDir),
   };
 }
 
@@ -47,7 +47,7 @@ function shown(session: string, format: string): string[] {
 }
 
 test('the status bar refresh opens a worker window per project', () => {
-  const { place, s: store } = setUp('one');
+  const { place, store } = setUp('one');
   store.addProject({
     name: 'api',
     path: '/usr',
@@ -66,7 +66,7 @@ test('the status bar refresh opens a worker window per project', () => {
 });
 
 test('the summary counts what needs you and what is working', () => {
-  const { place, s: store } = setUp('two');
+  const { place, store } = setUp('two');
   statusBar(place, store, [
     {
       id: 1,
@@ -83,7 +83,7 @@ test('the summary counts what needs you and what is working', () => {
 });
 
 test('the refresh gives a window back the sidebar it lost', () => {
-  const { place, s: store } = setUp('three');
+  const { place, store } = setUp('three');
   openItem(tmux, 'three', {
     command: 'sleep 69',
     cwd: '/',

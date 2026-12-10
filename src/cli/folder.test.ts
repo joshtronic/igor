@@ -8,8 +8,8 @@ import { follow, itemFolder } from './folder.ts';
 
 function createWorld(): {
   itemId: number;
-  s: ReturnType<typeof openStore>;
   state: string;
+  store: ReturnType<typeof openStore>;
 } {
   const state = mkdtempSync(join(tmpdir(), 'igor-folder-'));
   const store = openStore(state);
@@ -19,13 +19,13 @@ function createWorld(): {
   });
   return {
     state,
+    store,
     itemId: createItem(store, project.id, 'an idea'),
-    s: store,
   };
 }
 
 test("an item's folder is its project root until it has a worktree", () => {
-  const { itemId, s: store, state } = createWorld();
+  const { itemId, store, state } = createWorld();
   expect(itemFolder(store, state, itemId)).toBe('/code/api');
   mkdirSync(join(state, 'worktrees', String(itemId)), {
     recursive: true,
@@ -36,7 +36,7 @@ test("an item's folder is its project root until it has a worktree", () => {
 });
 
 test('an unknown item has no folder', () => {
-  const { s: store, state } = createWorld();
+  const { store, state } = createWorld();
   expect(itemFolder(store, state, 99)).toBeUndefined();
 });
 

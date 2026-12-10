@@ -49,7 +49,7 @@ function scratchFor(ctx: Ctx): string {
 }
 
 function prOf(ctx: Ctx): unknown {
-  return itemState(ctx.deps.store, ctx.w, ctx.item.id).artifacts.pr;
+  return itemState(ctx.deps.store, ctx.workflow, ctx.item.id).artifacts.pr;
 }
 
 function opened(ctx: Ctx, branch: string, head: string): number | Worked {
@@ -65,7 +65,7 @@ function opened(ctx: Ctx, branch: string, head: string): number | Worked {
   });
   if (typeof prNumber === 'number') {
     const pr = prOf(ctx);
-    settle(ctx.deps.store, ctx.w, ctx.item.id, {
+    settle(ctx.deps.store, ctx.workflow, ctx.item.id, {
       ...(isRecord(pr) ? pr : {}),
       head,
       number: prNumber,

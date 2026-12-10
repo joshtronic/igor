@@ -79,7 +79,7 @@ export function sliceRequest(ctx: Ctx): Partial<RunRequest> {
 }
 
 export function sliceNotes(ctx: Ctx): string[] {
-  const cut = childrenOf(ctx.deps.store, ctx.w, ctx.item.id).map(
+  const cut = childrenOf(ctx.deps.store, ctx.workflow, ctx.item.id).map(
     (c) => `- slice ${c.family?.slice}: ${c.title}`,
   );
   return [
@@ -106,7 +106,7 @@ export function cutLeftover(
       cwd,
       parent: ctx.item.id,
       store: ctx.deps.store,
-      w: ctx.w,
+      workflow: ctx.workflow,
     },
     String(artifact.commit ?? ''),
     String(artifact.summary ?? ''),
@@ -114,7 +114,10 @@ export function cutLeftover(
   if (!(done.ok || done.message.startsWith('Nothing'))) {
     return hookFailed(ctx, ran, done.message);
   }
-  if (done.ok || childrenOf(ctx.deps.store, ctx.w, ctx.item.id).length > 0) {
+  if (
+    done.ok
+    || childrenOf(ctx.deps.store, ctx.workflow, ctx.item.id).length > 0
+  ) {
     return undefined;
   }
   return recorded(ctx, {

@@ -81,7 +81,7 @@ export function shipStep(ctx: Ctx): Worked {
         });
   }
   cleanUpItem(project.path, deps.stateDir, item);
-  settle(deps.store, ctx.w, item.id, {
+  settle(deps.store, ctx.workflow, item.id, {
     ...pr,
     ...(merged.sha === undefined
       ? {}

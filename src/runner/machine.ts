@@ -82,7 +82,7 @@ export function gatesStep(ctx: Ctx): Worked {
   const seq = runCount(deps.store, item.id) + 1;
   const logDir = join(deps.stateDir, 'logs', String(item.id), `${seq}-gates`);
   const results = runGates(cfg, path, logDir);
-  settle(deps.store, ctx.w, item.id, results);
+  settle(deps.store, ctx.workflow, item.id, results);
   const passed = results.length > 0 && results.every((g) => g.ok);
   if (passed) {
     record(ctx, {
@@ -117,7 +117,7 @@ export function proofStep(ctx: Ctx): Worked {
   const { deps, item, project } = ctx;
   const diff = diffStat(project.path, `origin/${ctx.base}`, branchOf(item));
   const proof = buildProof('low', gatesOf(item.artifacts.gates), diff);
-  settle(deps.store, ctx.w, item.id, proof);
+  settle(deps.store, ctx.workflow, item.id, proof);
   record(ctx, {
     ok: true,
     outcome: 'success',
