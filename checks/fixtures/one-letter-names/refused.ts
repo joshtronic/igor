@@ -43,3 +43,15 @@ export function lone(): number {
 export function noPair(b: number, c: number): number {
   return b + c;
 }
+
+export type Place = {
+  t: string;
+};
+
+export class Box {
+  w = 1;
+}
+
+export interface Shape {
+  n(): number;
+}
