@@ -14,6 +14,7 @@ export {
   childrenOf,
   createChild,
   featureBranchOf,
+  partOf,
 } from './family.ts';
 export { itemState, restoreStep } from './state.ts';
 export type { Abandoned } from './stop.ts';
