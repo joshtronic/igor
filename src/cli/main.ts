@@ -11,8 +11,8 @@ import { dirsOf } from './dirs.ts';
 import type { Child } from './supervise.ts';
 import { linesOf } from './supervise.ts';
 
-function fail(e: unknown): void {
-  console.error(logError(stateDir(), e));
+function fail(error: unknown): void {
+  console.error(logError(stateDir(), error));
   process.exit(1);
 }
 
@@ -47,10 +47,10 @@ if (command === 'demo') {
       ],
     },
   );
-  let n = 0;
+  let count = 0;
   const feed = setInterval(() => {
-    void nextIdea(demoEnv, root, n);
-    n += 1;
+    void nextIdea(demoEnv, root, count);
+    count += 1;
   }, 45_000);
   const code = await ran.exited;
   clearInterval(feed);
@@ -75,7 +75,7 @@ if (command !== undefined && commandNames.includes(command)) {
     out: (line: string): void => console.log(line),
     sleep: (ms: number): Promise<void> => Bun.sleep(ms),
     start: (name: string): Child => {
-      const p = Bun.spawn(
+      const child = Bun.spawn(
         [
           process.execPath,
           Bun.main,
@@ -89,11 +89,11 @@ if (command !== undefined && commandNames.includes(command)) {
         },
       );
       return {
-        exited: p.exited,
-        kill: (): void => p.kill(),
+        exited: child.exited,
+        kill: (): void => child.kill(),
         streams: [
-          linesOf(p.stdout),
-          linesOf(p.stderr),
+          linesOf(child.stdout),
+          linesOf(child.stderr),
         ],
       };
     },

@@ -28,8 +28,8 @@ function fail(message: string): never {
   throw new IgorError('pushback', message);
 }
 
-function ids(s: Store, type: string, itemId?: number): number[] {
-  return s
+function ids(store: Store, type: string, itemId?: number): number[] {
+  return store
     .events(
       itemId === undefined
         ? {}
@@ -43,21 +43,21 @@ function ids(s: Store, type: string, itemId?: number): number[] {
 }
 
 export function pushBack(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   itemId: number,
   note: string,
 ): number {
-  return s.transaction(() => {
-    const { step, with: actor } = itemState(s, w, itemId);
+  return store.transaction(() => {
+    const { step, with: actor } = itemState(store, workflow, itemId);
     if (actor?.type !== 'operator') {
       fail(`item #${itemId} at ${step} is not waiting on you`);
     }
     if (note.trim() === '') {
       fail('a pushback needs a note');
     }
-    const pushbackId = Math.max(0, ...ids(s, 'pushback.opened')) + 1;
-    s.append({
+    const pushbackId = Math.max(0, ...ids(store, 'pushback.opened')) + 1;
+    store.append({
       itemId,
       data: {
         note,
@@ -66,30 +66,30 @@ export function pushBack(
       },
       type: 'pushback.opened',
     });
-    move(s, w, itemId, 'pushback');
+    move(store, workflow, itemId, 'pushback');
     return pushbackId;
   });
 }
 
 export function resolveFromBuild(
-  s: Store,
+  store: Store,
   itemId: number,
   build: BuildPushbacks,
 ): void {
-  s.transaction(() => {
-    const closed = new Set(ids(s, 'pushback.resolved', itemId));
+  store.transaction(() => {
+    const closed = new Set(ids(store, 'pushback.resolved', itemId));
     const open = new Set(
-      ids(s, 'pushback.opened', itemId).filter((id) => !closed.has(id)),
+      ids(store, 'pushback.opened', itemId).filter((id) => !closed.has(id)),
     );
-    for (const p of build.pushbacks.filter((x) => open.has(x.id))) {
-      s.append({
+    for (const pushback of build.pushbacks.filter((x) => open.has(x.id))) {
+      store.append({
         itemId,
         data: {
-          pushbackId: p.id,
+          pushbackId: pushback.id,
           resolution: {
-            kind: p.resolution,
-            name: p.name,
-            reason: p.reason,
+            kind: pushback.resolution,
+            name: pushback.name,
+            reason: pushback.reason,
           },
         },
         type: 'pushback.resolved',

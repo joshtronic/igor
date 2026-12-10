@@ -17,7 +17,7 @@ type World = {
   store: Store;
 };
 
-function world(): World {
+function createWorld(): World {
   const stateDir = mkdtempSync(join(tmpdir(), 'igor-hook-'));
   const store = openStore(stateDir);
   const repo = withOrigin(scratchRepo());
@@ -36,32 +36,36 @@ type Heard = {
   out: string;
 };
 
-function slicing(x: World): string {
-  return slicingWorktree(x.repo, x.stateDir, x.itemId);
+function slicing(world: World): string {
+  return slicingWorktree(world.repo, world.stateDir, world.itemId);
 }
 
-function lines(n: number): string {
+function lines(count: number): string {
   return Array.from(
     {
-      length: n,
+      length: count,
     },
     (_, i) => `line ${i}\n`,
   ).join('');
 }
 
-async function heard(x: World, kind: string, input: unknown): Promise<Heard> {
+async function heard(
+  world: World,
+  kind: string,
+  input: unknown,
+): Promise<Heard> {
   const out: string[] = [];
   const err: string[] = [];
   const code = await hook({
     args: [
       kind,
       '--item',
-      String(x.itemId),
+      String(world.itemId),
     ],
     env: {
-      configDir: x.stateDir,
-      cwd: x.repo,
-      stateDir: x.stateDir,
+      configDir: world.stateDir,
+      cwd: world.repo,
+      stateDir: world.stateDir,
     },
     io: {
       err: (line) => err.push(line),
@@ -69,7 +73,7 @@ async function heard(x: World, kind: string, input: unknown): Promise<Heard> {
       sleep: () => Promise.resolve(),
       stdin: () => Promise.resolve(JSON.stringify(input)),
     },
-    store: x.store,
+    store: world.store,
   });
   return {
     code,
@@ -79,10 +83,10 @@ async function heard(x: World, kind: string, input: unknown): Promise<Heard> {
 }
 
 test('edit is refused past 400 lines since the last cut', async () => {
-  const x = world();
-  const cwd = slicing(x);
+  const world = createWorld();
+  const cwd = slicing(world);
   writeFileSync(join(cwd, 'big.txt'), lines(401));
-  const done = await heard(x, 'edit', {
+  const done = await heard(world, 'edit', {
     cwd,
   });
   expect(done.code).toBe(2);
@@ -90,7 +94,7 @@ test('edit is refused past 400 lines since the last cut', async () => {
   writeFileSync(join(cwd, 'big.txt'), lines(400));
   expect(
     (
-      await heard(x, 'edit', {
+      await heard(world, 'edit', {
         cwd,
       })
     ).code,
@@ -98,11 +102,11 @@ test('edit is refused past 400 lines since the last cut', async () => {
 });
 
 test('warn speaks up past 300 lines and is quiet below', async () => {
-  const x = world();
-  const cwd = slicing(x);
+  const world = createWorld();
+  const cwd = slicing(world);
   writeFileSync(join(cwd, 'big.txt'), lines(300));
   expect(
-    await heard(x, 'warn', {
+    await heard(world, 'warn', {
       cwd,
     }),
   ).toEqual({
@@ -113,7 +117,7 @@ test('warn speaks up past 300 lines and is quiet below', async () => {
   writeFileSync(join(cwd, 'big.txt'), lines(301));
   const said = parseJson(
     (
-      await heard(x, 'warn', {
+      await heard(world, 'warn', {
         cwd,
       })
     ).out,
@@ -126,10 +130,10 @@ test('warn speaks up past 300 lines and is quiet below', async () => {
 });
 
 test('igor cut in Bash cuts the slice and tells the agent', async () => {
-  const x = world();
-  const cwd = slicing(x);
+  const world = createWorld();
+  const cwd = slicing(world);
   writeFileSync(join(cwd, 'one.txt'), 'one\n');
-  const done = await heard(x, 'bash', {
+  const done = await heard(world, 'bash', {
     cwd,
     tool_input: {
       command: 'igor cut "feat: slice one" \'The first slice.\'',
@@ -143,9 +147,9 @@ test('igor cut in Bash cuts the slice and tells the agent', async () => {
 });
 
 test('an igor cut without a title and summary gets its usage', async () => {
-  const x = world();
-  const done = await heard(x, 'bash', {
-    cwd: slicing(x),
+  const world = createWorld();
+  const done = await heard(world, 'bash', {
+    cwd: slicing(world),
     tool_input: {
       command: 'igor cut',
     },
@@ -155,10 +159,10 @@ test('an igor cut without a title and summary gets its usage', async () => {
 });
 
 test('other Bash commands pass through', async () => {
-  const x = world();
+  const world = createWorld();
   expect(
-    await heard(x, 'bash', {
-      cwd: slicing(x),
+    await heard(world, 'bash', {
+      cwd: slicing(world),
       tool_input: {
         command: 'bun test',
       },

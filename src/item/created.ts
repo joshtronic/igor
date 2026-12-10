@@ -9,11 +9,11 @@ export type Family = {
   slice: number | null;
 };
 
-export function familyOf(v: unknown): Family | undefined {
-  if (!isRecord(v) || typeof v.parent !== 'number') {
+export function familyOf(value: unknown): Family | undefined {
+  if (!isRecord(value) || typeof value.parent !== 'number') {
     return undefined;
   }
-  const { base, branch, merges, slice } = v;
+  const { base, branch, merges, slice } = value;
   const isNamed = typeof base === 'string' && typeof branch === 'string';
   const isSlice = slice === null || typeof slice === 'number';
   const isList =
@@ -24,16 +24,16 @@ export function familyOf(v: unknown): Family | undefined {
         branch,
         merges,
         slice,
-        parent: v.parent,
+        parent: value.parent,
       }
     : undefined;
 }
 
-export function startOf(step: unknown, w: Workflow): string | undefined {
+export function startOf(step: unknown, workflow: Workflow): string | undefined {
   if (step === undefined) {
-    return w.first;
+    return workflow.first;
   }
-  return typeof step === 'string' && w.steps.some((s) => s.name === step)
+  return typeof step === 'string' && workflow.steps.some((s) => s.name === step)
     ? step
     : undefined;
 }

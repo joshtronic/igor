@@ -7,12 +7,12 @@ import { operatorInbox, waitingLine } from './index.ts';
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function create(projectId: number, ...outcomes: Outcome[]): number {
   const id = createItem(scratch.store(), projectId, `idea for ${projectId}`);
   for (const outcome of outcomes) {
-    move(scratch.store(), w, id, outcome);
+    move(scratch.store(), workflow, id, outcome);
   }
   return id;
 }
@@ -25,7 +25,7 @@ function site(): number {
 }
 
 function ids(filter?: { projects?: string[] }): number[] {
-  return operatorInbox(scratch.store(), w, filter).map((i) => i.id);
+  return operatorInbox(scratch.store(), workflow, filter).map((i) => i.id);
 }
 
 test('the inbox holds items with the operator, across projects', () => {
@@ -33,8 +33,8 @@ test('the inbox holds items with the operator, across projects', () => {
   const shaping = create(scratch.projectId());
   const approve = create(scratch.projectId(), 'success');
   const review = create(other, 'success', 'approve', 'success', 'success');
-  move(scratch.store(), w, review, 'success');
-  move(scratch.store(), w, review, 'success');
+  move(scratch.store(), workflow, review, 'success');
+  move(scratch.store(), workflow, review, 'success');
   expect(ids()).toEqual([
     approve,
     review,
@@ -45,9 +45,9 @@ test('the inbox holds items with the operator, across projects', () => {
 test('stuck items come first, even when an agent has them', () => {
   const waiting = create(scratch.projectId(), 'success');
   const stuck = create(scratch.projectId(), 'success', 'approve', 'success');
-  move(scratch.store(), w, stuck, 'fail');
-  move(scratch.store(), w, stuck, 'success');
-  move(scratch.store(), w, stuck, 'fail');
+  move(scratch.store(), workflow, stuck, 'fail');
+  move(scratch.store(), workflow, stuck, 'success');
+  move(scratch.store(), workflow, stuck, 'fail');
   expect(ids()).toEqual([
     stuck,
     waiting,
@@ -82,15 +82,15 @@ test('done items are not in the inbox', () => {
     'success',
     'approve',
   ] as const) {
-    move(scratch.store(), w, id, outcome);
+    move(scratch.store(), workflow, id, outcome);
   }
-  move(scratch.store(), w, id, 'success');
+  move(scratch.store(), workflow, id, 'success');
   expect(ids()).toEqual([]);
 });
 
 test('shelved items are not in the inbox', () => {
   const id = create(scratch.projectId(), 'success');
-  shelve(scratch.store(), w, id, 'later');
+  shelve(scratch.store(), workflow, id, 'later');
   expect(ids()).toEqual([]);
 });
 
@@ -98,8 +98,10 @@ test("the waiting line can be one project's alone", () => {
   const api = create(scratch.projectId(), 'success');
   const other = site();
   const there = create(other, 'success');
-  expect(waitingLine(scratch.store(), w, other)).toBe(
+  expect(waitingLine(scratch.store(), workflow, other)).toBe(
     `waiting on you: #${there} at approve`,
   );
-  expect(waitingLine(scratch.store(), w)).toContain(`#${api} at approve`);
+  expect(waitingLine(scratch.store(), workflow)).toContain(
+    `#${api} at approve`,
+  );
 });

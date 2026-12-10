@@ -6,10 +6,10 @@ import { storeSource } from './store-source.ts';
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function child(parent: number, slice: number | null): number {
-  return createChild(scratch.store(), w, {
+  return createChild(scratch.store(), workflow, {
     parent,
     slice,
     base: 'igor/1-dark-mode-feature',
@@ -22,10 +22,10 @@ function child(parent: number, slice: number | null): number {
 }
 
 test("a child's card names its parent and its slice", () => {
-  const parent = itemAt(scratch, w, []);
+  const parent = itemAt(scratch, workflow, []);
   const one = child(parent, 1);
   const sync = child(parent, null);
-  const cards = storeSource(scratch.store(), w).view().cards;
+  const cards = storeSource(scratch.store(), workflow).view().cards;
   function titleOf(id: number): string | undefined {
     return cards.find((c) => c.id === id)?.title;
   }

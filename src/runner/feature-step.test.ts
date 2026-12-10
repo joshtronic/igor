@@ -11,58 +11,58 @@ import {
 import { git } from '../testing/index.ts';
 import { runsOf } from './record.ts';
 import type { World } from './world.ts';
-import { step, w, world } from './world.ts';
+import { createWorld, step, workflow } from './world.ts';
 
 const feature = 'igor/1-add-a-dark-mode-feature';
 
-function atFeature(x: World): void {
+function atFeature(world: World): void {
   for (const outcome of [
     'success',
     'approve',
     'oversized',
     'success',
   ] as const) {
-    move(x.store, w, x.itemId, outcome);
+    move(world.store, workflow, world.itemId, outcome);
   }
-  git(x.repo, 'push', '-q', 'origin', `main:refs/heads/${feature}`);
+  git(world.repo, 'push', '-q', 'origin', `main:refs/heads/${feature}`);
 }
 
-function doneSlice(x: World, n: number): number {
-  const id = createChild(x.store, w, {
+function doneSlice(world: World, sliceNumber: number): number {
+  const id = createChild(world.store, workflow, {
     base: feature,
-    branch: `igor/1-add-a-dark-mode-${n}`,
+    branch: `igor/1-add-a-dark-mode-${sliceNumber}`,
     merges: [],
-    parent: x.itemId,
-    slice: n,
+    parent: world.itemId,
+    slice: sliceNumber,
     step: 'pr',
-    summary: `Slice ${n}.`,
-    title: `feat: slice ${n}`,
+    summary: `Slice ${sliceNumber}.`,
+    title: `feat: slice ${sliceNumber}`,
   });
-  settle(x.store, w, id, {
-    number: 40 + n,
-    url: `https://example.com/pull/${40 + n}`,
+  settle(world.store, workflow, id, {
+    number: 40 + sliceNumber,
+    url: `https://example.com/pull/${40 + sliceNumber}`,
   });
   for (const outcome of [
     'success',
     'approve',
     'success',
   ] as const) {
-    move(x.store, w, id, outcome);
+    move(world.store, workflow, id, outcome);
   }
   return id;
 }
 
-function verbs(x: World): string[] {
-  return x.gh.calls().map((c) => c.args.slice(0, 2).join(' '));
+function verbs(world: World): string[] {
+  return world.gh.calls().map((c) => c.args.slice(0, 2).join(' '));
 }
 
 test('once every slice is done the feature PR merges on green', async () => {
-  const x = world();
-  atFeature(x);
-  doneSlice(x, 1);
-  doneSlice(x, 2);
-  await x.work();
-  const create = x.gh.calls().find((c) => c.args[1] === 'create');
+  const world = createWorld();
+  atFeature(world);
+  doneSlice(world, 1);
+  doneSlice(world, 2);
+  await world.work();
+  const create = world.gh.calls().find((c) => c.args[1] === 'create');
   expect(create?.args.slice(2, 6)).toEqual([
     '--base',
     'main',
@@ -71,15 +71,15 @@ test('once every slice is done the feature PR merges on green', async () => {
   ]);
   expect(create?.stdin).toContain('- #41 feat: slice 1');
   expect(create?.stdin).toContain('- #42 feat: slice 2');
-  expect(verbs(x)).toContain('pr merge');
-  expect(step(x)).toBe('done');
+  expect(verbs(world)).toContain('pr merge');
+  expect(step(world)).toBe('done');
 });
 
 test('pending checks on the feature PR wait', async () => {
-  const x = world();
-  atFeature(x);
-  doneSlice(x, 1);
-  x.gh.reply(
+  const world = createWorld();
+  atFeature(world);
+  doneSlice(world, 1);
+  world.gh.reply(
     'pr checks',
     JSON.stringify([
       {
@@ -88,20 +88,20 @@ test('pending checks on the feature PR wait', async () => {
       },
     ]),
   );
-  await x.work();
-  expect(runsOf(x.store, x.itemId, 'feature').at(-1)?.reason).toBe(
+  await world.work();
+  expect(runsOf(world.store, world.itemId, 'feature').at(-1)?.reason).toBe(
     'waiting on checks',
   );
-  expect(step(x)).toBe('feature');
-  expect(itemState(x.store, w, x.itemId).stuck).toBeNull();
-  expect(verbs(x)).not.toContain('pr merge');
+  expect(step(world)).toBe('feature');
+  expect(itemState(world.store, workflow, world.itemId).stuck).toBeNull();
+  expect(verbs(world)).not.toContain('pr merge');
 });
 
 test('failed checks on the feature PR stop it with their names', async () => {
-  const x = world();
-  atFeature(x);
-  doneSlice(x, 1);
-  x.gh.reply(
+  const world = createWorld();
+  atFeature(world);
+  doneSlice(world, 1);
+  world.gh.reply(
     'pr checks',
     JSON.stringify([
       {
@@ -110,8 +110,8 @@ test('failed checks on the feature PR stop it with their names', async () => {
       },
     ]),
   );
-  await x.work();
-  expect(itemState(x.store, w, x.itemId).stuck).toBe(
+  await world.work();
+  expect(itemState(world.store, workflow, world.itemId).stuck).toBe(
     'feature run failed: checks failed on the feature PR: check',
   );
 });
@@ -131,38 +131,38 @@ test('a refused merge, failed open or unreadable checks stop it', async () => {
       'HTTP 502: bad gateway',
     ],
   ] as const) {
-    const x = world();
-    atFeature(x);
-    doneSlice(x, 1);
-    x.gh.reply(command, out, 1);
-    await x.work();
-    expect(itemState(x.store, w, x.itemId).stuck).toContain(out);
+    const world = createWorld();
+    atFeature(world);
+    doneSlice(world, 1);
+    world.gh.reply(command, out, 1);
+    await world.work();
+    expect(itemState(world.store, workflow, world.itemId).stuck).toContain(out);
   }
 });
 
 function commitTo(
-  x: World,
+  world: World,
   branch: string,
   text: string,
   file = 'shared.txt',
 ): string {
-  git(x.repo, 'fetch', '-q', 'origin');
-  git(x.repo, 'switch', '-q', '-C', 'scratch', `origin/${branch}`);
-  writeFileSync(join(x.repo, file), `${text}\n`);
-  git(x.repo, 'add', file);
-  git(x.repo, 'commit', '-q', '-m', `feat: ${text}`);
-  git(x.repo, 'push', '-q', 'origin', `HEAD:refs/heads/${branch}`);
-  const sha = git(x.repo, 'rev-parse', 'HEAD');
-  git(x.repo, 'switch', '-q', 'operator');
+  git(world.repo, 'fetch', '-q', 'origin');
+  git(world.repo, 'switch', '-q', '-C', 'scratch', `origin/${branch}`);
+  writeFileSync(join(world.repo, file), `${text}\n`);
+  git(world.repo, 'add', file);
+  git(world.repo, 'commit', '-q', '-m', `feat: ${text}`);
+  git(world.repo, 'push', '-q', 'origin', `HEAD:refs/heads/${branch}`);
+  const sha = git(world.repo, 'rev-parse', 'HEAD');
+  git(world.repo, 'switch', '-q', 'operator');
   return sha;
 }
 
-function openSlice(x: World): void {
-  createChild(x.store, w, {
+function openSlice(world: World): void {
+  createChild(world.store, workflow, {
     base: feature,
     branch: 'igor/1-add-a-dark-mode-1',
     merges: [],
-    parent: x.itemId,
+    parent: world.itemId,
     slice: 1,
     step: 'review',
     summary: 'Slice 1.',
@@ -171,42 +171,46 @@ function openSlice(x: World): void {
 }
 
 test('the feature branch takes a clean merge of main', async () => {
-  const x = world();
-  atFeature(x);
-  openSlice(x);
+  const world = createWorld();
+  atFeature(world);
+  openSlice(world);
   for (const text of [
     'later',
     'later still',
   ]) {
-    const sha = commitTo(x, 'main', text);
-    x.clock.now = new Date(x.clock.now.getTime() + 120_000);
-    await x.work();
-    git(x.repo, 'fetch', '-q', 'origin');
-    expect(git(x.repo, 'branch', '-r', '--contains', sha)).toContain(feature);
+    const sha = commitTo(world, 'main', text);
+    world.clock.now = new Date(world.clock.now.getTime() + 120_000);
+    await world.work();
+    git(world.repo, 'fetch', '-q', 'origin');
+    expect(git(world.repo, 'branch', '-r', '--contains', sha)).toContain(
+      feature,
+    );
   }
-  expect(step(x)).toBe('feature');
+  expect(step(world)).toBe('feature');
 });
 
 test('a merge of main the commit hooks refuse stops the parent', async () => {
-  const x = world();
-  atFeature(x);
-  commitTo(x, feature, 'apart', 'apart.txt');
-  commitTo(x, 'main', 'later');
-  const hook = join(x.repo, '.git', 'hooks', 'commit-msg');
+  const world = createWorld();
+  atFeature(world);
+  commitTo(world, feature, 'apart', 'apart.txt');
+  commitTo(world, 'main', 'later');
+  const hook = join(world.repo, '.git', 'hooks', 'commit-msg');
   writeFileSync(hook, '#!/bin/sh\necho "bad message" >&2\nexit 1\n');
   chmodSync(hook, 0o755);
-  await x.work();
-  expect(itemState(x.store, w, x.itemId).stuck).toContain('bad message');
+  await world.work();
+  expect(itemState(world.store, workflow, world.itemId).stuck).toContain(
+    'bad message',
+  );
 });
 
 test('a conflict with main becomes a child that goes to build', async () => {
-  const x = world();
-  atFeature(x);
-  openSlice(x);
-  commitTo(x, feature, 'from the feature');
-  commitTo(x, 'main', 'from main');
-  await x.work();
-  const sync = childrenOf(x.store, w, x.itemId).at(-1);
+  const world = createWorld();
+  atFeature(world);
+  openSlice(world);
+  commitTo(world, feature, 'from the feature');
+  commitTo(world, 'main', 'from main');
+  await world.work();
+  const sync = childrenOf(world.store, workflow, world.itemId).at(-1);
   expect(sync?.family).toMatchObject({
     base: feature,
     merges: [
@@ -215,20 +219,20 @@ test('a conflict with main becomes a child that goes to build', async () => {
     slice: null,
   });
   expect(sync?.title).toBe('chore: merge main into the feature');
-  await x.work();
-  expect(itemState(x.store, w, sync?.id ?? 0).step).toBe('build');
-  x.clock.now = new Date(x.clock.now.getTime() + 120_000);
-  await x.work();
-  expect(childrenOf(x.store, w, x.itemId)).toHaveLength(2);
+  await world.work();
+  expect(itemState(world.store, workflow, sync?.id ?? 0).step).toBe('build');
+  world.clock.now = new Date(world.clock.now.getTime() + 120_000);
+  await world.work();
+  expect(childrenOf(world.store, workflow, world.itemId)).toHaveLength(2);
 });
 
 test('the parent says how many slices have merged', async () => {
-  const x = world();
-  atFeature(x);
-  doneSlice(x, 1);
-  openSlice(x);
-  await x.work();
-  expect(String(runsOf(x.store, x.itemId, 'feature').at(-1)?.reason)).toBe(
-    '1 of 2 slices merged',
-  );
+  const world = createWorld();
+  atFeature(world);
+  doneSlice(world, 1);
+  openSlice(world);
+  await world.work();
+  expect(
+    String(runsOf(world.store, world.itemId, 'feature').at(-1)?.reason),
+  ).toBe('1 of 2 slices merged');
 });

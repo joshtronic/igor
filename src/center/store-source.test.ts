@@ -7,24 +7,24 @@ import { storeSource } from './store-source.ts';
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function now(): Date {
   return new Date(Date.now() + 3 * 3_600 * 1_000);
 }
 
 function create(...outcomes: Outcome[]): number {
-  return itemAt(scratch, w, outcomes);
+  return itemAt(scratch, workflow, outcomes);
 }
 
-function source(): ReturnType<typeof storeSource> {
-  return storeSource(scratch.store(), w, {
+function createSource(): ReturnType<typeof storeSource> {
+  return storeSource(scratch.store(), workflow, {
     now,
   });
 }
 
 function cards(): ReturnType<ReturnType<typeof storeSource>['view']>['cards'] {
-  return source().view().cards;
+  return createSource().view().cards;
 }
 
 test('each item becomes a card with its project, step and title', () => {
@@ -37,7 +37,7 @@ test('each item becomes a card with its project, step and title', () => {
       since: '3h',
       status: 'waiting',
       step: 'approve',
-      steps: w.steps.map((s) => s.name),
+      steps: workflow.steps.map((s) => s.name),
       title: 'Dark mode',
     }),
   ]);
@@ -87,28 +87,28 @@ test('without a spec the tier is unknown', () => {
 
 test('a approves and says where the item went', () => {
   const id = create('success');
-  const said = source().act({
+  const said = createSource().act({
     itemId: id,
     kind: 'approve',
   });
   expect(said).toBe(`#${id} approved; now at build`);
-  expect(itemState(scratch.store(), w, id).step).toBe('build');
+  expect(itemState(scratch.store(), workflow, id).step).toBe('build');
 });
 
 test('r retries a stuck item', () => {
   const id = create('success', 'approve', 'success', 'fail', 'success', 'fail');
-  const said = source().act({
+  const said = createSource().act({
     itemId: id,
     kind: 'retry',
     text: 'fixed lint',
   });
   expect(said).toBe(`#${id} retried`);
-  expect(itemState(scratch.store(), w, id).stuck).toBeNull();
+  expect(itemState(scratch.store(), workflow, id).stuck).toBeNull();
 });
 
 test('a refused action comes back as the message', () => {
   const id = create();
-  const said = source().act({
+  const said = createSource().act({
     itemId: id,
     kind: 'retry',
     text: 'x',
@@ -119,7 +119,7 @@ test('a refused action comes back as the message', () => {
 test('p pushes back and says where the item went', () => {
   const id = create('success');
   expect(
-    source().act({
+    createSource().act({
       itemId: id,
       kind: 'push',
       text: 'Too big; split it',
@@ -131,7 +131,7 @@ test('p pushes back and says where the item went', () => {
 test('a refused push back comes back as the message', () => {
   const id = create();
   expect(
-    source().act({
+    createSource().act({
       itemId: id,
       kind: 'push',
       text: 'no',
@@ -141,7 +141,7 @@ test('a refused push back comes back as the message', () => {
 
 test('opening a session needs the real command center, and says so', () => {
   expect(
-    source().act({
+    createSource().act({
       itemId: create(),
       kind: 'open',
     }),
@@ -150,14 +150,14 @@ test('opening a session needs the real command center, and says so', () => {
 
 test('the view keeps the operator’s place when it reloads', () => {
   create('success');
-  const s = source();
+  const source = createSource();
   const moved = {
-    ...s.view(),
+    ...source.view(),
     cursor: 0,
     filter: 'ig',
     pane: 'needs' as const,
   };
-  expect(s.reload(moved)).toMatchObject({
+  expect(source.reload(moved)).toMatchObject({
     filter: 'ig',
     pane: 'needs',
   });
@@ -169,12 +169,14 @@ test('ages read as now, minutes, hours and days', () => {
     function later(): Date {
       return new Date(Date.now() + ms);
     }
-    return storeSource(scratch.store(), w, {
+    return storeSource(scratch.store(), workflow, {
       now: later,
     }).view().cards[0]?.since;
   }
   expect(at(0)).toBe('now');
-  expect(storeSource(scratch.store(), w).view().cards[0]?.since).toBe('now');
+  expect(storeSource(scratch.store(), workflow).view().cards[0]?.since).toBe(
+    'now',
+  );
   expect(at(5 * 60_000)).toBe('5m');
   expect(at(2 * 86_400_000)).toBe('2d');
 });
@@ -195,7 +197,7 @@ test('a done item reads as done', () => {
     status: 'done',
   });
   expect(
-    source().act({
+    createSource().act({
       kind: 'quit',
     }),
   ).toBe('');
@@ -203,8 +205,8 @@ test('a done item reads as done', () => {
 
 test('an item sent back by a failure says why, in one line', () => {
   const id = create('success', 'approve', 'success', 'success', 'success');
-  move(scratch.store(), w, id, 'success');
-  move(scratch.store(), w, id, 'approve');
+  move(scratch.store(), workflow, id, 'success');
+  move(scratch.store(), workflow, id, 'approve');
   scratch.store().append({
     data: {
       result: {
@@ -217,7 +219,7 @@ test('an item sent back by a failure says why, in one line', () => {
     itemId: id,
     type: 'run.recorded',
   });
-  move(scratch.store(), w, id, 'fail');
+  move(scratch.store(), workflow, id, 'fail');
   expect(cards().find((c) => c.id === id)?.note).toBe(
     'ship failed: Automatic merge failed',
   );

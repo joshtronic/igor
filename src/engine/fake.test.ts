@@ -16,11 +16,11 @@ const req: RunRequest = {
 
 test('a fake engine answers each step from its script', async () => {
   const engine = fakeEngine({
-    shape: (r) => ({
+    shape: (request) => ({
       artifact: {
-        step: r.step,
+        step: request.step,
       },
-      log: r.logPath,
+      log: request.logPath,
       result: 'success',
     }),
   });

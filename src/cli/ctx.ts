@@ -25,10 +25,10 @@ export type Ctx = {
   store: Store;
 };
 
-export type Command = (c: Ctx) => Promise<number> | number;
+export type Command = (ctx: Ctx) => Promise<number> | number;
 
-export function usage(c: Ctx, line: string): number {
-  c.io.err(`usage: igor ${line}`);
+export function usage(ctx: Ctx, line: string): number {
+  ctx.io.err(`usage: igor ${line}`);
   return 2;
 }
 
@@ -40,9 +40,9 @@ export function idOf(arg: string | undefined): number | undefined {
   return arg && /^\d+$/.test(arg) ? Number(arg) : undefined;
 }
 
-export async function textOf(c: Ctx, from: string[]): Promise<string> {
+export async function textOf(ctx: Ctx, from: string[]): Promise<string> {
   const given = from.join(' ').trim();
-  return given === '' ? (await c.io.stdin()).trim() : given;
+  return given === '' ? (await ctx.io.stdin()).trim() : given;
 }
 
 type TextFrom = 'args' | 'none' | 'stdin';
@@ -50,17 +50,17 @@ type TextFrom = 'args' | 'none' | 'stdin';
 export function onItem(
   line: string,
   from: TextFrom,
-  act: (c: Ctx, id: number, text: string) => string,
+  act: (ctx: Ctx, id: number, text: string) => string,
 ): Command {
-  return async (c) => {
-    const id = idOf(c.args[0]);
-    const rest = c.args.slice(1);
+  return async (ctx) => {
+    const id = idOf(ctx.args[0]);
+    const rest = ctx.args.slice(1);
     const text =
-      from === 'stdin' ? await textOf(c, rest) : rest.join(' ').trim();
+      from === 'stdin' ? await textOf(ctx, rest) : rest.join(' ').trim();
     if (id === undefined || (from !== 'none' && text === '')) {
-      return usage(c, line);
+      return usage(ctx, line);
     }
-    c.io.out(act(c, id, text));
+    ctx.io.out(act(ctx, id, text));
     return 0;
   };
 }

@@ -8,16 +8,16 @@ import {
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 
-function codeOf(e: unknown): unknown {
-  return e instanceof Error && 'code' in e ? e.code : undefined;
+function codeOf(error: unknown): unknown {
+  return error instanceof Error && 'code' in error ? error.code : undefined;
 }
 
 function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch (e) {
-    return codeOf(e) === 'EPERM';
+  } catch (error) {
+    return codeOf(error) === 'EPERM';
   }
 }
 
@@ -35,9 +35,9 @@ function take(file: string, name: string): void {
     writeFileSync(file, `${process.pid}\n`, {
       flag: 'wx',
     });
-  } catch (e) {
-    if (codeOf(e) !== 'EEXIST') {
-      throw e;
+  } catch (error) {
+    if (codeOf(error) !== 'EEXIST') {
+      throw error;
     }
     const holder = Number(readFileSync(file, 'utf8').trim());
     if (isAlive(holder)) {
@@ -61,9 +61,9 @@ export async function withLock<T>(
     recursive: true,
   });
   using release = new DisposableStack();
-  for (const p of projects) {
-    const file = lockOf(stateDir, p.id);
-    take(file, p.name);
+  for (const project of projects) {
+    const file = lockOf(stateDir, project.id);
+    take(file, project.name);
     release.defer(() =>
       rmSync(file, {
         force: true,

@@ -15,6 +15,7 @@ import { noClones } from './no-clones.ts';
 import { noComments } from './no-comments.ts';
 import { noFinally } from './no-finally.ts';
 import { noRawError } from './no-raw-error.ts';
+import { oneLetterNames } from './one-letter-names.ts';
 import { preferIncludes } from './prefer-includes.ts';
 import { sortedObjectKeys } from './sorted-object-keys.ts';
 import { sortedTypeMembers } from './sorted-type-members.ts';
@@ -41,6 +42,7 @@ export const checks: Check[] = [
   fileNames,
   noClones,
   booleanNames,
+  oneLetterNames,
   caughtErrors,
   noFinally,
   fillerTestNames,
@@ -55,8 +57,12 @@ type Result = {
 export async function runAll(root: string): Promise<Result> {
   const raw = (await Promise.all(checks.map((c) => c.run(root)))).flat();
   const suppressions = await findSuppressions(root);
-  function willSuppress(s: Suppression, f: Finding): boolean {
-    return s.check === f.check && s.file === f.file && s.line === f.line;
+  function willSuppress(suppression: Suppression, finding: Finding): boolean {
+    return (
+      suppression.check === finding.check
+      && suppression.file === finding.file
+      && suppression.line === finding.line
+    );
   }
   const findings = raw.filter(
     (f) => !suppressions.some((s) => willSuppress(s, f)),

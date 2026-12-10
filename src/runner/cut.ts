@@ -27,11 +27,11 @@ function refused(message: string): Cut {
   };
 }
 
-export function cutSlice(d: CutDeps, title: string, summary: string): Cut {
-  if (changedLines(d.cwd, 'HEAD') === 0) {
+export function cutSlice(deps: CutDeps, title: string, summary: string): Cut {
+  if (changedLines(deps.cwd, 'HEAD') === 0) {
     return refused('Nothing to cut: no changes since the last slice.');
   }
-  const committed = commitWork(d.cwd, title);
+  const committed = commitWork(deps.cwd, title);
   if (!committed.ok) {
     return refused(
       [
@@ -41,25 +41,25 @@ export function cutSlice(d: CutDeps, title: string, summary: string): Cut {
       ].join('\n'),
     );
   }
-  const parent = itemState(d.store, d.w, d.parent);
-  const slices = childrenOf(d.store, d.w, d.parent).filter(
+  const parent = itemState(deps.store, deps.w, deps.parent);
+  const slices = childrenOf(deps.store, deps.w, deps.parent).filter(
     (c) => c.family?.slice !== null,
   );
-  const n = slices.length + 1;
-  const branch = `${branchOf(parent)}-${n}`;
-  branchAt(d.cwd, branch);
-  const id = createChild(d.store, d.w, {
+  const sliceNumber = slices.length + 1;
+  const branch = `${branchOf(parent)}-${sliceNumber}`;
+  branchAt(deps.cwd, branch);
+  const id = createChild(deps.store, deps.w, {
     branch,
     summary,
     title,
     base: slices.at(-1)?.family?.branch ?? featureBranchOf(parent),
     merges: [],
-    parent: d.parent,
-    slice: n,
+    parent: deps.parent,
+    slice: sliceNumber,
     step: 'gates',
   });
   return {
-    message: `Cut slice ${n}: ${title} (item #${id}).`,
+    message: `Cut slice ${sliceNumber}: ${title} (item #${id}).`,
     ok: true,
   };
 }

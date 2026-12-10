@@ -21,8 +21,8 @@ export async function stage(
 
 export function addSource(sign: string): string {
   return (
-    'export function add(a: number, b: number): number {\n'
-    + `  return a ${sign} b;\n}\n`
+    'export function add(left: number, right: number): number {\n'
+    + `  return left ${sign} right;\n}\n`
   );
 }
 

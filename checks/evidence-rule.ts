@@ -64,15 +64,17 @@ export function commitRule(root: string, base: string): Rule {
 
 type Results = Pick<TestRun, 'cases' | 'timedOutAfter'>;
 
-function outcomeOf(x: Touched, results: Results): Outcome {
-  const c = results.cases.find((r) => r.file === x.file && r.name === x.name);
-  if (!c) {
+function outcomeOf(touched: Touched, results: Results): Outcome {
+  const result = results.cases.find(
+    (r) => r.file === touched.file && r.name === touched.name,
+  );
+  if (!result) {
     return results.timedOutAfter === undefined ? 'fail' : 'none';
   }
-  if (c.skipped) {
+  if (result.skipped) {
     return 'skip';
   }
-  return c.passed ? 'pass' : 'fail';
+  return result.passed ? 'pass' : 'fail';
 }
 
 function words(rule: Rule, found: Outcome[]): string[] {
@@ -92,14 +94,14 @@ function words(rule: Rule, found: Outcome[]): string[] {
 
 export function breach(
   rule: Rule,
-  t: TestChanges,
+  changes: TestChanges,
   results: Results,
 ): Breach | undefined {
-  const held = t.touched.filter((x) => x.renamedFrom === undefined);
+  const held = changes.touched.filter((x) => x.renamedFrom === undefined);
   const bad = held
-    .map((x) => ({
-      x,
-      found: outcomeOf(x, results),
+    .map((touched) => ({
+      touched,
+      found: outcomeOf(touched, results),
     }))
     .filter(({ found }) => broken[rule].includes(found));
   if (bad.length === 0) {
@@ -109,7 +111,7 @@ export function breach(
     rule,
     bad.map((b) => b.found),
   );
-  const names = bad.map((b) => `- ${label(b.x)}`).join('\n');
+  const names = bad.map((b) => `- ${label(b.touched)}`).join('\n');
   const of = `${bad.length} of ${held.length} ${verb} before the change`;
   return {
     summary: `❌ ${of}; a ${kinds} PR's tests must ${must} first`,
