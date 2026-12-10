@@ -92,9 +92,13 @@ export function tmuxOn(socket?: string): Tmux {
   };
 }
 
-export function ensureSession(t: Tmux, session: string, o: Overview): void {
+export function ensureSession(
+  tmux: Tmux,
+  session: string,
+  overview: Overview,
+): void {
   if (
-    t([
+    tmux([
       'has-session',
       '-t',
       `=${session}`,
@@ -102,7 +106,7 @@ export function ensureSession(t: Tmux, session: string, o: Overview): void {
   ) {
     return;
   }
-  const [window = ''] = t([
+  const [window = ''] = tmux([
     'new-session',
     '-d',
     '-s',
@@ -110,13 +114,13 @@ export function ensureSession(t: Tmux, session: string, o: Overview): void {
     '-n',
     'overview',
     '-c',
-    o.cwd,
+    overview.cwd,
     '-P',
     '-F',
     '#{window_id}',
-    o.board,
+    overview.board,
   ]).out.split(' ');
-  t([
+  tmux([
     'set-option',
     '-w',
     '-t',
@@ -126,15 +130,15 @@ export function ensureSession(t: Tmux, session: string, o: Overview): void {
   ]);
 }
 
-export function applyConfig(t: Tmux, file: string): void {
-  t([
+export function applyConfig(tmux: Tmux, file: string): void {
+  tmux([
     'source-file',
     file,
   ]);
 }
 
-function newWindow(t: Tmux, session: string, shown: Shown): void {
-  const [window = '', pane = ''] = t([
+function newWindow(tmux: Tmux, session: string, shown: Shown): void {
+  const [window = '', pane = ''] = tmux([
     'new-window',
     '-d',
     '-t',
@@ -148,7 +152,7 @@ function newWindow(t: Tmux, session: string, shown: Shown): void {
     '#{window_id} #{pane_id}',
     shown.command,
   ]).out.split(' ');
-  t([
+  tmux([
     'set-option',
     '-w',
     '-t',
@@ -156,28 +160,28 @@ function newWindow(t: Tmux, session: string, shown: Shown): void {
     '@igor-item',
     String(shown.itemId),
   ]);
-  addSidebar(t, window, pane, shown.sidebar);
-  t([
+  addSidebar(tmux, window, pane, shown.sidebar);
+  tmux([
     'select-window',
     '-t',
     window,
   ]);
 }
 
-export function openItem(t: Tmux, session: string, shown: Shown): void {
-  const live = liveWindow(t, session, shown.itemId);
+export function openItem(tmux: Tmux, session: string, shown: Shown): void {
+  const live = liveWindow(tmux, session, shown.itemId);
   if (live) {
-    t([
+    tmux([
       'select-window',
       '-t',
       live,
     ]);
-    t([
+    tmux([
       'select-pane',
       '-t',
-      sessionPane(t, live),
+      sessionPane(tmux, live),
     ]);
     return;
   }
-  newWindow(t, session, shown);
+  newWindow(tmux, session, shown);
 }
