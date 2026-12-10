@@ -13,8 +13,8 @@ export type Worker = {
   name: string;
 };
 
-function windowsOf(t: Tmux, session: string): Window[] {
-  return t([
+function windowsOf(tmux: Tmux, session: string): Window[] {
+  return tmux([
     'list-windows',
     '-t',
     `=${session}`,
@@ -35,17 +35,17 @@ function windowsOf(t: Tmux, session: string): Window[] {
 }
 
 export function liveWindow(
-  t: Tmux,
+  tmux: Tmux,
   session: string,
   itemId: number,
 ): string | undefined {
-  return windowsOf(t, session).find((w) => w.item === String(itemId))?.id;
+  return windowsOf(tmux, session).find((w) => w.item === String(itemId))?.id;
 }
 
-export function showOverview(t: Tmux, session: string): void {
-  const overview = windowsOf(t, session).find((w) => w.role === 'overview');
+export function showOverview(tmux: Tmux, session: string): void {
+  const overview = windowsOf(tmux, session).find((w) => w.role === 'overview');
   if (overview) {
-    t([
+    tmux([
       'select-window',
       '-t',
       overview.id,
@@ -53,8 +53,8 @@ export function showOverview(t: Tmux, session: string): void {
   }
 }
 
-export function selectItem(t: Tmux, session: string, itemId: number): void {
-  t([
+export function selectItem(tmux: Tmux, session: string, itemId: number): void {
+  tmux([
     'set-option',
     '-t',
     `=${session}:`,
@@ -63,8 +63,8 @@ export function selectItem(t: Tmux, session: string, itemId: number): void {
   ]);
 }
 
-export function selectedItem(t: Tmux, session: string): number | undefined {
-  const selected = t([
+export function selectedItem(tmux: Tmux, session: string): number | undefined {
+  const selected = tmux([
     'show-options',
     '-v',
     '-t',
@@ -74,8 +74,8 @@ export function selectedItem(t: Tmux, session: string): number | undefined {
   return selected === '' ? undefined : Number(selected);
 }
 
-export function setSummary(t: Tmux, session: string, text: string): void {
-  t([
+export function setSummary(tmux: Tmux, session: string, text: string): void {
+  tmux([
     'set-option',
     '-t',
     `=${session}:`,
@@ -84,8 +84,8 @@ export function setSummary(t: Tmux, session: string, text: string): void {
   ]);
 }
 
-export function setFolder(t: Tmux, session: string, folder: string): void {
-  t([
+export function setFolder(tmux: Tmux, session: string, folder: string): void {
+  tmux([
     '-C',
     'attach-session',
     '-t',
@@ -95,8 +95,8 @@ export function setFolder(t: Tmux, session: string, folder: string): void {
   ]);
 }
 
-function openWorker(t: Tmux, session: string, worker: Worker): void {
-  const window = t([
+function openWorker(tmux: Tmux, session: string, worker: Worker): void {
+  const window = tmux([
     'new-window',
     '-d',
     '-t',
@@ -124,7 +124,7 @@ function openWorker(t: Tmux, session: string, worker: Worker): void {
       worker.name,
     ],
   ]) {
-    t([
+    tmux([
       'set-option',
       '-w',
       '-t',
@@ -136,16 +136,16 @@ function openWorker(t: Tmux, session: string, worker: Worker): void {
 }
 
 export function ensureWorkers(
-  t: Tmux,
+  tmux: Tmux,
   session: string,
   workers: Worker[],
 ): void {
-  const open = windowsOf(t, session)
+  const open = windowsOf(tmux, session)
     .filter((w) => w.role === 'worker')
     .map((w) => w.project);
   for (const worker of workers) {
     if (!open.includes(worker.name)) {
-      openWorker(t, session, worker);
+      openWorker(tmux, session, worker);
     }
   }
 }
