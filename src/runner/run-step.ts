@@ -9,11 +9,11 @@ import type { BuildPushbacks } from '../pushback/index.ts';
 import { resolveFromBuild } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Outcome } from '../workflow/index.ts';
+import { cutNotes, cutRequest, cutRest, isSliced } from './build-cut.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { scratchWorktree } from './scratch.ts';
-import { cutNotes, cutRequest, cutRest, isSliced } from './slice-step.ts';
 import type { Ctx, Worked } from './types.ts';
 
 const summaryCap = 600;

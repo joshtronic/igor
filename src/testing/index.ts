@@ -97,22 +97,13 @@ export function scratchRepo(branch = 'main'): string {
   return dir;
 }
 
-export function slicingWorktree(
+export function buildWorktree(
   repo: string,
   stateDir: string,
   itemId: number,
 ): string {
-  const dir = join(stateDir, 'worktrees', `${itemId}-slices`);
-  git(
-    repo,
-    'worktree',
-    'add',
-    '-q',
-    '-b',
-    `igor/${itemId}-slices`,
-    dir,
-    'main',
-  );
+  const dir = join(stateDir, 'worktrees', String(itemId));
+  git(repo, 'worktree', 'add', '-q', '-b', `igor/${itemId}-build`, dir, 'main');
   return dir;
 }
 
