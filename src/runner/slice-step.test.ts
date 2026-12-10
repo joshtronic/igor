@@ -6,7 +6,15 @@ import { childrenOf, createChild, itemState, move } from '../item/index.ts';
 import { git } from '../testing/index.ts';
 import { runsOf } from './record.ts';
 import type { World } from './world.ts';
-import { happy, newWorld, ok, spec, step, toBuild, workflow } from './world.ts';
+import {
+  createWorld,
+  happy,
+  ok,
+  spec,
+  step,
+  toBuild,
+  workflow,
+} from './world.ts';
 
 const feature = 'igor/1-add-a-dark-mode-feature';
 
@@ -36,7 +44,7 @@ async function toSlice(world: World): Promise<void> {
 }
 
 test('slicing starts from main, with cut hooks and a reference', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toSlice(world);
   await world.work({
     slice: slices(true),
@@ -52,7 +60,7 @@ test('slicing starts from main, with cut hooks and a reference', async () => {
 });
 
 test('the feature branch is pushed from main before slicing', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toSlice(world);
   await world.work({
     slice: slices(true),
@@ -67,7 +75,7 @@ test('the feature branch is pushed from main before slicing', async () => {
 });
 
 test("what's left uncut when the run ends becomes the last slice", async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toSlice(world);
   await world.work({
     slice: slices(true),
@@ -78,7 +86,7 @@ test("what's left uncut when the run ends becomes the last slice", async () => {
 });
 
 test('a slice build that cuts nothing stops', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toSlice(world);
   await world.work({
     slice: slices(false),
@@ -89,7 +97,7 @@ test('a slice build that cuts nothing stops', async () => {
 });
 
 test('a revised spec while slicing asks again, keeping the work', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toSlice(world);
   await world.work({
     slice: slices(true, {
@@ -107,7 +115,7 @@ test('a revised spec while slicing asks again, keeping the work', async () => {
 });
 
 test('the parent waits at feature while its slices are open', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toSlice(world);
   await world.work({
     slice: slices(true),
@@ -123,7 +131,7 @@ test('the parent waits at feature while its slices are open', async () => {
 });
 
 test('a last slice the commit hooks refuse is tried again', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toSlice(world);
   const hook = join(world.repo, '.git', 'hooks', 'pre-commit');
   writeFileSync(hook, '#!/bin/sh\necho "lint fails" >&2\nexit 1\n');
@@ -140,7 +148,7 @@ test('a last slice the commit hooks refuse is tried again', async () => {
 });
 
 test('a slice run lists the slices cut so far', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toSlice(world);
   createChild(world.store, workflow, {
     base: feature,

@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createItem, itemState, setAfter } from '../item/index.ts';
 import {
+  createWorld,
   happy,
-  newWorld,
   registered,
   spec,
   step,
@@ -13,7 +13,7 @@ import {
 } from './world.ts';
 
 test('the shape run works in a scratch worktree; then approve', async () => {
-  const world = newWorld();
+  const world = createWorld();
   expect(await world.work()).toEqual({
     itemId: world.itemId,
     outcome: 'success',
@@ -28,7 +28,7 @@ test('the shape run works in a scratch worktree; then approve', async () => {
 });
 
 test('after approval, four runs build, gate, prove and open a PR', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   expect(step(world)).toBe('review');
   expect(world.seen[1]?.cwd).toBe(join(world.stateDir, 'worktrees', '1'));
@@ -43,7 +43,7 @@ test('after approval, four runs build, gate, prove and open a PR', async () => {
 });
 
 test('the worker records which step it started before running it', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await world.work();
   const started = world.store
     .events({
@@ -59,7 +59,7 @@ test('the worker records which step it started before running it', async () => {
 });
 
 test("one project's worker leaves other projects' items alone", async () => {
-  const world = newWorld();
+  const world = createWorld();
   const other = registered(world.store).projectId;
   const otherId = createItem(world.store, other, 'Add a footer');
   expect((await world.work(happy, other))?.itemId).toBe(otherId);
@@ -67,7 +67,7 @@ test("one project's worker leaves other projects' items alone", async () => {
 });
 
 test('an item after an unfinished one waits for it', async () => {
-  const world = newWorld();
+  const world = createWorld();
   const project = itemState(world.store, workflow, world.itemId).projectId;
   const next = createItem(world.store, project, 'Add a footer');
   setAfter(world.store, workflow, next, world.itemId);

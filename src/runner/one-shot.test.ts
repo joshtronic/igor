@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
 import { itemState, move } from '../item/index.ts';
-import { newWorld, ok, spec, step, toBuild, workflow } from './world.ts';
+import { createWorld, ok, spec, step, toBuild, workflow } from './world.ts';
 
 const revised = {
   ...spec,
@@ -29,7 +29,7 @@ function builds(proposed: unknown): (req: RunRequest) => RunResult {
 }
 
 test('a build proposing a new spec keeps its code and asks again', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   const done = await world.work({
     build: builds(revised),
@@ -47,7 +47,7 @@ test('a build proposing a new spec keeps its code and asks again', async () => {
 });
 
 test('a build whose spec is unchanged goes on to gates', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   const done = await world.work({
     build: builds(spec),
@@ -57,7 +57,7 @@ test('a build whose spec is unchanged goes on to gates', async () => {
 });
 
 test('pushing back on a proposed spec sends it to shape', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work({
     build: builds(revised),
@@ -85,14 +85,14 @@ function big(req: RunRequest): RunResult {
 }
 
 test('a one-shot runs with no cap on its edits', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work();
   expect(Object.keys(world.seen.at(-1) ?? {})).not.toContain('cap');
 });
 
 test('a one-shot past 400 lines goes to the slice build', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   const done = await world.work({
     build: big,
@@ -102,7 +102,7 @@ test('a one-shot past 400 lines goes to the slice build', async () => {
 });
 
 test('a one-shot past 400 lines that revises the spec asks again', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work({
     build: (req) => {

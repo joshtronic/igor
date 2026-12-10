@@ -5,7 +5,7 @@ import { itemState, move } from '../item/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { git } from '../testing/index.ts';
 import type { World } from './world.ts';
-import { newWorld, step, workflow } from './world.ts';
+import { createWorld, step, workflow } from './world.ts';
 
 function withEvidence(
   world: World,
@@ -63,7 +63,7 @@ function edits(world: World): string[] {
 }
 
 test('with evidence, the PR body is the evidence once CI passes', async () => {
-  const world = newWorld();
+  const world = createWorld();
   withEvidence(world);
   await toPr(world);
   await world.work();
@@ -85,7 +85,7 @@ test('with evidence, the PR body is the evidence once CI passes', async () => {
 });
 
 test('while CI runs the PR waits at pr', async () => {
-  const world = newWorld();
+  const world = createWorld();
   withEvidence(world);
   await toPr(world);
   checksSay(world, 'pending');
@@ -96,7 +96,7 @@ test('while CI runs the PR waits at pr', async () => {
 });
 
 test('failing CI sends the item back to build', async () => {
-  const world = newWorld();
+  const world = createWorld();
   withEvidence(world);
   await toPr(world);
   checksSay(world, 'fail');
@@ -105,7 +105,7 @@ test('failing CI sends the item back to build', async () => {
 });
 
 test('a body the check refuses stops the item', async () => {
-  const world = newWorld();
+  const world = createWorld();
   withEvidence(world, 'echo "no size line" >&2; exit 1');
   await toPr(world);
   await world.work();
@@ -115,7 +115,7 @@ test('a body the check refuses stops the item', async () => {
 });
 
 test('CI that passes on a later visit reuses the open PR', async () => {
-  const world = newWorld();
+  const world = createWorld();
   withEvidence(world);
   await toPr(world);
   checksSay(world, 'pending');
@@ -130,7 +130,7 @@ test('CI that passes on a later visit reuses the open PR', async () => {
 });
 
 test('checks Igor cannot read stop the item at pr', async () => {
-  const world = newWorld();
+  const world = createWorld();
   withEvidence(world);
   await toPr(world);
   world.gh.reply('pr checks', 'HTTP 502: bad gateway', 1);
