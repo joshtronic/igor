@@ -11,12 +11,12 @@ export type Place = {
   igor: (...args: string[]) => string;
   session: string;
   stateDir: string;
-  t: Tmux;
+  tmux: Tmux;
 };
 
 export function openWorkers(place: Place, store: Store): void {
   ensureWorkers(
-    place.t,
+    place.tmux,
     place.session,
     store.projects().map((x) => ({
       command: place.igor('work', '--project', x.name),
@@ -38,7 +38,11 @@ export function statusBar(place: Place, store: Store, cards: Shown[]): void {
     'working',
     'checking',
   ]);
-  setSummary(place.t, place.session, `needs you ${needs} · working ${working}`);
+  setSummary(
+    place.tmux,
+    place.session,
+    `needs you ${needs} · working ${working}`,
+  );
   openWorkers(place, store);
-  mendWindows(place.t, place.session, place.igor('sidebar'));
+  mendWindows(place.tmux, place.session, place.igor('sidebar'));
 }

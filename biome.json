@@ -29,6 +29,12 @@
         },
         "noIncrementDecrement": "error",
         "noNegationElse": "error",
+        "useConsistentObjectDefinitions": {
+          "level": "error",
+          "options": {
+            "syntax": "shorthand"
+          }
+        },
         "useExportType": {
           "level": "error",
           "options": {

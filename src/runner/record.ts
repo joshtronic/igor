@@ -83,7 +83,7 @@ function outagesInRow(store: Store, item: ItemState): number {
 }
 
 export function moved(ctx: Ctx, outcome: Outcome, reason?: string): Worked {
-  move(ctx.deps.store, ctx.w, ctx.item.id, outcome);
+  move(ctx.deps.store, ctx.workflow, ctx.item.id, outcome);
   return {
     outcome,
     itemId: ctx.item.id,
@@ -103,7 +103,7 @@ export function waitOnBelow(
   isReady: (below: ItemState) => boolean,
   what: string,
 ): Worked | undefined {
-  const below = belowOf(ctx.deps.store, ctx.w, ctx.item);
+  const below = belowOf(ctx.deps.store, ctx.workflow, ctx.item);
   if (!below || isReady(below)) {
     return undefined;
   }
