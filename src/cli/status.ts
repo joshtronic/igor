@@ -14,19 +14,19 @@ export type Place = {
   t: Tmux;
 };
 
-export function openWorkers(p: Place, s: Store): void {
+export function openWorkers(place: Place, store: Store): void {
   ensureWorkers(
-    p.t,
-    p.session,
-    s.projects().map((x) => ({
-      command: p.igor('work', '--project', x.name),
+    place.t,
+    place.session,
+    store.projects().map((x) => ({
+      command: place.igor('work', '--project', x.name),
       cwd: x.path,
       name: x.name,
     })),
   );
 }
 
-export function statusBar(p: Place, s: Store, cards: Shown[]): void {
+export function statusBar(place: Place, store: Store, cards: Shown[]): void {
   function count(statuses: string[]): number {
     return cards.filter((c) => statuses.includes(c.status)).length;
   }
@@ -38,7 +38,7 @@ export function statusBar(p: Place, s: Store, cards: Shown[]): void {
     'working',
     'checking',
   ]);
-  setSummary(p.t, p.session, `needs you ${needs} · working ${working}`);
-  openWorkers(p, s);
-  mendWindows(p.t, p.session, p.igor('sidebar'));
+  setSummary(place.t, place.session, `needs you ${needs} · working ${working}`);
+  openWorkers(place, store);
+  mendWindows(place.t, place.session, place.igor('sidebar'));
 }
