@@ -7,6 +7,8 @@ import { fullSuite } from './evidence-testing.ts';
 import { listed } from './evidence-tests.ts';
 import { outcome } from './evidence-text.ts';
 
+const stopAfter = 8000;
+
 function hangingTests(): string {
   const dir = mkdtempSync(join(tmpdir(), 'igor-hang-'));
   writeFileSync(
@@ -26,9 +28,9 @@ test('a test run past its limit is stopped, keeping its failures', () => {
       'a.test.ts',
     ],
     false,
-    3000,
+    stopAfter,
   );
-  expect(ran.timedOutAfter).toBe(3000);
+  expect(ran.timedOutAfter).toBe(stopAfter);
   expect(ran.cases).toEqual([
     {
       file: 'a.test.ts',
@@ -37,7 +39,7 @@ test('a test run past its limit is stopped, keeping its failures', () => {
       skipped: false,
     },
   ]);
-});
+}, 30_000);
 
 test('a test with no result from a stopped run is not a failure', () => {
   const touched = {
@@ -82,11 +84,11 @@ test('a stopped run says so instead of an exit code', () => {
 });
 
 test('a full suite that is stopped says so', () => {
-  const part = fullSuite(hangingTests(), new Map(), 3000);
+  const part = fullSuite(hangingTests(), new Map(), stopAfter);
   expect(part.summary).toBe(
-    '❌ timed out after 3s: 0 passed, 1 failed, 0 skipped',
+    '❌ timed out after 8s: 0 passed, 1 failed, 0 skipped',
   );
-});
+}, 30_000);
 
 test('failures printed inside a CI log group keep their file', () => {
   const out =
@@ -103,3 +105,23 @@ test('failures printed inside a CI log group keep their file', () => {
     },
   ]);
 });
+
+test("a test may run past bun's 5-second default", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'igor-slow-'));
+  writeFileSync(
+    join(dir, 'a.test.ts'),
+    "import { test } from 'bun:test';\n"
+      + "test('slow', async () => { await Bun.sleep(5100); });\n",
+  );
+  const ran = runTests(dir, [
+    'a.test.ts',
+  ]);
+  expect(ran.cases).toEqual([
+    {
+      file: 'a.test.ts',
+      name: 'slow',
+      passed: true,
+      skipped: false,
+    },
+  ]);
+}, 30_000);
