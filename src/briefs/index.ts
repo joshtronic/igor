@@ -6,6 +6,7 @@ export function briefs(): Record<string, string> {
     [
       'build',
       'shape',
+      'slice',
     ].map((step) => [
       step,
       readFileSync(join(import.meta.dir, `${step}.md`), 'utf8'),
