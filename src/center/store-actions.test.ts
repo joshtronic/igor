@@ -6,7 +6,7 @@ import { storeSource } from './store-source.ts';
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function create(): number {
   return createItem(scratch.store(), scratch.projectId(), 'Dark mode');
@@ -14,7 +14,7 @@ function create(): number {
 
 test('enter opens the item with the given opener', () => {
   const id = create();
-  const opens = storeSource(scratch.store(), w, {
+  const opens = storeSource(scratch.store(), workflow, {
     open: (itemId) => `#${itemId} open on the right`,
   });
   expect(
@@ -27,7 +27,7 @@ test('enter opens the item with the given opener', () => {
 
 test('a new idea opens its session straight away', () => {
   const opened: number[] = [];
-  const opens = storeSource(scratch.store(), w, {
+  const opens = storeSource(scratch.store(), workflow, {
     open: (itemId) => {
       opened.push(itemId);
       return `#${itemId} open`;
@@ -45,7 +45,7 @@ test('a new idea opens its session straight away', () => {
 test('the shared selection picks the highlighted item', () => {
   create();
   const wanted = create();
-  const shared = storeSource(scratch.store(), w, {
+  const shared = storeSource(scratch.store(), workflow, {
     selection: {
       get: () => wanted,
       set: () => undefined,
@@ -57,7 +57,7 @@ test('the shared selection picks the highlighted item', () => {
 
 test('selecting an item shares it', () => {
   const shared: number[] = [];
-  const source = storeSource(scratch.store(), w, {
+  const source = storeSource(scratch.store(), workflow, {
     selection: {
       get: () => undefined,
       set: (itemId) => {
@@ -72,7 +72,7 @@ test('selecting an item shares it', () => {
 });
 
 test('help opens the given help, or lists the keys', () => {
-  const helped = storeSource(scratch.store(), w, {
+  const helped = storeSource(scratch.store(), workflow, {
     help: () => 'shown',
   });
   expect(
@@ -81,14 +81,14 @@ test('help opens the given help, or lists the keys', () => {
     }),
   ).toBe('shown');
   expect(
-    storeSource(scratch.store(), w).act({
+    storeSource(scratch.store(), workflow).act({
       kind: 'help',
     }),
   ).toContain('n new idea');
 });
 
 test('an idea is added to the project igor runs in', () => {
-  const inRepo = storeSource(scratch.store(), w, {
+  const inRepo = storeSource(scratch.store(), workflow, {
     projectId: scratch.projectId(),
   });
   expect(
@@ -98,7 +98,7 @@ test('an idea is added to the project igor runs in', () => {
     }),
   ).toMatch(/^#\d+ added$/);
   expect(
-    storeSource(scratch.store(), w)
+    storeSource(scratch.store(), workflow)
       .view()
       .cards.map((c) => c.title),
   ).toEqual([
@@ -108,7 +108,7 @@ test('an idea is added to the project igor runs in', () => {
 
 test('outside a registered repo, an idea says how to add one', () => {
   expect(
-    storeSource(scratch.store(), w).act({
+    storeSource(scratch.store(), workflow).act({
       kind: 'idea',
       text: 'Reminders',
     }),
