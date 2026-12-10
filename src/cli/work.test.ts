@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { basename } from 'node:path';
-import { newCli, started } from './world.ts';
+import { createCli, started } from './world.ts';
 
 test('work --project works only the project it names', async () => {
   const cli = await started();
@@ -17,7 +17,7 @@ test('work --project with an unknown name is refused', async () => {
 
 test('plain work hands each project to a worker of its own', async () => {
   const names: string[] = [];
-  const cli = newCli(undefined, (name) => {
+  const cli = createCli(undefined, (name) => {
     names.push(name);
     return {
       exited: Promise.resolve(0),
