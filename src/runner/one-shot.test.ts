@@ -3,14 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
 import { itemState, move } from '../item/index.ts';
-import {
-  ok,
-  spec,
-  step,
-  toBuild,
-  workflow as w,
-  createWorld as world,
-} from './world.ts';
+import { createWorld, ok, spec, step, toBuild, workflow } from './world.ts';
 
 const revised = {
   ...spec,
@@ -36,38 +29,44 @@ function builds(proposed: unknown): (req: RunRequest) => RunResult {
 }
 
 test('a build proposing a new spec keeps its code and asks again', async () => {
-  const x = world();
-  await toBuild(x);
-  const done = await x.work({
+  const world = createWorld();
+  await toBuild(world);
+  const done = await world.work({
     build: builds(revised),
   });
   expect(done?.outcome).toBe('revise');
-  expect(step(x)).toBe('approve');
-  expect(itemState(x.store, w, x.itemId).artifacts.spec).toEqual(spec);
-  move(x.store, w, x.itemId, 'approve');
-  expect(step(x)).toBe('build');
-  expect(itemState(x.store, w, x.itemId).artifacts.spec).toEqual(revised);
+  expect(step(world)).toBe('approve');
+  expect(itemState(world.store, workflow, world.itemId).artifacts.spec).toEqual(
+    spec,
+  );
+  move(world.store, workflow, world.itemId, 'approve');
+  expect(step(world)).toBe('build');
+  expect(itemState(world.store, workflow, world.itemId).artifacts.spec).toEqual(
+    revised,
+  );
 });
 
 test('a build whose spec is unchanged goes on to gates', async () => {
-  const x = world();
-  await toBuild(x);
-  const done = await x.work({
+  const world = createWorld();
+  await toBuild(world);
+  const done = await world.work({
     build: builds(spec),
   });
   expect(done?.outcome).toBe('success');
-  expect(step(x)).toBe('gates');
+  expect(step(world)).toBe('gates');
 });
 
 test('pushing back on a proposed spec sends it to shape', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work({
+  const world = createWorld();
+  await toBuild(world);
+  await world.work({
     build: builds(revised),
   });
-  move(x.store, w, x.itemId, 'pushback');
-  expect(step(x)).toBe('shape');
-  expect(itemState(x.store, w, x.itemId).artifacts.spec).toEqual(spec);
+  move(world.store, workflow, world.itemId, 'pushback');
+  expect(step(world)).toBe('shape');
+  expect(itemState(world.store, workflow, world.itemId).artifacts.spec).toEqual(
+    spec,
+  );
 });
 
 function big(req: RunRequest): RunResult {
@@ -86,30 +85,30 @@ function big(req: RunRequest): RunResult {
 }
 
 test('a one-shot runs with no cap on its edits', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work();
-  expect(Object.keys(x.seen.at(-1) ?? {})).not.toContain('cap');
+  const world = createWorld();
+  await toBuild(world);
+  await world.work();
+  expect(Object.keys(world.seen.at(-1) ?? {})).not.toContain('cap');
 });
 
 test('a one-shot past 400 lines goes to the slice build', async () => {
-  const x = world();
-  await toBuild(x);
-  const done = await x.work({
+  const world = createWorld();
+  await toBuild(world);
+  const done = await world.work({
     build: big,
   });
   expect(done?.reason).toBe('the one-shot is 401 lines, past 400');
-  expect(step(x)).toBe('slice');
+  expect(step(world)).toBe('slice');
 });
 
 test('a one-shot past 400 lines that revises the spec asks again', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work({
+  const world = createWorld();
+  await toBuild(world);
+  await world.work({
     build: (req) => {
       big(req);
       return builds(revised)(req);
     },
   });
-  expect(step(x)).toBe('approve');
+  expect(step(world)).toBe('approve');
 });
