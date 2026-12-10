@@ -103,38 +103,44 @@ export function schemaFor(artifact: string): object | undefined {
   return schemaOf(artifact);
 }
 
-function problem(schema: Schema, v: unknown, at: string): string | undefined {
+function problem(
+  schema: Schema,
+  value: unknown,
+  at: string,
+): string | undefined {
   if (schema.type === 'object') {
-    if (!isRecord(v)) {
+    if (!isRecord(value)) {
       return `${at} should be an object`;
     }
-    const missing = schema.required.find((k) => v[k] === undefined);
+    const missing = schema.required.find((k) => value[k] === undefined);
     if (missing) {
       return `${at}.${missing} is missing`;
     }
     return Object.entries(schema.properties)
-      .filter(([k]) => v[k] !== undefined)
-      .map(([k, s]) => problem(s, v[k], `${at}.${k}`))
+      .filter(([k]) => value[k] !== undefined)
+      .map(([k, s]) => problem(s, value[k], `${at}.${k}`))
       .find(Boolean);
   }
   if (schema.type === 'array') {
-    return Array.isArray(v)
-      ? v.map((x, i) => problem(schema.items, x, `${at}[${i}]`)).find(Boolean)
+    return Array.isArray(value)
+      ? value
+          .map((x, i) => problem(schema.items, x, `${at}[${i}]`))
+          .find(Boolean)
       : `${at} should be a list`;
   }
-  if (typeof v !== schema.type) {
+  if (typeof value !== schema.type) {
     return `${at} should be a ${schema.type}`;
   }
   const allowed = schema.type === 'string' ? schema.enum : undefined;
-  return allowed && !allowed.includes(String(v))
+  return allowed && !allowed.includes(String(value))
     ? `${at} should be one of ${allowed.join(', ')}`
     : undefined;
 }
 
 export function formatProblem(
   artifact: string,
-  v: unknown,
+  value: unknown,
 ): string | undefined {
   const schema = schemaOf(artifact);
-  return schema ? problem(schema, v, artifact) : undefined;
+  return schema ? problem(schema, value, artifact) : undefined;
 }

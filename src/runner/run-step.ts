@@ -31,8 +31,8 @@ const runTimeoutMs = 30 * 60 * 1_000;
 
 const runMaxTurns = 60;
 
-function ideaOf(s: Store, itemId: number): string {
-  const created = s
+function ideaOf(store: Store, itemId: number): string {
+  const created = store
     .events({
       itemId,
     })
@@ -41,7 +41,7 @@ function ideaOf(s: Store, itemId: number): string {
   return typeof idea === 'string' ? idea : '';
 }
 
-export function contextFor(s: Store, item: ItemState): string {
+export function contextFor(store: Store, item: ItemState): string {
   const spec = item.artifacts.spec;
   const open = item.openPushbacks.map(
     (p) => `- #${p.id} at ${p.step}: ${p.note}`,
@@ -50,7 +50,7 @@ export function contextFor(s: Store, item: ItemState): string {
     `Item #${item.id}: ${item.title}`,
     '',
     'The idea:',
-    ideaOf(s, item.id),
+    ideaOf(store, item.id),
     ...(spec === undefined
       ? []
       : [
@@ -65,7 +65,7 @@ export function contextFor(s: Store, item: ItemState): string {
           'Open pushbacks:',
           ...open,
         ]),
-    ...failureNotes(s, item),
+    ...failureNotes(store, item),
   ].join('\n');
 }
 

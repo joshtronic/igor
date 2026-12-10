@@ -6,7 +6,7 @@ import { git, slicingWorktree } from '../testing/index.ts';
 import type { Cut } from './index.ts';
 import { cutSlice } from './index.ts';
 import type { World } from './world.ts';
-import { w, world } from './world.ts';
+import { workflow as w, newWorld as world } from './world.ts';
 
 function slicing(x: World): string {
   return slicingWorktree(x.repo, x.stateDir, x.itemId);
