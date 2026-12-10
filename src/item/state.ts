@@ -21,59 +21,66 @@ export type ItemState = {
   with: Actor | null;
 };
 
-function actorAt(w: Workflow, step: string): Actor | null {
+function actorAt(workflow: Workflow, step: string): Actor | null {
   if (step === 'done') {
     return null;
   }
-  const found = w.steps.find((s) => s.name === step);
+  const found = workflow.steps.find((s) => s.name === step);
   if (!found) {
-    fail(`workflow ${w.name} has no step ${step}`);
+    fail(`workflow ${workflow.name} has no step ${step}`);
   }
   return found.actor;
 }
 
 export function restoreStep(
-  w: Workflow,
+  workflow: Workflow,
   step: string,
   isOnOrigin: boolean,
 ): string {
-  const names = w.steps.map((s) => s.name);
-  const build = w.steps.find((s) => s.artifact === 'build')?.name ?? w.first;
+  const names = workflow.steps.map((s) => s.name);
+  const build =
+    workflow.steps.find((s) => s.artifact === 'build')?.name ?? workflow.first;
   const isPastBuild = names.indexOf(step) > names.indexOf(build);
   return isOnOrigin || !isPastBuild ? step : build;
 }
 
-export function itemState(s: Store, w: Workflow, itemId: number): ItemState {
-  const item = s.item(itemId);
+export function itemState(
+  store: Store,
+  workflow: Workflow,
+  itemId: number,
+): ItemState {
+  const item = store.item(itemId);
   if (!item) {
     fail(`no item #${itemId}`);
   }
-  const h = replay(
-    s.events({
+  const history = replay(
+    store.events({
       itemId,
     }),
-    w,
+    workflow,
   );
-  if (h.title === undefined) {
+  if (history.title === undefined) {
     fail(`item #${itemId} has no item.created event`);
   }
-  const isOpen = h.abandoned === undefined;
+  const isOpen = history.abandoned === undefined;
   return {
-    abandoned: h.abandoned ?? null,
-    after: h.after ?? null,
-    artifacts: h.artifacts,
-    bounced: h.bounced ?? null,
-    family: h.family ?? null,
+    abandoned: history.abandoned ?? null,
+    after: history.after ?? null,
+    artifacts: history.artifacts,
+    bounced: history.bounced ?? null,
+    family: history.family ?? null,
     id: item.id,
-    openPushbacks: h.open,
+    openPushbacks: history.open,
     projectId: item.projectId,
-    proposed: h.proposed,
-    restoresAt: isOpen ? null : restoreStep(w, h.step, h.isOnOrigin),
-    shelved: h.shelved ?? null,
-    step: h.step,
-    stuck: isOpen ? stuckReason(h) : null,
-    title: h.title,
-    with: isOpen ? actorAt(w, h.step) : null,
+    proposed: history.proposed,
+    restoresAt: isOpen
+      ? null
+      : restoreStep(workflow, history.step, history.isOnOrigin),
+    shelved: history.shelved ?? null,
+    step: history.step,
+    stuck: isOpen ? stuckReason(history) : null,
+    title: history.title,
+    with: isOpen ? actorAt(workflow, history.step) : null,
   };
 }
 
@@ -108,23 +115,23 @@ export type Reasoned = {
 };
 
 export type ReasonedAction = (
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   itemId: number,
   reason: string,
 ) => void;
 
-export function reasoned(r: Reasoned): ReasonedAction {
-  return (s, w, itemId, reason) => {
-    s.transaction(() => {
-      refuseIf(r.check(itemState(s, w, itemId)));
-      needReason(reason, r.what);
-      s.append({
+export function reasoned(rule: Reasoned): ReasonedAction {
+  return (store, workflow, itemId, reason) => {
+    store.transaction(() => {
+      refuseIf(rule.check(itemState(store, workflow, itemId)));
+      needReason(reason, rule.what);
+      store.append({
         itemId,
         data: {
           reason: reason.trim(),
         },
-        type: r.type,
+        type: rule.type,
       });
     });
   };
