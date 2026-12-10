@@ -52,7 +52,7 @@ async function looped(env: Env, rounds: number): Promise<string[]> {
   return out;
 }
 
-export function cli(bin = fake, start?: Start): Cli {
+export function newCli(bin = fake, start?: Start): Cli {
   const root = mkdtempSync(join(tmpdir(), 'igor-cli-'));
   const configDir = join(root, 'config');
   mkdirSync(configDir);
@@ -83,20 +83,28 @@ export function cli(bin = fake, start?: Start): Cli {
 }
 
 export async function started(): Promise<Cli> {
-  const c = cli();
+  const cli = newCli();
   expect(
-    (await c.run('init', c.repo, '--forge', 'github', '--gate', 'tests=true'))
-      .code,
+    (
+      await cli.run(
+        'init',
+        cli.repo,
+        '--forge',
+        'github',
+        '--gate',
+        'tests=true',
+      )
+    ).code,
   ).toBe(0);
-  git(c.repo, 'checkout', '-q', '-b', 'operator');
-  expect((await c.run('idea', 'Add a dark mode')).out).toBe(
+  git(cli.repo, 'checkout', '-q', '-b', 'operator');
+  expect((await cli.run('idea', 'Add a dark mode')).out).toBe(
     '#1 Add a dark mode',
   );
-  return c;
+  return cli;
 }
 
-export async function work(c: Cli, times: number): Promise<void> {
-  for (let i = 0; i < times; i += 1) {
-    expect((await c.run('work', '--once')).code).toBe(0);
+export async function work(cli: Cli, times: number): Promise<void> {
+  for (let index = 0; index < times; index += 1) {
+    expect((await cli.run('work', '--once')).code).toBe(0);
   }
 }
