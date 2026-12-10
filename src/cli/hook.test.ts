@@ -17,7 +17,7 @@ type World = {
   store: Store;
 };
 
-function newWorld(): World {
+function createWorld(): World {
   const stateDir = mkdtempSync(join(tmpdir(), 'igor-hook-'));
   const store = openStore(stateDir);
   const repo = withOrigin(scratchRepo());
@@ -83,7 +83,7 @@ async function heard(
 }
 
 test('edit is refused past 400 lines since the last cut', async () => {
-  const world = newWorld();
+  const world = createWorld();
   const cwd = slicing(world);
   writeFileSync(join(cwd, 'big.txt'), lines(401));
   const done = await heard(world, 'edit', {
@@ -102,7 +102,7 @@ test('edit is refused past 400 lines since the last cut', async () => {
 });
 
 test('warn speaks up past 300 lines and is quiet below', async () => {
-  const world = newWorld();
+  const world = createWorld();
   const cwd = slicing(world);
   writeFileSync(join(cwd, 'big.txt'), lines(300));
   expect(
@@ -130,7 +130,7 @@ test('warn speaks up past 300 lines and is quiet below', async () => {
 });
 
 test('igor cut in Bash cuts the slice and tells the agent', async () => {
-  const world = newWorld();
+  const world = createWorld();
   const cwd = slicing(world);
   writeFileSync(join(cwd, 'one.txt'), 'one\n');
   const done = await heard(world, 'bash', {
@@ -147,7 +147,7 @@ test('igor cut in Bash cuts the slice and tells the agent', async () => {
 });
 
 test('an igor cut without a title and summary gets its usage', async () => {
-  const world = newWorld();
+  const world = createWorld();
   const done = await heard(world, 'bash', {
     cwd: slicing(world),
     tool_input: {
@@ -159,7 +159,7 @@ test('an igor cut without a title and summary gets its usage', async () => {
 });
 
 test('other Bash commands pass through', async () => {
-  const world = newWorld();
+  const world = createWorld();
   expect(
     await heard(world, 'bash', {
       cwd: slicing(world),

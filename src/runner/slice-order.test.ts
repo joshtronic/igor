@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createChild, featureBranchOf, itemState } from '../item/index.ts';
 import { runsOf } from './record.ts';
 import type { World } from './world.ts';
-import { newWorld, workflow } from './world.ts';
+import { createWorld, workflow } from './world.ts';
 
 function slice(world: World, sliceNumber: number, step: string): number {
   const parent = itemState(world.store, workflow, world.itemId);
@@ -34,14 +34,14 @@ async function waited(world: World, id: number, step: string): Promise<string> {
 }
 
 test("slice 2 waits at pr until slice 1's PR is open", async () => {
-  const world = newWorld();
+  const world = createWorld();
   slice(world, 1, 'review');
   const two = slice(world, 2, 'pr');
   expect(await waited(world, two, 'pr')).toBe("waiting on slice 1's PR");
 });
 
 test('slice 2 waits at ship until slice 1 is merged', async () => {
-  const world = newWorld();
+  const world = createWorld();
   slice(world, 1, 'review');
   const two = slice(world, 2, 'ship');
   expect(await waited(world, two, 'ship')).toBe('waiting on slice 1 to merge');

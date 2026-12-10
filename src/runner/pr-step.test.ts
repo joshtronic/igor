@@ -5,7 +5,7 @@ import { itemState, move } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import { git, mainMoves } from '../testing/index.ts';
 import type { World } from './world.ts';
-import { newWorld, step, stuck, toBuild, workflow } from './world.ts';
+import { createWorld, step, stuck, toBuild, workflow } from './world.ts';
 
 const branch = 'igor/1-add-a-dark-mode';
 
@@ -26,7 +26,7 @@ function remoteHead(world: World): string {
 }
 
 test('after proof, Igor pushes the branch and opens a PR', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toPr(world);
   expect(await world.work()).toMatchObject({
     outcome: 'success',
@@ -55,7 +55,7 @@ test('after proof, Igor pushes the branch and opens a PR', async () => {
 });
 
 test('a pushback lands as new commits on the same PR', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toPr(world);
   await world.work();
   const first = remoteHead(world);
@@ -94,7 +94,7 @@ test('a pushback lands as new commits on the same PR', async () => {
 });
 
 test('main moving after the gates sends the item back to them', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toPr(world);
   mainMoves(world.repo, 'other.txt', 'other\n');
   expect(await world.work()).toMatchObject({
@@ -112,7 +112,7 @@ test('main moving after the gates sends the item back to them', async () => {
 });
 
 test('a push the remote refuses stops the item at pr, saying why', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toPr(world);
   const origin = git(world.repo, 'remote', 'get-url', 'origin');
   const hook = join(origin, 'hooks', 'pre-receive');
@@ -129,7 +129,7 @@ test('a push the remote refuses stops the item at pr, saying why', async () => {
 });
 
 test('gh failing stops the item at pr, with its output', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toPr(world);
   world.gh.fail('HTTP 401: Bad credentials');
   expect((await world.work())?.outcome).toBe('recorded');
@@ -137,7 +137,7 @@ test('gh failing stops the item at pr, with its output', async () => {
 });
 
 test('a forge Igor cannot open PRs on yet stops the item at pr', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toPr(world);
   const file = join(world.repo, '.igor', 'config.json');
   writeFileSync(
@@ -149,7 +149,7 @@ test('a forge Igor cannot open PRs on yet stops the item at pr', async () => {
 });
 
 test('an approved PR moves on to ship', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toPr(world);
   await world.work();
   move(world.store, workflow, world.itemId, 'approve');

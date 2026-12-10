@@ -84,7 +84,7 @@ export function registered(store: Store): {
   };
 }
 
-export function newWorld(): World {
+export function createWorld(): World {
   const stateDir = mkdtempSync(join(tmpdir(), 'igor-runner-'));
   const store = openStore(stateDir);
   const { projectId, repo } = registered(store);
