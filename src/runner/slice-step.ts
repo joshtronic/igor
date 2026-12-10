@@ -68,7 +68,7 @@ export function prepareSlicing(ctx: Ctx): string {
   return dir;
 }
 
-export function sliceRequest(ctx: Ctx): Partial<RunRequest> {
+export function cutRequest(ctx: Ctx): Partial<RunRequest> {
   const igor = ctx.deps.self ?? 'igor';
   return {
     cut: {
@@ -79,24 +79,36 @@ export function sliceRequest(ctx: Ctx): Partial<RunRequest> {
   };
 }
 
+function slicesOf(ctx: Ctx): string[] {
+  return childrenOf(ctx.deps.store, ctx.workflow, ctx.item.id)
+    .filter((c) => typeof c.family?.slice === 'number')
+    .map((c) => `- slice ${c.family?.slice}: ${c.title}`);
+}
+
+export function isSliced(ctx: Ctx): boolean {
+  return slicesOf(ctx).length > 0;
+}
+
+export function cutNotes(ctx: Ctx): string[] {
+  const cut = slicesOf(ctx);
+  return cut.length === 0
+    ? []
+    : [
+        '',
+        'Slices cut so far:',
+        ...cut,
+      ];
+}
+
 export function sliceNotes(ctx: Ctx): string[] {
-  const cut = childrenOf(ctx.deps.store, ctx.workflow, ctx.item.id).map(
-    (c) => `- slice ${c.family?.slice}: ${c.title}`,
-  );
   return [
     '',
     `The one-shot's diff, your reference: ${referenceOf(ctx)}`,
-    ...(cut.length === 0
-      ? []
-      : [
-          '',
-          'Slices cut so far:',
-          ...cut,
-        ]),
+    ...cutNotes(ctx),
   ];
 }
 
-export function cutLeftover(
+export function cutRest(
   ctx: Ctx,
   ran: RunResult,
   cwd: string,
@@ -113,14 +125,19 @@ export function cutLeftover(
     String(artifact.commit ?? ''),
     String(artifact.summary ?? ''),
   );
-  if (!(done.ok || done.message.startsWith('Nothing'))) {
-    return hookFailed(ctx, ran, done.message);
-  }
-  if (
-    done.ok
-    || childrenOf(ctx.deps.store, ctx.workflow, ctx.item.id).length > 0
-  ) {
-    return undefined;
+  return done.ok || done.message.startsWith('Nothing')
+    ? undefined
+    : hookFailed(ctx, ran, done.message);
+}
+
+export function cutLeftover(
+  ctx: Ctx,
+  ran: RunResult,
+  cwd: string,
+): Worked | undefined {
+  const refused = cutRest(ctx, ran, cwd);
+  if (refused || isSliced(ctx)) {
+    return refused;
   }
   return recorded(ctx, {
     log: ran.log,
