@@ -13,12 +13,14 @@ test('the demo seeds two real repos with work at several steps', async () => {
   expect(env.IGOR_TMUX_SOCKET).toBe('igor-demo');
   const token = join(env.IGOR_CONFIG_DIR ?? '', 'claude-token');
   expect(statSync(token).mode & 0o777).toBe(0o600);
-  const s = openStore(env.IGOR_STATE_DIR ?? '');
-  expect(s.projects().map((p) => p.name)).toEqual([
+  const store = openStore(env.IGOR_STATE_DIR ?? '');
+  expect(store.projects().map((p) => p.name)).toEqual([
     'api',
     'site',
   ]);
-  const states = s.items().map((i) => itemState(s, changeWorkflow, i.id));
+  const states = store
+    .items()
+    .map((i) => itemState(store, changeWorkflow, i.id));
   expect(states.map((i) => i.step)).toEqual([
     'approve',
     'approve',
@@ -28,12 +30,14 @@ test('the demo seeds two real repos with work at several steps', async () => {
   expect(states[3]?.after).toBe(3);
   await nextIdea(env, root, 0);
   await nextIdea(env, root, 1);
-  const added = s.items().slice(4);
-  expect(added.map((i) => itemState(s, changeWorkflow, i.id).title)).toEqual([
+  const added = store.items().slice(4);
+  expect(
+    added.map((i) => itemState(store, changeWorkflow, i.id).title),
+  ).toEqual([
     'Log slow requests',
     'Add a sitemap',
   ]);
-  s.close();
+  store.close();
   rmSync(root, {
     force: true,
     recursive: true,

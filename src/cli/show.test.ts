@@ -6,11 +6,11 @@ import { showItem } from './show.ts';
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 test("show lists a parent's slices and names a child's parent", () => {
-  const parent = itemAt(scratch, w, []);
-  const one = createChild(scratch.store(), w, {
+  const parent = itemAt(scratch, workflow, []);
+  const one = createChild(scratch.store(), workflow, {
     parent,
     base: 'igor/1-dark-mode-feature',
     branch: 'igor/1-dark-mode-1',
@@ -20,8 +20,10 @@ test("show lists a parent's slices and names a child's parent", () => {
     summary: 'A part.',
     title: 'feat: part 1',
   });
-  expect(showItem(scratch.store(), w, parent)).toContain(
+  expect(showItem(scratch.store(), workflow, parent)).toContain(
     `slice 1 #${one} feat: part 1 · at review`,
   );
-  expect(showItem(scratch.store(), w, one)).toContain(`slice 1 of #${parent}`);
+  expect(showItem(scratch.store(), workflow, one)).toContain(
+    `slice 1 of #${parent}`,
+  );
 });
