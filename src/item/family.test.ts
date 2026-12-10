@@ -13,7 +13,7 @@ import {
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function parent(): number {
   return createItem(scratch.store(), scratch.projectId(), 'Dark mode');
@@ -25,7 +25,7 @@ function child(
   base: string,
   step = 'gates',
 ): number {
-  return createChild(scratch.store(), w, {
+  return createChild(scratch.store(), workflow, {
     base,
     slice,
     step,
@@ -38,7 +38,7 @@ function child(
 }
 
 function state(id: number): ItemState {
-  return itemState(scratch.store(), w, id);
+  return itemState(scratch.store(), workflow, id);
 }
 
 test('a child starts at the step it was created at', () => {
@@ -47,31 +47,35 @@ test('a child starts at the step it was created at', () => {
 });
 
 test('a child remembers its parent, slice, branch and base', () => {
-  const p = parent();
-  const id = child(p, 1, 'igor/1-dark-mode-feature');
+  const parentId = parent();
+  const id = child(parentId, 1, 'igor/1-dark-mode-feature');
   expect(state(id).family).toEqual({
     base: 'igor/1-dark-mode-feature',
     branch: 'igor/slice-1',
     merges: [],
-    parent: p,
+    parent: parentId,
     slice: 1,
   });
-  expect(state(p).family).toBeNull();
+  expect(state(parentId).family).toBeNull();
 });
 
 test("slice 2's base is slice 1's branch until slice 1 is done", () => {
-  const p = parent();
-  const one = child(p, 1, featureBranchOf(state(p)), 'ship');
-  const two = child(p, 2, 'igor/slice-1');
-  expect(baseOf(scratch.store(), w, state(two), 'main')).toBe('igor/slice-1');
-  move(scratch.store(), w, one, 'success');
-  expect(baseOf(scratch.store(), w, state(two), 'main')).toBe(
+  const parentId = parent();
+  const one = child(parentId, 1, featureBranchOf(state(parentId)), 'ship');
+  const two = child(parentId, 2, 'igor/slice-1');
+  expect(baseOf(scratch.store(), workflow, state(two), 'main')).toBe(
+    'igor/slice-1',
+  );
+  move(scratch.store(), workflow, one, 'success');
+  expect(baseOf(scratch.store(), workflow, state(two), 'main')).toBe(
     'igor/1-dark-mode-feature',
   );
 });
 
 test('an item with no parent is based on the default branch', () => {
-  expect(baseOf(scratch.store(), w, state(parent()), 'main')).toBe('main');
+  expect(baseOf(scratch.store(), workflow, state(parent()), 'main')).toBe(
+    'main',
+  );
 });
 
 test('a child created at a step the workflow lacks is refused', () => {

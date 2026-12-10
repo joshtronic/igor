@@ -16,22 +16,22 @@ import {
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function create(...outcomes: Outcome[]): number {
   const id = createItem(scratch.store(), scratch.projectId(), 'Dark mode');
   for (const outcome of outcomes) {
-    move(scratch.store(), w, id, outcome);
+    move(scratch.store(), workflow, id, outcome);
   }
   return id;
 }
 
 function state(id: number): ReturnType<typeof itemState> {
-  return itemState(scratch.store(), w, id);
+  return itemState(scratch.store(), workflow, id);
 }
 
 function shelf(id: number, reason = 'later'): void {
-  shelve(scratch.store(), w, id, reason);
+  shelve(scratch.store(), workflow, id, reason);
 }
 
 function abandoned(id: number, isOnOrigin: boolean): void {
@@ -76,14 +76,14 @@ test('a finished item cannot be shelved', () => {
 test('the operator cannot approve, push back or retry a shelved item', () => {
   const id = create(...atReview);
   shelf(id);
-  expect(() => move(scratch.store(), w, id, 'approve')).toThrow(
+  expect(() => move(scratch.store(), workflow, id, 'approve')).toThrow(
     'item #1 is shelved',
   );
-  expect(() => pushBack(scratch.store(), w, id, 'smaller')).toThrow(
+  expect(() => pushBack(scratch.store(), workflow, id, 'smaller')).toThrow(
     'item #1 is shelved',
   );
   expect(state(id).openPushbacks).toEqual([]);
-  expect(() => retry(scratch.store(), w, id, 'again')).toThrow(
+  expect(() => retry(scratch.store(), workflow, id, 'again')).toThrow(
     'item #1 is shelved',
   );
 });
@@ -91,17 +91,17 @@ test('the operator cannot approve, push back or retry a shelved item', () => {
 test('the worker can still move a shelved item', () => {
   const id = create('success', 'approve');
   shelf(id);
-  expect(move(scratch.store(), w, id, 'success').step).toBe('gates');
+  expect(move(scratch.store(), workflow, id, 'success').step).toBe('gates');
 });
 
 test('resuming brings the item back as it was, stuck included', () => {
   const id = create('success', 'approve', 'success', 'fail', 'success', 'fail');
   shelf(id);
   expect(state(id).stuck).toBe('gates failed twice in a row');
-  const back = resume(scratch.store(), w, id);
+  const back = resume(scratch.store(), workflow, id);
   expect(back.shelved).toBeNull();
   expect(back.stuck).toBe('gates failed twice in a row');
-  expect(() => resume(scratch.store(), w, id)).toThrow(
+  expect(() => resume(scratch.store(), workflow, id)).toThrow(
     'item #1 is not shelved',
   );
 });
@@ -143,13 +143,13 @@ test('restoring at another step starts that step afresh', () => {
     type: 'run.recorded',
   });
   abandoned(id, false);
-  const back = restore(scratch.store(), w, id, 'build');
+  const back = restore(scratch.store(), workflow, id, 'build');
   expect(back).toMatchObject({
     abandoned: null,
     step: 'build',
     stuck: null,
   });
-  expect(() => restore(scratch.store(), w, id, 'build')).toThrow(
+  expect(() => restore(scratch.store(), workflow, id, 'build')).toThrow(
     'item #1 is not abandoned',
   );
 });

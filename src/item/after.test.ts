@@ -12,25 +12,29 @@ import {
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function create(): number {
   return createItem(scratch.store(), scratch.projectId(), 'Dark mode');
 }
 
 function after(id: number, other: number): void {
-  setAfter(scratch.store(), w, id, other);
+  setAfter(scratch.store(), workflow, id, other);
 }
 
 function isHeldNow(id: number): boolean {
-  return isHeld(scratch.store(), w, itemState(scratch.store(), w, id));
+  return isHeld(
+    scratch.store(),
+    workflow,
+    itemState(scratch.store(), workflow, id),
+  );
 }
 
 test('an item after another is held until that one is done', () => {
   const first = create();
   const second = create();
   after(second, first);
-  expect(itemState(scratch.store(), w, second).after).toBe(first);
+  expect(itemState(scratch.store(), workflow, second).after).toBe(first);
   expect(isHeldNow(second)).toBe(true);
   for (const outcome of [
     'success',
@@ -42,9 +46,9 @@ test('an item after another is held until that one is done', () => {
     'approve',
     'success',
   ] as const) {
-    move(scratch.store(), w, first, outcome);
+    move(scratch.store(), workflow, first, outcome);
   }
-  expect(itemState(scratch.store(), w, first).step).toBe('done');
+  expect(itemState(scratch.store(), workflow, first).step).toBe('done');
   expect(isHeldNow(second)).toBe(false);
 });
 
@@ -65,22 +69,26 @@ test('an item with no after is never held', () => {
 });
 
 test('an item cannot come after itself or make a loop', () => {
-  const a = create();
-  const b = create();
-  const c = create();
-  expect(() => after(a, a)).toThrow(`item #${a} can't come after itself`);
-  after(b, a);
-  after(c, b);
-  expect(() => after(a, c)).toThrow(`#${a} after #${c} would make a loop`);
+  const first = create();
+  const second = create();
+  const third = create();
+  expect(() => after(first, first)).toThrow(
+    `item #${first} can't come after itself`,
+  );
+  after(second, first);
+  after(third, second);
+  expect(() => after(first, third)).toThrow(
+    `#${first} after #${third} would make a loop`,
+  );
 });
 
 test('an item cannot come after one in another project', () => {
-  const s = scratch.store();
-  const other = s.addProject({
+  const store = scratch.store();
+  const other = store.addProject({
     name: 'site',
     path: '/elsewhere',
   });
-  const there = createItem(s, other.id, 'Footer');
+  const there = createItem(store, other.id, 'Footer');
   expect(() => after(create(), there)).toThrow(
     `item #${there} is in another project`,
   );
