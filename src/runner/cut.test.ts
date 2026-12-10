@@ -2,14 +2,14 @@ import { expect, test } from 'bun:test';
 import { chmodSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { childrenOf } from '../item/index.ts';
-import { git, slicingWorktree } from '../testing/index.ts';
+import { buildWorktree, git } from '../testing/index.ts';
 import type { Cut } from './index.ts';
 import { cutSlice } from './index.ts';
 import type { World } from './world.ts';
 import { createWorld, workflow } from './world.ts';
 
 function slicing(world: World): string {
-  return slicingWorktree(world.repo, world.stateDir, world.itemId);
+  return buildWorktree(world.repo, world.stateDir, world.itemId);
 }
 
 function cut(world: World, dir: string, title: string): Cut {

@@ -7,7 +7,7 @@ import { parseJson } from '../json/index.ts';
 import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
-import { scratchRepo, slicingWorktree, withOrigin } from '../testing/index.ts';
+import { buildWorktree, scratchRepo, withOrigin } from '../testing/index.ts';
 import { hook } from './hook.ts';
 
 type World = {
@@ -37,7 +37,7 @@ type Heard = {
 };
 
 function slicing(world: World): string {
-  return slicingWorktree(world.repo, world.stateDir, world.itemId);
+  return buildWorktree(world.repo, world.stateDir, world.itemId);
 }
 
 function lines(count: number): string {
