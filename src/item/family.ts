@@ -11,46 +11,54 @@ export type Child = Family & {
   title: string;
 };
 
-export function createChild(s: Store, w: Workflow, c: Child): number {
-  return s.transaction(() => {
-    const { projectId } = itemState(s, w, c.parent);
-    const itemId = s.addItem(projectId);
-    s.append({
+export function createChild(
+  store: Store,
+  workflow: Workflow,
+  child: Child,
+): number {
+  return store.transaction(() => {
+    const { projectId } = itemState(store, workflow, child.parent);
+    const itemId = store.addItem(projectId);
+    store.append({
       itemId,
       data: {
         family: {
-          base: c.base,
-          branch: c.branch,
-          merges: c.merges,
-          parent: c.parent,
-          slice: c.slice,
+          base: child.base,
+          branch: child.branch,
+          merges: child.merges,
+          parent: child.parent,
+          slice: child.slice,
         },
-        idea: c.summary,
-        step: c.step,
-        title: c.title,
+        idea: child.summary,
+        step: child.step,
+        title: child.title,
       },
       type: 'item.created',
     });
-    itemState(s, w, itemId);
+    itemState(store, workflow, itemId);
     return itemId;
   });
 }
 
-export function childrenOf(s: Store, w: Workflow, parent: number): ItemState[] {
-  return s
+export function childrenOf(
+  store: Store,
+  workflow: Workflow,
+  parent: number,
+): ItemState[] {
+  return store
     .items()
-    .map((i) => itemState(s, w, i.id))
+    .map((i) => itemState(store, workflow, i.id))
     .filter((i) => i.family?.parent === parent);
 }
 
 export function belowOf(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   item: ItemState,
 ): ItemState | undefined {
   const slice = item.family?.slice;
   return typeof slice === 'number' && item.family
-    ? childrenOf(s, w, item.family.parent).find(
+    ? childrenOf(store, workflow, item.family.parent).find(
         (c) => c.family?.slice === slice - 1,
       )
     : undefined;
@@ -65,8 +73,8 @@ export function featureBranchOf(item: ItemState): string {
 }
 
 export function baseOf(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   item: ItemState,
   defaultBranch: string,
 ): string {
@@ -74,10 +82,10 @@ export function baseOf(
   if (!family) {
     return defaultBranch;
   }
-  const below = childrenOf(s, w, family.parent).find(
+  const below = childrenOf(store, workflow, family.parent).find(
     (c) => c.family?.branch === family.base,
   );
   return below?.step === 'done'
-    ? featureBranchOf(itemState(s, w, family.parent))
+    ? featureBranchOf(itemState(store, workflow, family.parent))
     : family.base;
 }
