@@ -26,3 +26,11 @@ export function parsed(text: string): unknown {
 }
 
 export type Append = (e: string) => void;
+
+export function counted(size: number): number {
+  let i = 0;
+  for (let n = 0; n < size; n += 1) {
+    i += n;
+  }
+  return i;
+}
