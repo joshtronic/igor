@@ -1,10 +1,16 @@
 import type { PrRequest } from '../forge/index.ts';
 import { forgeNames, openPr, prBody } from '../forge/index.ts';
 import { branchOf, fetchBase, hasBase, pushBranch } from '../git/index.ts';
-import { settle } from '../item/index.ts';
+import { childrenOf, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import { evidencePr } from './pr-evidence.ts';
-import { moved, record, recorded, waitOnBelow } from './record.ts';
+import {
+  moved,
+  record,
+  recorded,
+  waitOnBelow,
+  waitOnCutting,
+} from './record.ts';
 import type { Ctx, Worked } from './types.ts';
 
 function stopped(ctx: Ctx, outcome: string, reason: string): Worked {
@@ -48,6 +54,18 @@ export function isStillApproved(ctx: Ctx): boolean {
   );
 }
 
+export function prTitle(ctx: Ctx): string {
+  const { item } = ctx;
+  const family = item.family;
+  if (typeof family?.slice !== 'number') {
+    return item.title;
+  }
+  const count = childrenOf(ctx.deps.store, ctx.workflow, family.parent).filter(
+    (c) => typeof c.family?.slice === 'number',
+  ).length;
+  return `${item.title} (${family.slice}/${count})`;
+}
+
 export function openSettled(ctx: Ctx, req: PrRequest): number | Worked {
   const { deps, item, project } = ctx;
   const pr = openPr(deps.ghBin ?? 'gh', project.path, req);
@@ -70,6 +88,7 @@ export function prStep(ctx: Ctx): Worked {
   const branch = branchOf(item);
   const stale =
     waitOnBelow(ctx, (b) => b.artifacts.pr !== undefined, "'s PR")
+    ?? waitOnCutting(ctx)
     ?? behind(ctx, branch);
   if (stale) {
     return stale;
@@ -85,7 +104,7 @@ export function prStep(ctx: Ctx): Worked {
     branch,
     base: ctx.base,
     body: prBody(item.id, item.artifacts),
-    title: item.title,
+    title: prTitle(ctx),
   });
   if (typeof pr !== 'number') {
     return pr;

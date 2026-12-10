@@ -4,7 +4,7 @@ import { evidenceBody, openPr, prChecks } from '../forge/index.ts';
 import { headOf, pushBranch } from '../git/index.ts';
 import { itemState, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
-import { isStillApproved, openSettled } from './pr-step.ts';
+import { isStillApproved, openSettled, prTitle } from './pr-step.ts';
 import { moved, record, recorded } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
 
@@ -61,7 +61,7 @@ function opened(ctx: Ctx, branch: string, head: string): number | Worked {
     branch,
     base: ctx.base,
     body: placeholder,
-    title: ctx.item.title,
+    title: prTitle(ctx),
   });
   if (typeof prNumber === 'number') {
     const pr = prOf(ctx);
@@ -75,7 +75,7 @@ function opened(ctx: Ctx, branch: string, head: string): number | Worked {
 }
 
 function published(ctx: Ctx, branch: string, names: string[]): Worked {
-  const { cfg, deps, item, project } = ctx;
+  const { cfg, deps, project } = ctx;
   const sha = headOf(project.path, branch).slice(0, 7);
   const pr = prOf(ctx);
   const url = isRecord(pr) ? String(pr.url) : '';
@@ -102,7 +102,7 @@ function published(ctx: Ctx, branch: string, names: string[]): Worked {
     branch,
     base: ctx.base,
     body: made.body,
-    title: item.title,
+    title: prTitle(ctx),
   });
   if (!edited.ok) {
     return stopped(ctx, 'pr_failed', edited.out);
