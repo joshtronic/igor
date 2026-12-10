@@ -31,19 +31,7 @@
       "next": {
         "success": "gates",
         "revise": "approve",
-        "oversized": "slice",
         "sliced": "feature"
-      }
-    },
-    {
-      "name": "slice",
-      "actor": {
-        "type": "igor"
-      },
-      "artifact": "slices",
-      "next": {
-        "success": "feature",
-        "revise": "approve"
       }
     },
     {
