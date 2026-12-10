@@ -15,8 +15,7 @@
     "bun",
     "run",
     "--silent",
-    "evidence",
-    "{base}",
+    "ci-evidence",
     "{head}"
   ],
   "forge": "github",

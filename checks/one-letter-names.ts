@@ -83,11 +83,35 @@ function declaredIn(scope: ts.Node): Set<string> {
   return names;
 }
 
+function isMember(node: ts.Identifier): boolean {
+  const parent = node.parent;
+  return (
+    (ts.isPropertySignature(parent)
+      || ts.isMethodSignature(parent)
+      || ts.isPropertyDeclaration(parent)
+      || (ts.isMethodDeclaration(parent)
+        && !ts.isObjectLiteralExpression(parent.parent)))
+    && parent.name === node
+  );
+}
+
+function siblings(node: ts.Identifier): Set<string> {
+  const members = node.parent.parent;
+  const names = new Set<string>();
+  ts.forEachChild(members, (member) => {
+    const isMemberNode = ts.isTypeElement(member) || ts.isClassElement(member);
+    if (isMemberNode && member.name && ts.isIdentifier(member.name)) {
+      names.add(member.name.text);
+    }
+  });
+  return names;
+}
+
 function isInPair(node: ts.Identifier): boolean {
   if (!pair.has(node.text)) {
     return false;
   }
-  const names = declaredIn(scopeOf(node));
+  const names = isMember(node) ? siblings(node) : declaredIn(scopeOf(node));
   return names.has('a') && names.has('b');
 }
 
@@ -101,10 +125,11 @@ function isNamed(node: ts.Identifier): boolean {
     );
   }
   return (
-    (ts.isVariableDeclaration(parent)
+    isMember(node)
+    || ((ts.isVariableDeclaration(parent)
       || ts.isFunctionDeclaration(parent)
       || ts.isClassDeclaration(parent))
-    && parent.name === node
+      && parent.name === node)
   );
 }
 

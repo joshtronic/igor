@@ -53,3 +53,10 @@ export function nested(pairs: number[]): number {
   });
   return total;
 }
+
+export type Span = {
+  a: number;
+  b: number;
+};
+
+export const keys: Record<string, number> = { q: 1 };

@@ -15,6 +15,8 @@
     "coverage": "bun checks/cli.ts coverage",
     "ev": "bun checks/cli.ts evidence",
     "evidence": "bun install --frozen-lockfile >/dev/null && bun run ev",
+    "ci": "bun checks/cli.ts ci-evidence",
+    "ci-evidence": "bun install --frozen-lockfile >/dev/null && bun run ci",
     "check": "bun run types && bun run lint && bun run checks && bun run test",
     "demo": "bun src/cli/main.ts demo",
     "fix": "bun checks/cli.ts fix",
