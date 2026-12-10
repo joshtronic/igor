@@ -38,8 +38,8 @@ type EventFilter = {
 
 export type Store = {
   addItem: (projectId: number) => number;
-  addProject: (p: NewProject) => Project;
-  append: (e: NewEvent) => Event;
+  addProject: (project: NewProject) => Project;
+  append: (event: NewEvent) => Event;
   close: () => void;
   events: (filter?: EventFilter) => Event[];
   item: (id: number) => Item | null;
@@ -101,7 +101,7 @@ function one<T>(row: T | null, what: string): T {
   return row;
 }
 
-function addProject(db: Database, p: NewProject): Project {
+function addProject(db: Database, project: NewProject): Project {
   const row = db
     .query<ProjectRow, NewProject>(
       `INSERT INTO projects (name, path)
@@ -109,8 +109,8 @@ function addProject(db: Database, p: NewProject): Project {
        RETURNING *`,
     )
     .get({
-      name: p.name,
-      path: p.path,
+      name: project.name,
+      path: project.path,
     });
   return toProject(one(row, 'addProject'));
 }
@@ -157,7 +157,7 @@ function items(db: Database): Item[] {
     .map(toItem);
 }
 
-function append(db: Database, e: NewEvent): Event {
+function append(db: Database, event: NewEvent): Event {
   const row = db
     .query<EventRow, Omit<EventRow, 'event_id'>>(
       `INSERT INTO events (created_at, item_id, type, data)
@@ -166,9 +166,9 @@ function append(db: Database, e: NewEvent): Event {
     )
     .get({
       created_at: new Date().toISOString(),
-      data: JSON.stringify(e.data),
-      item_id: e.itemId,
-      type: e.type,
+      data: JSON.stringify(event.data),
+      item_id: event.itemId,
+      type: event.type,
     });
   return toEvent(one(row, 'append'));
 }
@@ -215,8 +215,8 @@ export function openStore(dir: string, busyMs = 5_000): Store {
   const db = openDatabase(dir, busyMs);
   return {
     addItem: (projectId) => addItem(db, projectId),
-    addProject: (p) => addProject(db, p),
-    append: (e) => append(db, e),
+    addProject: (project) => addProject(db, project),
+    append: (event) => append(db, event),
     close: () => db.close(),
     events: (filter = {}) => events(db, filter),
     item: (id) => item(db, id),
