@@ -53,7 +53,6 @@ test('the change workflow loads, in order', () => {
     'shape',
     'approve',
     'build',
-    'slice',
     'feature',
     'gates',
     'proof',
@@ -97,7 +96,6 @@ test('every actor in the change workflow has a type', () => {
     'igor',
     'operator',
     'igor',
-    'igor',
     'feature',
     'gates',
     'proof',
@@ -126,10 +124,6 @@ test('the steps igor works and their artifacts', () => {
     [
       'build',
       'build',
-    ],
-    [
-      'slice',
-      'slices',
     ],
   ]);
 });
