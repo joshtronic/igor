@@ -49,8 +49,8 @@ export async function listFiles(root: string): Promise<string[]> {
 
 export function lineOf(text: string, offset: number): number {
   let line = 1;
-  for (let index = 0; index < offset && index < text.length; index += 1) {
-    if (text[index] === '\n') {
+  for (let i = 0; i < offset && i < text.length; i += 1) {
+    if (text[i] === '\n') {
       line += 1;
     }
   }
