@@ -159,6 +159,6 @@ test('two gates with the same name get separate logs', () => {
       },
     ],
   });
-  const [first, second] = runGates(cfg, temp(), temp());
-  expect(first?.log).not.toBe(second?.log);
+  const [a, b] = runGates(cfg, temp(), temp());
+  expect(a?.log).not.toBe(b?.log);
 });
