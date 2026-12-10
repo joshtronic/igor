@@ -24,6 +24,22 @@ function owner(binding: ts.Node): ts.Node {
   return node;
 }
 
+const counters = new Set([
+  'i',
+  'j',
+  'k',
+]);
+
+function isLoopCounter(node: ts.Identifier): boolean {
+  const list = node.parent.parent;
+  return (
+    counters.has(node.text)
+    && ts.isVariableDeclarationList(list)
+    && ts.isForStatement(list.parent)
+    && list.parent.initializer === list
+  );
+}
+
 function isNamed(node: ts.Identifier): boolean {
   const parent = node.parent;
   if (ts.isParameter(parent) || ts.isBindingElement(parent)) {
@@ -46,6 +62,7 @@ function isOneLetter(node: ts.Node): boolean {
     ts.isIdentifier(node)
     && node.text.length === 1
     && node.text !== '_'
+    && !isLoopCounter(node)
     && isNamed(node)
   );
 }

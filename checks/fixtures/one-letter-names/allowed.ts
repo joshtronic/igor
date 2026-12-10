@@ -20,3 +20,15 @@ export function ignored(_: string, value: string): string {
 export function identity<T>(value: T): T {
   return value;
 }
+
+export function grid(size: number): number {
+  let cells = 0;
+  for (let i = 0; i < size; i += 1) {
+    for (let j = 0; j < size; j += 1) {
+      for (let k = 0; k < size; k += 1) {
+        cells += 1;
+      }
+    }
+  }
+  return cells;
+}
