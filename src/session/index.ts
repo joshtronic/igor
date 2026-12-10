@@ -23,8 +23,8 @@ export type SessionDeps = {
   bin?: string;
 };
 
-function recorded(s: Store, itemId: number, type: string): unknown[] {
-  return s
+function recorded(store: Store, itemId: number, type: string): unknown[] {
+  return store
     .events({
       itemId,
     })
@@ -37,8 +37,8 @@ function text(data: unknown, field: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-function sessionOf(s: Store, itemId: number): string | undefined {
-  return text(recorded(s, itemId, 'session.opened').at(-1), 'sessionId');
+function sessionOf(store: Store, itemId: number): string | undefined {
+  return text(recorded(store, itemId, 'session.opened').at(-1), 'sessionId');
 }
 
 const plansDir = '.igor-plans';
@@ -52,12 +52,12 @@ const planMode = [
   }),
 ];
 
-function isSpecStep(w: Workflow, step: string): boolean {
-  return w.steps.find((x) => x.name === step)?.artifact === 'spec';
+function isSpecStep(workflow: Workflow, step: string): boolean {
+  return workflow.steps.find((x) => x.name === step)?.artifact === 'spec';
 }
 
-function shapePrompt(s: Store, item: ItemState): string {
-  const idea = text(recorded(s, item.id, 'item.created')[0], 'idea') ?? '';
+function shapePrompt(store: Store, item: ItemState): string {
+  const idea = text(recorded(store, item.id, 'item.created')[0], 'idea') ?? '';
   return [
     `Shape item #${item.id}, "${item.title}", into a spec and a plan.`,
     'Brainstorm it with me first, then present the spec and the plan as',
@@ -68,9 +68,9 @@ function shapePrompt(s: Store, item: ItemState): string {
   ].join('\n');
 }
 
-function claudeArgs(d: SessionDeps, item: ItemState): string[] {
-  const known = sessionOf(d.store, item.id);
-  const mode = isSpecStep(d.workflow, item.step) ? planMode : [];
+function claudeArgs(deps: SessionDeps, item: ItemState): string[] {
+  const known = sessionOf(deps.store, item.id);
+  const mode = isSpecStep(deps.workflow, item.step) ? planMode : [];
   if (known) {
     return [
       '--resume',
@@ -79,7 +79,7 @@ function claudeArgs(d: SessionDeps, item: ItemState): string[] {
     ];
   }
   const sessionId = randomUUID();
-  d.store.append({
+  deps.store.append({
     data: {
       sessionId,
       step: item.step,
@@ -87,9 +87,9 @@ function claudeArgs(d: SessionDeps, item: ItemState): string[] {
     itemId: item.id,
     type: 'session.opened',
   });
-  const prompt = isSpecStep(d.workflow, item.step)
+  const prompt = isSpecStep(deps.workflow, item.step)
     ? [
-        shapePrompt(d.store, item),
+        shapePrompt(deps.store, item),
       ]
     : [];
   return [
@@ -102,9 +102,9 @@ function claudeArgs(d: SessionDeps, item: ItemState): string[] {
   ];
 }
 
-function finish(d: SessionDeps, itemId: number, worktree: string): string {
-  const { step } = itemState(d.store, d.workflow, itemId);
-  if (!isSpecStep(d.workflow, step)) {
+function finish(deps: SessionDeps, itemId: number, worktree: string): string {
+  const { step } = itemState(deps.store, deps.workflow, itemId);
+  if (!isSpecStep(deps.workflow, step)) {
     return `#${itemId} session closed; still at ${step}`;
   }
   const plans = join(worktree, plansDir);
@@ -120,11 +120,11 @@ function finish(d: SessionDeps, itemId: number, worktree: string): string {
       readFileSync(join(plans, f), 'utf8'),
     ]),
   );
-  settle(d.store, d.workflow, itemId, {
+  settle(deps.store, deps.workflow, itemId, {
     files,
-    sessionId: sessionOf(d.store, itemId),
+    sessionId: sessionOf(deps.store, itemId),
   });
-  const now = move(d.store, d.workflow, itemId, 'success').step;
+  const now = move(deps.store, deps.workflow, itemId, 'success').step;
   const count = `${docs.length} file${docs.length === 1 ? '' : 's'}`;
   return `#${itemId} spec settled from ${count}; now at ${now}`;
 }
@@ -150,21 +150,21 @@ function ignorePlans(worktree: string): void {
 }
 
 export async function openSession(
-  d: SessionDeps,
+  deps: SessionDeps,
   itemId: number,
 ): Promise<string> {
-  const item = itemState(d.store, d.workflow, itemId);
-  const project = d.store.projects().find((p) => p.id === item.projectId);
+  const item = itemState(deps.store, deps.workflow, itemId);
+  const project = deps.store.projects().find((p) => p.id === item.projectId);
   if (!project) {
     throw new IgorError('session', `item #${itemId} has no project`);
   }
   const base = `origin/${readConfig(project.path).defaultBranch}`;
-  const { path } = createWorktree(project.path, d.stateDir, item, base);
+  const { path } = createWorktree(project.path, deps.stateDir, item, base);
   ignorePlans(path);
   const claude = Bun.spawn(
     [
-      d.bin ?? 'claude',
-      ...claudeArgs(d, item),
+      deps.bin ?? 'claude',
+      ...claudeArgs(deps, item),
     ],
     {
       cwd: path,
@@ -176,5 +176,5 @@ export async function openSession(
     },
   );
   await claude.exited;
-  return finish(d, itemId, path);
+  return finish(deps, itemId, path);
 }
