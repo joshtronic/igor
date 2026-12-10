@@ -12,12 +12,12 @@ import {
 } from './state.ts';
 
 export function checkAbandon(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   itemId: number,
   reason: string,
 ): ItemState {
-  const state = itemState(s, w, itemId);
+  const state = itemState(store, workflow, itemId);
   refuseIf(closed(state));
   needReason(reason, 'abandoning');
   return state;
@@ -29,8 +29,8 @@ export type Abandoned = {
   reason: string;
 };
 
-export function abandon(s: Store, itemId: number, how: Abandoned): void {
-  s.append({
+export function abandon(store: Store, itemId: number, how: Abandoned): void {
+  store.append({
     itemId,
     data: {
       deleteBranch: how.deleteBranch,
@@ -47,22 +47,30 @@ export const shelve = reasoned({
   what: 'shelving',
 });
 
-export function resume(s: Store, w: Workflow, itemId: number): ItemState {
-  return s.transaction(() => {
-    if (itemState(s, w, itemId).shelved === null) {
+export function resume(
+  store: Store,
+  workflow: Workflow,
+  itemId: number,
+): ItemState {
+  return store.transaction(() => {
+    if (itemState(store, workflow, itemId).shelved === null) {
       fail(`item #${itemId} is not shelved`);
     }
-    s.append({
+    store.append({
       itemId,
       data: {},
       type: 'item.resumed',
     });
-    return itemState(s, w, itemId);
+    return itemState(store, workflow, itemId);
   });
 }
 
-export function checkRestore(s: Store, w: Workflow, itemId: number): ItemState {
-  const state = itemState(s, w, itemId);
+export function checkRestore(
+  store: Store,
+  workflow: Workflow,
+  itemId: number,
+): ItemState {
+  const state = itemState(store, workflow, itemId);
   if (state.abandoned === null) {
     fail(`item #${itemId} is not abandoned`);
   }
@@ -70,20 +78,20 @@ export function checkRestore(s: Store, w: Workflow, itemId: number): ItemState {
 }
 
 export function restore(
-  s: Store,
-  w: Workflow,
+  store: Store,
+  workflow: Workflow,
   itemId: number,
   step: string,
 ): ItemState {
-  return s.transaction(() => {
-    checkRestore(s, w, itemId);
-    s.append({
+  return store.transaction(() => {
+    checkRestore(store, workflow, itemId);
+    store.append({
       itemId,
       data: {
         step,
       },
       type: 'item.restored',
     });
-    return itemState(s, w, itemId);
+    return itemState(store, workflow, itemId);
   });
 }
