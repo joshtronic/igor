@@ -6,38 +6,38 @@ import { createItem } from '../item/index.ts';
 import { openStore } from '../store/index.ts';
 import { follow, itemFolder } from './folder.ts';
 
-function world(): {
+function newWorld(): {
   itemId: number;
   s: ReturnType<typeof openStore>;
   state: string;
 } {
   const state = mkdtempSync(join(tmpdir(), 'igor-folder-'));
-  const s = openStore(state);
-  const p = s.addProject({
+  const store = openStore(state);
+  const project = store.addProject({
     name: 'api',
     path: '/code/api',
   });
   return {
-    s,
     state,
-    itemId: createItem(s, p.id, 'an idea'),
+    itemId: createItem(store, project.id, 'an idea'),
+    s: store,
   };
 }
 
 test("an item's folder is its project root until it has a worktree", () => {
-  const { itemId, s, state } = world();
-  expect(itemFolder(s, state, itemId)).toBe('/code/api');
+  const { itemId, s: store, state } = newWorld();
+  expect(itemFolder(store, state, itemId)).toBe('/code/api');
   mkdirSync(join(state, 'worktrees', String(itemId)), {
     recursive: true,
   });
-  expect(itemFolder(s, state, itemId)).toBe(
+  expect(itemFolder(store, state, itemId)).toBe(
     join(state, 'worktrees', String(itemId)),
   );
 });
 
 test('an unknown item has no folder', () => {
-  const { s, state } = world();
-  expect(itemFolder(s, state, 99)).toBeUndefined();
+  const { s: store, state } = newWorld();
+  expect(itemFolder(store, state, 99)).toBeUndefined();
 });
 
 test('follow applies a folder only when it changes', () => {
