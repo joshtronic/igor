@@ -7,9 +7,9 @@ import { pushBack } from '../pushback/index.ts';
 import { git, hook } from '../testing/index.ts';
 import type { World } from './world.ts';
 import {
+  createWorld,
   fails,
   happy,
-  newWorld,
   ok,
   step,
   stuck,
@@ -19,7 +19,7 @@ import {
 } from './world.ts';
 
 test('a crash stops the item at build, in the inbox', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   expect((await world.work(fails('crash')))?.outcome).toBe('recorded');
   expect(step(world)).toBe('build');
@@ -30,7 +30,7 @@ test('a crash stops the item at build, in the inbox', async () => {
 });
 
 test('an outage waits, retries, then moves on, never stuck', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work(fails('api_unavailable'));
   expect(stuck(world)).toBeNull();
@@ -42,7 +42,7 @@ test('an outage waits, retries, then moves on, never stuck', async () => {
 });
 
 test('four outages in a row mark the item stuck', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   for (const minute of [
     '00',
@@ -57,7 +57,7 @@ test('four outages in a row mark the item stuck', async () => {
 });
 
 test('a usage limit waits until it resets', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work(
     fails('usage_limit', {
@@ -72,7 +72,7 @@ test('a usage limit waits until it resets', async () => {
 });
 
 test('an artifact failing its format check stops the item', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await world.work({
     ...happy,
     shape: ok('Banana.'),
@@ -82,7 +82,7 @@ test('an artifact failing its format check stops the item', async () => {
 });
 
 test('the build run is told every open pushback', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   world.store.append({
     data: {
@@ -99,7 +99,7 @@ test('the build run is told every open pushback', async () => {
 });
 
 test("the build run's summary is capped at 600 characters", async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work({
     ...happy,
@@ -114,7 +114,7 @@ test("the build run's summary is capped at 600 characters", async () => {
 });
 
 test('a build closes the pushbacks it says it resolved', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   const id = pushBack(
     world.store,
@@ -143,7 +143,7 @@ test('a build closes the pushbacks it says it resolved', async () => {
 });
 
 test('a failing commit hook sends the build back with its output', async () => {
-  const world = newWorld();
+  const world = createWorld();
   hook(
     world.repo,
     'pre-commit',
@@ -165,7 +165,7 @@ test('a failing commit hook sends the build back with its output', async () => {
 });
 
 test("Igor commits the build with the build's own message", async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work();
   expect(
@@ -174,7 +174,7 @@ test("Igor commits the build with the build's own message", async () => {
 });
 
 test('a commit-msg hook refusing it sends the build back', async () => {
-  const world = newWorld();
+  const world = createWorld();
   hook(
     world.repo,
     'commit-msg',
@@ -196,7 +196,7 @@ test('a commit-msg hook refusing it sends the build back', async () => {
 });
 
 test('commit hooks failing twice in a row stop the item', async () => {
-  const world = newWorld();
+  const world = createWorld();
   hook(world.repo, 'pre-commit', 'echo no secrets please >&2\nexit 1');
   await toBuild(world);
   await world.work();
@@ -206,7 +206,7 @@ test('commit hooks failing twice in a row stop the item', async () => {
 });
 
 test("a gate failure is in the next build run's context", async () => {
-  const world = newWorld();
+  const world = createWorld();
   const file = join(world.repo, '.igor', 'config.json');
   const cfg = readFileSync(file, 'utf8').replace(
     '"true"',
@@ -224,7 +224,7 @@ test("a gate failure is in the next build run's context", async () => {
 });
 
 async function failingGates(): Promise<World> {
-  const world = newWorld();
+  const world = createWorld();
   const file = join(world.repo, '.igor', 'config.json');
   const cfg = readFileSync(file, 'utf8').replace('"true"', '"false"');
   writeFileSync(file, cfg);

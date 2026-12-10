@@ -23,7 +23,7 @@ function child(lines: string[], killed: string[], name: string): Child {
   };
 }
 
-function newStore(): Store {
+function createStore(): Store {
   const store = openStore(mkdtempSync(join(tmpdir(), 'igor-supervise-')));
   store.addProject({
     name: 'api',
@@ -33,7 +33,7 @@ function newStore(): Store {
 }
 
 test('plain work runs a worker per project, prefixing its lines', async () => {
-  const store = newStore();
+  const store = createStore();
   const out: string[] = [];
   const killed: string[] = [];
   let rounds = 0;

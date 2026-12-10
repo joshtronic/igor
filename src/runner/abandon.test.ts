@@ -6,9 +6,9 @@ import { git } from '../testing/index.ts';
 import { abandonItem } from './index.ts';
 import type { World } from './world.ts';
 import {
+  createWorld,
   happy,
   leftovers,
-  newWorld,
   ok,
   step,
   toBuild,
@@ -43,7 +43,7 @@ function onOrigin(world: World): string {
 }
 
 test('abandoning closes the PR with the reason and cleans up', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   expect(abandon(world, 'too big')).toBe(
     '#1 abandoned; the branch stays on origin',
@@ -66,14 +66,14 @@ test('abandoning closes the PR with the reason and cleans up', async () => {
 });
 
 test('asked to, abandoning deletes the branch on origin', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   expect(abandon(world, 'too big', true)).toBe('#1 abandoned; branch deleted');
   expect(onOrigin(world)).toBe('');
 });
 
 test('an item with no PR is abandoned without closing one', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await world.work();
   expect(abandon(world, 'not now', true)).toBe('#1 abandoned');
   expect(closes(world)).toEqual([]);
@@ -83,7 +83,7 @@ test('an item with no PR is abandoned without closing one', async () => {
 });
 
 test('a PR that will not close leaves the item as it was', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   world.gh.reply('pr close', 'HTTP 403: forbidden', 1);
   expect(() => abandon(world, 'too big')).toThrow('HTTP 403: forbidden');
@@ -92,14 +92,14 @@ test('a PR that will not close leaves the item as it was', async () => {
 });
 
 test('Igor does not work an abandoned item', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   abandon(world, 'changed my mind');
   expect(await world.work()).toBeNull();
 });
 
 test('a build that ends after the item is abandoned is dropped', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toBuild(world);
   await world.work({
     ...happy,
@@ -119,7 +119,7 @@ test('a build that ends after the item is abandoned is dropped', async () => {
 });
 
 test('abandoning needs a reason, and only once', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await world.work();
   expect(() => abandon(world, '  ')).toThrow('abandoning needs a reason');
   abandon(world, 'not now');
@@ -130,7 +130,7 @@ test('abandoning needs a reason, and only once', async () => {
 });
 
 test('a done item cannot be abandoned', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   move(world.store, workflow, world.itemId, 'approve');
   await world.work();
@@ -138,7 +138,7 @@ test('a done item cannot be abandoned', async () => {
 });
 
 test('a gh that cannot list PRs leaves the item as it was', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   world.gh.reply('pr list', 'HTTP 502: bad gateway', 1);
   expect(() => abandon(world, 'too big')).toThrow('HTTP 502: bad gateway');
@@ -146,7 +146,7 @@ test('a gh that cannot list PRs leaves the item as it was', async () => {
 });
 
 test('a PR closed on GitHub already needs no closing', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   world.gh.reply('pr list', '[]');
   expect(abandon(world, 'too big')).toBe(
@@ -156,7 +156,7 @@ test('a PR closed on GitHub already needs no closing', async () => {
 });
 
 test('a branch origin will not delete is still abandoned', async () => {
-  const world = newWorld();
+  const world = createWorld();
   await toReview(world);
   const origin = git(world.repo, 'remote', 'get-url', 'origin');
   const file = join(origin, 'hooks', 'pre-receive');
