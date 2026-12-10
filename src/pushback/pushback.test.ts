@@ -89,7 +89,7 @@ test('a build closes only the open pushbacks it lists, on its item', () => {
   const id = at(...toReview);
   const other = at(...toReview);
   const kept = pushBack(scratch.store(), workflow, id, 'keep me open');
-  for (let index = 0; index < 4; index += 1) {
+  for (let i = 0; i < 4; i += 1) {
     move(scratch.store(), workflow, id, 'success');
   }
   const closed = pushBack(scratch.store(), workflow, id, 'close me');
