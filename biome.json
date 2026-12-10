@@ -40,6 +40,14 @@
           "options": {
             "style": "separatedType"
           }
+        },
+        "useNumericSeparators": {
+          "level": "error",
+          "options": {
+            "decimal": {
+              "minimumDigits": 4
+            }
+          }
         }
       },
       "nursery": {

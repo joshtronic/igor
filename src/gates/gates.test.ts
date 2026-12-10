@@ -131,7 +131,7 @@ test('a gate past its timeout is stopped and marked', () => {
   });
   const started = Date.now();
   const [result] = runGates(cfg, temp(), temp(), 200);
-  expect(Date.now() - started).toBeLessThan(2000);
+  expect(Date.now() - started).toBeLessThan(2_000);
   expect(result).toMatchObject({
     exitCode: null,
     ok: false,

@@ -3,11 +3,11 @@ import { branchOf, headOf } from '../git/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import { behind } from './pr-step.ts';
-import { moved, record, recorded } from './record.ts';
+import { moved, record, recorded, waitOnBelow } from './record.ts';
 import { cleanUpItem } from './scratch.ts';
 import type { Ctx, Worked } from './types.ts';
 
-const checkWaitMs = 60 * 1000;
+const checkWaitMs = 60 * 1_000;
 
 function bounce(ctx: Ctx, reason: string): Worked {
   record(ctx, {
@@ -58,7 +58,10 @@ export function shipStep(ctx: Ctx): Worked {
   const bin = deps.ghBin ?? 'gh';
   const branch = branchOf(item);
   const pr = prOf(ctx);
-  const held = behind(ctx, branch) ?? waiting(ctx, pr.number, bin);
+  const held =
+    waitOnBelow(ctx, (b) => b.step === 'done', ' to merge')
+    ?? behind(ctx, branch)
+    ?? waiting(ctx, pr.number, bin);
   if (held) {
     return held;
   }
