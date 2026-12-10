@@ -1,4 +1,11 @@
-import { branchAt, branchOf, changedLines, commitWork } from '../git/index.ts';
+import {
+  branchAt,
+  branchOf,
+  changedLines,
+  commitWork,
+  hasRemoteBranch,
+  pushRef,
+} from '../git/index.ts';
 import {
   childrenOf,
   createChild,
@@ -9,6 +16,7 @@ import type { Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 
 export type CutDeps = {
+  base: string;
   cwd: string;
   parent: number;
   store: Store;
@@ -31,6 +39,18 @@ export function cutSlice(deps: CutDeps, title: string, summary: string): Cut {
   if (changedLines(deps.cwd, 'HEAD') === 0) {
     return refused('Nothing to cut: no changes since the last slice.');
   }
+  const parent = itemState(deps.store, deps.workflow, deps.parent);
+  const feature = featureBranchOf(parent);
+  if (!hasRemoteBranch(deps.cwd, feature)) {
+    const pushed = pushRef(
+      deps.cwd,
+      `refs/remotes/origin/${deps.base}`,
+      feature,
+    );
+    if (!pushed.ok) {
+      return refused(`Couldn't push ${feature}:\n${pushed.out}`);
+    }
+  }
   const committed = commitWork(deps.cwd, title);
   if (!committed.ok) {
     return refused(
@@ -41,7 +61,6 @@ export function cutSlice(deps: CutDeps, title: string, summary: string): Cut {
       ].join('\n'),
     );
   }
-  const parent = itemState(deps.store, deps.workflow, deps.parent);
   const slices = childrenOf(deps.store, deps.workflow, deps.parent).filter(
     (c) => c.family?.slice !== null,
   );
@@ -52,7 +71,7 @@ export function cutSlice(deps: CutDeps, title: string, summary: string): Cut {
     branch,
     summary,
     title,
-    base: slices.at(-1)?.family?.branch ?? featureBranchOf(parent),
+    base: slices.at(-1)?.family?.branch ?? feature,
     merges: [],
     parent: deps.parent,
     slice: sliceNumber,

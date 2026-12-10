@@ -55,7 +55,7 @@ function warn(ctx: Ctx, input: Input): number {
   return 0;
 }
 
-function bash(ctx: Ctx, input: Input, parent: number): number {
+function bash(ctx: Ctx, input: Input): number {
   if (!/^\s*igor\s+cut\b/.test(input.command)) {
     return 0;
   }
@@ -66,8 +66,9 @@ function bash(ctx: Ctx, input: Input, parent: number): number {
   }
   const done = cutSlice(
     {
-      parent,
+      base: flag(ctx, '--base'),
       cwd: input.cwd,
+      parent: Number(flag(ctx, '--item')),
       store: ctx.store,
       workflow: changeWorkflow,
     },
@@ -78,12 +79,15 @@ function bash(ctx: Ctx, input: Input, parent: number): number {
   return 2;
 }
 
+function flag(ctx: Ctx, name: string): string {
+  return ctx.args[ctx.args.indexOf(name) + 1] ?? '';
+}
+
 export async function hook(ctx: Ctx): Promise<number> {
-  const [kind = ''] = ctx.args;
-  const parent = Number(ctx.args[ctx.args.indexOf('--item') + 1]);
+  const kind = ctx.args.at(-1);
   const input = inputOf(await ctx.io.stdin());
   if (kind === 'edit') {
     return edit(ctx, input);
   }
-  return kind === 'warn' ? warn(ctx, input) : bash(ctx, input, parent);
+  return kind === 'warn' ? warn(ctx, input) : bash(ctx, input);
 }
