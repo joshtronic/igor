@@ -42,11 +42,11 @@ export function record(ctx: Ctx, note: RunNote): void {
 }
 
 export function runsOf(
-  s: Store,
+  store: Store,
   itemId: number,
   step: string,
 ): Record<string, unknown>[] {
-  return s
+  return store
     .events({
       itemId,
     })
@@ -56,25 +56,28 @@ export function runsOf(
     .map((d) => (isRecord(d.result) ? d.result : {}));
 }
 
-export function runsAt(s: Store, item: ItemState): Record<string, unknown>[] {
-  return runsOf(s, item.id, item.step);
+export function runsAt(
+  store: Store,
+  item: ItemState,
+): Record<string, unknown>[] {
+  return runsOf(store, item.id, item.step);
 }
 
-export function runCount(s: Store, itemId: number): number {
-  return s
+export function runCount(store: Store, itemId: number): number {
+  return store
     .events({
       itemId,
     })
     .filter((e) => e.type === 'run.recorded').length;
 }
 
-export function isWaiting(s: Store, item: ItemState, now: Date): boolean {
-  const until = runsAt(s, item).at(-1)?.waitUntil;
+export function isWaiting(store: Store, item: ItemState, now: Date): boolean {
+  const until = runsAt(store, item).at(-1)?.waitUntil;
   return typeof until === 'string' && Date.parse(until) > now.getTime();
 }
 
-function outagesInRow(s: Store, item: ItemState): number {
-  const runs = runsAt(s, item);
+function outagesInRow(store: Store, item: ItemState): number {
+  const runs = runsAt(store, item);
   const last = runs.findLastIndex((r) => r.outcome !== 'api_unavailable');
   return runs.length - last - 1;
 }

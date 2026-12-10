@@ -14,8 +14,9 @@ import { buildProof } from '../proof/index.ts';
 import { moved, record, recorded, runCount } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
 
-function whyGate(g: GateResult): string {
-  return `${g.name} (${g.timedOut ? 'timed out' : `exit ${g.exitCode}`})`;
+function whyGate(gate: GateResult): string {
+  const why = gate.timedOut ? 'timed out' : `exit ${gate.exitCode}`;
+  return `${gate.name} (${why})`;
 }
 
 function behind(ctx: Ctx, path: string): Worked | undefined {

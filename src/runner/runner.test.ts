@@ -2,7 +2,15 @@ import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createItem, itemState, setAfter } from '../item/index.ts';
-import { happy, registered, spec, step, toReview, w, world } from './world.ts';
+import {
+  happy,
+  registered,
+  spec,
+  step,
+  toReview,
+  workflow as w,
+  createWorld as world,
+} from './world.ts';
 
 test('the shape run works in a scratch worktree; then approve', async () => {
   const x = world();
