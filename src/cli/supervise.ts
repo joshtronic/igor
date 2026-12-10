@@ -44,7 +44,7 @@ async function relay(io: Said, name: string, child: Child): Promise<void> {
 
 export async function supervise(
   io: Said,
-  s: Store,
+  store: Store,
   start: Start,
 ): Promise<never> {
   const running = new Map<string, Child>();
@@ -55,7 +55,7 @@ export async function supervise(
     }
   });
   for (;;) {
-    for (const { name } of s.projects()) {
+    for (const { name } of store.projects()) {
       if (!running.has(name)) {
         const child = start(name);
         running.set(name, child);

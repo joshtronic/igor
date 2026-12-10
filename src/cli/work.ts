@@ -16,13 +16,13 @@ function workedLine(done: Worked): string {
   return `#${done.itemId} ${done.step}: ${done.outcome}${why}`;
 }
 
-function projectsOf(c: Ctx): Locked[] {
-  const all = c.store.projects();
-  const at = c.args.indexOf('--project');
+function projectsOf(ctx: Ctx): Locked[] {
+  const all = ctx.store.projects();
+  const at = ctx.args.indexOf('--project');
   if (at < 0) {
     return all;
   }
-  const name = c.args[at + 1] ?? '';
+  const name = ctx.args[at + 1] ?? '';
   const found = all.find((p) => p.name === name);
   if (!found) {
     throw new IgorError('cli', `no project named ${name}`);
@@ -32,13 +32,13 @@ function projectsOf(c: Ctx): Locked[] {
   ];
 }
 
-export async function work(c: Ctx): Promise<number> {
-  const isOne = c.args.includes('--project') || c.args.includes('--once');
-  if (!isOne && c.io.start) {
-    return await supervise(c.io, c.store, c.io.start);
+export async function work(ctx: Ctx): Promise<number> {
+  const isOne = ctx.args.includes('--project') || ctx.args.includes('--once');
+  if (!isOne && ctx.io.start) {
+    return await supervise(ctx.io, ctx.store, ctx.io.start);
   }
-  const projects = projectsOf(c);
-  const tokenFile = join(c.env.configDir, 'claude-token');
+  const projects = projectsOf(ctx);
+  const tokenFile = join(ctx.env.configDir, 'claude-token');
   if (!existsSync(tokenFile)) {
     throw new IgorError(
       'cli',
@@ -52,28 +52,28 @@ export async function work(c: Ctx): Promise<number> {
     briefs: briefs(),
     engine: claudeEngine({
       tokenFile,
-      claudeBin: c.env.claudeBin,
+      claudeBin: ctx.env.claudeBin,
     }),
-    ghBin: c.env.ghBin,
-    projectId: c.args.includes('--project') ? projects[0]?.id : undefined,
-    self: selfCommand(c.env.stateDir, undefined),
-    stateDir: c.env.stateDir,
-    store: c.store,
+    ghBin: ctx.env.ghBin,
+    projectId: ctx.args.includes('--project') ? projects[0]?.id : undefined,
+    self: selfCommand(ctx.env.stateDir, undefined),
+    stateDir: ctx.env.stateDir,
+    store: ctx.store,
   };
-  const once = c.args.includes('--once');
-  return await withLock(c.env.stateDir, projects, async () => {
+  const once = ctx.args.includes('--once');
+  return await withLock(ctx.env.stateDir, projects, async () => {
     let said = '';
     do {
       const done = await workOnce(deps);
       const line = done
         ? workedLine(done)
-        : waitingLine(c.store, changeWorkflow, deps.projectId);
+        : waitingLine(ctx.store, changeWorkflow, deps.projectId);
       if (line !== said) {
-        c.io.out(line);
+        ctx.io.out(line);
       }
       said = done ? '' : line;
       if (!(done || once)) {
-        await c.io.sleep(10_000);
+        await ctx.io.sleep(10_000);
       }
     } while (!once);
     return 0;
