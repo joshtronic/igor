@@ -30,6 +30,8 @@ export type TestRun = Ran & {
 
 export const testRunLimit = 600000;
 
+export const testTimeout = '--timeout=30000';
+
 const testCase = new RegExp(
   '<testcase name="([^"]*)"[^>]*?file="([^"]*)"[^>]*?'
     + '(?:/>|>([\\s\\S]*?)</testcase>)',
@@ -123,6 +125,7 @@ export function runTests(
   const command = [
     'bun',
     'test',
+    testTimeout,
     '--reporter=junit',
     `--reporter-outfile=${report}`,
     ...coverageFlags(dir, isCovered),
@@ -227,4 +230,38 @@ export function shortRef(root: string, ref: string): string {
     '--short=7',
     ref,
   ]).out.trim();
+}
+
+export function testFiles(
+  root: string,
+  base: string,
+): [
+  string,
+  string,
+][] {
+  return run(root, [
+    'git',
+    'diff',
+    '--name-status',
+    '-M',
+    `${base}...HEAD`,
+  ])
+    .out.split('\n')
+    .filter(Boolean)
+    .map(
+      (
+        line,
+      ): [
+        string,
+        string,
+      ] => {
+        const parts = line.split('\t');
+        const now = parts.at(-1) ?? '';
+        return [
+          parts[0]?.startsWith('R') ? (parts[1] ?? now) : now,
+          now,
+        ];
+      },
+    )
+    .filter(([was, now]) => isTest(was) || isTest(now));
 }

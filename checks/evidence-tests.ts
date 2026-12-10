@@ -1,5 +1,5 @@
 import type { TestRun } from './evidence-run.ts';
-import { isTest, run } from './evidence-run.ts';
+import { run, testFiles } from './evidence-run.ts';
 import { caseLine } from './evidence-text.ts';
 import type { TestCode } from './test-code.ts';
 import { checkKey, sharedChecks, testsIn } from './test-code.ts';
@@ -44,27 +44,18 @@ function keyOf(file: string, name: string): string {
 }
 
 export function testChanges(root: string, base: string): TestChanges {
-  const files = run(root, [
-    'git',
-    'diff',
-    '--name-only',
-    '--no-renames',
-    `${base}...HEAD`,
-  ])
-    .out.split('\n')
-    .filter(isTest);
   const result: TestChanges = {
     existing: new Set(),
     moved: [],
     removed: [],
     touched: [],
   };
-  for (const file of files) {
+  for (const [was, file] of testFiles(root, base)) {
     const before = testsIn(
       run(root, [
         'git',
         'show',
-        `${base}:${file}`,
+        `${base}:${was}`,
       ]).out,
     );
     const after = testsIn(
