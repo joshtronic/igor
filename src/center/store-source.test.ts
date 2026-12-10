@@ -17,14 +17,14 @@ function create(...outcomes: Outcome[]): number {
   return itemAt(scratch, workflow, outcomes);
 }
 
-function newSource(): ReturnType<typeof storeSource> {
+function createSource(): ReturnType<typeof storeSource> {
   return storeSource(scratch.store(), workflow, {
     now,
   });
 }
 
 function cards(): ReturnType<ReturnType<typeof storeSource>['view']>['cards'] {
-  return newSource().view().cards;
+  return createSource().view().cards;
 }
 
 test('each item becomes a card with its project, step and title', () => {
@@ -87,7 +87,7 @@ test('without a spec the tier is unknown', () => {
 
 test('a approves and says where the item went', () => {
   const id = create('success');
-  const said = newSource().act({
+  const said = createSource().act({
     itemId: id,
     kind: 'approve',
   });
@@ -97,7 +97,7 @@ test('a approves and says where the item went', () => {
 
 test('r retries a stuck item', () => {
   const id = create('success', 'approve', 'success', 'fail', 'success', 'fail');
-  const said = newSource().act({
+  const said = createSource().act({
     itemId: id,
     kind: 'retry',
     text: 'fixed lint',
@@ -108,7 +108,7 @@ test('r retries a stuck item', () => {
 
 test('a refused action comes back as the message', () => {
   const id = create();
-  const said = newSource().act({
+  const said = createSource().act({
     itemId: id,
     kind: 'retry',
     text: 'x',
@@ -119,7 +119,7 @@ test('a refused action comes back as the message', () => {
 test('p pushes back and says where the item went', () => {
   const id = create('success');
   expect(
-    newSource().act({
+    createSource().act({
       itemId: id,
       kind: 'push',
       text: 'Too big; split it',
@@ -131,7 +131,7 @@ test('p pushes back and says where the item went', () => {
 test('a refused push back comes back as the message', () => {
   const id = create();
   expect(
-    newSource().act({
+    createSource().act({
       itemId: id,
       kind: 'push',
       text: 'no',
@@ -141,7 +141,7 @@ test('a refused push back comes back as the message', () => {
 
 test('opening a session needs the real command center, and says so', () => {
   expect(
-    newSource().act({
+    createSource().act({
       itemId: create(),
       kind: 'open',
     }),
@@ -150,7 +150,7 @@ test('opening a session needs the real command center, and says so', () => {
 
 test('the view keeps the operator’s place when it reloads', () => {
   create('success');
-  const source = newSource();
+  const source = createSource();
   const moved = {
     ...source.view(),
     cursor: 0,
@@ -197,7 +197,7 @@ test('a done item reads as done', () => {
     status: 'done',
   });
   expect(
-    newSource().act({
+    createSource().act({
       kind: 'quit',
     }),
   ).toBe('');
