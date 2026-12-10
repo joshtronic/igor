@@ -152,6 +152,30 @@ test('a refactor PR passing at the base renders as before', async () => {
   expect(out).not.toContain('These do not');
 });
 
+test('a refactor PR may change a test to follow a rename', async () => {
+  const dir = scratchRepo();
+  await stage(dir, {
+    'lib.test.ts':
+      "import { a } from './lib.ts';\n"
+      + "import { expect, test } from 'bun:test';\n"
+      + "test('one', () => expect(a).toBe(1));\n",
+    'lib.ts': 'export const a = 1;\n',
+  });
+  git(dir, 'commit', '-q', '-m', 'feat: lib');
+  const base = git(dir, 'rev-parse', 'HEAD');
+  await stage(dir, {
+    'lib.test.ts':
+      "import { one } from './lib.ts';\n"
+      + "import { expect, test } from 'bun:test';\n"
+      + "test('one', () => expect(one).toBe(1));\n",
+    'lib.ts': 'export const one = 1;\n',
+  });
+  git(dir, 'commit', '-q', '-m', 'refactor: name one');
+  const out = await evidence(dir, base, gate);
+  expect(out).toContain('| ❌ 1 of 1 fail before the change, 0 skipped |');
+  expect(out).not.toContain('These do not');
+});
+
 test('the strictest commit type picks the rule', () => {
   expect(
     prRule([
