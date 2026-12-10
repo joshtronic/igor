@@ -15,8 +15,8 @@ function baseline(root: string): number | undefined {
     : undefined;
 }
 
-function signed(n: number): string {
-  const rounded = Math.round(n * 100) / 100;
+function signed(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
   return rounded >= 0 ? `+${rounded}` : `${rounded}`;
 }
 

@@ -14,7 +14,7 @@ test('evidence opens with its heading, then an overview', async () => {
 });
 
 test('the overview has a row per section, linked to it', async () => {
-  const n = checks.length;
+  const count = checks.length;
   const { base, dir } = await fixedAdd();
   const out = await evidence(dir, base, gate);
   for (const row of [
@@ -30,7 +30,8 @@ test('the overview has a row per section, linked to it', async () => {
     '| [Green](#evidence-green) | ✅ 1 of 1 pass, 0 skipped |',
     '| [Full suite](#evidence-full-suite) | ✅ 1 passed, 0 failed, 0 skipped |',
     '| [Gate](#evidence-gate) | ✅ 1 of 1 steps pass |',
-    `| [Checks](#evidence-checks) | ❌ ${n - 2} of ${n} pass, 2 findings |`,
+    `| [Checks](#evidence-checks) | ❌ ${count - 2} of ${count} pass, `
+      + '2 findings |',
   ]) {
     expect(out).toContain(row);
   }
@@ -131,9 +132,9 @@ test('changes give the diff size, dependencies and suppressions', async () => {
 
 test('dependency changes list what was added, bumped, removed', async () => {
   const dir = scratchRepo();
-  function deps(d: Record<string, string>): string {
+  function deps(packages: Record<string, string>): string {
     return JSON.stringify({
-      devDependencies: d,
+      devDependencies: packages,
     });
   }
   await stage(dir, {

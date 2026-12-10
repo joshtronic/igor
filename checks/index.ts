@@ -55,8 +55,12 @@ type Result = {
 export async function runAll(root: string): Promise<Result> {
   const raw = (await Promise.all(checks.map((c) => c.run(root)))).flat();
   const suppressions = await findSuppressions(root);
-  function willSuppress(s: Suppression, f: Finding): boolean {
-    return s.check === f.check && s.file === f.file && s.line === f.line;
+  function willSuppress(suppression: Suppression, finding: Finding): boolean {
+    return (
+      suppression.check === finding.check
+      && suppression.file === finding.file
+      && suppression.line === finding.line
+    );
   }
   const findings = raw.filter(
     (f) => !suppressions.some((s) => willSuppress(s, f)),

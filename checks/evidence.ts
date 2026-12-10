@@ -40,13 +40,13 @@ async function checkList(root: string): Promise<Part> {
     return count === 0 ? `- ✅ ${c.name}` : `- ❌ ${c.name} (${count})`;
   });
   const list = lines.join('\n');
-  const n = findings.length;
+  const total = findings.length;
   const failing = new Set(findings.map((f) => f.check)).size;
   const of = `${checks.length - failing} of ${checks.length} pass`;
   return {
     id: 'checks',
     label: 'Checks',
-    summary: `${mark(n)} ${of}, ${plural(n, 'finding')}`,
+    summary: `${mark(total)} ${of}, ${plural(total, 'finding')}`,
     text: `<details><summary>Checks</summary>\n\n${list}\n\n</details>`,
   };
 }
