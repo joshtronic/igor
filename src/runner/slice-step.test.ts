@@ -13,7 +13,7 @@ import {
   step,
   toBuild,
   workflow as w,
-  newWorld as world,
+  createWorld as world,
 } from './world.ts';
 
 const feature = 'igor/1-add-a-dark-mode-feature';
