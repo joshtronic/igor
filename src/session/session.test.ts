@@ -139,10 +139,18 @@ test('a session past shaping leaves the item where it is', async () => {
   await open(setup);
   const said = await open(setup);
   expect(said).toBe(`#${setup.itemId} session closed; still at approve`);
-  expect(setup.calls()[1]).not.toContain('--permission-mode');
   expect(itemState(setup.store, changeWorkflow, setup.itemId).step).toBe(
     'approve',
   );
+});
+
+test('plan mode stays in shaping', async () => {
+  const setup = newSetup(writesPlan);
+  await open(setup);
+  await open(setup);
+  const [shaping, later] = setup.calls();
+  expect(shaping?.join(' ')).toContain(planMode.join(' '));
+  expect(later).not.toContain('--permission-mode');
 });
 
 test("the plans folder never reaches the item's commits", async () => {
