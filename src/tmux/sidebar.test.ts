@@ -74,7 +74,7 @@ function kill(pane: string): void {
 }
 
 async function didAppear(file: string): Promise<boolean> {
-  for (let index = 0; index < 50 && !existsSync(file); index += 1) {
+  for (let i = 0; i < 50 && !existsSync(file); i += 1) {
     await Bun.sleep(100);
   }
   return existsSync(file);
