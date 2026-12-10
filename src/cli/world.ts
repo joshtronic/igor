@@ -52,7 +52,7 @@ async function looped(env: Env, rounds: number): Promise<string[]> {
   return out;
 }
 
-export function newCli(bin = fake, start?: Start): Cli {
+export function createCli(bin = fake, start?: Start): Cli {
   const root = mkdtempSync(join(tmpdir(), 'igor-cli-'));
   const configDir = join(root, 'config');
   mkdirSync(configDir);
@@ -83,7 +83,7 @@ export function newCli(bin = fake, start?: Start): Cli {
 }
 
 export async function started(): Promise<Cli> {
-  const cli = newCli();
+  const cli = createCli();
   expect(
     (
       await cli.run(
