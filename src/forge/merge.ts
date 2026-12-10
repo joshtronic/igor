@@ -3,7 +3,11 @@ import { gh } from './github.ts';
 
 export type Checks =
   | {
-      state: 'pass' | 'pending';
+      names: string[];
+      state: 'pass';
+    }
+  | {
+      state: 'pending';
     }
   | {
       names: string[];
@@ -80,9 +84,14 @@ function bucketsOf(list: unknown[]): Checks {
       state: 'fail',
     };
   }
-  return {
-    state: checks.some((c) => c.bucket === 'pending') ? 'pending' : 'pass',
-  };
+  return checks.some((c) => c.bucket === 'pending')
+    ? {
+        state: 'pending',
+      }
+    : {
+        names: checks.map((c) => String(c.name)),
+        state: 'pass',
+      };
 }
 
 export function prChecks(bin: string, repo: string, n: number): Checks {
@@ -99,6 +108,7 @@ export function prChecks(bin: string, repo: string, n: number): Checks {
   }
   return ran.out.includes('no checks reported')
     ? {
+        names: [],
         state: 'pass',
       }
     : {
