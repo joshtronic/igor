@@ -32,3 +32,24 @@ export function grid(size: number): number {
   }
   return cells;
 }
+
+export function byLength(a: string, b: string): number {
+  return a.length - b.length;
+}
+
+export function chain(): number[] {
+  const a = 1;
+  const b = 2;
+  const c = 3;
+  return [a, b, c];
+}
+
+export function nested(pairs: number[]): number {
+  let total = 0;
+  pairs.forEach((a) => {
+    for (const b of pairs) {
+      total += a * b;
+    }
+  });
+  return total;
+}

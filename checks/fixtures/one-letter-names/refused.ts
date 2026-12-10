@@ -13,8 +13,8 @@ export function first(items: string[]): string {
 }
 
 export function pair({ a }: { a: number }): number {
-  const [b] = [a];
-  return b;
+  const [d] = [a];
+  return d;
 }
 
 export function parsed(text: string): unknown {
@@ -33,4 +33,13 @@ export function counted(size: number): number {
     i += n;
   }
   return i;
+}
+
+export function lone(): number {
+  const a = 1;
+  return a;
+}
+
+export function noPair(b: number, c: number): number {
+  return b + c;
 }
