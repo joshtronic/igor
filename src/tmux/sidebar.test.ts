@@ -14,7 +14,7 @@ import {
 
 const server = `igor-sidebar-${process.pid}`;
 
-const t = tmuxOn(server);
+const tmux = tmuxOn(server);
 
 afterAll(() => {
   stopServer(server);
@@ -31,15 +31,15 @@ function item(id: number): Shown {
 }
 
 function opened(session: string, shown: Shown): void {
-  ensureSession(t, session, {
+  ensureSession(tmux, session, {
     board: 'sleep 63',
     cwd: '/',
   });
-  openItem(t, session, shown);
+  openItem(tmux, session, shown);
 }
 
 function panes(session: string): string[] {
-  return t([
+  return tmux([
     'list-panes',
     '-s',
     '-t',
@@ -51,7 +51,7 @@ function panes(session: string): string[] {
 
 function paneWith(session: string, role: string): string {
   return (
-    t([
+    tmux([
       'list-panes',
       '-s',
       '-t',
@@ -66,7 +66,7 @@ function paneWith(session: string, role: string): string {
 }
 
 function kill(pane: string): void {
-  t([
+  tmux([
     'kill-pane',
     '-t',
     pane,
@@ -83,7 +83,7 @@ async function didAppear(file: string): Promise<boolean> {
 test('a window that lost its sidebar gets it back on the left', () => {
   opened('one', item(7));
   kill(paneWith('one', 'sidebar'));
-  mendWindows(t, 'one', 'sleep 62');
+  mendWindows(tmux, 'one', 'sleep 62');
   expect(panes('one')).toEqual([
     'overview::1',
     '#7 shape:sidebar:1',
@@ -93,7 +93,7 @@ test('a window that lost its sidebar gets it back on the left', () => {
 
 test('a window left with only its sidebar closes', () => {
   opened('two', item(8));
-  const [, , session = ''] = t([
+  const [, , session = ''] = tmux([
     'list-panes',
     '-s',
     '-t',
@@ -102,7 +102,7 @@ test('a window left with only its sidebar closes', () => {
     '#{pane_id}',
   ]).out.split('\n');
   kill(session);
-  mendWindows(t, 'two', 'sleep 62');
+  mendWindows(tmux, 'two', 'sleep 62');
   expect(panes('two')).toEqual([
     'overview::1',
   ]);
@@ -111,7 +111,7 @@ test('a window left with only its sidebar closes', () => {
 test('killing a pane runs the mend command', async () => {
   const file = join(mkdtempSync(join(tmpdir(), 'igor-mend-')), 'ran');
   opened('three', item(9));
-  installMend(t, 'three', `touch ${file}`);
+  installMend(tmux, 'three', `touch ${file}`);
   kill(paneWith('three', 'sidebar'));
   expect(await didAppear(file)).toBe(true);
 });

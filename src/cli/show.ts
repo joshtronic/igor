@@ -4,22 +4,23 @@ import { isRecord } from '../json/index.ts';
 import type { Event, Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 
-function described(e: Event): string {
-  const d = isRecord(e.data) ? e.data : {};
+function described(event: Event): string {
+  const data = isRecord(event.data) ? event.data : {};
   const detail: Record<string, string> = {
-    'artifact.settled': `${d.step}`,
-    'item.abandoned': `${d.reason}`,
-    'item.after': `#${d.after}`,
-    'item.moved': `${d.from} → ${d.to} (${d.outcome})`,
-    'item.restored': `at ${d.step}`,
-    'item.retried': `${d.reason}`,
-    'item.shelved': `${d.reason}`,
-    'pushback.opened': `#${d.pushbackId} at ${d.step}: ${d.note}`,
-    'pushback.resolved': `#${d.pushbackId}`,
-    'run.recorded': `${d.step}`,
-    'run.started': `${d.step}`,
+    'artifact.settled': `${data.step}`,
+    'item.abandoned': `${data.reason}`,
+    'item.after': `#${data.after}`,
+    'item.moved': `${data.from} → ${data.to} (${data.outcome})`,
+    'item.restored': `at ${data.step}`,
+    'item.retried': `${data.reason}`,
+    'item.shelved': `${data.reason}`,
+    'pushback.opened': `#${data.pushbackId} at ${data.step}: ${data.note}`,
+    'pushback.resolved': `#${data.pushbackId}`,
+    'run.recorded': `${data.step}`,
+    'run.started': `${data.step}`,
   };
-  return `  ${e.createdAt}  ${e.type}  ${detail[e.type] ?? ''}`.trimEnd();
+  const what = detail[event.type] ?? '';
+  return `  ${event.createdAt}  ${event.type}  ${what}`.trimEnd();
 }
 
 function indented(value: unknown): string[] {
@@ -47,21 +48,25 @@ function stopped(item: ItemState): string[] {
       ];
 }
 
-function familyLines(s: Store, w: Workflow, item: ItemState): string[] {
+function familyLines(
+  store: Store,
+  workflow: Workflow,
+  item: ItemState,
+): string[] {
   const family = item.family;
   if (family) {
     return [
       `${partOf(family)} of #${family.parent}`,
     ];
   }
-  return childrenOf(s, w, item.id).map(
+  return childrenOf(store, workflow, item.id).map(
     (c) =>
       `${c.family ? partOf(c.family) : ''} #${c.id} ${c.title} · at ${c.step}`,
   );
 }
 
-export function showItem(s: Store, w: Workflow, id: number): string {
-  const item = itemState(s, w, id);
+export function showItem(store: Store, workflow: Workflow, id: number): string {
+  const item = itemState(store, workflow, id);
   const holder = holderOf(item);
   return [
     `#${item.id} ${item.title}`,
@@ -71,7 +76,7 @@ export function showItem(s: Store, w: Workflow, id: number): string {
       : [
           `after #${item.after}`,
         ]),
-    ...familyLines(s, w, item),
+    ...familyLines(store, workflow, item),
     ...stopped(item),
     ...(item.stuck
       ? [
@@ -88,7 +93,7 @@ export function showItem(s: Store, w: Workflow, id: number): string {
     ),
     '',
     'history',
-    ...s
+    ...store
       .events({
         itemId: id,
       })

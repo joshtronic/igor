@@ -18,8 +18,8 @@ function bounce(ctx: Ctx, reason: string): Worked {
   return moved(ctx, 'fail', reason);
 }
 
-function waiting(ctx: Ctx, n: number, bin: string): Worked | undefined {
-  const checks = prChecks(bin, ctx.project.path, n);
+function waiting(ctx: Ctx, prNumber: number, bin: string): Worked | undefined {
+  const checks = prChecks(bin, ctx.project.path, prNumber);
   if (checks.state === 'pass') {
     return undefined;
   }

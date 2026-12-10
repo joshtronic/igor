@@ -6,19 +6,19 @@ import { createItem, itemState, move, settle } from './index.ts';
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function create(): number {
   return createItem(scratch.store(), scratch.projectId(), 'Add a dark mode');
 }
 
 function state(id: number): ReturnType<typeof itemState> {
-  return itemState(scratch.store(), w, id);
+  return itemState(scratch.store(), workflow, id);
 }
 
 function walk(id: number, ...outcomes: Outcome[]): void {
   for (const outcome of outcomes) {
-    move(scratch.store(), w, id, outcome);
+    move(scratch.store(), workflow, id, outcome);
   }
 }
 
@@ -62,7 +62,7 @@ test('a new item has no artifacts and no open pushbacks', () => {
 
 test('settle stores the step’s artifact under its name', () => {
   const id = create();
-  settle(scratch.store(), w, id, {
+  settle(scratch.store(), workflow, id, {
     goal: 'dark mode',
   });
   expect(state(id).artifacts).toEqual({
@@ -74,8 +74,8 @@ test('settle stores the step’s artifact under its name', () => {
 
 test('settling again keeps the latest artifact', () => {
   const id = create();
-  settle(scratch.store(), w, id, 'first');
-  settle(scratch.store(), w, id, 'second');
+  settle(scratch.store(), workflow, id, 'first');
+  settle(scratch.store(), workflow, id, 'second');
   expect(state(id).artifacts).toEqual({
     spec: 'second',
   });
@@ -87,7 +87,7 @@ test('settle refuses a step that makes no artifact, writing nothing', () => {
   const before = scratch.store().events({
     itemId: id,
   }).length;
-  expect(() => settle(scratch.store(), w, id, 'x')).toThrow(
+  expect(() => settle(scratch.store(), workflow, id, 'x')).toThrow(
     /^\[item\] step approve makes no artifact$/,
   );
   expect(

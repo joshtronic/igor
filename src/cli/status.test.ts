@@ -10,7 +10,7 @@ import { statusBar } from './status.ts';
 
 const server = `igor-status-${process.pid}`;
 
-const t = tmuxOn(server);
+const tmux = tmuxOn(server);
 
 afterAll(() => {
   stopServer(server);
@@ -21,7 +21,7 @@ function setUp(session: string): {
   s: Store;
 } {
   const stateDir = mkdtempSync(join(tmpdir(), 'igor-status-'));
-  ensureSession(t, session, {
+  ensureSession(tmux, session, {
     board: 'sleep 67',
     cwd: '/',
   });
@@ -29,15 +29,15 @@ function setUp(session: string): {
     place: {
       session,
       stateDir,
-      t,
       igor: (...args: string[]): string => `sleep 68 # ${args.join(' ')}`,
+      t: tmux,
     },
     s: openStore(stateDir),
   };
 }
 
 function shown(session: string, format: string): string[] {
-  return t([
+  return tmux([
     'list-windows',
     '-t',
     `=${session}`,
@@ -47,17 +47,17 @@ function shown(session: string, format: string): string[] {
 }
 
 test('the status bar refresh opens a worker window per project', () => {
-  const { place, s } = setUp('one');
-  s.addProject({
+  const { place, s: store } = setUp('one');
+  store.addProject({
     name: 'api',
     path: '/usr',
   });
-  statusBar(place, s, []);
-  s.addProject({
+  statusBar(place, store, []);
+  store.addProject({
     name: 'site',
     path: '/',
   });
-  statusBar(place, s, []);
+  statusBar(place, store, []);
   expect(shown('one', '#{window_name}|#{pane_start_command}')).toEqual([
     'overview|"sleep 67"',
     '[api] worker|"sleep 68 # work --project api"',
@@ -66,8 +66,8 @@ test('the status bar refresh opens a worker window per project', () => {
 });
 
 test('the summary counts what needs you and what is working', () => {
-  const { place, s } = setUp('two');
-  statusBar(place, s, [
+  const { place, s: store } = setUp('two');
+  statusBar(place, store, [
     {
       id: 1,
       status: 'stuck',
@@ -83,15 +83,15 @@ test('the summary counts what needs you and what is working', () => {
 });
 
 test('the refresh gives a window back the sidebar it lost', () => {
-  const { place, s } = setUp('three');
-  openItem(t, 'three', {
+  const { place, s: store } = setUp('three');
+  openItem(tmux, 'three', {
     command: 'sleep 69',
     cwd: '/',
     itemId: 4,
     name: '#4 shape',
     sidebar: 'sleep 68 # sidebar',
   });
-  const [, sidebar = ''] = t([
+  const [, sidebar = ''] = tmux([
     'list-panes',
     '-s',
     '-t',
@@ -99,14 +99,14 @@ test('the refresh gives a window back the sidebar it lost', () => {
     '-F',
     '#{pane_id}',
   ]).out.split('\n');
-  t([
+  tmux([
     'kill-pane',
     '-t',
     sidebar,
   ]);
-  statusBar(place, s, []);
+  statusBar(place, store, []);
   expect(
-    t([
+    tmux([
       'list-panes',
       '-t',
       '=three:1',

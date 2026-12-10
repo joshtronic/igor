@@ -45,8 +45,8 @@ function stop(ctx: Ctx, outcome: string, reason: string): Worked {
 
 function prLine(child: ItemState): string {
   const pr = child.artifacts.pr;
-  const n = isRecord(pr) ? `#${String(pr.number)}` : '(no PR)';
-  return `- ${n} ${child.title}`;
+  const label = isRecord(pr) ? `#${String(pr.number)}` : '(no PR)';
+  return `- ${label} ${child.title}`;
 }
 
 function bodyOf(ctx: Ctx, children: ItemState[]): string {
@@ -69,11 +69,11 @@ function cleanUp(ctx: Ctx): void {
   deleteBranch(project.path, `${branchOf(item)}-slices`);
 }
 
-function merged(ctx: Ctx, n: number, branch: string): Worked {
+function merged(ctx: Ctx, prNumber: number, branch: string): Worked {
   const { deps, project } = ctx;
   fetchBranch(project.path, branch);
   const head = headOf(project.path, `origin/${branch}`);
-  const done = mergePr(deps.ghBin ?? 'gh', project.path, n, head);
+  const done = mergePr(deps.ghBin ?? 'gh', project.path, prNumber, head);
   if (!done.ok) {
     return stop(ctx, 'merge_failed', done.out);
   }

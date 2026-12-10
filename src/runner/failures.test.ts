@@ -7,6 +7,7 @@ import { pushBack } from '../pushback/index.ts';
 import { git, hook } from '../testing/index.ts';
 import type { World } from './world.ts';
 import {
+  createWorld,
   fails,
   happy,
   ok,
@@ -14,94 +15,93 @@ import {
   stuck,
   toBuild,
   toReview,
-  w,
-  world,
+  workflow,
 } from './world.ts';
 
 test('a crash stops the item at build, in the inbox', async () => {
-  const x = world();
-  await toBuild(x);
-  expect((await x.work(fails('crash')))?.outcome).toBe('recorded');
-  expect(step(x)).toBe('build');
-  expect(stuck(x)).toContain('the crash');
-  expect(operatorInbox(x.store, w).map((i) => i.id)).toEqual([
-    x.itemId,
+  const world = createWorld();
+  await toBuild(world);
+  expect((await world.work(fails('crash')))?.outcome).toBe('recorded');
+  expect(step(world)).toBe('build');
+  expect(stuck(world)).toContain('the crash');
+  expect(operatorInbox(world.store, workflow).map((i) => i.id)).toEqual([
+    world.itemId,
   ]);
 });
 
 test('an outage waits, retries, then moves on, never stuck', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work(fails('api_unavailable'));
-  expect(stuck(x)).toBeNull();
-  expect(await x.work()).toBeNull();
-  x.clock.now = new Date('2026-12-04T08:01:01.000Z');
-  await x.work();
-  expect(step(x)).toBe('gates');
-  expect(stuck(x)).toBeNull();
+  const world = createWorld();
+  await toBuild(world);
+  await world.work(fails('api_unavailable'));
+  expect(stuck(world)).toBeNull();
+  expect(await world.work()).toBeNull();
+  world.clock.now = new Date('2026-12-04T08:01:01.000Z');
+  await world.work();
+  expect(step(world)).toBe('gates');
+  expect(stuck(world)).toBeNull();
 });
 
 test('four outages in a row mark the item stuck', async () => {
-  const x = world();
-  await toBuild(x);
+  const world = createWorld();
+  await toBuild(world);
   for (const minute of [
     '00',
     '02',
     '08',
     '24',
   ]) {
-    x.clock.now = new Date(`2026-12-04T08:${minute}:00.000Z`);
-    await x.work(fails('api_unavailable'));
+    world.clock.now = new Date(`2026-12-04T08:${minute}:00.000Z`);
+    await world.work(fails('api_unavailable'));
   }
-  expect(stuck(x)).toContain('the api_unavailable');
+  expect(stuck(world)).toContain('the api_unavailable');
 });
 
 test('a usage limit waits until it resets', async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work(
+  const world = createWorld();
+  await toBuild(world);
+  await world.work(
     fails('usage_limit', {
       retryAt: '2026-12-04T12:00:00.000Z',
     }),
   );
-  x.clock.now = new Date('2026-12-04T11:59:00.000Z');
-  expect(await x.work()).toBeNull();
-  x.clock.now = new Date('2026-12-04T12:00:01.000Z');
-  await x.work();
-  expect(step(x)).toBe('gates');
+  world.clock.now = new Date('2026-12-04T11:59:00.000Z');
+  expect(await world.work()).toBeNull();
+  world.clock.now = new Date('2026-12-04T12:00:01.000Z');
+  await world.work();
+  expect(step(world)).toBe('gates');
 });
 
 test('an artifact failing its format check stops the item', async () => {
-  const x = world();
-  await x.work({
+  const world = createWorld();
+  await world.work({
     ...happy,
     shape: ok('Banana.'),
   });
-  expect(step(x)).toBe('shape');
-  expect(stuck(x)).toContain('spec should be an object');
+  expect(step(world)).toBe('shape');
+  expect(stuck(world)).toContain('spec should be an object');
 });
 
 test('the build run is told every open pushback', async () => {
-  const x = world();
-  await toBuild(x);
-  x.store.append({
+  const world = createWorld();
+  await toBuild(world);
+  world.store.append({
     data: {
       note: 'Use the system setting too',
       pushbackId: 1,
       step: 'build',
     },
-    itemId: x.itemId,
+    itemId: world.itemId,
     type: 'pushback.opened',
   });
-  await x.work();
-  expect(x.seen[1]?.context).toContain('Use the system setting too');
-  expect(x.seen[1]?.context).toContain('A dark mode');
+  await world.work();
+  expect(world.seen[1]?.context).toContain('Use the system setting too');
+  expect(world.seen[1]?.context).toContain('A dark mode');
 });
 
 test("the build run's summary is capped at 600 characters", async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work({
+  const world = createWorld();
+  await toBuild(world);
+  await world.work({
     ...happy,
     build: ok({
       commit: 'feat: add a dark mode',
@@ -109,15 +109,20 @@ test("the build run's summary is capped at 600 characters", async () => {
       summary: 'x'.repeat(700),
     }),
   });
-  const build = itemState(x.store, w, x.itemId).artifacts.build;
+  const build = itemState(world.store, workflow, world.itemId).artifacts.build;
   expect(JSON.stringify(build)).toContain(`${'x'.repeat(600)}…"`);
 });
 
 test('a build closes the pushbacks it says it resolved', async () => {
-  const x = world();
-  await toReview(x);
-  const id = pushBack(x.store, w, x.itemId, 'Add a test for the toggle');
-  await x.work({
+  const world = createWorld();
+  await toReview(world);
+  const id = pushBack(
+    world.store,
+    workflow,
+    world.itemId,
+    'Add a test for the toggle',
+  );
+  await world.work({
     ...happy,
     build: ok({
       commit: 'test: cover the toggle',
@@ -132,13 +137,15 @@ test('a build closes the pushbacks it says it resolved', async () => {
       summary: 'Added the test.',
     }),
   });
-  expect(itemState(x.store, w, x.itemId).openPushbacks).toEqual([]);
+  expect(itemState(world.store, workflow, world.itemId).openPushbacks).toEqual(
+    [],
+  );
 });
 
 test('a failing commit hook sends the build back with its output', async () => {
-  const x = world();
+  const world = createWorld();
   hook(
-    x.repo,
+    world.repo,
     'pre-commit',
     [
       'f="$(git rev-parse --git-common-dir)/hooked"',
@@ -148,35 +155,35 @@ test('a failing commit hook sends the build back with its output', async () => {
       'exit 1',
     ].join('\n'),
   );
-  await toBuild(x);
-  await x.work();
-  expect(step(x)).toBe('build');
-  expect(stuck(x)).toBeNull();
-  await x.work();
-  expect(x.seen.at(-1)?.context).toContain('no secrets please');
-  expect(step(x)).toBe('gates');
+  await toBuild(world);
+  await world.work();
+  expect(step(world)).toBe('build');
+  expect(stuck(world)).toBeNull();
+  await world.work();
+  expect(world.seen.at(-1)?.context).toContain('no secrets please');
+  expect(step(world)).toBe('gates');
 });
 
 test("Igor commits the build with the build's own message", async () => {
-  const x = world();
-  await toBuild(x);
-  await x.work();
+  const world = createWorld();
+  await toBuild(world);
+  await world.work();
   expect(
-    git(x.repo, 'log', '-1', '--format=%s', 'igor/1-add-a-dark-mode'),
+    git(world.repo, 'log', '-1', '--format=%s', 'igor/1-add-a-dark-mode'),
   ).toBe('feat: add a dark mode toggle');
 });
 
 test('a commit-msg hook refusing it sends the build back', async () => {
-  const x = world();
+  const world = createWorld();
   hook(
-    x.repo,
+    world.repo,
     'commit-msg',
     'grep -q "^fix: " "$1" || { echo "use fix:" >&2; exit 1; }',
   );
-  await toBuild(x);
-  await x.work();
-  expect(step(x)).toBe('build');
-  await x.work({
+  await toBuild(world);
+  await world.work();
+  expect(step(world)).toBe('build');
+  await world.work({
     ...happy,
     build: ok({
       commit: 'fix: add a dark mode toggle',
@@ -184,61 +191,61 @@ test('a commit-msg hook refusing it sends the build back', async () => {
       summary: 'Retitled.',
     }),
   });
-  expect(x.seen.at(-1)?.context).toContain('use fix:');
-  expect(step(x)).toBe('gates');
+  expect(world.seen.at(-1)?.context).toContain('use fix:');
+  expect(step(world)).toBe('gates');
 });
 
 test('commit hooks failing twice in a row stop the item', async () => {
-  const x = world();
-  hook(x.repo, 'pre-commit', 'echo no secrets please >&2\nexit 1');
-  await toBuild(x);
-  await x.work();
-  await x.work();
-  expect(stuck(x)).toContain('no secrets please');
-  expect(stuck(x)).toContain('twice in a row');
+  const world = createWorld();
+  hook(world.repo, 'pre-commit', 'echo no secrets please >&2\nexit 1');
+  await toBuild(world);
+  await world.work();
+  await world.work();
+  expect(stuck(world)).toContain('no secrets please');
+  expect(stuck(world)).toContain('twice in a row');
 });
 
 test("a gate failure is in the next build run's context", async () => {
-  const x = world();
-  const file = join(x.repo, '.igor', 'config.json');
+  const world = createWorld();
+  const file = join(world.repo, '.igor', 'config.json');
   const cfg = readFileSync(file, 'utf8').replace(
     '"true"',
     '"sh", "-c", "echo broken thing; exit 1"',
   );
   writeFileSync(file, cfg);
-  await toBuild(x);
-  await x.work();
-  await x.work();
-  expect(step(x)).toBe('build');
-  await x.work();
-  const context = x.seen.at(-1)?.context ?? '';
+  await toBuild(world);
+  await world.work();
+  await world.work();
+  expect(step(world)).toBe('build');
+  await world.work();
+  const context = world.seen.at(-1)?.context ?? '';
   expect(context).toContain('The gates failed');
   expect(context).toContain('broken thing');
 });
 
 async function failingGates(): Promise<World> {
-  const x = world();
-  const file = join(x.repo, '.igor', 'config.json');
+  const world = createWorld();
+  const file = join(world.repo, '.igor', 'config.json');
   const cfg = readFileSync(file, 'utf8').replace('"true"', '"false"');
   writeFileSync(file, cfg);
-  await toBuild(x);
-  return x;
+  await toBuild(world);
+  return world;
 }
 
 test('failed gates say which gate, on the item and in the result', async () => {
-  const x = await failingGates();
-  await x.work();
-  expect((await x.work())?.reason).toBe('tests (exit 1)');
-  expect(itemState(x.store, w, x.itemId).bounced).toEqual({
+  const world = await failingGates();
+  await world.work();
+  expect((await world.work())?.reason).toBe('tests (exit 1)');
+  expect(itemState(world.store, workflow, world.itemId).bounced).toEqual({
     reason: 'tests (exit 1)',
     step: 'gates',
   });
 });
 
 test('a later success clears the failure', async () => {
-  const x = await failingGates();
-  await x.work();
-  await x.work();
-  await x.work();
-  expect(itemState(x.store, w, x.itemId).bounced).toBeNull();
+  const world = await failingGates();
+  await world.work();
+  await world.work();
+  await world.work();
+  expect(itemState(world.store, workflow, world.itemId).bounced).toBeNull();
 });

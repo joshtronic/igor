@@ -45,8 +45,8 @@ function runOne(
       exitCode: ran.exitCode,
       ok: ran.exitCode === 0,
     };
-  } catch (e) {
-    const why = e instanceof Error ? e.message : String(e);
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
     writeFileSync(log, `not found: ${gate.cmd[0]}\n${why}\n`);
     return result;
   }

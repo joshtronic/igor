@@ -143,23 +143,23 @@ export function findOpenPr(bin: string, repo: string, branch: string): Found {
 export function closePr(
   bin: string,
   repo: string,
-  n: number,
+  prNumber: number,
   comment: string,
 ): Ran {
   return gh(bin, repo, [
     'pr',
     'close',
-    String(n),
+    String(prNumber),
     '--comment',
     comment,
   ]);
 }
 
-export function reopenPr(bin: string, repo: string, n: number): Ran {
+export function reopenPr(bin: string, repo: string, prNumber: number): Ran {
   return gh(bin, repo, [
     'pr',
     'reopen',
-    String(n),
+    String(prNumber),
   ]);
 }
 

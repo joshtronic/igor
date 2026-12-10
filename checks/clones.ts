@@ -102,8 +102,9 @@ function windows(files: Token[][], size: number): Map<string, At[]> {
   return seen;
 }
 
-function pairKey(a: At, b: At, shift = 0): string {
-  return `${a.file}:${a.index + shift}:${b.file}:${b.index + shift}`;
+function pairKey(first: At, second: At, shift = 0): string {
+  const firstKey = `${first.file}:${first.index + shift}`;
+  return `${firstKey}:${second.file}:${second.index + shift}`;
 }
 
 function pairs(
@@ -118,12 +119,12 @@ function pairs(
     At,
   ][] = [];
   for (const spots of seen.values()) {
-    spots.forEach((a, i) => {
-      for (const b of spots.slice(i + 1)) {
-        if (a.file !== b.file || b.index - a.index >= size) {
+    spots.forEach((first, i) => {
+      for (const second of spots.slice(i + 1)) {
+        if (first.file !== second.file || second.index - first.index >= size) {
           out.push([
-            a,
-            b,
+            first,
+            second,
           ]);
         }
       }
@@ -143,8 +144,10 @@ function spot(files: Named[], at: At, length: number): Spot {
   };
 }
 
-function cap(a: At, b: At, length: number): number {
-  return a.file === b.file ? Math.min(length, b.index - a.index) : length;
+function cap(first: At, second: At, length: number): number {
+  return first.file === second.file
+    ? Math.min(length, second.index - first.index)
+    : length;
 }
 
 export function findClones(
@@ -160,18 +163,18 @@ export function findClones(
   const found = pairs(windows(lists, size), size);
   const known = new Set(found.map(([a, b]) => pairKey(a, b)));
   const clones: Clone[] = [];
-  for (const [a, b] of found) {
-    if (known.has(pairKey(a, b, -1))) {
+  for (const [first, second] of found) {
+    if (known.has(pairKey(first, second, -1))) {
       continue;
     }
     let run = 1;
-    while (known.has(pairKey(a, b, run))) {
+    while (known.has(pairKey(first, second, run))) {
       run += 1;
     }
-    const length = cap(a, b, run - 1 + size);
+    const length = cap(first, second, run - 1 + size);
     clones.push({
-      a: spot(files, a, length),
-      b: spot(files, b, length),
+      a: spot(files, first, length),
+      b: spot(files, second, length),
       tokens: length,
     });
   }

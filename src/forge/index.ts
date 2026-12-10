@@ -30,8 +30,8 @@ export function forgeOf(url: string): Forge | undefined {
   return known[hostOf(url) ?? ''];
 }
 
-export function isForge(v: unknown): v is Forge {
-  return forges.some((f) => f === v);
+export function isForge(value: unknown): value is Forge {
+  return forges.some((f) => f === value);
 }
 
 export type { PrArtifacts } from './body.ts';

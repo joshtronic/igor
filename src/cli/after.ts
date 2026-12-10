@@ -3,12 +3,12 @@ import { changeWorkflow } from '../workflow/index.ts';
 import type { Ctx } from './ctx.ts';
 import { idOf, usage } from './ctx.ts';
 
-export function afterCommand(c: Ctx): number {
-  const [id, other] = c.args.map(idOf);
-  if (c.args.length !== 2 || id === undefined || other === undefined) {
-    return usage(c, 'after <id> <other id>');
+export function afterCommand(ctx: Ctx): number {
+  const [id, other] = ctx.args.map(idOf);
+  if (ctx.args.length !== 2 || id === undefined || other === undefined) {
+    return usage(ctx, 'after <id> <other id>');
   }
-  setAfter(c.store, changeWorkflow, id, other);
-  c.io.out(`#${id} after #${other}`);
+  setAfter(ctx.store, changeWorkflow, id, other);
+  ctx.io.out(`#${id} after #${other}`);
   return 0;
 }

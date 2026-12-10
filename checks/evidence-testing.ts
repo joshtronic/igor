@@ -61,16 +61,16 @@ function noTests(): Tested {
   };
 }
 
-function testsPart(t: TestChanges): Part {
+function testsPart(changes: TestChanges): Part {
   return {
     id: 'tests',
     label: 'Tests',
-    summary: testCount(t),
+    summary: testCount(changes),
     text: paragraphs([
       '### Testing',
-      `🧮 Tests: ${testCount(t)}`,
-      testList(t),
-      movedList(t),
+      `🧮 Tests: ${testCount(changes)}`,
+      testList(changes),
+      movedList(changes),
     ]),
   };
 }
@@ -81,20 +81,28 @@ function redPart(
   shown: Listed,
   broke?: Breach,
 ): Part {
-  const n = shown.failed;
+  const failed = shown.failed;
   const warning =
-    n === 0
+    failed === 0
       ? "\n\n⚠️ These tests pass without the change, so they don't show it."
       : '';
-  const of = `${n} of ${shown.lines.length}`;
+  const of = `${failed} of ${shown.lines.length}`;
   const skipped = `${shown.skipped} skipped`;
+  const mark = failed > 0 ? '❌' : '⚠️';
   return {
     id: 'red',
     label: 'Red',
     summary:
-      broke?.summary
-      ?? `${n > 0 ? '❌' : '⚠️'} ${of} fail before the change, ${skipped}`,
-    text: `${heading}\n\n${block}${broke ? `\n\n${broke.text}` : warning}`,
+      broke?.summary ?? `${mark} ${of} fail before the change, ${skipped}`,
+    text: `${heading}
+
+${block}${
+  broke
+    ? `
+
+${broke.text}`
+    : warning
+}`,
   };
 }
 
@@ -111,7 +119,11 @@ function greenPart(block: string, shown: Listed): Part {
   };
 }
 
-export function redGreen(root: string, base: string, t: TestChanges): Tested {
+export function redGreen(
+  root: string,
+  base: string,
+  changes: TestChanges,
+): Tested {
   const files = changedFiles(root, base);
   const tests = files.filter(isTest);
   if (tests.length === 0) {
@@ -123,16 +135,16 @@ export function redGreen(root: string, base: string, t: TestChanges): Tested {
     ...tests,
   ];
   const red = atBase(root, base, files);
-  const redShown = listed(t, red);
+  const redShown = listed(changes, red);
   const green = runTests(root, tests);
-  const greenShown = listed(t, green);
+  const greenShown = listed(changes, green);
   const at = shortRef(root, base);
   const heading = `#### 🔴 Red: before the change (\`${at}\`)`;
-  const broke = breach(commitRule(root, base), t, red);
+  const broke = breach(commitRule(root, base), changes, red);
   return {
     green: greenPart(testBlock(parts, green, greenShown), greenShown),
     red: redPart(heading, testBlock(parts, red, redShown), redShown, broke),
-    tests: testsPart(t),
+    tests: testsPart(changes),
   };
 }
 

@@ -6,7 +6,7 @@ import { createItem, itemState, move, retry } from './index.ts';
 
 const scratch = scratchStore();
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 function create(): number {
   return createItem(scratch.store(), scratch.projectId(), 'Add a dark mode');
@@ -14,12 +14,12 @@ function create(): number {
 
 function walk(id: number, ...outcomes: Outcome[]): void {
   for (const outcome of outcomes) {
-    move(scratch.store(), w, id, outcome);
+    move(scratch.store(), workflow, id, outcome);
   }
 }
 
 function stuck(id: number): string | null {
-  return itemState(scratch.store(), w, id).stuck;
+  return itemState(scratch.store(), workflow, id).stuck;
 }
 
 function ran(id: number, step: string, result: unknown): void {
@@ -93,7 +93,7 @@ test('a later good run clears a failed one', () => {
 test('retry clears stuck and records why', () => {
   const id = create();
   walk(id, ...toGates, 'fail', 'success', 'fail');
-  retry(scratch.store(), w, id, 'lint config was wrong; fixed');
+  retry(scratch.store(), workflow, id, 'lint config was wrong; fixed');
   expect(stuck(id)).toBeNull();
   const last = scratch
     .store()
@@ -111,11 +111,11 @@ test('retry clears stuck and records why', () => {
 
 test('retry refuses an item that is not stuck, and needs a reason', () => {
   const id = create();
-  expect(() => retry(scratch.store(), w, id, 'why not')).toThrow(
+  expect(() => retry(scratch.store(), workflow, id, 'why not')).toThrow(
     /^\[item\] item #1 is not stuck$/,
   );
   walk(id, ...toGates, 'fail', 'success', 'fail');
-  expect(() => retry(scratch.store(), w, id, ' ')).toThrow(
+  expect(() => retry(scratch.store(), workflow, id, ' ')).toThrow(
     /^\[item\] a retry needs a reason$/,
   );
 });

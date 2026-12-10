@@ -46,39 +46,39 @@ function fail(message: string): never {
   throw new IgorError('workflow', message);
 }
 
-function isOutcome(v: string): v is Outcome {
-  return outcomes.some((o) => o === v);
+function isOutcome(value: string): value is Outcome {
+  return outcomes.some((o) => o === value);
 }
 
-function text(v: unknown, what: string): string {
-  if (typeof v !== 'string' || v === '') {
+function text(value: unknown, what: string): string {
+  if (typeof value !== 'string' || value === '') {
     fail(`${what} must be a non-empty string`);
   }
-  return v;
+  return value;
 }
 
 function onlyKeys(
-  v: Record<string, unknown>,
+  record: Record<string, unknown>,
   keys: string[],
   what: string,
 ): void {
-  const extra = Object.keys(v).filter((k) => !keys.includes(k));
+  const extra = Object.keys(record).filter((k) => !keys.includes(k));
   if (extra.length > 0) {
     fail(`${what} has unknown fields: ${extra.join(', ')}`);
   }
 }
 
-function actor(v: unknown, step: string): Actor {
+function actor(value: unknown, step: string): Actor {
   const what = `step ${step} actor`;
-  if (!isRecord(v)) {
+  if (!isRecord(value)) {
     fail(`${what} must be an object with a type`);
   }
-  const type = actorTypes.find((t) => t === v.type);
+  const type = actorTypes.find((t) => t === value.type);
   if (type === undefined) {
-    fail(`${what} has unknown type ${JSON.stringify(v.type)}`);
+    fail(`${what} has unknown type ${JSON.stringify(value.type)}`);
   }
   onlyKeys(
-    v,
+    value,
     [
       'type',
     ],
@@ -89,12 +89,12 @@ function actor(v: unknown, step: string): Actor {
   };
 }
 
-function edges(v: unknown, step: string): Partial<Record<Outcome, string>> {
-  if (!isRecord(v)) {
+function edges(value: unknown, step: string): Partial<Record<Outcome, string>> {
+  if (!isRecord(value)) {
     fail(`step ${step} next must be an object`);
   }
   const next: Partial<Record<Outcome, string>> = {};
-  for (const [outcome, target] of Object.entries(v)) {
+  for (const [outcome, target] of Object.entries(value)) {
     if (!isOutcome(outcome)) {
       fail(`step ${step} has unknown outcome ${outcome}`);
     }
@@ -103,18 +103,18 @@ function edges(v: unknown, step: string): Partial<Record<Outcome, string>> {
   return next;
 }
 
-function step(v: unknown): Step {
-  if (!isRecord(v)) {
+function step(value: unknown): Step {
+  if (!isRecord(value)) {
     fail('each step must be an object');
   }
-  const name = text(v.name, 'step name');
+  const name = text(value.name, 'step name');
   const parsed: Step = {
     name,
-    actor: actor(v.actor, name),
-    next: edges(v.next, name),
+    actor: actor(value.actor, name),
+    next: edges(value.next, name),
   };
-  if (v.artifact !== undefined) {
-    parsed.artifact = text(v.artifact, `step ${name} artifact`);
+  if (value.artifact !== undefined) {
+    parsed.artifact = text(value.artifact, `step ${name} artifact`);
   }
   return parsed;
 }
@@ -129,19 +129,19 @@ export function loadWorkflow(json: unknown): Workflow {
     steps: json.steps.map(step),
   };
   const names = new Set<string>();
-  for (const s of workflow.steps) {
-    if (names.has(s.name)) {
-      fail(`duplicate step ${s.name}`);
+  for (const entry of workflow.steps) {
+    if (names.has(entry.name)) {
+      fail(`duplicate step ${entry.name}`);
     }
-    names.add(s.name);
+    names.add(entry.name);
   }
   if (!names.has(workflow.first)) {
     fail(`first step ${workflow.first} does not exist`);
   }
-  for (const s of workflow.steps) {
-    for (const target of Object.values(s.next)) {
+  for (const entry of workflow.steps) {
+    for (const target of Object.values(entry.next)) {
       if (target !== 'done' && !names.has(target)) {
-        fail(`step ${s.name} goes to ${target}, which does not exist`);
+        fail(`step ${entry.name} goes to ${target}, which does not exist`);
       }
     }
   }
@@ -151,13 +151,13 @@ export function loadWorkflow(json: unknown): Workflow {
 export const changeWorkflow: Workflow = loadWorkflow(change);
 
 export function nextStep(
-  w: Workflow,
+  workflow: Workflow,
   from: string,
   outcome: Outcome,
 ): string | null {
-  const current = w.steps.find((s) => s.name === from);
+  const current = workflow.steps.find((s) => s.name === from);
   if (!current) {
-    fail(`workflow ${w.name} has no step ${from}`);
+    fail(`workflow ${workflow.name} has no step ${from}`);
   }
   return current.next[outcome] ?? null;
 }

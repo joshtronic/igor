@@ -34,8 +34,8 @@ function gateNotes(item: ItemState): string[] {
   ];
 }
 
-function hookNote(s: Store, item: ItemState): string[] {
-  const last = runsAt(s, item).at(-1);
+function hookNote(store: Store, item: ItemState): string[] {
+  const last = runsAt(store, item).at(-1);
   if (last?.outcome !== 'hook_failed') {
     return [];
   }
@@ -46,8 +46,8 @@ function hookNote(s: Store, item: ItemState): string[] {
   ];
 }
 
-function conflictNote(s: Store, item: ItemState): string[] {
-  const conflicts = runsOf(s, item.id, 'gates').at(-1)?.conflicts;
+function conflictNote(store: Store, item: ItemState): string[] {
+  const conflicts = runsOf(store, item.id, 'gates').at(-1)?.conflicts;
   if (item.step !== 'build' || !isRecord(conflicts)) {
     return [];
   }
@@ -63,11 +63,11 @@ function conflictNote(s: Store, item: ItemState): string[] {
   ];
 }
 
-export function failureNotes(s: Store, item: ItemState): string[] {
+export function failureNotes(store: Store, item: ItemState): string[] {
   return [
     ...gateNotes(item),
-    ...hookNote(s, item),
-    ...conflictNote(s, item),
+    ...hookNote(store, item),
+    ...conflictNote(store, item),
   ];
 }
 
