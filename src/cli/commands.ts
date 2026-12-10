@@ -20,7 +20,7 @@ import { work } from './work.ts';
 
 export type { Ctx, Env, Io };
 
-const w = changeWorkflow;
+const workflow = changeWorkflow;
 
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
@@ -40,25 +40,25 @@ function gateOf(arg: string): GateCommand | undefined {
       };
 }
 
-function init(c: Ctx): number {
+function init(ctx: Ctx): number {
   const gates: GateCommand[] = [];
   const paths: string[] = [];
   let forge: Forge | undefined;
-  for (let i = 0; i < c.args.length; i += 1) {
-    const arg = c.args[i] ?? '';
-    const value = c.args[i + 1] ?? '';
+  for (let index = 0; index < ctx.args.length; index += 1) {
+    const arg = ctx.args[index] ?? '';
+    const value = ctx.args[index + 1] ?? '';
     if (
       [
         '--forge',
         '--gate',
       ].includes(arg)
     ) {
-      i += 1;
+      index += 1;
     }
     if (arg === '--forge') {
       forge = isForge(value) ? value : undefined;
       if (forge === undefined) {
-        return usage(c, initUsage);
+        return usage(ctx, initUsage);
       }
       continue;
     }
@@ -68,72 +68,72 @@ function init(c: Ctx): number {
     }
     const gate = gateOf(value);
     if (gate === undefined) {
-      return usage(c, initUsage);
+      return usage(ctx, initUsage);
     }
     gates.push(gate);
   }
-  const project = initProject(c.store, paths[0] ?? c.env.cwd, gates, forge);
-  c.io.out(`registered ${project.name} (${project.path})`);
+  const project = initProject(ctx.store, paths[0] ?? ctx.env.cwd, gates, forge);
+  ctx.io.out(`registered ${project.name} (${project.path})`);
   return 0;
 }
 
-async function idea(c: Ctx): Promise<number> {
-  const isAfter = c.args[0] === '--after';
-  const after = isAfter ? idOf(c.args[1]) : undefined;
-  const text = await textOf(c, c.args.slice(isAfter ? 2 : 0));
+async function idea(ctx: Ctx): Promise<number> {
+  const isAfter = ctx.args[0] === '--after';
+  const after = isAfter ? idOf(ctx.args[1]) : undefined;
+  const text = await textOf(ctx, ctx.args.slice(isAfter ? 2 : 0));
   if (text === '' || (isAfter && after === undefined)) {
-    return usage(c, 'idea [--after <id>] <text>');
+    return usage(ctx, 'idea [--after <id>] <text>');
   }
-  const repo = gitOutput(c.env.cwd, [
+  const repo = gitOutput(ctx.env.cwd, [
     'rev-parse',
     '--show-toplevel',
   ])?.trim();
-  const project = c.store.projects().find((p) => p.path === repo);
+  const project = ctx.store.projects().find((p) => p.path === repo);
   if (!project) {
     refuse('this repo is not registered; run igor init first');
   }
-  const id = c.store.transaction(() => {
-    const made = createItem(c.store, project.id, text);
+  const id = ctx.store.transaction(() => {
+    const made = createItem(ctx.store, project.id, text);
     if (after !== undefined) {
-      setAfter(c.store, w, made, after);
+      setAfter(ctx.store, workflow, made, after);
     }
     return made;
   });
   const note = after === undefined ? '' : ` (after #${after})`;
-  c.io.out(`#${id} ${itemState(c.store, w, id).title}${note}`);
+  ctx.io.out(`#${id} ${itemState(ctx.store, workflow, id).title}${note}`);
   return 0;
 }
 
-function inbox(c: Ctx): number {
-  const at = c.args.indexOf('-p');
-  const projects = at < 0 ? undefined : (c.args[at + 1] ?? '').split(',');
+function inbox(ctx: Ctx): number {
+  const at = ctx.args.indexOf('-p');
+  const projects = at < 0 ? undefined : (ctx.args[at + 1] ?? '').split(',');
   const names = new Map(
-    c.store.projects().map((p) => [
+    ctx.store.projects().map((p) => [
       p.id,
       p.name,
     ]),
   );
-  const items = operatorInbox(c.store, w, {
+  const items = operatorInbox(ctx.store, workflow, {
     projects,
   });
-  for (const i of items) {
-    const stuck = i.stuck ? `  (stuck: ${i.stuck})` : '';
-    c.io.out(
-      `#${i.id}  ${names.get(i.projectId)}  ${i.step}  ${i.title}${stuck}`,
-    );
+  for (const item of items) {
+    const stuck = item.stuck ? `  (stuck: ${item.stuck})` : '';
+    const where = `${names.get(item.projectId)}  ${item.step}`;
+    ctx.io.out(`#${item.id}  ${where}  ${item.title}${stuck}`);
   }
   if (items.length === 0) {
-    c.io.out('nothing needs you');
+    ctx.io.out('nothing needs you');
   }
   return 0;
 }
 
-function approve(c: Ctx, id: number): string {
-  const { step, with: actor } = itemState(c.store, w, id);
+function approve(ctx: Ctx, id: number): string {
+  const { step, with: actor } = itemState(ctx.store, workflow, id);
   if (actor?.type !== 'operator') {
     refuse(`item #${id} at ${step} is not waiting on you`);
   }
-  return `#${id} approved; now at ${move(c.store, w, id, 'approve').step}`;
+  const moved = move(ctx.store, workflow, id, 'approve');
+  return `#${id} approved; now at ${moved.step}`;
 }
 
 const commands: Record<string, Command> = {
@@ -146,14 +146,14 @@ const commands: Record<string, Command> = {
   after: afterCommand,
   approve: onItem('approve <id>', 'none', approve),
   push: onItem('push <id> <note>', 'stdin', (c, id, note) => {
-    pushBack(c.store, w, id, note);
-    return `#${id} pushed back to ${itemState(c.store, w, id).step}`;
+    pushBack(c.store, workflow, id, note);
+    return `#${id} pushed back to ${itemState(c.store, workflow, id).step}`;
   }),
   retry: onItem('retry <id> <reason>', 'args', (c, id, reason) => {
-    retry(c.store, w, id, reason);
+    retry(c.store, workflow, id, reason);
     return `#${id} retried`;
   }),
-  show: onItem('show <id>', 'none', (c, id) => showItem(c.store, w, id)),
+  show: onItem('show <id>', 'none', (c, id) => showItem(c.store, workflow, id)),
 };
 
 export const commandNames = Object.keys(commands);
@@ -182,11 +182,11 @@ export async function runCommand(
       io,
       store,
     });
-  } catch (e) {
-    if (e instanceof IgorError) {
-      io.err(`igor: ${e.message.replace(/^\[\w+\] /, '')}`);
+  } catch (error) {
+    if (error instanceof IgorError) {
+      io.err(`igor: ${error.message.replace(/^\[\w+\] /, '')}`);
       return 1;
     }
-    throw e;
+    throw error;
   }
 }
