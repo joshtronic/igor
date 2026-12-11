@@ -4,7 +4,17 @@ import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { forgeNames, forges } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
-import { checkForge, initProject, requireOrigin } from '../project/index.ts';
+import type { Command, GateChoice, PackageManager } from '../project/index.ts';
+import {
+  checkForge,
+  gateChoices,
+  initProject,
+  lockfiles,
+  packageManagerOf,
+  packageManagers,
+  requireOrigin,
+  scriptsOf,
+} from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { refuse } from './ctx.ts';
 
@@ -60,14 +70,96 @@ async function chooseForge(deps: RegisterDeps, repo: string): Promise<Forge> {
   return checkForge(forges[index] ?? 'github');
 }
 
+function sourceOf(repo: string, manager: PackageManager): string {
+  return (
+    Object.keys(lockfiles).find(
+      (file) => lockfiles[file] === manager && existsSync(join(repo, file)),
+    ) ?? 'package.json'
+  );
+}
+
+async function chooseManager(
+  deps: RegisterDeps,
+  repo: string,
+): Promise<PackageManager | undefined> {
+  if (!existsSync(join(repo, 'package.json'))) {
+    return undefined;
+  }
+  const found = packageManagerOf(repo);
+  const index = await pick(
+    deps,
+    found
+      ? `Package manager (from ${sourceOf(repo, found)})`
+      : 'Package manager',
+    [
+      ...packageManagers,
+    ],
+    found && packageManagers.indexOf(found),
+  );
+  return packageManagers[index];
+}
+
+async function chooseGate(
+  deps: RegisterDeps,
+  name: string,
+  title: string,
+  choices: GateChoice[],
+): Promise<Command[]> {
+  const options = [
+    ...choices.map(
+      (choice) => `${choice.cmd.join(' ')} (script: ${choice.script})`,
+    ),
+    'Custom…',
+    'None',
+  ];
+  const index = await pick(
+    deps,
+    title,
+    options,
+    choices.length > 0 ? 0 : options.length - 1,
+  );
+  const cmd =
+    index === choices.length
+      ? (await answer(deps, 'Command: ')).split(' ').filter(Boolean)
+      : (choices[index]?.cmd ?? []);
+  return cmd.length > 0
+    ? [
+        {
+          cmd,
+          name,
+        },
+      ]
+    : [];
+}
+
+async function chooseGates(
+  deps: RegisterDeps,
+  repo: string,
+): Promise<Command[]> {
+  const manager = await chooseManager(deps, repo);
+  const choices = manager
+    ? gateChoices(scriptsOf(repo), manager)
+    : {
+        lint: [],
+        tests: [],
+        types: [],
+      };
+  return [
+    ...(await chooseGate(deps, 'tests', 'Tests', choices.tests)),
+    ...(await chooseGate(deps, 'lint', 'Lint', choices.lint)),
+    ...(await chooseGate(deps, 'types', 'Types', choices.types)),
+  ];
+}
+
 async function register(deps: RegisterDeps, repo: string): Promise<void> {
   const hasConfig = existsSync(join(repo, '.igor', 'config.json'));
   const forge = hasConfig ? undefined : await chooseForge(deps, repo);
-  const project = initProject(deps.store, repo, [], forge);
-  deps.out(
-    `registered ${project.name} (${project.path}); `
-      + '.igor/config.json is written but not committed',
-  );
+  const gates = hasConfig ? [] : await chooseGates(deps, repo);
+  const project = initProject(deps.store, repo, gates, forge);
+  const written = hasConfig
+    ? ''
+    : '; .igor/config.json is written but not committed';
+  deps.out(`registered ${project.name} (${project.path})${written}`);
 }
 
 export async function offerRegister(deps: RegisterDeps): Promise<void> {
