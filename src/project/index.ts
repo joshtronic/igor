@@ -244,3 +244,12 @@ export function initProject(
     })
   );
 }
+
+export type { GateChoice, Origin, PackageManager } from './detect.ts';
+export {
+  gateChoices,
+  lockfiles,
+  packageManagerOf,
+  packageManagers,
+  scriptsOf,
+} from './detect.ts';
