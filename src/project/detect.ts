@@ -26,7 +26,7 @@ export type GateChoice = {
 
 export type GateChoices = Record<'lint' | 'tests' | 'types', GateChoice[]>;
 
-const lockfiles: Record<string, PackageManager> = {
+export const lockfiles: Record<string, PackageManager> = {
   'bun.lock': 'bun',
   'bun.lockb': 'bun',
   'package-lock.json': 'npm',

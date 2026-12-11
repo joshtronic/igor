@@ -36,6 +36,23 @@ function githubRepo(): string {
   return repo;
 }
 
+function npmRepo(scripts: string[]): string {
+  const repo = githubRepo();
+  writeFileSync(join(repo, 'package-lock.json'), '{}');
+  writeFileSync(
+    join(repo, 'package.json'),
+    JSON.stringify({
+      scripts: Object.fromEntries(
+        scripts.map((name) => [
+          name,
+          'x',
+        ]),
+      ),
+    }),
+  );
+  return repo;
+}
+
 function isRegistered(repo: string): boolean {
   return scratch
     .store()
@@ -68,13 +85,27 @@ test('no leaves the repo unregistered', async () => {
   expect(isRegistered(repo)).toBe(false);
 });
 
-test('enter takes the detected forge', async () => {
-  const repo = githubRepo();
+test('enter takes what was detected, all the way through', async () => {
+  const repo = npmRepo([
+    'test',
+    'lint',
+    'typecheck',
+  ]);
   const talk = await offer(repo, [
     '',
     '',
+    '',
+    '',
+    '',
+    '',
   ]);
-  expect(readConfig(repo).forge).toBe('github');
+  const { forge, gates } = readConfig(repo);
+  expect(forge).toBe('github');
+  expect(gates.map((gate) => `${gate.name}: ${gate.cmd.join(' ')}`)).toEqual([
+    'tests: npm test',
+    'lint: npm run lint',
+    'types: npm run typecheck',
+  ]);
   expect(isRegistered(repo)).toBe(true);
   expect(talk.said.at(-1)).toBe(
     `registered ${basename(repo)} (${repo}); `
@@ -83,17 +114,96 @@ test('enter takes the detected forge', async () => {
 });
 
 test('answers are numbered and the detected one is marked', async () => {
-  const talk = await offer(githubRepo(), [
-    '',
-    '',
-  ]);
+  const talk = await offer(
+    npmRepo([
+      'test',
+      'test:unit',
+    ]),
+    [
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ],
+  );
   expect(talk.said.slice(0, 4)).toEqual([
     'Forge (from origin: github.com)',
     '  1) GitHub ←',
     '  2) GitLab (not supported yet)',
     '  3) Forgejo (not supported yet)',
   ]);
-  expect(talk.asked[1]).toBe('Pick [1]: ');
+  expect(talk.said).toContain('Package manager (from package-lock.json)');
+  expect(talk.said).toContain('  1) npm test (script: test) ←');
+  expect(talk.said).toContain('  2) npm run test:unit (script: test:unit)');
+  expect(talk.asked.slice(1, 3)).toEqual([
+    'Pick [1]: ',
+    'Pick [1]: ',
+  ]);
+});
+
+test('custom asks for the command, and none leaves the gate out', async () => {
+  const repo = npmRepo([
+    'lint',
+  ]);
+  await offer(repo, [
+    'y',
+    '',
+    '',
+    '1',
+    'make check',
+    '',
+    '',
+  ]);
+  expect(readConfig(repo).gates).toEqual([
+    {
+      cmd: [
+        'make',
+        'check',
+      ],
+      name: 'tests',
+    },
+    {
+      cmd: [
+        'npm',
+        'run',
+        'lint',
+      ],
+      name: 'lint',
+    },
+  ]);
+});
+
+test('without package.json the gates offer only custom and none', async () => {
+  const repo = githubRepo();
+  const talk = await offer(repo, [
+    '',
+    '',
+    '',
+    '',
+    '',
+  ]);
+  expect(talk.said.some((line) => line.startsWith('Package'))).toBe(false);
+  expect(talk.said).toContain('  1) Custom…');
+  expect(talk.said).toContain('  2) None ←');
+  expect(readConfig(repo).gates).toEqual([]);
+});
+
+test('with no lockfile the package manager is asked, unmarked', async () => {
+  const repo = githubRepo();
+  writeFileSync(join(repo, 'package.json'), '{}');
+  const talk = await offer(repo, [
+    '',
+    '',
+    '2',
+    '',
+    '',
+    '',
+  ]);
+  expect(talk.said).toContain('Package manager');
+  expect(talk.asked[2]).toBe('Pick: ');
+  expect(isRegistered(repo)).toBe(true);
 });
 
 test('an unsupported forge is refused', async () => {
@@ -124,7 +234,9 @@ test('an existing config is used as is', async () => {
     '',
   ]);
   expect(talk.asked).toHaveLength(1);
-  expect(isRegistered(repo)).toBe(true);
+  expect(talk.said).toEqual([
+    `registered ${basename(repo)} (${repo})`,
+  ]);
   expect(readConfig(repo).gates).toEqual([]);
 });
 
