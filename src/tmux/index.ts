@@ -87,7 +87,7 @@ export function tmuxOn(socket?: string): Tmux {
     );
     return {
       ok: ran.exitCode === 0,
-      out: ran.stdout.toString().trim(),
+      out: ran.stdout.toString().replace(/\n$/, ''),
     };
   };
 }

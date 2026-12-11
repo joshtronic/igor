@@ -1,5 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
-import { ensureSession, ensureWorkers, stopServer, tmuxOn } from './index.ts';
+import {
+  ensureSession,
+  ensureWorkers,
+  mendWindows,
+  stopServer,
+  tmuxOn,
+} from './index.ts';
 
 const server = `igor-workers-${process.pid}`;
 
@@ -62,5 +68,16 @@ test('a worker that exits keeps its window, so it is not reopened', () => {
   ensureWorkers(tmux, 'two', quits);
   expect(windows('two').slice(1)).toEqual([
     '[api] worker||1',
+  ]);
+});
+
+test('mending leaves a worker window as it is', () => {
+  ensureSession(tmux, 'three', overview);
+  ensureWorkers(tmux, 'three', workers.slice(0, 1));
+  mendWindows(tmux, 'three', 'sleep 66');
+  mendWindows(tmux, 'three', 'sleep 66');
+  expect(windows('three')).toEqual([
+    'overview|/|0',
+    '[api] worker|/usr|0',
   ]);
 });
