@@ -80,6 +80,25 @@ async function didAppear(file: string): Promise<boolean> {
   return existsSync(file);
 }
 
+test('mending leaves a whole item window as it is', () => {
+  opened('whole', item(7));
+  mendWindows(tmux, 'whole', 'sleep 62');
+  expect(
+    tmux([
+      'list-panes',
+      '-s',
+      '-t',
+      '=whole',
+      '-F',
+      '#{pane_dead}',
+    ]).out.split('\n'),
+  ).toEqual([
+    '0',
+    '0',
+    '0',
+  ]);
+});
+
 test('a window that lost its sidebar gets it back on the left', () => {
   opened('one', item(7));
   kill(paneWith('one', 'sidebar'));
