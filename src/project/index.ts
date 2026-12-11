@@ -6,6 +6,7 @@ import { forgeNames, isForge } from '../forge/index.ts';
 import { commitMsgHook, gitOutput } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import type { Project, Store } from '../store/index.ts';
+import type { Origin } from './detect.ts';
 import { originOf } from './detect.ts';
 
 export type Command = {
@@ -160,11 +161,21 @@ function defaultBranchOf(repo: string): string {
   );
 }
 
+export function requireOrigin(repo: string): Origin {
+  return (
+    originOf(repo)
+    ?? fail('no origin remote; Igor works on repos that have one')
+  );
+}
+
+export function checkForge(forge: Forge): Forge {
+  return forge === 'github'
+    ? forge
+    : fail(`${forgeNames[forge]} isn't supported yet`);
+}
+
 function forgeFor(repo: string, named: Forge | undefined): Forge {
-  const origin = originOf(repo);
-  if (!origin) {
-    fail('no origin remote; Igor works on repos that have one');
-  }
+  const origin = requireOrigin(repo);
   const forge = named ?? origin.forge;
   if (forge === undefined) {
     fail(
@@ -172,10 +183,7 @@ function forgeFor(repo: string, named: Forge | undefined): Forge {
         + 'run igor init --forge github, gitlab or forgejo',
     );
   }
-  if (forge !== 'github') {
-    fail(`${forgeNames[forge]} isn't supported yet`);
-  }
-  return forge;
+  return checkForge(forge);
 }
 
 function writeConfig(repo: string, gates: Command[], forge: Forge): void {
