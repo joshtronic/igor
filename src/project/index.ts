@@ -2,10 +2,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
-import { forgeNames, forgeOf, hostOf, isForge } from '../forge/index.ts';
+import { forgeNames, isForge } from '../forge/index.ts';
 import { commitMsgHook, gitOutput } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import type { Project, Store } from '../store/index.ts';
+import { originOf } from './detect.ts';
 
 export type Command = {
   cmd: string[];
@@ -160,18 +161,14 @@ function defaultBranchOf(repo: string): string {
 }
 
 function forgeFor(repo: string, named: Forge | undefined): Forge {
-  const url = gitOutput(repo, [
-    'remote',
-    'get-url',
-    'origin',
-  ])?.trim();
-  if (!url) {
+  const origin = originOf(repo);
+  if (!origin) {
     fail('no origin remote; Igor works on repos that have one');
   }
-  const forge = named ?? forgeOf(url);
+  const forge = named ?? origin.forge;
   if (forge === undefined) {
     fail(
-      `can't tell which forge ${hostOf(url) ?? url} is; `
+      `can't tell which forge ${origin.host} is; `
         + 'run igor init --forge github, gitlab or forgejo',
     );
   }
