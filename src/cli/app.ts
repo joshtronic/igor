@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { createInterface } from 'node:readline';
 import type { Source, Ticker } from '../center/index.ts';
 import {
   cardOf,
@@ -32,6 +33,7 @@ import {
 import { changeWorkflow } from '../workflow/index.ts';
 import { dirsOf } from './dirs.ts';
 import { follow, itemFolder } from './folder.ts';
+import { offerRegister } from './register.ts';
 import { quoted, selfCommand } from './self.ts';
 import type { Place } from './status.ts';
 import { openWorkers, statusBar } from './status.ts';
@@ -206,14 +208,36 @@ export function mend(): void {
   mendWindows(tmux, sessionName, igor('sidebar'));
 }
 
+async function offerHere(store: Store): Promise<void> {
+  if (!(process.stdin.isTTY && process.stdout.isTTY)) {
+    return;
+  }
+  const lines = createInterface({
+    input: process.stdin,
+  });
+  const next = lines[Symbol.asyncIterator]();
+  await offerRegister({
+    store,
+    ask: async (question) => {
+      process.stdout.write(question);
+      const read = await next.next();
+      return read.done ? undefined : String(read.value);
+    },
+    cwd: process.cwd(),
+    out: (line) => console.log(line),
+  });
+  lines.close();
+}
+
 export async function attach(): Promise<number> {
+  const store = openStateStore();
+  await offerHere(store);
   ensureSession(tmux, sessionName, {
     board: igor('board'),
     cwd: process.cwd(),
   });
   applyConfig(tmux, configFile);
   installMend(tmux, sessionName, igor('mend'));
-  const store = openStateStore();
   openWorkers(place(), store);
   store.close();
   const isInside = process.env.TMUX !== undefined && socket === undefined;
