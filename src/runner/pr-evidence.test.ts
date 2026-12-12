@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { itemState, move } from '../item/index.ts';
+import { itemState } from '../item/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { git } from '../testing/index.ts';
 import type { World } from './world.ts';
-import { createWorld, step, workflow } from './world.ts';
+import { createWorld, ready, step, workflow } from './world.ts';
 
 function withEvidence(
   world: World,
@@ -36,8 +36,7 @@ function withEvidence(
 }
 
 async function toPr(world: World): Promise<void> {
-  await world.work();
-  move(world.store, workflow, world.itemId, 'approve');
+  ready(world);
   for (let i = 0; i < 3; i += 1) {
     await world.work();
   }

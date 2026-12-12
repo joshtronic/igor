@@ -1,5 +1,8 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { itemState, move, settle } from '../item/index.ts';
+import { openStore } from '../store/index.ts';
+import { changeWorkflow } from '../workflow/index.ts';
 import { runCommand } from './commands.ts';
 import type { Env, Io } from './ctx.ts';
 
@@ -176,24 +179,32 @@ export async function nextIdea(
   );
 }
 
+function specFirsts(stateDir: string): void {
+  const store = openStore(stateDir);
+  for (const itemId of [
+    1,
+    2,
+  ]) {
+    const { title } = itemState(store, changeWorkflow, itemId);
+    settle(store, changeWorkflow, itemId, {
+      doneWhen: [
+        `${title}: done`,
+      ],
+      goal: title,
+      tests: [],
+      tier: 'low',
+    });
+    move(store, changeWorkflow, itemId, 'success');
+  }
+  store.close();
+}
+
 export async function seedDemo(root: string): Promise<Record<string, string>> {
   const env = prepared(root);
   for (const [name, list] of ideas) {
     await seeded(env, name, list);
   }
-  for (const _ of [
-    1,
-    2,
-  ]) {
-    await runCommand(
-      [
-        'work',
-        '--once',
-      ],
-      env,
-      quiet,
-    );
-  }
+  specFirsts(env.stateDir);
   return {
     IGOR_CLAUDE_BIN: env.claudeBin ?? '',
     IGOR_CONFIG_DIR: env.configDir,

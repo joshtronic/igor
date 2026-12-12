@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import { started, work } from './world.ts';
+import { specced, started } from './world.ts';
 
 test('shelve pauses an item, resume picks it back up', async () => {
   const cli = await started();
-  await work(cli, 1);
+  specced(cli);
   expect((await cli.run('shelve', '1', 'after', 'launch')).out).toBe(
     '#1 shelved',
   );
@@ -20,7 +20,7 @@ test('shelve pauses an item, resume picks it back up', async () => {
 
 test('restore brings an abandoned item back', async () => {
   const cli = await started();
-  await work(cli, 1);
+  specced(cli);
   await cli.run('abandon', '1', 'not', 'now');
   expect((await cli.run('restore', '1')).out).toBe('#1 restored at approve');
   const shown = (await cli.run('show', '1')).out;
