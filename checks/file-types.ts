@@ -27,6 +27,7 @@ const bare = [
 const markdown = [
   'AGENTS.md',
   'README.md',
+  'src/briefs/brainstorm.md',
   'src/briefs/build.md',
   'src/briefs/brainstorm.md',
 ];
