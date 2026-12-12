@@ -13,7 +13,7 @@ function card(id: number, status: Status, over: Partial<Card> = {}): Card {
     since: '1h',
     step: 'review',
     steps: [
-      'shape',
+      'brainstorm',
       'review',
     ],
     tier: 'low',
@@ -36,7 +36,7 @@ const cards = [
     step: 'build',
   }),
   card(15, 'queued', {
-    step: 'shape',
+    step: 'brainstorm',
   }),
   card(3, 'done', {
     at: '2026-12-01T00:00:00.000Z',
@@ -98,7 +98,7 @@ test('each pane lists its cards in pipeline order', () => {
 test('a board card is one line: status, id, step, note and age', () => {
   const text = screen(createView()).join('\n');
   expect(text).toMatch(/▌✗ #7 +gates +gates failed: tests +1h │/);
-  expect(text).toMatch(/· #15 +shape +note for #15/);
+  expect(text).toMatch(/· #15 +brainstorm +note for #15/);
 });
 
 function marked(view: View): string[] {
@@ -184,5 +184,5 @@ test('a long note is cut so the card keeps its age', () => {
       ],
     }),
   ).join('\n');
-  expect(text).toMatch(/abandoned: aban…\s3d │/);
+  expect(text).toMatch(/abandoned: a…\s3d │/);
 });

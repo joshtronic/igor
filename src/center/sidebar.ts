@@ -68,7 +68,7 @@ export function boardLine(
     span(' '),
     span(`#${card.id}`.padEnd(5), isSelected ? 'bold' : undefined),
     ...project,
-    span(card.step.padEnd(8)),
+    span(card.step.padEnd(11)),
     span(card.note, 'dim'),
   ];
   return [

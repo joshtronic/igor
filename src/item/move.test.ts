@@ -24,7 +24,7 @@ const everyEdge: [
   ],
   [
     'pushback',
-    'shape',
+    'brainstorm',
   ],
   [
     'success',
@@ -138,7 +138,7 @@ test('an outcome with no edge is refused, and nothing is written', () => {
     itemId: id,
   }).length;
   expect(() => go(id, 'approve')).toThrow(
-    /^\[item\] item #1 at shape has no approve edge$/,
+    /^\[item\] item #1 at brainstorm has no approve edge$/,
   );
   expect(
     scratch.store().events({
@@ -183,6 +183,6 @@ test('a move that does not start where the item was throws', () => {
     type: 'item.moved',
   });
   expect(() => itemState(scratch.store(), changeWorkflow, id)).toThrow(
-    /item #1 moved from review, but it was at shape/,
+    /item #1 moved from review, but it was at brainstorm/,
   );
 });

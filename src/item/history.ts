@@ -5,6 +5,7 @@ import type { Workflow } from '../workflow/index.ts';
 import { outcomes } from '../workflow/index.ts';
 import type { Family } from './created.ts';
 import { familyOf, startOf } from './created.ts';
+import { renamed } from './renamed.ts';
 
 export type { Family };
 
@@ -249,7 +250,7 @@ function apply(history: History, event: Event, workflow: Workflow): void {
     return;
   }
   const problem = isRecord(event.data)
-    ? applier(history, event.data, workflow)
+    ? applier(history, renamed(event.data, workflow), workflow)
     : malformed;
   if (problem === malformed) {
     fail(`item #${event.itemId} has a malformed ${event.type} event`);
