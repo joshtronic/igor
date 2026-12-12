@@ -26,10 +26,10 @@ function state(id: number): ReturnType<typeof itemState> {
   return itemState(scratch.store(), workflow, id);
 }
 
-test('a pushback at approve sends the item back to shape', () => {
+test('a pushback at approve sends the item back to brainstorm', () => {
   const id = at('success');
   const pushback = pushBack(scratch.store(), workflow, id, 'Too big; split it');
-  expect(state(id).step).toBe('shape');
+  expect(state(id).step).toBe('brainstorm');
   expect(state(id).openPushbacks).toEqual([
     {
       id: pushback,

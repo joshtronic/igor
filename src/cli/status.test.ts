@@ -88,7 +88,7 @@ test('the refresh gives a window back the sidebar it lost', () => {
     command: 'sleep 69',
     cwd: '/',
     itemId: 4,
-    name: '#4 shape',
+    name: '#4 brainstorm',
     sidebar: 'sleep 68 # sidebar',
   });
   const [, sidebar = ''] = tmux([

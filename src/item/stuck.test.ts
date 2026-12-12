@@ -61,16 +61,16 @@ test('a success between failures resets the count', () => {
 
 test('a run of the current step that ended in an error is stuck', () => {
   const id = create();
-  ran(id, 'shape', {
+  ran(id, 'brainstorm', {
     ok: false,
     reason: 'timed out after 20m',
   });
-  expect(stuck(id)).toBe('shape run failed: timed out after 20m');
+  expect(stuck(id)).toBe('brainstorm run failed: timed out after 20m');
 });
 
 test('a failed run of an earlier step does not count', () => {
   const id = create();
-  ran(id, 'shape', {
+  ran(id, 'brainstorm', {
     ok: false,
     reason: 'crashed',
   });
@@ -80,11 +80,11 @@ test('a failed run of an earlier step does not count', () => {
 
 test('a later good run clears a failed one', () => {
   const id = create();
-  ran(id, 'shape', {
+  ran(id, 'brainstorm', {
     ok: false,
     reason: 'crashed',
   });
-  ran(id, 'shape', {
+  ran(id, 'brainstorm', {
     ok: true,
   });
   expect(stuck(id)).toBeNull();
@@ -122,13 +122,13 @@ test('retry refuses an item that is not stuck, and needs a reason', () => {
 
 test('a malformed run.recorded event throws', () => {
   const id = create();
-  ran(id, 'shape', 'oops');
+  ran(id, 'brainstorm', 'oops');
   expect(() => stuck(id)).toThrow('has a malformed run.recorded event');
 });
 
 test('a run that waits to retry does not make the item stuck', () => {
   const id = create();
-  ran(id, 'shape', {
+  ran(id, 'brainstorm', {
     ok: false,
     reason: 'API Error: overloaded',
     waitUntil: '2026-12-04T07:00:00.000Z',

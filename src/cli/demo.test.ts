@@ -24,8 +24,8 @@ test('the demo seeds two real repos with work at several steps', async () => {
   expect(states.map((i) => i.step)).toEqual([
     'approve',
     'approve',
-    'shape',
-    'shape',
+    'brainstorm',
+    'brainstorm',
   ]);
   expect(states[3]?.after).toBe(3);
   await nextIdea(env, root, 0);

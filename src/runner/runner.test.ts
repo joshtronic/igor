@@ -14,12 +14,12 @@ import {
   workflow,
 } from './world.ts';
 
-test('the shape run works in a scratch worktree; then approve', async () => {
+test('a brainstorm run uses a scratch worktree, then approve', async () => {
   const world = createWorld();
   expect(await world.work()).toEqual({
     itemId: world.itemId,
     outcome: 'success',
-    step: 'shape',
+    step: 'brainstorm',
   });
   expect(step(world)).toBe('approve');
   expect(world.seen[0]?.cwd).toBe(join(world.stateDir, 'scratch', '1', '1'));

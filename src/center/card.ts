@@ -66,8 +66,8 @@ function statusOf(store: Store, item: ItemState, isUp: boolean): Status {
 }
 
 const doing: Record<string, string> = {
+  brainstorm: 'brainstorming',
   build: 'building',
-  shape: 'shaping',
 };
 
 function holder(actor: Actor | null, step: string): string {
