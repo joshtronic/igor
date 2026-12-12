@@ -73,12 +73,13 @@ test('a usage limit waits until it resets', async () => {
 
 test('an artifact failing its format check stops the item', async () => {
   const world = createWorld();
+  await toBuild(world);
   await world.work({
     ...happy,
-    shape: ok('Banana.'),
+    build: ok('Banana.'),
   });
-  expect(step(world)).toBe('shape');
-  expect(stuck(world)).toContain('spec should be an object');
+  expect(step(world)).toBe('build');
+  expect(stuck(world)).toContain('build should be an object');
 });
 
 test('the build run is told every open pushback', async () => {
@@ -94,8 +95,8 @@ test('the build run is told every open pushback', async () => {
     type: 'pushback.opened',
   });
   await world.work();
-  expect(world.seen[1]?.context).toContain('Use the system setting too');
-  expect(world.seen[1]?.context).toContain('A dark mode');
+  expect(world.seen[0]?.context).toContain('Use the system setting too');
+  expect(world.seen[0]?.context).toContain('A dark mode');
 });
 
 test("the build run's summary is capped at 600 characters", async () => {

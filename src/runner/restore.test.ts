@@ -9,6 +9,7 @@ import {
   createWorld,
   happy,
   ok,
+  specced,
   step,
   toBuild,
   toReview,
@@ -76,7 +77,7 @@ test('with its branch deleted, a restored item restarts at build', async () => {
 
 test('an item abandoned before any push comes back as it was', async () => {
   const world = createWorld();
-  await world.work();
+  specced(world);
   abandon(world, true);
   expect(restoreItem(deps(world), world.itemId)).toBe('#1 restored at approve');
 });
