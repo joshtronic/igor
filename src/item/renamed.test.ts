@@ -1,0 +1,48 @@
+import { expect, test } from 'bun:test';
+import { scratchStore } from '../testing/index.ts';
+import { changeWorkflow, loadWorkflow } from '../workflow/index.ts';
+import { createItem, itemState } from './index.ts';
+
+const scratch = scratchStore();
+
+const workflow = loadWorkflow({
+  ...changeWorkflow,
+  steps: changeWorkflow.steps.map((step) =>
+    step.name === changeWorkflow.first
+      ? {
+          ...step,
+          formerly: [
+            'idea',
+          ],
+        }
+      : step,
+  ),
+});
+
+function append(itemId: number, type: string, data: unknown): void {
+  scratch.store().append({
+    data,
+    itemId,
+    type,
+  });
+}
+
+test('events naming a step by its former name still replay', () => {
+  const id = createItem(scratch.store(), scratch.projectId(), 'A dark mode');
+  append(id, 'run.recorded', {
+    result: {
+      ok: false,
+      reason: 'timed out after 20m',
+    },
+    step: 'idea',
+  });
+  expect(itemState(scratch.store(), workflow, id).stuck).toBe(
+    'shape run failed: timed out after 20m',
+  );
+  append(id, 'item.moved', {
+    from: 'idea',
+    outcome: 'success',
+    to: 'approve',
+  });
+  expect(itemState(scratch.store(), workflow, id).step).toBe('approve');
+});
