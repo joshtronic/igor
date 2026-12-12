@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import { shaped, started } from './world.ts';
+import { specced, started } from './world.ts';
 
 test('abandon closes out an item and show says why', async () => {
   const cli = await started();
-  shaped(cli);
+  specced(cli);
   const ran = await cli.run('abandon', '1', 'not', 'now');
   expect(ran.out).toBe('#1 abandoned');
   const shown = (await cli.run('show', '1')).out;
@@ -14,7 +14,7 @@ test('abandon closes out an item and show says why', async () => {
 
 test('abandon takes --delete-branch anywhere after the id', async () => {
   const cli = await started();
-  shaped(cli);
+  specced(cli);
   const ran = await cli.run('abandon', '1', '--delete-branch', 'not', 'now');
   expect(ran.out).toBe('#1 abandoned');
   expect((await cli.run('show', '1')).out).toContain('abandoned: not now');

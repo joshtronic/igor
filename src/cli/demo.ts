@@ -179,7 +179,7 @@ export async function nextIdea(
   );
 }
 
-function shapeFirsts(stateDir: string): void {
+function specFirsts(stateDir: string): void {
   const store = openStore(stateDir);
   for (const itemId of [
     1,
@@ -204,7 +204,7 @@ export async function seedDemo(root: string): Promise<Record<string, string>> {
   for (const [name, list] of ideas) {
     await seeded(env, name, list);
   }
-  shapeFirsts(env.stateDir);
+  specFirsts(env.stateDir);
   return {
     IGOR_CLAUDE_BIN: env.claudeBin ?? '',
     IGOR_CONFIG_DIR: env.configDir,

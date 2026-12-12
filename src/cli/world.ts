@@ -108,7 +108,7 @@ export async function started(): Promise<Cli> {
   return cli;
 }
 
-export function shaped(cli: Cli, itemId = 1): void {
+export function specced(cli: Cli, itemId = 1): void {
   const store = openStore(cli.stateDir);
   settle(store, changeWorkflow, itemId, {
     doneWhen: [

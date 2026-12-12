@@ -3,18 +3,18 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runCommand } from './commands.ts';
-import { createCli, shaped, started, work } from './world.ts';
+import { createCli, specced, started, work } from './world.ts';
 
-test('a shaped idea waits in the inbox at approve', async () => {
+test('an idea with a spec waits in the inbox at approve', async () => {
   const cli = await started();
-  shaped(cli);
+  specced(cli);
   expect((await cli.run('inbox')).out).toContain('#1');
   expect((await cli.run('inbox')).out).toContain('approve');
 });
 
 test('an item goes from idea to ship, with a pushback on the way', async () => {
   const cli = await started();
-  shaped(cli);
+  specced(cli);
   expect((await cli.run('approve', '1')).code).toBe(0);
   await work(cli, 4);
   expect((await cli.run('show', '1')).out).toContain('at review');
@@ -49,7 +49,7 @@ test('an item goes from idea to ship, with a pushback on the way', async () => {
 
 test('approve on an item that is not waiting on you is refused', async () => {
   const cli = await started();
-  shaped(cli);
+  specced(cli);
   await cli.run('approve', '1');
   const ran = await cli.run('approve', '1');
   expect(ran.code).toBe(1);
@@ -67,7 +67,7 @@ test('a failed gate says why in show', async () => {
   const cli = createCli();
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=false');
   await cli.run('idea', 'Add a dark mode');
-  shaped(cli);
+  specced(cli);
   await cli.run('approve', '1');
   await work(cli, 2);
   expect((await cli.run('show', '1')).out).toContain(
@@ -104,7 +104,7 @@ test('work with nothing to do says so', async () => {
 
 test('work says what waits on you, and only when it changes', async () => {
   const cli = await started();
-  shaped(cli);
+  specced(cli);
   expect(await cli.loop(3)).toEqual([
     'waiting on you: #1 at approve',
   ]);
@@ -144,7 +144,7 @@ test('a stuck item shows why, in the inbox and in show', async () => {
   const cli = createCli(crash);
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
   await cli.run('idea', 'Add a dark mode');
-  shaped(cli);
+  specced(cli);
   await cli.run('approve', '1');
   await work(cli, 1);
   expect((await cli.run('inbox', '-p', 'nothing-here')).out).toBe(
@@ -160,7 +160,7 @@ test('a stuck item shows why, in the inbox and in show', async () => {
 
 test('show lists the open pushbacks', async () => {
   const cli = await started();
-  shaped(cli);
+  specced(cli);
   await cli.run('push', '1', 'split it');
   expect((await cli.run('show', '1')).out).toContain(
     'open pushback #1 at approve: split it',

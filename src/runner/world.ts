@@ -160,13 +160,13 @@ export function fails(result: RunResult['result'], extra = {}): Script {
   };
 }
 
-export function shaped(world: World, itemId = world.itemId): void {
+export function specced(world: World, itemId = world.itemId): void {
   settle(world.store, workflow, itemId, spec);
   move(world.store, workflow, itemId, 'success');
 }
 
 export function ready(world: World, itemId = world.itemId): void {
-  shaped(world, itemId);
+  specced(world, itemId);
   move(world.store, workflow, itemId, 'approve');
 }
 

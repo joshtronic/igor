@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createChild, featureBranchOf, itemState } from '../item/index.ts';
 import { runsOf } from './record.ts';
 import type { World } from './world.ts';
-import { createWorld, shaped, workflow } from './world.ts';
+import { createWorld, specced, workflow } from './world.ts';
 
 function slice(world: World, sliceNumber: number, step: string): number {
   const parent = itemState(world.store, workflow, world.itemId);
@@ -22,7 +22,7 @@ function slice(world: World, sliceNumber: number, step: string): number {
 }
 
 async function waited(world: World, id: number, step: string): Promise<string> {
-  shaped(world);
+  specced(world);
   const done = await world.work();
   expect(done).toMatchObject({
     step,
