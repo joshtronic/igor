@@ -48,9 +48,9 @@ function patchStep(index: number, patch: Record<string, unknown>): unknown {
 }
 
 test('the change workflow loads, in order', () => {
-  expect(workflow.first).toBe('shape');
+  expect(workflow.first).toBe('brainstorm');
   expect(workflow.steps.map((s) => s.name)).toEqual([
-    'shape',
+    'brainstorm',
     'approve',
     'build',
     'feature',
@@ -71,8 +71,8 @@ test('a branch behind main goes back to gates', () => {
   expect(nextStep(workflow, 'pr', 'behind')).toBe('gates');
 });
 
-test('pushback at approve goes back to shape', () => {
-  expect(nextStep(workflow, 'approve', 'pushback')).toBe('shape');
+test('pushback at approve goes back to brainstorm', () => {
+  expect(nextStep(workflow, 'approve', 'pushback')).toBe('brainstorm');
 });
 
 test('pushback at review goes back to build', () => {
@@ -118,7 +118,7 @@ test('the steps igor works and their artifacts', () => {
   );
   expect(igors).toEqual([
     [
-      'shape',
+      'brainstorm',
       'spec',
     ],
     [

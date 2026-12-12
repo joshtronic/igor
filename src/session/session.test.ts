@@ -90,7 +90,7 @@ test('a first session opens claude in the item worktree', async () => {
     label,
   ]).toEqual([
     '-n',
-    `#${setup.itemId} shape`,
+    `#${setup.itemId} brainstorm`,
   ]);
   expect(rest.slice(0, 4)).toEqual(planMode);
   expect(rest[4]).toContain('Reminders');
@@ -130,7 +130,7 @@ test('a session that writes no markdown settles nothing', async () => {
     `#${setup.itemId} has no plan yet; enter picks the session back up`,
   );
   expect(itemState(setup.store, changeWorkflow, setup.itemId).step).toBe(
-    'shape',
+    'brainstorm',
   );
 });
 

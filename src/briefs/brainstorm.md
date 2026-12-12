@@ -1,4 +1,4 @@
-This run shapes one idea into a spec that a build run can follow.
+This run turns one idea into a spec that a build run can follow.
 
 You are working in a throwaway copy of the project's repository, at its
 default branch. Read the code that the idea touches before you decide

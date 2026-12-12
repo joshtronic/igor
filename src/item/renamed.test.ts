@@ -37,7 +37,7 @@ test('events naming a step by its former name still replay', () => {
     step: 'idea',
   });
   expect(itemState(scratch.store(), workflow, id).stuck).toBe(
-    'shape run failed: timed out after 20m',
+    'brainstorm run failed: timed out after 20m',
   );
   append(id, 'item.moved', {
     from: 'idea',
