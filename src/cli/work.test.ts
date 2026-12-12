@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 import { basename } from 'node:path';
-import { createCli, started } from './world.ts';
+import { createCli, shaped, started } from './world.ts';
 
 test('work --project works only the project it names', async () => {
   const cli = await started();
+  shaped(cli);
+  await cli.run('approve', '1');
   const ran = await cli.run('work', '--once', '--project', basename(cli.repo));
-  expect(ran.out).toBe('#1 shape: success');
+  expect(ran.out).toBe('#1 build: success');
 });
 
 test('work --project with an unknown name is refused', async () => {

@@ -5,7 +5,9 @@ import { createItem, itemState, setAfter } from '../item/index.ts';
 import {
   createWorld,
   happy,
+  ready,
   registered,
+  shaped,
   spec,
   step,
   toReview,
@@ -31,7 +33,7 @@ test('after approval, four runs build, gate, prove and open a PR', async () => {
   const world = createWorld();
   await toReview(world);
   expect(step(world)).toBe('review');
-  expect(world.seen[1]?.cwd).toBe(join(world.stateDir, 'worktrees', '1'));
+  expect(world.seen[0]?.cwd).toBe(join(world.stateDir, 'worktrees', '1'));
   expect(
     itemState(world.store, workflow, world.itemId).artifacts.proof,
   ).toMatchObject({
@@ -44,6 +46,7 @@ test('after approval, four runs build, gate, prove and open a PR', async () => {
 
 test('the worker records which step it started before running it', async () => {
   const world = createWorld();
+  ready(world);
   await world.work();
   const started = world.store
     .events({
@@ -53,7 +56,7 @@ test('the worker records which step it started before running it', async () => {
     .map((e) => e.data);
   expect(started).toEqual([
     {
-      step: 'shape',
+      step: 'build',
     },
   ]);
 });
@@ -62,8 +65,10 @@ test("one project's worker leaves other projects' items alone", async () => {
   const world = createWorld();
   const other = registered(world.store).projectId;
   const otherId = createItem(world.store, other, 'Add a footer');
+  ready(world);
+  ready(world, otherId);
   expect((await world.work(happy, other))?.itemId).toBe(otherId);
-  expect(step(world)).toBe('shape');
+  expect(step(world)).toBe('build');
 });
 
 test('an item after an unfinished one waits for it', async () => {
@@ -71,6 +76,7 @@ test('an item after an unfinished one waits for it', async () => {
   const project = itemState(world.store, workflow, world.itemId).projectId;
   const next = createItem(world.store, project, 'Add a footer');
   setAfter(world.store, workflow, next, world.itemId);
-  expect((await world.work())?.itemId).toBe(world.itemId);
+  shaped(world);
+  ready(world, next);
   expect(await world.work()).toBeNull();
 });

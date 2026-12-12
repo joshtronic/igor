@@ -2,7 +2,10 @@ import { expect } from 'bun:test';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { move, settle } from '../item/index.ts';
+import { openStore } from '../store/index.ts';
 import { fakeGh, git, scratchRepo, withOrigin } from '../testing/index.ts';
+import { changeWorkflow } from '../workflow/index.ts';
 import type { Env, Io } from './commands.ts';
 import { runCommand } from './commands.ts';
 import type { Start } from './supervise.ts';
@@ -17,6 +20,7 @@ export type Cli = {
   loop: (rounds: number) => Promise<string[]>;
   repo: string;
   run: (...argv: string[]) => Promise<Run>;
+  stateDir: string;
 };
 
 const fake = join(import.meta.dir, '../demo/fake-claude.ts');
@@ -79,6 +83,7 @@ export function createCli(bin = fake, start?: Start): Cli {
         out: out.join('\n'),
       };
     },
+    stateDir: env.stateDir,
   };
 }
 
@@ -101,6 +106,20 @@ export async function started(): Promise<Cli> {
     '#1 Add a dark mode',
   );
   return cli;
+}
+
+export function shaped(cli: Cli, itemId = 1): void {
+  const store = openStore(cli.stateDir);
+  settle(store, changeWorkflow, itemId, {
+    doneWhen: [
+      'dark.txt exists',
+    ],
+    goal: 'A dark mode',
+    tests: [],
+    tier: 'low',
+  });
+  move(store, changeWorkflow, itemId, 'success');
+  store.close();
 }
 
 export async function work(cli: Cli, times: number): Promise<void> {

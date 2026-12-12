@@ -52,8 +52,8 @@ test('the view carries the week in its strip', () => {
 
 test('the view moves to the pane of the selected item', () => {
   create('success');
-  const id = create();
-  started(id, 'shape');
+  const id = create('success', 'approve');
+  started(id, 'build');
   const source = storeSource(scratch.store(), workflow, {
     selection: {
       get: () => id,
@@ -67,7 +67,7 @@ test('the view moves to the pane of the selected item', () => {
 });
 
 test('a view whose pane empties moves to the first pane with cards', () => {
-  create();
+  create('success', 'approve');
   const source = createSource();
   const finished = {
     ...source.view(),

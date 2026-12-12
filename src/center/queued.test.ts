@@ -17,9 +17,15 @@ test('a queued card says what it waits for', () => {
   const first = itemAt(scratch, workflow, [
     'success',
   ]);
-  const held = itemAt(scratch, workflow, []);
+  const held = itemAt(scratch, workflow, [
+    'success',
+    'approve',
+  ]);
   setAfter(scratch.store(), workflow, held, first);
-  itemAt(scratch, workflow, []);
+  itemAt(scratch, workflow, [
+    'success',
+    'approve',
+  ]);
   const up = storeSource(scratch.store(), workflow).view().cards;
   expect(notes(up)).toEqual([
     `after #${first}`,
