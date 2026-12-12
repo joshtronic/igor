@@ -120,27 +120,27 @@ test('a helper moved into testing/ still comes along', async () => {
   expect(base).not.toBe(before);
 });
 
-test('a feat PR whose new test passes at the base is refused', async () => {
+test('a feat PR whose new test passes at the base is flagged', async () => {
   const { base, dir } = await passingTest('feat(x)!: same');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'docs: note');
   const out = await evidence(dir, base, gate);
   expect(out).toContain(
-    "| ❌ 1 of 1 pass before the change; a feat/fix PR's tests"
-      + ' must fail first |',
+    "| ⚠️ 1 of 1 pass before the change; a feat/fix PR's tests"
+      + ' should fail first |',
   );
   expect(section(out, '🔴 Red')).toContain(
-    "A feat/fix PR's new and changed tests must fail before the change. "
+    "A feat/fix PR's new and changed tests should fail before the change. "
       + 'These do not:\n\n- same',
   );
 });
 
-test('a refactor PR whose new test fails at the base is refused', async () => {
+test('a refactor PR whose new test fails at the base is flagged', async () => {
   const { base, dir } = await exportB('refactor: b');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'perf: b');
   const out = await evidence(dir, base, gate);
   expect(out).toContain(
-    "| ❌ 1 of 1 fail before the change; a refactor/style/perf PR's tests"
-      + ' must pass first |',
+    "| ⚠️ 1 of 1 fail before the change; a refactor/style/perf PR's tests"
+      + ' should pass first |',
   );
   expect(section(out, '🔴 Red')).toContain('These do not:\n\n- b');
 });
