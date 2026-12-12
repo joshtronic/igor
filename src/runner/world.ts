@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
 import { fakeEngine } from '../engine/index.ts';
-import { createItem, itemState, move } from '../item/index.ts';
+import { createItem, itemState, move, settle } from '../item/index.ts';
 import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -160,9 +160,19 @@ export function fails(result: RunResult['result'], extra = {}): Script {
   };
 }
 
-export async function toBuild(world: World): Promise<void> {
-  await world.work();
-  move(world.store, workflow, world.itemId, 'approve');
+export function shaped(world: World, itemId = world.itemId): void {
+  settle(world.store, workflow, itemId, spec);
+  move(world.store, workflow, itemId, 'success');
+}
+
+export function ready(world: World, itemId = world.itemId): void {
+  shaped(world, itemId);
+  move(world.store, workflow, itemId, 'approve');
+}
+
+export function toBuild(world: World): Promise<void> {
+  ready(world);
+  return Promise.resolve();
 }
 
 export async function toReview(world: World): Promise<void> {
