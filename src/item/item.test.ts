@@ -9,13 +9,13 @@ function create(idea: string): number {
   return createItem(scratch.store(), scratch.projectId(), idea);
 }
 
-test('a new item is at shape, with Igor', () => {
+test('a new item is at brainstorm, with Igor', () => {
   const state = itemState(
     scratch.store(),
     changeWorkflow,
     create('Add a dark mode'),
   );
-  expect(state.step).toBe('shape');
+  expect(state.step).toBe('brainstorm');
   expect(state.with).toEqual({
     type: 'igor',
   });
@@ -94,11 +94,11 @@ test('a malformed item.created event throws', () => {
 test('a workflow missing its first step throws', () => {
   const id = create('Add a dark mode');
   const broken = {
-    first: 'shape',
+    first: 'brainstorm',
     name: 'broken',
     steps: [],
   };
   expect(() => itemState(scratch.store(), broken, id)).toThrow(
-    /workflow broken has no step shape/,
+    /workflow broken has no step brainstorm/,
   );
 });

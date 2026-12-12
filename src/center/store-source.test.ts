@@ -124,8 +124,8 @@ test('p pushes back and says where the item went', () => {
       kind: 'push',
       text: 'Too big; split it',
     }),
-  ).toBe(`#${id} pushed back to shape`);
-  expect(cards()[0]?.step).toBe('shape');
+  ).toBe(`#${id} pushed back to brainstorm`);
+  expect(cards()[0]?.step).toBe('brainstorm');
 });
 
 test('a refused push back comes back as the message', () => {
@@ -136,7 +136,7 @@ test('a refused push back comes back as the message', () => {
       kind: 'push',
       text: 'no',
     }),
-  ).toBe(`item #${id} at shape is not waiting on you`);
+  ).toBe(`item #${id} at brainstorm is not waiting on you`);
 });
 
 test('opening a session needs the real command center, and says so', () => {

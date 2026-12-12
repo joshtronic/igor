@@ -54,7 +54,7 @@ function item(id: number): Shown {
     command: 'sleep 61',
     cwd: '/',
     itemId: id,
-    name: `#${id} shape`,
+    name: `#${id} brainstorm`,
     sidebar: 'sleep 62',
   };
 }
@@ -72,7 +72,7 @@ test('openItem opens a named window with a sidebar on the left', () => {
   openItem(tmux, 'two', item(7));
   expect(windows('two')).toEqual([
     'overview:1:',
-    '#7 shape:2:active',
+    '#7 brainstorm:2:active',
   ]);
   expect(activePane('two')).toBe('"sleep 61":0');
 });
@@ -84,8 +84,8 @@ test('opening a live item goes to its window; others keep theirs', () => {
   openItem(tmux, 'three', item(7));
   expect(windows('three')).toEqual([
     'overview:1:',
-    '#7 shape:2:active',
-    '#8 shape:2:',
+    '#7 brainstorm:2:active',
+    '#8 brainstorm:2:',
   ]);
 });
 

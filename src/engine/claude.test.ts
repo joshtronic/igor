@@ -28,7 +28,7 @@ function request(over: Partial<RunRequest> = {}): RunRequest {
     schema: {
       type: 'object',
     },
-    step: 'shape',
+    step: 'brainstorm',
     timeoutMs: 5_000,
     ...over,
   };

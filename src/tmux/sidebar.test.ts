@@ -25,7 +25,7 @@ function item(id: number): Shown {
     command: 'sleep 61',
     cwd: '/',
     itemId: id,
-    name: `#${id} shape`,
+    name: `#${id} brainstorm`,
     sidebar: 'sleep 62',
   };
 }
@@ -105,8 +105,8 @@ test('a window that lost its sidebar gets it back on the left', () => {
   mendWindows(tmux, 'one', 'sleep 62');
   expect(panes('one')).toEqual([
     'overview::1',
-    '#7 shape:sidebar:1',
-    '#7 shape::0',
+    '#7 brainstorm:sidebar:1',
+    '#7 brainstorm::0',
   ]);
 });
 

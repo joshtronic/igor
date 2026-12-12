@@ -22,8 +22,9 @@ test('a step answers to the names it formerly had', () => {
       'idea',
     ]),
   );
-  expect(currentName(workflow, 'idea')).toBe('shape');
+  expect(currentName(workflow, 'idea')).toBe('brainstorm');
   expect(currentName(workflow, 'build')).toBe('build');
+  expect(currentName(loadWorkflow(change), 'shape')).toBe('brainstorm');
 });
 
 test('loading refuses a former name that is still a step', () => {
@@ -31,13 +32,13 @@ test('loading refuses a former name that is still a step', () => {
     'approve',
   ]);
   expect(() => loadWorkflow(patched)).toThrow(
-    'step shape was formerly approve, which is still a step',
+    'step brainstorm was formerly approve, which is still a step',
   );
 });
 
 test('loading refuses former names that are not a list', () => {
   const patched = withFormerly('idea');
   expect(() => loadWorkflow(patched)).toThrow(
-    'step shape formerly must be a list of names',
+    'step brainstorm formerly must be a list of names',
   );
 });
