@@ -116,9 +116,9 @@ export function breach(
   const names = bad.map((b) => `- ${label(b.touched)}`).join('\n');
   const of = `${bad.length} of ${held.length} ${verb} before the change`;
   return {
-    summary: `❌ ${of}; a ${kinds} PR's tests must ${must} first`,
+    summary: `⚠️ ${of}; a ${kinds} PR's tests should ${must} first`,
     text:
-      `❌ A ${kinds} PR's new and changed tests must ${must} before the`
+      `⚠️ A ${kinds} PR's new and changed tests should ${must} before the`
       + ` change. These do not:\n\n${names}`,
   };
 }

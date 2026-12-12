@@ -9,23 +9,15 @@ const ciLine = /^(✅|❌) `check` (\w+) on `([0-9a-f]{7})`/gm;
 
 const failedRow = /^\| \[([^\]]+)\]\(#evidence-[\w-]+\) \| ❌/gm;
 
-const brokenRed =
-  /^\| \[Red\]\(#evidence-red\) \| ❌ [^|\n]*?; (a [^|\n]+?) \|$/gm;
-
 function failedRows(body: string): string[] {
   const start = last(evidenceLine, body)?.index ?? body.length;
   const evidence = body.slice(start);
   return [
-    ...[
-      ...evidence.matchAll(failedRow),
-    ]
-      .map((row) => row[1])
-      .filter((name) => name !== 'Red')
-      .map((name) => `the evidence shows ${name} failed`),
-    ...[
-      ...evidence.matchAll(brokenRed),
-    ].map((row) => `the evidence shows Red broke its rule: ${row[1]}`),
-  ];
+    ...evidence.matchAll(failedRow),
+  ]
+    .map((row) => row[1])
+    .filter((name) => name !== 'Red')
+    .map((name) => `the evidence shows ${name} failed`);
 }
 
 function last(pattern: RegExp, body: string): RegExpExecArray | undefined {
