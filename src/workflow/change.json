@@ -1,9 +1,12 @@
 {
   "name": "change",
-  "first": "shape",
+  "first": "brainstorm",
   "steps": [
     {
-      "name": "shape",
+      "name": "brainstorm",
+      "formerly": [
+        "shape"
+      ],
       "actor": {
         "type": "igor"
       },
@@ -19,7 +22,7 @@
       },
       "next": {
         "approve": "build",
-        "pushback": "shape"
+        "pushback": "brainstorm"
       }
     },
     {

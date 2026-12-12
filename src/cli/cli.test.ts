@@ -32,7 +32,7 @@ test('an item goes from idea to ship, with a pushback on the way', async () => {
   const shown = (await cli.run('show', '1')).out;
   for (const word of [
     'at done · finished',
-    'shape',
+    'brainstorm',
     'approve',
     'build',
     'gates',

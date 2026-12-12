@@ -56,14 +56,14 @@ test('a build whose spec is unchanged goes on to gates', async () => {
   expect(step(world)).toBe('gates');
 });
 
-test('pushing back on a proposed spec sends it to shape', async () => {
+test('pushing back on a proposed spec sends it to brainstorm', async () => {
   const world = createWorld();
   await toBuild(world);
   await world.work({
     build: builds(revised),
   });
   move(world.store, workflow, world.itemId, 'pushback');
-  expect(step(world)).toBe('shape');
+  expect(step(world)).toBe('brainstorm');
   expect(itemState(world.store, workflow, world.itemId).artifacts.spec).toEqual(
     spec,
   );

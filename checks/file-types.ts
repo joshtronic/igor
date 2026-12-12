@@ -28,7 +28,7 @@ const markdown = [
   'AGENTS.md',
   'README.md',
   'src/briefs/build.md',
-  'src/briefs/shape.md',
+  'src/briefs/brainstorm.md',
 ];
 
 function typeOf(file: string): string | undefined {

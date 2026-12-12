@@ -56,10 +56,10 @@ function isSpecStep(workflow: Workflow, step: string): boolean {
   return workflow.steps.find((x) => x.name === step)?.artifact === 'spec';
 }
 
-function shapePrompt(store: Store, item: ItemState): string {
+function brainstormPrompt(store: Store, item: ItemState): string {
   const idea = text(recorded(store, item.id, 'item.created')[0], 'idea') ?? '';
   return [
-    `Shape item #${item.id}, "${item.title}", into a spec and a plan.`,
+    `Brainstorm item #${item.id}, "${item.title}", into a spec and a plan.`,
     'Brainstorm it with me first, then present the spec and the plan as',
     'your plan. Igor settles it when I exit.',
     '',
@@ -89,7 +89,7 @@ function claudeArgs(deps: SessionDeps, item: ItemState): string[] {
   });
   const prompt = isSpecStep(deps.workflow, item.step)
     ? [
-        shapePrompt(deps.store, item),
+        brainstormPrompt(deps.store, item),
       ]
     : [];
   return [

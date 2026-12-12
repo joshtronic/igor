@@ -4,7 +4,7 @@ import { plain } from './spans.ts';
 import type { Card, View } from './view.ts';
 
 const steps = [
-  'shape',
+  'brainstorm',
   'approve',
   'build',
   'gates',
@@ -43,7 +43,7 @@ function createView(over: Partial<View> = {}): View {
       }),
       card(15, {
         status: 'queued',
-        step: 'shape',
+        step: 'brainstorm',
       }),
       card(3, {
         status: 'done',

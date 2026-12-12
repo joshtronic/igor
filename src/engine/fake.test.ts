@@ -10,13 +10,13 @@ const req: RunRequest = {
   logPath: '/tmp/run.log',
   maxTurns: 1,
   schema: {},
-  step: 'shape',
+  step: 'brainstorm',
   timeoutMs: 1_000,
 };
 
 test('a fake engine answers each step from its script', async () => {
   const engine = fakeEngine({
-    shape: (request) => ({
+    brainstorm: (request) => ({
       artifact: {
         step: request.step,
       },
@@ -26,7 +26,7 @@ test('a fake engine answers each step from its script', async () => {
   });
   expect(await engine.run(req)).toEqual({
     artifact: {
-      step: 'shape',
+      step: 'brainstorm',
     },
     log: '/tmp/run.log',
     result: 'success',

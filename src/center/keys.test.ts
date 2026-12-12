@@ -11,9 +11,9 @@ function card(id: number, status: Card['status']): Card {
     note: '',
     project: id > 5 ? 'acme/site' : 'acme/api',
     since: '1h',
-    step: 'shape',
+    step: 'brainstorm',
     steps: [
-      'shape',
+      'brainstorm',
     ],
     tier: 'low',
     title: '',
