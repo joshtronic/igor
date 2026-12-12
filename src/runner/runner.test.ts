@@ -7,8 +7,8 @@ import {
   happy,
   ready,
   registered,
-  shaped,
   spec,
+  specced,
   step,
   toReview,
   workflow,
@@ -76,7 +76,7 @@ test('an item after an unfinished one waits for it', async () => {
   const project = itemState(world.store, workflow, world.itemId).projectId;
   const next = createItem(world.store, project, 'Add a footer');
   setAfter(world.store, workflow, next, world.itemId);
-  shaped(world);
+  specced(world);
   ready(world, next);
   expect(await world.work()).toBeNull();
 });

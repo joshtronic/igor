@@ -5,7 +5,7 @@ import { createChild, itemState, move } from '../item/index.ts';
 import { git } from '../testing/index.ts';
 import { abandonItem } from './index.ts';
 import type { World } from './world.ts';
-import { createWorld, shaped, workflow } from './world.ts';
+import { createWorld, specced, workflow } from './world.ts';
 
 const feature = 'igor/1-add-a-dark-mode-feature';
 
@@ -64,7 +64,7 @@ async function toChildPr(world: World): Promise<number> {
 
 test('gates merge the slice base in, not main', async () => {
   const world = createWorld();
-  shaped(world);
+  specced(world);
   const id = sliceOne(world);
   await world.work();
   const tree = join(world.stateDir, 'worktrees', String(id));
