@@ -34,6 +34,7 @@ export type Step = {
   name: string;
   next: Partial<Record<Outcome, string>>;
   artifact?: string;
+  formerly?: string[];
 };
 
 export type Workflow = {
@@ -103,6 +104,13 @@ function edges(value: unknown, step: string): Partial<Record<Outcome, string>> {
   return next;
 }
 
+function formerNames(value: unknown, step: string): string[] {
+  if (!Array.isArray(value)) {
+    fail(`step ${step} formerly must be a list of names`);
+  }
+  return value.map((name) => text(name, `step ${step} formerly`));
+}
+
 function step(value: unknown): Step {
   if (!isRecord(value)) {
     fail('each step must be an object');
@@ -115,6 +123,9 @@ function step(value: unknown): Step {
   };
   if (value.artifact !== undefined) {
     parsed.artifact = text(value.artifact, `step ${name} artifact`);
+  }
+  if (value.formerly !== undefined) {
+    parsed.formerly = formerNames(value.formerly, name);
   }
   return parsed;
 }
@@ -134,6 +145,12 @@ export function loadWorkflow(json: unknown): Workflow {
       fail(`duplicate step ${entry.name}`);
     }
     names.add(entry.name);
+  }
+  for (const entry of workflow.steps) {
+    const taken = entry.formerly?.find((name) => names.has(name));
+    if (taken !== undefined) {
+      fail(`step ${entry.name} was formerly ${taken}, which is still a step`);
+    }
   }
   if (!names.has(workflow.first)) {
     fail(`first step ${workflow.first} does not exist`);
@@ -160,4 +177,8 @@ export function nextStep(
     fail(`workflow ${workflow.name} has no step ${from}`);
   }
   return current.next[outcome] ?? null;
+}
+
+export function currentName(workflow: Workflow, name: string): string {
+  return workflow.steps.find((s) => s.formerly?.includes(name))?.name ?? name;
 }

@@ -101,6 +101,19 @@ test('a board card is one line: status, id, step, note and age', () => {
   expect(text).toMatch(/· #15 +shape +note for #15/);
 });
 
+test('a ten-letter step keeps a space before its note', () => {
+  const text = screen(
+    createView({
+      cards: [
+        card(4, 'queued', {
+          step: 'brainstorm',
+        }),
+      ],
+    }),
+  ).join('\n');
+  expect(text).toMatch(/#4 +brainstorm +note for #4/);
+});
+
 function marked(view: View): string[] {
   return screen(view).filter((l) => l.includes('▌'));
 }
@@ -184,5 +197,5 @@ test('a long note is cut so the card keeps its age', () => {
       ],
     }),
   ).join('\n');
-  expect(text).toMatch(/abandoned: aban…\s3d │/);
+  expect(text).toMatch(/abandoned: a…\s3d │/);
 });
