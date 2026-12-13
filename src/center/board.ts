@@ -1,5 +1,5 @@
 import { box, emptyLine, rule, scrolled, titleOf } from './frame.ts';
-import { boardLine } from './sidebar.ts';
+import { boardCard } from './sidebar.ts';
 import type { Line } from './spans.ts';
 import type { Pane, View } from './view.ts';
 import { inPane, projectColumn, selected } from './view.ts';
@@ -16,14 +16,14 @@ function paneBox(
   const content =
     cards.length === 0
       ? emptyLine(pane)
-      : cards.map((c) =>
-          boardLine(
-            c,
-            c === chosen,
-            view.frame,
-            width - 2,
-            projectColumn(view),
-          ),
+      : cards.flatMap((c) =>
+          boardCard(c, {
+            frame: view.frame,
+            isNoted: c === chosen || pane === 'needs',
+            isSelected: c === chosen,
+            projectWidth: projectColumn(view),
+            width: width - 2,
+          }),
         );
   const title = rule(
     [
@@ -34,7 +34,7 @@ function paneBox(
     width,
     isFocused ? 'accent' : 'grey',
   );
-  return box(title, scrolled(content, height - 2, 1), width, height);
+  return box(title, scrolled(content, height - 2, 2), width, height);
 }
 
 function side(left: Line[], right: Line[]): Line[] {
