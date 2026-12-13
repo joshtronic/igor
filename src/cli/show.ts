@@ -16,6 +16,7 @@ function described(event: Event): string {
     'item.shelved': `${data.reason}`,
     'pushback.opened': `#${data.pushbackId} at ${data.step}: ${data.note}`,
     'pushback.resolved': `#${data.pushbackId}`,
+    'run.interrupted': `${data.step}`,
     'run.recorded': `${data.step}`,
     'run.started': `${data.step}`,
   };
