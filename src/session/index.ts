@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import { createWorktree, gitOutput } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
-import { itemState, move, settle } from '../item/index.ts';
+import { itemState, move, retitle, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Permissions } from '../machine/index.ts';
 import { readConfig } from '../project/index.ts';
@@ -63,6 +63,17 @@ export function sessionLabel(store: Store, item: ItemState): string {
   return `${project?.name ?? '?'} · #${item.id} ${item.title}`;
 }
 
+function ideaOf(store: Store, itemId: number): string {
+  return text(recorded(store, itemId, 'item.created')[0], 'idea') ?? '';
+}
+
+function headingOf(files: Record<string, string>): string | undefined {
+  const lines = Object.values(files).flatMap((body) => body.split('\n'));
+  return lines
+    .find((l) => l.startsWith('# ') && l.slice(2).trim() !== '')
+    ?.slice(2);
+}
+
 function modeArgs(deps: SessionDeps, step: string): string[] {
   const isDangerous = deps.permissions === 'dangerous';
   if (isSpecStep(deps.workflow, step)) {
@@ -84,7 +95,7 @@ function modeArgs(deps: SessionDeps, step: string): string[] {
 }
 
 function brainstormPrompt(store: Store, item: ItemState): string {
-  const idea = text(recorded(store, item.id, 'item.created')[0], 'idea') ?? '';
+  const idea = ideaOf(store, item.id);
   if (idea === '') {
     return [
       `Brainstorm item #${item.id} with me: a new idea for this project,`,
@@ -154,7 +165,9 @@ function finish(deps: SessionDeps, itemId: number, worktree: string): string {
   }
   const plans = join(worktree, plansDir);
   const docs = existsSync(plans)
-    ? readdirSync(plans).filter((f) => f.endsWith('.md'))
+    ? readdirSync(plans)
+        .filter((f) => f.endsWith('.md'))
+        .toSorted()
     : [];
   if (docs.length === 0) {
     return `#${itemId} has no plan yet; enter picks the session back up`;
@@ -165,6 +178,10 @@ function finish(deps: SessionDeps, itemId: number, worktree: string): string {
       readFileSync(join(plans, f), 'utf8'),
     ]),
   );
+  const heading = headingOf(files);
+  if (heading && ideaOf(deps.store, itemId) === '') {
+    retitle(deps.store, itemId, heading);
+  }
   settle(deps.store, deps.workflow, itemId, {
     files,
     sessionId: sessionOf(deps.store, itemId),
