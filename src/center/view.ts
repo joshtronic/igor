@@ -66,6 +66,11 @@ export type Card = {
   restoresAt?: string;
 };
 
+export type Choice = {
+  id: number;
+  name: string;
+};
+
 export type View = {
   cards: Card[];
   cursor: number;
@@ -74,8 +79,10 @@ export type View = {
   instance: string;
   pane: Pane;
   stats: string;
+  home?: number;
   isWorkerUp?: boolean;
   message?: string;
+  projects?: Choice[];
   prompt?: {
     label: string;
     text: string;

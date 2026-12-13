@@ -13,7 +13,7 @@ import { gitOutput } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
 import { readPermissions } from '../machine/index.ts';
 import { abandonItem, restoreItem } from '../runner/index.ts';
-import { openSession } from '../session/index.ts';
+import { openSession, sessionLabel } from '../session/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import {
@@ -75,15 +75,15 @@ function igor(...args: string[]): string {
 }
 
 function openInWindow(store: Store, itemId: number): string {
-  const { step, title } = itemState(store, workflow, itemId);
+  const item = itemState(store, workflow, itemId);
   openItem(tmux, sessionName, {
     itemId,
     command: igor('session', String(itemId)),
     cwd: process.cwd(),
-    name: `#${itemId} ${title.slice(0, 24)}`,
+    name: sessionLabel(store, item),
     sidebar: igor('sidebar'),
   });
-  return `#${itemId} open at ${step}`;
+  return `#${itemId} open at ${item.step}`;
 }
 
 function openFromSidebar(store: Store, itemId: number): string {
