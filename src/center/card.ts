@@ -1,5 +1,5 @@
 import type { ItemState } from '../item/index.ts';
-import { isHeld, itemState, partOf } from '../item/index.ts';
+import { isHeld, itemState, partOf, runningStep } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
@@ -25,24 +25,8 @@ function age(from: string | undefined, now: Date): string {
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
 
-const runEvents = [
-  'item.abandoned',
-  'item.moved',
-  'run.recorded',
-  'run.started',
-];
-
-function isRunning(store: Store, item: ItemState): boolean {
-  const last = store
-    .events({
-      itemId: item.id,
-    })
-    .findLast((e) => runEvents.includes(e.type));
-  return last?.type === 'run.started';
-}
-
 function igorStatus(store: Store, item: ItemState, isUp: boolean): Status {
-  if (isUp && isRunning(store, item)) {
+  if (isUp && runningStep(store, item.id) !== undefined) {
     return 'working';
   }
   return waitNote(store, item) === undefined ? 'queued' : 'checking';

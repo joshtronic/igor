@@ -16,6 +16,7 @@ export {
   featureBranchOf,
   partOf,
 } from './family.ts';
+export { headlessStep, runningStep } from './running.ts';
 export { itemState, restoreStep } from './state.ts';
 export type { Abandoned } from './stop.ts';
 export {
