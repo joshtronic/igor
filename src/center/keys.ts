@@ -2,7 +2,7 @@ import { inPicker, startBrainstorm } from './brainstorm.ts';
 import { inPrompt } from './prompt.ts';
 import { stop } from './stop.ts';
 import type { Card, View } from './view.ts';
-import { inPane, listed, panes, selected } from './view.ts';
+import { boardOf, inPane, listed, otherBoard, selected } from './view.ts';
 
 export type Action =
   | {
@@ -141,6 +141,7 @@ function jump(view: View, key: string): View {
 }
 
 function nextPane(view: View, step: number): View {
+  const panes = boardOf(view.pane);
   const at = panes.indexOf(view.pane);
   for (let i = 1; i < panes.length; i += 1) {
     const pane = panes[(at + step * i + panes.length) % panes.length];
@@ -153,6 +154,16 @@ function nextPane(view: View, step: number): View {
     }
   }
   return view;
+}
+
+function flip(view: View): View {
+  const panes = otherBoard(view.pane);
+  const pane = panes.find((p) => inPane(view, p).length > 0) ?? panes[0];
+  return {
+    ...view,
+    cursor: 0,
+    pane: pane ?? view.pane,
+  };
 }
 
 function navigate(view: View, key: string): View | undefined {
@@ -169,6 +180,9 @@ function navigate(view: View, key: string): View | undefined {
     ].includes(key)
   ) {
     return nextPane(view, key === '\t' ? 1 : -1);
+  }
+  if (key === 'f') {
+    return flip(view);
   }
   if (key === '/') {
     const prompt = {

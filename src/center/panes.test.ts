@@ -4,6 +4,8 @@ import { itemAt, scratchStore } from '../testing/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { storeSource } from './store-source.ts';
+import type { Pane } from './view.ts';
+import { inPane } from './view.ts';
 
 const scratch = scratchStore();
 
@@ -73,14 +75,19 @@ test('the view moves to the pane of the selected item', () => {
   });
 });
 
-test('a view whose pane empties moves to the first pane with cards', () => {
-  create('success', 'approve', 'go');
+test('an emptied pane moves to a pane with cards on its board', () => {
+  create('success', 'approve');
   const source = createSource();
-  const finished = {
+  const working = {
     ...source.view(),
+    pane: 'working' as const,
+  };
+  expect(source.reload(working).pane).toBe('backlog');
+  const finished = {
+    ...working,
     pane: 'finished' as const,
   };
-  expect(source.reload(finished).pane).toBe('backlog');
+  expect(source.reload(finished).pane).toBe('finished');
 });
 
 test('an abandoned item is finished, with its reason as the note', () => {
@@ -139,31 +146,35 @@ test('abandoning goes through the command center it was given', () => {
   );
 });
 
-test('a shelved item waits in the backlog, with its reason as the note', () => {
+test('a shelved item leaves the overview, with its reason as the note', () => {
   const queued = create('success', 'approve', 'go');
   const id = create('success');
   shelve(scratch.store(), workflow, id, 'after the launch');
   const source = createSource();
-  const backlog = source.reload({
+  const view = source.reload({
     ...source.view(),
-    pane: 'backlog' as const,
+    pane: 'shelved' as const,
   });
-  expect(
-    backlog.cards.map((c) => [
+  function notes(pane: Pane): [
+    number,
+    string,
+  ][] {
+    return inPane(view, pane).map((c) => [
       c.id,
-      c.status,
       c.note,
-    ]),
-  ).toEqual([
-    [
-      queued,
-      'queued',
-      'waiting its turn',
-    ],
+    ]);
+  }
+  expect(view.pane).toBe('shelved');
+  expect(notes('shelved')).toEqual([
     [
       id,
-      'shelved',
       'shelved: after the launch',
+    ],
+  ]);
+  expect(notes('working')).toEqual([
+    [
+      queued,
+      'waiting its turn',
     ],
   ]);
 });
