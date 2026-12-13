@@ -1,38 +1,11 @@
 import { afterEach, expect, test } from 'bun:test';
-import {
-  chmodSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseJson } from '../json/index.ts';
+import { bin, request, token } from './bench.ts';
 import { claudeArgs, claudeEngine, engineSettings } from './claude.ts';
-import type { RunRequest } from './index.ts';
 
 const fixtures = join(import.meta.dir, 'fixtures');
-
-function request(over: Partial<RunRequest> = {}): RunRequest {
-  const dir = mkdtempSync(join(tmpdir(), 'igor-engine-'));
-  return {
-    allowHosts: [
-      'registry.npmjs.org',
-    ],
-    brief: 'You answer questions.',
-    context: 'What is 2 + 2?',
-    cwd: dir,
-    logPath: join(dir, 'run.log'),
-    maxTurns: 3,
-    schema: {
-      type: 'object',
-    },
-    step: 'brainstorm',
-    timeoutMs: 5_000,
-    ...over,
-  };
-}
 
 function after(args: string[], flag: string): string | undefined {
   return args[args.indexOf(flag) + 1];
@@ -95,27 +68,9 @@ test('the settings sandbox the run to its worktree and hosts', () => {
   expect(settings.autoMemoryEnabled).toBe(false);
 });
 
-const made: string[] = [];
-
 afterEach(() => {
   delete process.env.ANTHROPIC_API_KEY;
 });
-
-function bin(script: string): string {
-  const dir = mkdtempSync(join(tmpdir(), 'igor-bin-'));
-  made.push(dir);
-  const path = join(dir, 'claude');
-  writeFileSync(path, `#!/bin/sh\n${script}\n`);
-  chmodSync(path, 0o755);
-  return path;
-}
-
-function token(mode = 0o600): string {
-  const path = join(mkdtempSync(join(tmpdir(), 'igor-token-')), 'token');
-  writeFileSync(path, 'tok-123\n');
-  chmodSync(path, mode);
-  return path;
-}
 
 test('a run that outlives its timeout is timeout', async () => {
   const started = Date.now();

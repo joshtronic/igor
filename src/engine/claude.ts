@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Permissions } from '../machine/index.ts';
 import type { Engine, RunRequest, RunResult } from './index.ts';
+import { guardRuns, killGroup, track, untrack } from './runs.ts';
 import { parseStream } from './stream.ts';
 
 type Settings = {
@@ -208,14 +209,16 @@ async function spawnRun(
       stdout: 'pipe',
     },
   );
+  track(child.pid);
   let isLate = false;
   const timer = setTimeout(() => {
     isLate = true;
-    process.kill(-child.pid, 'SIGKILL');
+    killGroup(child.pid);
   }, req.timeoutMs);
   const out = await new Response(child.stdout).text();
   const err = await new Response(child.stderr).text();
   await child.exited;
+  untrack(child.pid);
   clearTimeout(timer);
   appendFileSync(req.logPath, out);
   return isLate
@@ -245,6 +248,7 @@ export function claudeEngine(opts: EngineOpts): Engine {
   return {
     run: async (req): Promise<RunResult> => {
       const token = readToken(opts.tokenFile);
+      guardRuns();
       using scratch = scratchDir();
       return await spawnRun(opts, req, token, scratch.path);
     },
