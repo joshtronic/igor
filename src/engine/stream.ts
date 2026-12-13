@@ -5,7 +5,10 @@ type Parsed = Omit<RunResult, 'log'>;
 
 export type Note = (note: string) => void;
 
-function events(lines: string[], note: Note): Record<string, unknown>[] {
+export function streamEvents(
+  lines: string[],
+  note: Note,
+): Record<string, unknown>[] {
   return lines.flatMap((line, i) => {
     if (line.trim() === '') {
       return [];
@@ -51,7 +54,7 @@ function resetOf(all: Record<string, unknown>[]): string | undefined {
 }
 
 export function parseStream(lines: string[], note: Note): Parsed {
-  const all = events(lines, note);
+  const all = streamEvents(lines, note);
   const result = all.findLast((e) => e.type === 'result');
   if (!result) {
     return {

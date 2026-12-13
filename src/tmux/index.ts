@@ -6,6 +6,8 @@ import {
   mendWindows,
   sessionPane,
 } from './sidebar.ts';
+import type { Watched } from './watch.ts';
+import { openWatch } from './watch.ts';
 import {
   liveWindow,
   selectedItem,
@@ -15,10 +17,13 @@ import {
   showOverview,
 } from './windows.ts';
 
+export type { Watched };
+
 export {
   installMend,
   liveWindow,
   mendWindows,
+  openWatch,
   selectedItem,
   selectItem,
   setFolder,

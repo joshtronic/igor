@@ -24,6 +24,7 @@ import { hook } from './hook.ts';
 import { permissions } from './permissions.ts';
 import { showItem } from './show.ts';
 import { stopCommands } from './stop.ts';
+import { watch } from './watch.ts';
 import { work } from './work.ts';
 import { workerCommand } from './worker.ts';
 
@@ -33,7 +34,8 @@ const workflow = changeWorkflow;
 
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
-  'shelve | resume | abandon | restore | go | work | worker | permissions]',
+  'shelve | resume | abandon | restore | go | watch | work | worker |',
+  'permissions]',
 ].join(' ');
 
 const initUsage = 'init [path] [--forge <name>] --gate <name>=<command>';
@@ -151,6 +153,7 @@ const commands: Record<string, Command> = {
   inbox,
   init,
   permissions,
+  watch,
   work,
   ...stopCommands,
   after: afterCommand,
