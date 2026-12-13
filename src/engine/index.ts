@@ -1,5 +1,6 @@
 import { claudeEngine } from './claude.ts';
 import { fakeEngine } from './fake.ts';
+import { parseStream, streamEvents } from './stream.ts';
 
 export type RunRequest = {
   allowHosts: string[];
@@ -41,4 +42,4 @@ export type Engine = {
   run: (req: RunRequest) => Promise<RunResult>;
 };
 
-export { claudeEngine, fakeEngine };
+export { claudeEngine, fakeEngine, parseStream, streamEvents };
