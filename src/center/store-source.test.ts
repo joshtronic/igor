@@ -45,11 +45,12 @@ test('each item becomes a card with its project, step and title', () => {
 
 test('status follows who has the item, done and stuck', () => {
   create();
-  create('success', 'approve', 'success', 'fail', 'success', 'fail');
-  create('success', 'approve', 'success', 'success', 'success');
+  create('success', 'approve', 'go', 'success', 'fail', 'success', 'fail');
+  create('success', 'approve', 'go', 'success', 'success', 'success');
   create(
     'success',
     'approve',
+    'go',
     'success',
     'success',
     'success',
@@ -91,12 +92,20 @@ test('a approves and says where the item went', () => {
     itemId: id,
     kind: 'approve',
   });
-  expect(said).toBe(`#${id} approved; now at build`);
-  expect(itemState(scratch.store(), workflow, id).step).toBe('build');
+  expect(said).toBe(`#${id} approved; now at ready`);
+  expect(itemState(scratch.store(), workflow, id).step).toBe('ready');
 });
 
 test('r retries a stuck item', () => {
-  const id = create('success', 'approve', 'success', 'fail', 'success', 'fail');
+  const id = create(
+    'success',
+    'approve',
+    'go',
+    'success',
+    'fail',
+    'success',
+    'fail',
+  );
   const said = createSource().act({
     itemId: id,
     kind: 'retry',
@@ -129,7 +138,7 @@ test('p pushes back and says where the item went', () => {
 });
 
 test('a refused push back comes back as the message', () => {
-  const id = create('success', 'approve');
+  const id = create('success', 'approve', 'go');
   expect(
     createSource().act({
       itemId: id,
@@ -185,6 +194,7 @@ test('a done item reads as done', () => {
   create(
     'success',
     'approve',
+    'go',
     'success',
     'success',
     'success',
@@ -204,7 +214,14 @@ test('a done item reads as done', () => {
 });
 
 test('an item sent back by a failure says why, in one line', () => {
-  const id = create('success', 'approve', 'success', 'success', 'success');
+  const id = create(
+    'success',
+    'approve',
+    'go',
+    'success',
+    'success',
+    'success',
+  );
   move(scratch.store(), workflow, id, 'success');
   move(scratch.store(), workflow, id, 'approve');
   scratch.store().append({
@@ -229,6 +246,7 @@ test('a run waiting with a note is checking, with that note', () => {
   const id = create(
     'success',
     'approve',
+    'go',
     'success',
     'success',
     'success',

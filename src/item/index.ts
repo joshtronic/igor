@@ -2,7 +2,7 @@ import type { Store } from '../store/index.ts';
 import type { Outcome, Workflow } from '../workflow/index.ts';
 import { nextStep } from '../workflow/index.ts';
 import type { Failure, Family, Pushback } from './history.ts';
-import { fail } from './history.ts';
+import { fail, replay } from './history.ts';
 import type { ItemState } from './state.ts';
 import { closed, itemState, reasoned, shelvedNote } from './state.ts';
 
@@ -77,6 +77,7 @@ export function retitle(store: Store, itemId: number, text: string): void {
 function refusal(state: ItemState, outcome: Outcome): string | undefined {
   const isOperator = [
     'approve',
+    'go',
     'pushback',
   ].includes(outcome);
   const refused =
@@ -152,6 +153,31 @@ export function move(
   });
 }
 
+function edge(
+  workflow: Workflow,
+  step: string,
+  outcome: Outcome,
+): string | undefined {
+  return workflow.steps.find((x) => x.name === step)?.next[outcome];
+}
+
+export function start(
+  store: Store,
+  workflow: Workflow,
+  itemId: number,
+): ItemState {
+  return store.transaction(() => {
+    const { step } = itemState(store, workflow, itemId);
+    const approved = edge(workflow, step, 'approve') ?? '';
+    if (edge(workflow, approved, 'go')) {
+      move(store, workflow, itemId, 'approve');
+    } else if (!edge(workflow, step, 'go')) {
+      fail(`item #${itemId} at ${step} is not waiting to start`);
+    }
+    return move(store, workflow, itemId, 'go');
+  });
+}
+
 export function settle(
   store: Store,
   workflow: Workflow,
@@ -181,3 +207,25 @@ export const retry = reasoned({
   type: 'item.retried',
   what: 'a retry',
 });
+
+export function noteInterrupted(
+  store: Store,
+  workflow: Workflow,
+  itemId: number,
+): void {
+  store.transaction(() => {
+    const events = store.events({
+      itemId,
+    });
+    const { running } = replay(events, workflow);
+    if (running !== undefined) {
+      store.append({
+        itemId,
+        data: {
+          step: running,
+        },
+        type: 'run.interrupted',
+      });
+    }
+  });
+}

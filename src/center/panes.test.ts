@@ -32,7 +32,14 @@ function started(id: number, step: string): void {
 }
 
 test('the item the worker started is working, while the worker runs', () => {
-  const id = create('success', 'approve', 'success', 'success', 'success');
+  const id = create(
+    'success',
+    'approve',
+    'go',
+    'success',
+    'success',
+    'success',
+  );
   started(id, 'pr');
   expect(cards()[0]).toMatchObject({
     note: 'Igor is opening the PR',
@@ -52,7 +59,7 @@ test('the view carries the week in its strip', () => {
 
 test('the view moves to the pane of the selected item', () => {
   create('success');
-  const id = create('success', 'approve');
+  const id = create('success', 'approve', 'go');
   started(id, 'build');
   const source = storeSource(scratch.store(), workflow, {
     selection: {
@@ -67,7 +74,7 @@ test('the view moves to the pane of the selected item', () => {
 });
 
 test('a view whose pane empties moves to the first pane with cards', () => {
-  create('success', 'approve');
+  create('success', 'approve', 'go');
   const source = createSource();
   const finished = {
     ...source.view(),
@@ -133,7 +140,7 @@ test('abandoning goes through the command center it was given', () => {
 });
 
 test('a shelved item waits in the backlog, with its reason as the note', () => {
-  const queued = create('success', 'approve');
+  const queued = create('success', 'approve', 'go');
   const id = create('success');
   shelve(scratch.store(), workflow, id, 'after the launch');
   const source = createSource();

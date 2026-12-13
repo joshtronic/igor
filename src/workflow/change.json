@@ -21,8 +21,17 @@
         "type": "operator"
       },
       "next": {
-        "approve": "build",
+        "approve": "ready",
         "pushback": "brainstorm"
+      }
+    },
+    {
+      "name": "ready",
+      "actor": {
+        "type": "ready"
+      },
+      "next": {
+        "go": "build"
       }
     },
     {
