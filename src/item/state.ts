@@ -1,7 +1,8 @@
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
 import type { Failure, Family, Pushback } from './history.ts';
-import { fail, replay, stuckReason } from './history.ts';
+import { fail, replay } from './history.ts';
+import { stuckReason } from './runs.ts';
 
 export type ItemState = {
   abandoned: string | null;

@@ -1,38 +1,11 @@
 import { afterEach, expect, test } from 'bun:test';
-import {
-  chmodSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseJson } from '../json/index.ts';
+import { bin, request, token } from './bench.ts';
 import { claudeArgs, claudeEngine, engineSettings } from './claude.ts';
-import type { RunRequest } from './index.ts';
 
 const fixtures = join(import.meta.dir, 'fixtures');
-
-function request(over: Partial<RunRequest> = {}): RunRequest {
-  const dir = mkdtempSync(join(tmpdir(), 'igor-engine-'));
-  return {
-    allowHosts: [
-      'registry.npmjs.org',
-    ],
-    brief: 'You answer questions.',
-    context: 'What is 2 + 2?',
-    cwd: dir,
-    logPath: join(dir, 'run.log'),
-    maxTurns: 3,
-    schema: {
-      type: 'object',
-    },
-    step: 'brainstorm',
-    timeoutMs: 5_000,
-    ...over,
-  };
-}
 
 function after(args: string[], flag: string): string | undefined {
   return args[args.indexOf(flag) + 1];
@@ -77,7 +50,7 @@ test('claudeArgs never carries the brief or the context', () => {
 
 test('the settings sandbox the run to its worktree and hosts', () => {
   const req = request();
-  const settings = engineSettings(req);
+  const settings = engineSettings(req, 'auto');
   expect(settings.sandbox).toMatchObject({
     allowUnsandboxedCommands: false,
     enabled: true,
@@ -95,32 +68,15 @@ test('the settings sandbox the run to its worktree and hosts', () => {
   expect(settings.autoMemoryEnabled).toBe(false);
 });
 
-const made: string[] = [];
-
 afterEach(() => {
   delete process.env.ANTHROPIC_API_KEY;
 });
-
-function bin(script: string): string {
-  const dir = mkdtempSync(join(tmpdir(), 'igor-bin-'));
-  made.push(dir);
-  const path = join(dir, 'claude');
-  writeFileSync(path, `#!/bin/sh\n${script}\n`);
-  chmodSync(path, 0o755);
-  return path;
-}
-
-function token(mode = 0o600): string {
-  const path = join(mkdtempSync(join(tmpdir(), 'igor-token-')), 'token');
-  writeFileSync(path, 'tok-123\n');
-  chmodSync(path, mode);
-  return path;
-}
 
 test('a run that outlives its timeout is timeout', async () => {
   const started = Date.now();
   const ran = await claudeEngine({
     claudeBin: bin('sleep 5'),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(
     request({
@@ -134,6 +90,7 @@ test('a run that outlives its timeout is timeout', async () => {
 test('an exit with no result is a crash with its stderr', async () => {
   const ran = await claudeEngine({
     claudeBin: bin('echo boom >&2; exit 1'),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(request());
   expect(ran.result).toBe('crash');
@@ -152,6 +109,7 @@ test('token by env, context by stdin, the stream in the log', async () => {
   ].join('\n');
   const ran = await claudeEngine({
     claudeBin: bin(script),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(req);
   expect(readFileSync(seen, 'utf8')).toBe('tok-123|none|What is 2 + 2?');
@@ -190,6 +148,7 @@ test('a token file not mode 600 stops the run before claude', async () => {
   const marker = join(req.cwd, 'ran');
   const engine = claudeEngine({
     claudeBin: bin(`touch '${marker}'`),
+    permissions: 'auto',
     tokenFile: token(0o644),
   });
   await expect(engine.run(req)).rejects.toThrow('mode 600');
@@ -202,6 +161,7 @@ test('the run log notes each stream line igor could not read', async () => {
     claudeBin: bin(
       `echo 'half a line'; cat '${join(fixtures, 'success.jsonl')}'`,
     ),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(req);
   const log = readFileSync(req.logPath, 'utf8');
@@ -214,6 +174,7 @@ test('the run removes its scratch folder when it is done', async () => {
   const args = join(req.cwd, 'args');
   await claudeEngine({
     claudeBin: bin(`printf '%s\\n' "$@" > '${args}'`),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(req);
   const settings = after(readFileSync(args, 'utf8').split('\n'), '--settings');
@@ -228,6 +189,7 @@ test('a slicing run carries the cut hooks; others carry none', () => {
         command: 'igor hook --item 7',
       },
     }),
+    'auto',
   );
   const edits = 'Edit|Write|MultiEdit|NotebookEdit';
   expect(settings.hooks).toEqual({
@@ -264,5 +226,5 @@ test('a slicing run carries the cut hooks; others carry none', () => {
       },
     ],
   });
-  expect(engineSettings(request()).hooks).toBeUndefined();
+  expect(engineSettings(request(), 'auto').hooks).toBeUndefined();
 });
