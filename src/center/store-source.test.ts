@@ -62,8 +62,8 @@ test('status follows who has the item, done and stuck', () => {
   ]);
   expect(all).toEqual([
     [
-      'queued',
-      'waiting its turn',
+      'waiting',
+      '⏎ to brainstorm it',
     ],
     [
       'stuck',
@@ -129,14 +129,14 @@ test('p pushes back and says where the item went', () => {
 });
 
 test('a refused push back comes back as the message', () => {
-  const id = create();
+  const id = create('success', 'approve');
   expect(
     createSource().act({
       itemId: id,
       kind: 'push',
       text: 'no',
     }),
-  ).toBe(`item #${id} at brainstorm is not waiting on you`);
+  ).toBe(`item #${id} at build is not waiting on you`);
 });
 
 test('opening a session needs the real command center, and says so', () => {

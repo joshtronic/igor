@@ -130,8 +130,11 @@ function retried(history: History, data: Data): Malformed | undefined {
   return undefined;
 }
 
-export function stuckReason(history: History): string | null {
-  if (history.failedRun?.step === history.step) {
+export function stuckReason(
+  history: History,
+  isOperators: boolean,
+): string | null {
+  if (!isOperators && history.failedRun?.step === history.step) {
     return `${history.step} run failed: ${history.failedRun.reason}`;
   }
   const twice = Object.entries(history.failures).find(([, n]) => n >= 2);

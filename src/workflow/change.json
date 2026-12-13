@@ -8,7 +8,7 @@
         "shape"
       ],
       "actor": {
-        "type": "igor"
+        "type": "operator"
       },
       "artifact": "spec",
       "next": {
