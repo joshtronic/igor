@@ -1,3 +1,4 @@
+import { choices, pickerKeys } from './brainstorm.ts';
 import { footer } from './footer.ts';
 import { boardLine, cardLines } from './sidebar.ts';
 import type { Line } from './spans.ts';
@@ -232,12 +233,40 @@ function stacked(view: View, cols: number, rows: number): Line[] {
   return box(title, content, cols, height);
 }
 
-export function render(view: View, cols: number, rows: number): Line[] {
+function picker(view: View, cols: number, rows: number): Line[] {
+  const at = view.picker?.cursor;
+  const content = choices(view).map((c, i) => [
+    i === at ? span('▌', 'accent') : span(' '),
+    span(`${String(i + 1).padStart(2)}  ${c.name}`, i === at ? 'bold' : 'dim'),
+  ]);
+  const title = rule(
+    [
+      '┌',
+      '┐',
+    ],
+    'Brainstorm in',
+    cols,
+    true,
+  );
+  return [
+    ...box(title, scrolled(content, rows - 3, 1), cols, rows - 1),
+    footer(view, pickerKeys(view), cols),
+  ];
+}
+
+function screen(view: View, cols: number, rows: number): Line[] {
+  if (view.picker) {
+    return picker(view, cols, rows);
+  }
   const isBoard = cols >= boardWidth;
   const body = isBoard ? board(view, cols, rows) : stacked(view, cols, rows);
   const keys = isBoard ? `${boardKeys} · ? keys` : '? keys';
   return [
     ...body,
     footer(view, keys, cols),
-  ].map((l) => fit(l, cols));
+  ];
+}
+
+export function render(view: View, cols: number, rows: number): Line[] {
+  return screen(view, cols, rows).map((l) => fit(l, cols));
 }

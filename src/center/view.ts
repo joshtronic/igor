@@ -82,6 +82,10 @@ export type View = {
   home?: number;
   isWorkerUp?: boolean;
   message?: string;
+  picker?: {
+    cursor: number;
+    typed: string;
+  };
   projects?: Choice[];
   prompt?: {
     label: string;
