@@ -11,6 +11,7 @@ import {
 } from '../center/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
+import { readPermissions } from '../machine/index.ts';
 import { abandonItem, restoreItem } from '../runner/index.ts';
 import { openSession } from '../session/index.ts';
 import type { Store } from '../store/index.ts';
@@ -182,6 +183,7 @@ export async function session(itemId: number): Promise<void> {
     {
       store,
       workflow,
+      permissions: readPermissions(dirsOf(process.env, homedir()).config),
       stateDir: stateDir(),
     },
     itemId,
