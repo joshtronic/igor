@@ -12,11 +12,13 @@ import { createWorktree, gitOutput } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { itemState, move, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
+import type { Permissions } from '../machine/index.ts';
 import { readConfig } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 
 export type SessionDeps = {
+  permissions: Permissions;
   stateDir: string;
   store: Store;
   workflow: Workflow;
@@ -61,6 +63,26 @@ export function sessionLabel(store: Store, item: ItemState): string {
   return `${project?.name ?? '?'} · #${item.id} ${item.title}`;
 }
 
+function modeArgs(deps: SessionDeps, step: string): string[] {
+  const isDangerous = deps.permissions === 'dangerous';
+  if (isSpecStep(deps.workflow, step)) {
+    return isDangerous
+      ? [
+          ...planMode,
+          '--allow-dangerously-skip-permissions',
+        ]
+      : planMode;
+  }
+  return isDangerous
+    ? [
+        '--dangerously-skip-permissions',
+      ]
+    : [
+        '--permission-mode',
+        'auto',
+      ];
+}
+
 function brainstormPrompt(store: Store, item: ItemState): string {
   const idea = text(recorded(store, item.id, 'item.created')[0], 'idea') ?? '';
   if (idea === '') {
@@ -81,13 +103,24 @@ function brainstormPrompt(store: Store, item: ItemState): string {
   ].join('\n');
 }
 
+function remoteControl(name: string): string[] {
+  return [
+    '--remote-control',
+    name,
+    '-n',
+    name,
+  ];
+}
+
 function claudeArgs(deps: SessionDeps, item: ItemState): string[] {
   const known = sessionOf(deps.store, item.id);
-  const mode = isSpecStep(deps.workflow, item.step) ? planMode : [];
+  const mode = modeArgs(deps, item.step);
+  const names = remoteControl(sessionLabel(deps.store, item));
   if (known) {
     return [
       '--resume',
       known,
+      ...names,
       ...mode,
     ];
   }
@@ -108,8 +141,7 @@ function claudeArgs(deps: SessionDeps, item: ItemState): string[] {
   return [
     '--session-id',
     sessionId,
-    '-n',
-    sessionLabel(deps.store, item),
+    ...names,
     ...mode,
     ...prompt,
   ];

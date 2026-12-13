@@ -16,6 +16,7 @@ function described(event: Event): string {
     'item.shelved': `${data.reason}`,
     'pushback.opened': `#${data.pushbackId} at ${data.step}: ${data.note}`,
     'pushback.resolved': `#${data.pushbackId}`,
+    'run.interrupted': `${data.step}`,
     'run.recorded': `${data.step}`,
     'run.started': `${data.step}`,
   };
@@ -32,6 +33,9 @@ function indented(value: unknown): string[] {
 function holderOf(item: ItemState): string {
   if (item.shelved !== null) {
     return 'shelved';
+  }
+  if (item.with?.type === 'ready') {
+    return 'waiting for go';
   }
   if (item.with) {
     return `with ${item.with.type === 'igor' ? 'Igor' : item.with.type}`;
