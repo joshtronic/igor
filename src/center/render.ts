@@ -19,6 +19,7 @@ export const keyHelp = [
   '⏎ open',
   'n new idea',
   'a approve',
+  'g go',
   'p push back',
   'r retry',
   's stop',
