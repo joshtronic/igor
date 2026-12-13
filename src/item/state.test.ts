@@ -23,7 +23,16 @@ function walk(id: number, ...outcomes: Outcome[]): void {
 }
 
 function toReview(id: number): void {
-  walk(id, 'success', 'approve', 'success', 'success', 'success', 'success');
+  walk(
+    id,
+    'success',
+    'approve',
+    'go',
+    'success',
+    'success',
+    'success',
+    'success',
+  );
 }
 
 function open(id: number, pushbackId: number, note: string): void {

@@ -6,6 +6,7 @@ import {
   resume,
   retry,
   shelve,
+  start,
 } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
@@ -93,6 +94,22 @@ function onItem(
     );
 }
 
+function starters(
+  store: Store,
+  workflow: Workflow,
+): Record<'approve' | 'go', (action: Action) => string> {
+  return {
+    approve: onItem((id) => {
+      const { step } = move(store, workflow, id, 'approve');
+      return `#${id} approved; now at ${step}`;
+    }),
+    go: onItem((id) => {
+      const { step } = start(store, workflow, id);
+      return `#${id} started; now at ${step}`;
+    }),
+  };
+}
+
 function handlersFor(
   store: Store,
   workflow: Workflow,
@@ -106,10 +123,7 @@ function handlersFor(
             abandon(action.itemId, action.text, action.deleteBranch),
           )
         : 'abandoning works only in the real command center',
-    approve: onItem((id) => {
-      const { step } = move(store, workflow, id, 'approve');
-      return `#${id} approved; now at ${step}`;
-    }),
+    ...starters(store, workflow),
     help: () => (options.help ? options.help() : keyHelp.join(' · ')),
     idea: (action): string => {
       if (projectId === undefined) {

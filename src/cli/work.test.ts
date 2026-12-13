@@ -5,7 +5,7 @@ import { createCli, specced, started } from './world.ts';
 test('work --project works only the project it names', async () => {
   const cli = await started();
   specced(cli);
-  await cli.run('approve', '1');
+  await cli.run('go', '1');
   const ran = await cli.run('work', '--once', '--project', basename(cli.repo));
   expect(ran.out).toBe('#1 build: success');
 });
