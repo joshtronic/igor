@@ -11,6 +11,7 @@ export const outcomes = [
   'approved',
   'revise',
   'sliced',
+  'go',
 ] as const;
 
 export type Outcome = (typeof outcomes)[number];
@@ -23,6 +24,7 @@ const actorTypes = [
   'pr',
   'ship',
   'feature',
+  'ready',
 ] as const;
 
 export type Actor = {
@@ -181,4 +183,8 @@ export function nextStep(
 
 export function currentName(workflow: Workflow, name: string): string {
   return workflow.steps.find((s) => s.formerly?.includes(name))?.name ?? name;
+}
+
+export function isForWorker(actor: Actor | null): boolean {
+  return actor !== null && actor.type !== 'operator' && actor.type !== 'ready';
 }

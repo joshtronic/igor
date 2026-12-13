@@ -20,20 +20,24 @@ test('a queued card says what it waits for', () => {
   const held = itemAt(scratch, workflow, [
     'success',
     'approve',
+    'go',
   ]);
   setAfter(scratch.store(), workflow, held, first);
   itemAt(scratch, workflow, [
     'success',
     'approve',
+    'go',
   ]);
   const up = storeSource(scratch.store(), workflow).view().cards;
   expect(notes(up)).toEqual([
     `after #${first}`,
     'waiting its turn',
   ]);
-  const down = storeSource(scratch.store(), workflow, {
+  const source = storeSource(scratch.store(), workflow, {
     isWorkerUp: () => false,
-  }).view().cards;
+  });
+  const down = source.view().cards;
+  expect(source.reload(source.view()).isWorkerUp).toBe(false);
   expect(notes(down)).toEqual([
     `after #${first}`,
     `no worker for ${down[0]?.project}`,
@@ -44,6 +48,7 @@ test('an item the build sent back says it proposes a new spec', () => {
   const id = itemAt(scratch, workflow, [
     'success',
     'approve',
+    'go',
   ]);
   scratch.store().append({
     data: {
@@ -73,4 +78,22 @@ test('an item the build sent back says it proposes a new spec', () => {
     .view()
     .cards.find((c) => c.id === id);
   expect(card?.note).toBe('The build proposes a revised spec');
+});
+
+test('an approved item waits in the backlog until g starts it', () => {
+  const ready = itemAt(scratch, workflow, [
+    'success',
+    'approve',
+  ]);
+  const source = storeSource(scratch.store(), workflow);
+  expect(source.view().cards.find((c) => c.id === ready)).toMatchObject({
+    note: 'Approved · g to start',
+    status: 'ready',
+  });
+  expect(
+    source.act({
+      itemId: ready,
+      kind: 'go',
+    }),
+  ).toBe(`#${ready} started; now at build`);
 });

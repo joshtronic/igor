@@ -16,6 +16,7 @@ function at(...outcomes: Outcome[]): number {
 const toReview: Outcome[] = [
   'success',
   'approve',
+  'go',
   'success',
   'success',
   'success',
@@ -47,7 +48,7 @@ test('a pushback at review sends the item back to build', () => {
 });
 
 test('pushing back is only for steps that wait on you', () => {
-  const id = at('success', 'approve');
+  const id = at('success', 'approve', 'go');
   expect(() => pushBack(scratch.store(), workflow, id, 'no')).toThrow(
     'is not waiting on you',
   );

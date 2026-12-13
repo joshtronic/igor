@@ -1,12 +1,7 @@
 import { itemState } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Tmux } from '../tmux/index.ts';
-import {
-  ensureWorkers,
-  mendWindows,
-  openWatch,
-  setSummary,
-} from '../tmux/index.ts';
+import { mendWindows, openWatch, setSummary } from '../tmux/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 
 export type Shown = {
@@ -21,19 +16,7 @@ export type Place = {
   tmux: Tmux;
 };
 
-export function openWorkers(place: Place, store: Store): void {
-  ensureWorkers(
-    place.tmux,
-    place.session,
-    store.projects().map((x) => ({
-      command: place.igor('work', '--project', x.name),
-      cwd: x.path,
-      name: x.name,
-    })),
-  );
-}
-
-export function statusBar(place: Place, store: Store, cards: Shown[]): void {
+export function statusBar(place: Place, cards: Shown[]): void {
   function count(statuses: string[]): number {
     return cards.filter((c) => statuses.includes(c.status)).length;
   }
@@ -50,7 +33,6 @@ export function statusBar(place: Place, store: Store, cards: Shown[]): void {
     place.session,
     `needs you ${needs} · working ${working}`,
   );
-  openWorkers(place, store);
   mendWindows(place.tmux, place.session, place.igor('sidebar'));
 }
 
