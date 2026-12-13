@@ -118,6 +118,36 @@ test('a new idea with no text is brainstormed from scratch', async () => {
   expect(prompt).not.toContain('The idea:');
 });
 
+function newIdea(setup: Setup): Setup {
+  const projectId = setup.store.projects()[0]?.id ?? 0;
+  return {
+    ...setup,
+    itemId: createItem(setup.store, projectId, '', 'new idea'),
+  };
+}
+
+function titleAfter(script: string): Promise<string> {
+  const setup = newIdea(createSetup(script));
+  return open(setup).then(
+    () => itemState(setup.store, changeWorkflow, setup.itemId).title,
+  );
+}
+
+function writes(file: string, body: string): string {
+  return `mkdir -p .igor-plans && printf "${body}" > .igor-plans/${file}`;
+}
+
+test("a new idea takes its title from the spec's first heading", async () => {
+  const both = `${writesPlan} && ${writes('z.md', '# Later\\n')}`;
+  expect(await titleAfter(both)).toBe('Plan');
+  const later = writes('a.md', 'intro\\n#  Reminders \\n# Later\\n');
+  expect(await titleAfter(later)).toBe('Reminders');
+});
+
+test('a spec with no heading leaves the new idea untitled', async () => {
+  expect(await titleAfter(writes('a.md', '## Steps\\n'))).toBe('new idea');
+});
+
 test('a second session resumes the first', async () => {
   const setup = createSetup('true');
   await open(setup);
@@ -149,6 +179,7 @@ test('the plan from plan mode settles the spec', async () => {
     `#${setup.itemId} spec settled from 1 file; now at approve`,
   );
   expect(state.step).toBe('approve');
+  expect(state.title).toBe('Reminders');
   expect(state.artifacts.spec).toMatchObject({
     files: {
       'reminders.md': '# Plan\n',

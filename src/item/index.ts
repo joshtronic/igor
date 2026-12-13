@@ -65,6 +65,16 @@ export function createItem(
   });
 }
 
+export function retitle(store: Store, itemId: number, text: string): void {
+  store.append({
+    itemId,
+    data: {
+      title: titleOf(text),
+    },
+    type: 'item.retitled',
+  });
+}
+
 function refusal(state: ItemState, outcome: Outcome): string | undefined {
   const isOperator = [
     'approve',
