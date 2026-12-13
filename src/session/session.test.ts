@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createItem, itemState } from '../item/index.ts';
+import type { Permissions } from '../machine/index.ts';
 import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -53,9 +54,13 @@ function createSetup(script: string): Setup {
   };
 }
 
-function open(setup: Setup): Promise<string> {
+function open(
+  setup: Setup,
+  permissions: Permissions = 'auto',
+): Promise<string> {
   return openSession(
     {
+      permissions,
       bin: setup.bin,
       stateDir: setup.stateDir,
       store: setup.store,
@@ -75,25 +80,30 @@ const planMode = [
   '{"plansDirectory":".igor-plans"}',
 ];
 
+function remoteControl(setup: Setup): string[] {
+  const project = setup.store.projects()[0]?.name ?? '';
+  const name = `${project} · #${setup.itemId} Reminders`;
+  return [
+    '--remote-control',
+    name,
+    '-n',
+    name,
+  ];
+}
+
 test('a first session opens claude in the item worktree', async () => {
   const setup = createSetup('true');
   await open(setup);
   const [call] = setup.calls();
-  const [cwd, flag, id, name, label, ...rest] = call ?? [];
+  const [cwd, flag, id, ...rest] = call ?? [];
   expect(cwd).toBe(
     realpathSync(join(setup.stateDir, 'worktrees', String(setup.itemId))),
   );
   expect(flag).toBe('--session-id');
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
-  expect([
-    name,
-    label,
-  ]).toEqual([
-    '-n',
-    `#${setup.itemId} brainstorm`,
-  ]);
-  expect(rest.slice(0, 4)).toEqual(planMode);
-  expect(rest[4]).toContain('Reminders');
+  expect(rest.slice(0, 4)).toEqual(remoteControl(setup));
+  expect(rest.slice(4, 8)).toEqual(planMode);
+  expect(rest[8]).toContain('Reminders');
 });
 
 test('a second session resumes the first', async () => {
@@ -104,8 +114,19 @@ test('a second session resumes the first', async () => {
   expect(second?.slice(1)).toEqual([
     '--resume',
     first?.[2] ?? '',
+    ...remoteControl(setup),
     ...planMode,
   ]);
+});
+
+test('the session name carries the project and the title', async () => {
+  const setup = createSetup('true');
+  await open(setup);
+  const project = setup.store.projects()[0]?.name;
+  const name = setup.calls()[0]?.[4] ?? '';
+  expect(project).toBeTruthy();
+  expect(name.startsWith(`${project} · `)).toBe(true);
+  expect(name.endsWith(`#${setup.itemId} Reminders`)).toBe(true);
 });
 
 test('the plan from plan mode settles the spec', async () => {
@@ -150,7 +171,31 @@ test('plan mode stays in shaping', async () => {
   await open(setup);
   const [shaping, later] = setup.calls();
   expect(shaping?.join(' ')).toContain(planMode.join(' '));
-  expect(later).not.toContain('--permission-mode');
+  expect(later?.slice(1, 3)).toEqual([
+    '--resume',
+    shaping?.[2] ?? '',
+  ]);
+  expect(later?.slice(-2)).toEqual([
+    '--permission-mode',
+    'auto',
+  ]);
+});
+
+test('a dangerous session past shaping skips permissions', async () => {
+  const setup = createSetup(writesPlan);
+  await open(setup, 'dangerous');
+  await open(setup, 'dangerous');
+  const [shaping, later] = setup.calls();
+  expect(shaping?.join(' ')).toContain(
+    [
+      ...planMode,
+      '--allow-dangerously-skip-permissions',
+    ].join(' '),
+  );
+  expect(shaping).not.toContain('--dangerously-skip-permissions');
+  expect(later?.slice(-1)).toEqual([
+    '--dangerously-skip-permissions',
+  ]);
 });
 
 test("the plans folder never reaches the item's commits", async () => {
