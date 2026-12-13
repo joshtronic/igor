@@ -2,7 +2,7 @@ import type { Store } from '../store/index.ts';
 import type { Outcome, Workflow } from '../workflow/index.ts';
 import { nextStep } from '../workflow/index.ts';
 import type { Failure, Family, Pushback } from './history.ts';
-import { fail } from './history.ts';
+import { fail, replay } from './history.ts';
 import type { ItemState } from './state.ts';
 import { closed, itemState, reasoned, shelvedNote } from './state.ts';
 
@@ -197,3 +197,25 @@ export const retry = reasoned({
   type: 'item.retried',
   what: 'a retry',
 });
+
+export function noteInterrupted(
+  store: Store,
+  workflow: Workflow,
+  itemId: number,
+): void {
+  store.transaction(() => {
+    const events = store.events({
+      itemId,
+    });
+    const { running } = replay(events, workflow);
+    if (running !== undefined) {
+      store.append({
+        itemId,
+        data: {
+          step: running,
+        },
+        type: 'run.interrupted',
+      });
+    }
+  });
+}
