@@ -1,3 +1,4 @@
+import { startBrainstorm } from './brainstorm.ts';
 import { inPrompt } from './prompt.ts';
 import { stop } from './stop.ts';
 import type { View } from './view.ts';
@@ -23,8 +24,8 @@ export type Action =
       kind: 'help';
     }
   | {
-      kind: 'idea';
-      text: string;
+      kind: 'brainstorm';
+      projectId: number;
     }
   | {
       kind: 'quit';
@@ -52,11 +53,6 @@ const direct: Record<string, Action> = {
   q: {
     kind: 'quit',
   },
-};
-
-const promptKeys: Record<string, string> = {
-  '/': 'filter',
-  n: 'new idea',
 };
 
 const esc = String.fromCharCode(27);
@@ -165,11 +161,10 @@ function navigate(view: View, key: string): View | undefined {
   ) {
     return nextPane(view, key === '\t' ? 1 : -1);
   }
-  const label = promptKeys[key];
-  if (label) {
+  if (key === '/') {
     const prompt = {
-      label,
-      text: label === 'filter' ? view.filter : '',
+      label: 'filter',
+      text: view.filter,
     };
     return {
       ...view,
@@ -192,6 +187,9 @@ export function onKey(current: View, key: string): Result {
           view,
         }
       : inPrompt(view, key);
+  }
+  if (key === 'n') {
+    return startBrainstorm(view);
   }
   if (direct[key]) {
     return {

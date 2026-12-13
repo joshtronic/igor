@@ -135,7 +135,7 @@ test('the strip carries the week and the footer the main keys', () => {
     'this week: shipped 1 · pushbacks 0 · retried 0 · stuck 1',
   );
   expect(lines.at(-1)).toStartWith(
-    ' tab/⇧tab pane · j/k move · ⏎ open · a approve · s stop · ? keys',
+    ' tab/⇧tab pane · j/k move · ⏎ open · n new · a approve · s stop · ? keys',
   );
 });
 

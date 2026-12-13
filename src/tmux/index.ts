@@ -161,11 +161,6 @@ function newWindow(tmux: Tmux, session: string, shown: Shown): void {
     String(shown.itemId),
   ]);
   addSidebar(tmux, window, pane, shown.sidebar);
-  tmux([
-    'select-window',
-    '-t',
-    window,
-  ]);
 }
 
 export function openItem(tmux: Tmux, session: string, shown: Shown): void {
