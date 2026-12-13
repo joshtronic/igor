@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createItem, itemState } from '../item/index.ts';
+import type { Permissions } from '../machine/index.ts';
 import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -53,9 +54,13 @@ function createSetup(script: string): Setup {
   };
 }
 
-function open(setup: Setup): Promise<string> {
+function open(
+  setup: Setup,
+  permissions: Permissions = 'auto',
+): Promise<string> {
   return openSession(
     {
+      permissions,
       bin: setup.bin,
       stateDir: setup.stateDir,
       store: setup.store,
@@ -150,7 +155,29 @@ test('plan mode stays in shaping', async () => {
   await open(setup);
   const [shaping, later] = setup.calls();
   expect(shaping?.join(' ')).toContain(planMode.join(' '));
-  expect(later).not.toContain('--permission-mode');
+  expect(later?.slice(1, 4)).toEqual([
+    '--resume',
+    shaping?.[2] ?? '',
+    '--permission-mode',
+  ]);
+  expect(later?.[4]).toBe('auto');
+});
+
+test('a dangerous session past shaping skips permissions', async () => {
+  const setup = createSetup(writesPlan);
+  await open(setup, 'dangerous');
+  await open(setup, 'dangerous');
+  const [shaping, later] = setup.calls();
+  expect(shaping?.join(' ')).toContain(
+    [
+      ...planMode,
+      '--allow-dangerously-skip-permissions',
+    ].join(' '),
+  );
+  expect(shaping).not.toContain('--dangerously-skip-permissions');
+  expect(later?.slice(3)).toEqual([
+    '--dangerously-skip-permissions',
+  ]);
 });
 
 test("the plans folder never reaches the item's commits", async () => {
