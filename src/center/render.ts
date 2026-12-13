@@ -1,17 +1,11 @@
 import { choices, pickerKeys } from './brainstorm.ts';
 import { footer } from './footer.ts';
+import { box, emptyLine, rule, scrolled, titleOf } from './frame.ts';
 import { boardLine, cardLines } from './sidebar.ts';
 import type { Line } from './spans.ts';
 import { fit, span, spread } from './spans.ts';
 import type { Pane, View } from './view.ts';
-import {
-  emptyPanes,
-  inPane,
-  panes,
-  paneTitles,
-  projectColumn,
-  selected,
-} from './view.ts';
+import { inPane, panes, projectColumn, selected } from './view.ts';
 
 export const keyHelp = [
   'j/k move',
@@ -46,37 +40,6 @@ function strip(view: View, cols: number): Line {
     ],
     cols,
   );
-}
-
-function rule(
-  ends: [
-    string,
-    string,
-  ],
-  title: string,
-  width: number,
-  isFocused = false,
-): Line {
-  const [left, right] = ends;
-  const head = title ? ` ${title} ` : '';
-  const fill = '─'.repeat(Math.max(0, width - head.length - 2));
-  return [
-    span(left, 'grey'),
-    span(head, isFocused ? 'accent' : 'grey'),
-    span(`${fill}${right}`, 'grey'),
-  ];
-}
-
-function titleOf(view: View, pane: Pane): string {
-  return `${paneTitles[pane]} ${inPane(view, pane).length}`;
-}
-
-function emptyLine(pane: Pane): Line[] {
-  return [
-    [
-      span(`  ${emptyPanes[pane]}`, 'dim'),
-    ],
-  ];
 }
 
 function stackedSection(view: View, pane: Pane, width: number): Line[] {
@@ -114,54 +77,6 @@ function stackedContent(view: View, width: number): Line[] {
   ]);
 }
 
-function scrolled(content: Line[], height: number, tall: number): Line[] {
-  const at = content.findIndex((l) => l.some((s) => s.text === '▌'));
-  const end = at < 0 ? 0 : at + tall;
-  const start = Math.max(0, end - height);
-  return content.slice(start, start + height);
-}
-
-function isRule(line: Line): boolean {
-  return line[0]?.text === '├';
-}
-
-export function box(
-  title: Line,
-  content: Line[],
-  width: number,
-  height: number,
-): Line[] {
-  const inner = height - 2;
-  const lines = content.slice(0, inner).map((l) =>
-    isRule(l)
-      ? l
-      : [
-          span('│', 'grey'),
-          ...fit(l, width - 2),
-          span('│', 'grey'),
-        ],
-  );
-  while (lines.length < inner) {
-    lines.push([
-      span('│', 'grey'),
-      span(' '.repeat(width - 2)),
-      span('│', 'grey'),
-    ]);
-  }
-  return [
-    title,
-    ...lines,
-    rule(
-      [
-        '└',
-        '┘',
-      ],
-      '',
-      width,
-    ),
-  ];
-}
-
 function paneBox(
   view: View,
   pane: Pane,
@@ -190,7 +105,7 @@ function paneBox(
     ],
     titleOf(view, pane),
     width,
-    isFocused,
+    isFocused ? 'accent' : 'grey',
   );
   return box(title, scrolled(content, height - 2, 1), width, height);
 }
@@ -246,7 +161,7 @@ function picker(view: View, cols: number, rows: number): Line[] {
     ],
     'Brainstorm in',
     cols,
-    true,
+    'accent',
   );
   return [
     ...box(title, scrolled(content, rows - 3, 1), cols, rows - 1),
