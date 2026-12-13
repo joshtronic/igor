@@ -12,11 +12,13 @@ import { createWorktree, gitOutput } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { itemState, move, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
+import type { Permissions } from '../machine/index.ts';
 import { readConfig } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 
 export type SessionDeps = {
+  permissions: Permissions;
   stateDir: string;
   store: Store;
   workflow: Workflow;
@@ -56,6 +58,26 @@ function isSpecStep(workflow: Workflow, step: string): boolean {
   return workflow.steps.find((x) => x.name === step)?.artifact === 'spec';
 }
 
+function modeArgs(deps: SessionDeps, step: string): string[] {
+  const isDangerous = deps.permissions === 'dangerous';
+  if (isSpecStep(deps.workflow, step)) {
+    return isDangerous
+      ? [
+          ...planMode,
+          '--allow-dangerously-skip-permissions',
+        ]
+      : planMode;
+  }
+  return isDangerous
+    ? [
+        '--dangerously-skip-permissions',
+      ]
+    : [
+        '--permission-mode',
+        'auto',
+      ];
+}
+
 function brainstormPrompt(store: Store, item: ItemState): string {
   const idea = text(recorded(store, item.id, 'item.created')[0], 'idea') ?? '';
   return [
@@ -84,7 +106,7 @@ function claudeArgs(
   item: ItemState,
 ): string[] {
   const known = sessionOf(deps.store, item.id);
-  const mode = isSpecStep(deps.workflow, item.step) ? planMode : [];
+  const mode = modeArgs(deps, item.step);
   const names = remoteControl(project, item);
   if (known) {
     return [
