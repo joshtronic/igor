@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { scratchStore } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
-import { createItem, itemState } from './index.ts';
+import { createItem, itemState, retitle } from './index.ts';
 
 const scratch = scratchStore();
 
@@ -55,6 +55,26 @@ test('a single word longer than 50 is cut to 49 and …', () => {
 test('an idea with no text is refused, and no item is made', () => {
   expect(() => create(' \n\t\n')).toThrow(/^\[item\] an idea needs some text/);
   expect(scratch.store().items()).toEqual([]);
+});
+
+test('a retitle gives the item a new, cut title', () => {
+  const id = create('new idea');
+  retitle(scratch.store(), id, `  Reminders that ${'nudge '.repeat(10)}`);
+  expect(itemState(scratch.store(), changeWorkflow, id).title).toBe(
+    'Reminders that nudge nudge nudge nudge nudge…',
+  );
+});
+
+test('a retitle event with no title is malformed', () => {
+  const id = create('new idea');
+  scratch.store().append({
+    data: {},
+    itemId: id,
+    type: 'item.retitled',
+  });
+  expect(() => itemState(scratch.store(), changeWorkflow, id)).toThrow(
+    `item #${id} has a malformed item.retitled event`,
+  );
 });
 
 test('state is the same after the store is reopened', () => {
