@@ -75,21 +75,38 @@ test('every stacked line is exactly the screen width', () => {
   }
 });
 
-test('below 100 columns the sections stack in pipeline order', () => {
-  const text = screen(createView()).join('\n');
-  const order = [
+function stackOrder(view: View, marks: string[]): number[] {
+  const text = screen(view).join('\n');
+  return marks.map((t) => text.indexOf(t));
+}
+
+test('below 100 columns the sections stack in board order', () => {
+  const overview = stackOrder(createView(), [
     '┌ Needs you 2 ',
     '#7 ',
     '#9 ',
-    '├ Working 1 ',
+    '├ Backlog 0 ',
+    '├ Working 2 ',
     '#14 ',
-    '├ Backlog 1 ',
     '#15 ',
-    '├ Finished 1 ',
-    '#3 ',
-  ].map((t) => text.indexOf(t));
-  expect(order.every((at) => at >= 0)).toBe(true);
-  expect(order).toEqual(order.toSorted((a, b) => a - b));
+  ]);
+  const finished = stackOrder(
+    createView({
+      pane: 'finished',
+    }),
+    [
+      '┌ Shelved 0 ',
+      '├ Finished 1 ',
+      '#3 ',
+    ],
+  );
+  for (const order of [
+    overview,
+    finished,
+  ]) {
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+  }
 });
 
 test('a card shows status, project, age, step squares, tier and note', () => {
@@ -129,7 +146,7 @@ test('an empty section says so', () => {
         cards,
       }),
     ).join('\n'),
-  ).toContain('Nothing needs you.');
+  ).toContain('All clear.');
 });
 
 test('a long list scrolls to keep the selected card in view', () => {
@@ -151,7 +168,7 @@ test('a long list scrolls to keep the selected card in view', () => {
 });
 
 test('the key line, or a prompt or message in its place', () => {
-  expect(screen(createView()).at(-1)).toStartWith(' ? keys');
+  expect(screen(createView()).at(-1)).toStartWith(' f finished · ? keys');
   const prompt = {
     label: 'push back',
     text: 'too big',
@@ -189,4 +206,5 @@ test('the key list has every key', () => {
   expect(keyHelp).toContain('n new brainstorm');
   expect(keyHelp).toContain('s stop');
   expect(keyHelp).toContain('g go');
+  expect(keyHelp).toContain('f finished and shelved');
 });
