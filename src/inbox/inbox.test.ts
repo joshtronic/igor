@@ -31,8 +31,15 @@ function ids(filter?: { projects?: string[] }): number[] {
 test('the inbox holds items with the operator, across projects', () => {
   const other = site();
   const brainstorm = create(scratch.projectId());
-  const building = create(scratch.projectId(), 'success', 'approve');
-  const review = create(other, 'success', 'approve', 'success', 'success');
+  const building = create(scratch.projectId(), 'success', 'approve', 'go');
+  const review = create(
+    other,
+    'success',
+    'approve',
+    'go',
+    'success',
+    'success',
+  );
   move(scratch.store(), workflow, review, 'success');
   move(scratch.store(), workflow, review, 'success');
   expect(ids()).toEqual([
@@ -44,7 +51,13 @@ test('the inbox holds items with the operator, across projects', () => {
 
 test('stuck items come first, even when an agent has them', () => {
   const waiting = create(scratch.projectId(), 'success');
-  const stuck = create(scratch.projectId(), 'success', 'approve', 'success');
+  const stuck = create(
+    scratch.projectId(),
+    'success',
+    'approve',
+    'go',
+    'success',
+  );
   move(scratch.store(), workflow, stuck, 'fail');
   move(scratch.store(), workflow, stuck, 'success');
   move(scratch.store(), workflow, stuck, 'fail');
@@ -75,7 +88,7 @@ test('a project filter keeps only those projects', () => {
 });
 
 test('done items are not in the inbox', () => {
-  const id = create(scratch.projectId(), 'success', 'approve', 'success');
+  const id = create(scratch.projectId(), 'success', 'approve', 'go', 'success');
   for (const outcome of [
     'success',
     'success',
@@ -85,6 +98,11 @@ test('done items are not in the inbox', () => {
     move(scratch.store(), workflow, id, outcome);
   }
   move(scratch.store(), workflow, id, 'success');
+  expect(ids()).toEqual([]);
+});
+
+test('approved items waiting to start are not in the inbox', () => {
+  create(scratch.projectId(), 'success', 'approve');
   expect(ids()).toEqual([]);
 });
 

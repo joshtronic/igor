@@ -3,22 +3,15 @@ import { isRecord } from '../json/index.ts';
 import type { Event } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 import { outcomes } from '../workflow/index.ts';
+import type { Apply, Data, Malformed, Problem } from './apply.ts';
+import { malformed } from './apply.ts';
 import type { Family } from './created.ts';
 import { familyOf, startOf } from './created.ts';
 import type { Failure, History, Pushback } from './history-shape.ts';
 import { renamed } from './renamed.ts';
+import { interrupted, ran, started } from './runs.ts';
 
 export type { Failure, Family, History, Pushback };
-
-type Data = Record<string, unknown>;
-
-const malformed: unique symbol = Symbol('malformed');
-
-type Malformed = typeof malformed;
-
-type Problem = Malformed | string | undefined;
-
-type Apply = (history: History, data: Data, workflow: Workflow) => Problem;
 
 export function fail(message: string): never {
   throw new IgorError('item', message);
@@ -61,31 +54,9 @@ function moved(history: History, data: Data): Problem {
     outcome === 'fail' ? (history.failures[from] ?? 0) + 1 : 0;
   history.bounced = outcome === 'fail' ? bounce(history, from) : undefined;
   history.failedRun = undefined;
+  history.interrupted = 0;
+  history.running = undefined;
   history.step = to;
-  return undefined;
-}
-
-function ran(history: History, data: Data): Malformed | undefined {
-  const { result, step } = data;
-  if (typeof step !== 'string' || !isRecord(result)) {
-    return malformed;
-  }
-  if (typeof result.ok !== 'boolean') {
-    return malformed;
-  }
-  const reason =
-    typeof result.reason === 'string' ? result.reason : 'no reason';
-  history.lastReason = {
-    reason,
-    step,
-  };
-  history.failedRun =
-    result.ok || typeof result.waitUntil === 'string'
-      ? undefined
-      : {
-          reason,
-          step,
-        };
   return undefined;
 }
 
@@ -95,18 +66,8 @@ function retried(history: History, data: Data): Malformed | undefined {
   }
   history.failures = {};
   history.failedRun = undefined;
+  history.interrupted = 0;
   return undefined;
-}
-
-export function stuckReason(
-  history: History,
-  isOperators: boolean,
-): string | null {
-  if (!isOperators && history.failedRun?.step === history.step) {
-    return `${history.step} run failed: ${history.failedRun.reason}`;
-  }
-  const twice = Object.entries(history.failures).find(([, n]) => n >= 2);
-  return twice ? `${twice[0]} failed twice in a row` : null;
 }
 
 function settled(history: History, data: Data, workflow: Workflow): Problem {
@@ -156,6 +117,7 @@ function abandoned(history: History, data: Data): Malformed | undefined {
     return malformed;
   }
   history.abandoned = data.reason;
+  history.running = undefined;
   history.isOnOrigin = data.onOrigin === true;
   history.shelved = undefined;
   return undefined;
@@ -199,6 +161,7 @@ function restored(history: History, data: Data, workflow: Workflow): Problem {
     history.failedRun = undefined;
     history.step = step;
   }
+  history.interrupted = 0;
   history.abandoned = undefined;
   return undefined;
 }
@@ -216,7 +179,9 @@ const appliers: Record<string, Apply> = {
   'item.shelved': textInto('shelved', 'reason'),
   'pushback.opened': opened,
   'pushback.resolved': resolved,
+  'run.interrupted': interrupted,
   'run.recorded': ran,
+  'run.started': started,
 };
 
 function apply(history: History, event: Event, workflow: Workflow): void {
@@ -244,10 +209,12 @@ export function replay(events: Event[], workflow: Workflow): History {
     failedRun: undefined,
     failures: {},
     family: undefined,
+    interrupted: 0,
     isOnOrigin: false,
     lastReason: undefined,
     open: [],
     proposed: undefined,
+    running: undefined,
     shelved: undefined,
     step: workflow.first,
     title: undefined,

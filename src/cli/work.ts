@@ -4,6 +4,7 @@ import { briefs } from '../briefs/index.ts';
 import { claudeEngine } from '../engine/index.ts';
 import { IgorError } from '../errors/index.ts';
 import { waitingLine } from '../inbox/index.ts';
+import { readPermissions } from '../machine/index.ts';
 import type { Locked, Worked } from '../runner/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -53,6 +54,7 @@ export async function work(ctx: Ctx): Promise<number> {
     engine: claudeEngine({
       tokenFile,
       claudeBin: ctx.env.claudeBin,
+      permissions: readPermissions(ctx.env.configDir),
     }),
     ghBin: ctx.env.ghBin,
     projectId: ctx.args.includes('--project') ? projects[0]?.id : undefined,

@@ -6,6 +6,7 @@ import {
   resume,
   retry,
   shelve,
+  start,
 } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
@@ -40,7 +41,7 @@ function attempt(run: () => string): string {
 export type SourceOptions = {
   abandon?: (itemId: number, reason: string, deleteBranch: boolean) => string;
   help?: () => string;
-  isWorkerUp?: (projectId: number) => boolean;
+  isWorkerUp?: () => boolean;
   now?: () => Date;
   open?: (itemId: number) => string;
   projectId?: number;
@@ -93,6 +94,22 @@ function onItem(
     );
 }
 
+function starters(
+  store: Store,
+  workflow: Workflow,
+): Record<'approve' | 'go', (action: Action) => string> {
+  return {
+    approve: onItem((id) => {
+      const { step } = move(store, workflow, id, 'approve');
+      return `#${id} approved; now at ${step}`;
+    }),
+    go: onItem((id) => {
+      const { step } = start(store, workflow, id);
+      return `#${id} started; now at ${step}`;
+    }),
+  };
+}
+
 function handlersFor(
   store: Store,
   workflow: Workflow,
@@ -106,10 +123,7 @@ function handlersFor(
             abandon(action.itemId, action.text, action.deleteBranch),
           )
         : 'abandoning works only in the real command center',
-    approve: onItem((id) => {
-      const { step } = move(store, workflow, id, 'approve');
-      return `#${id} approved; now at ${step}`;
-    }),
+    ...starters(store, workflow),
     brainstorm: (action): string => {
       const projectId = 'projectId' in action ? action.projectId : 0;
       const id = createItem(store, projectId, '', 'new idea');
@@ -153,13 +167,7 @@ export function storeSource(
     return store
       .items()
       .map((i) =>
-        cardOf(
-          store,
-          workflow,
-          i.id,
-          now(),
-          options.isWorkerUp?.(i.projectId) ?? true,
-        ),
+        cardOf(store, workflow, i.id, now(), options.isWorkerUp?.() ?? true),
       );
   }
   function projects(): Choice[] {
@@ -168,6 +176,13 @@ export function storeSource(
       name,
     }));
   }
+  function worker(): Pick<View, 'isWorkerUp'> {
+    return options.isWorkerUp
+      ? {
+          isWorkerUp: options.isWorkerUp(),
+        }
+      : {};
+  }
   const handlers = handlersFor(store, workflow, options);
   return {
     act: (action): string => handlers[action.kind](action),
@@ -175,6 +190,7 @@ export function storeSource(
       focused(
         {
           ...view,
+          ...worker(),
           cards: cards(),
           projects: projects(),
         },
@@ -187,6 +203,7 @@ export function storeSource(
       filter: '',
       frame: 0,
       home: options.projectId,
+      ...worker(),
       instance: 'local',
       pane: 'needs',
       projects: projects(),

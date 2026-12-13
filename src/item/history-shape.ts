@@ -24,10 +24,12 @@ export type History = {
     | undefined;
   failures: Record<string, number>;
   family: Family | undefined;
+  interrupted: number;
   isOnOrigin: boolean;
   lastReason: Failure | undefined;
   open: Pushback[];
   proposed: unknown;
+  running: string | undefined;
   shelved: string | undefined;
   step: string;
   title: string | undefined;

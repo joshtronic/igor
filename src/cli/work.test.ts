@@ -5,7 +5,7 @@ import { createCli, specced, started } from './world.ts';
 test('work --project works only the project it names', async () => {
   const cli = await started();
   specced(cli);
-  await cli.run('approve', '1');
+  await cli.run('go', '1');
   const ran = await cli.run('work', '--once', '--project', basename(cli.repo));
   expect(ran.out).toBe('#1 build: success');
 });
@@ -19,13 +19,15 @@ test('work --project with an unknown name is refused', async () => {
 
 test('plain work hands each project to a worker of its own', async () => {
   const names: string[] = [];
-  const cli = createCli(undefined, (name) => {
-    names.push(name);
-    return {
-      exited: Promise.resolve(0),
-      kill: (): undefined => undefined,
-      streams: [],
-    };
+  const cli = createCli(undefined, {
+    start: (name) => {
+      names.push(name);
+      return {
+        exited: Promise.resolve(0),
+        kill: (): undefined => undefined,
+        streams: [],
+      };
+    },
   });
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
   await expect(cli.run('work')).rejects.toBe('stop');
