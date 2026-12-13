@@ -9,6 +9,7 @@ const notes: Record<string, string> = {
   approve: 'Spec ready to approve',
   brainstorm: '⏎ to brainstorm it',
   pr: 'Igor is opening the PR',
+  ready: 'Approved · g to start',
   review: 'Ready for your review',
   ship: 'Igor is merging the PR',
 };
@@ -60,6 +61,9 @@ function statusOf(store: Store, item: ItemState, isUp: boolean): Status {
   }
   if (item.step === 'done') {
     return 'done';
+  }
+  if (item.with?.type === 'ready') {
+    return 'ready';
   }
   return item.with?.type === 'operator'
     ? 'waiting'
