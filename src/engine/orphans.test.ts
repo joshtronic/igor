@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import { bin, request, token } from './bench.ts';
 import { claudeEngine } from './claude.ts';
-import { killRuns, leave } from './runs.ts';
+import { killGroup, killRuns, leave } from './runs.ts';
 
 const spawned: number[] = [];
 
@@ -73,6 +73,29 @@ test('killing the runs ends each claude and what it started', async () => {
   killRuns();
   expect((await run).result).toBe('crash');
   expect(await didAllEnd(pids)).toBe(true);
+});
+
+test('killing a run that already ended is quiet', async () => {
+  const child = Bun.spawn(
+    [
+      'true',
+    ],
+    {
+      detached: true,
+    },
+  );
+  await child.exited;
+  expect(() => killGroup(child.pid)).not.toThrow();
+});
+
+test('a kill that fails for another reason is not hidden', () => {
+  const kill = spyOn(process, 'kill').mockImplementation(() => {
+    throw Object.assign(new IgorError('engine', 'not allowed'), {
+      code: 'EPERM',
+    });
+  });
+  expect(() => killGroup(4_242)).toThrow('not allowed');
+  kill.mockRestore();
 });
 
 test('a signal leaves with the shell code for it', () => {
