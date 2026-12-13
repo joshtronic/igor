@@ -16,7 +16,7 @@ export { abandonItem } from './abandon.ts';
 export type { Cut, CutDeps } from './cut.ts';
 export { cutSlice } from './cut.ts';
 export type { Locked } from './lock.ts';
-export { isWorkerUp } from './lock.ts';
+export { holderOf, isWorkerUp, take } from './lock.ts';
 export { restoreItem } from './restore.ts';
 export type { RunnerDeps, Worked };
 export { formatProblem, schemaFor, withLock };
