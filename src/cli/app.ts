@@ -12,7 +12,7 @@ import {
 import { gitOutput } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
 import { readPermissions } from '../machine/index.ts';
-import { abandonItem, isWorkerUp, restoreItem } from '../runner/index.ts';
+import { abandonItem, restoreItem } from '../runner/index.ts';
 import { openSession } from '../session/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -32,12 +32,14 @@ import {
   tmuxOn,
 } from '../tmux/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
+import { startWorker, workerPid } from './background.ts';
+import { detachWorker } from './detach.ts';
 import { dirsOf } from './dirs.ts';
 import { follow, itemFolder } from './folder.ts';
 import { offerRegister } from './register.ts';
 import { quoted, selfCommand } from './self.ts';
 import type { Place } from './status.ts';
-import { openWorkers, statusBar } from './status.ts';
+import { statusBar } from './status.ts';
 
 const socket = process.env.IGOR_TMUX_SOCKET;
 
@@ -62,6 +64,10 @@ function here(store: Store): number | undefined {
     '--show-toplevel',
   ])?.trim();
   return store.projects().find((p) => p.path === repo)?.id;
+}
+
+function isWorkerUp(): boolean {
+  return workerPid(stateDir()) !== undefined;
 }
 
 function igor(...args: string[]): string {
@@ -117,10 +123,10 @@ function sourceFor(store: Store, open: (itemId: number) => string): Source {
   };
   return storeSource(store, workflow, {
     help,
+    isWorkerUp,
     open,
     abandon: (itemId, reason, deleteBranch) =>
       abandonItem(deps, itemId, reason, deleteBranch),
-    isWorkerUp: (projectId) => isWorkerUp(stateDir(), projectId),
     projectId: here(store),
     restore: (itemId) => restoreItem(deps, itemId),
     selection: {
@@ -152,18 +158,9 @@ export async function board(): Promise<void> {
     if (view.frame % 10 === 0) {
       statusBar(
         place(),
-        store,
         store
           .items()
-          .map((i) =>
-            cardOf(
-              store,
-              workflow,
-              i.id,
-              new Date(),
-              isWorkerUp(stateDir(), i.projectId),
-            ),
-          ),
+          .map((i) => cardOf(store, workflow, i.id, new Date(), isWorkerUp())),
       );
     }
     const id = selected(view)?.id;
@@ -240,7 +237,7 @@ export async function attach(): Promise<number> {
   });
   applyConfig(tmux, configFile);
   installMend(tmux, sessionName, igor('mend'));
-  openWorkers(place(), store);
+  startWorker(stateDir(), detachWorker);
   store.close();
   const isInside = process.env.TMUX !== undefined && socket === undefined;
   const server = socket
