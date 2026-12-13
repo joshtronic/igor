@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Permissions } from '../machine/index.ts';
 import type { Engine, RunRequest, RunResult } from './index.ts';
+import { guardRuns, killGroup, track, untrack } from './runs.ts';
 import { parseStream } from './stream.ts';
 
 type Settings = {
@@ -186,42 +187,6 @@ function finished(out: string, err: string, log: string): RunResult {
   };
 }
 
-const live = new Set<number>();
-
-let isGuarded = false;
-
-function killGroup(pid: number): void {
-  try {
-    process.kill(-pid, 'SIGKILL');
-  } catch (error) {
-    const isGone =
-      error instanceof Error && 'code' in error && error.code === 'ESRCH';
-    if (!isGone) {
-      throw error;
-    }
-  }
-}
-
-export function killRuns(): void {
-  for (const pid of live) {
-    killGroup(pid);
-  }
-  live.clear();
-}
-
-export function leave(signal: NodeJS.Signals): void {
-  process.exit(signal === 'SIGINT' ? 130 : 143);
-}
-
-function guardRuns(): void {
-  if (!isGuarded) {
-    isGuarded = true;
-    process.on('exit', killRuns);
-    process.on('SIGINT', leave);
-    process.on('SIGTERM', leave);
-  }
-}
-
 async function spawnRun(
   opts: EngineOpts,
   req: RunRequest,
@@ -244,7 +209,7 @@ async function spawnRun(
       stdout: 'pipe',
     },
   );
-  live.add(child.pid);
+  track(child.pid);
   let isLate = false;
   const timer = setTimeout(() => {
     isLate = true;
@@ -253,7 +218,7 @@ async function spawnRun(
   const out = await new Response(child.stdout).text();
   const err = await new Response(child.stderr).text();
   await child.exited;
-  live.delete(child.pid);
+  untrack(child.pid);
   clearTimeout(timer);
   appendFileSync(req.logPath, out);
   return isLate

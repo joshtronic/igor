@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import { bin, request, token } from './bench.ts';
-import { claudeEngine, killRuns, leave } from './claude.ts';
+import { claudeEngine } from './claude.ts';
+import { killRuns, leave } from './runs.ts';
 
 const spawned: number[] = [];
 
@@ -65,6 +66,7 @@ test('killing the runs ends each claude and what it started', async () => {
   const file = pidFile();
   const run = claudeEngine({
     claudeBin: lingers(file),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(request());
   const pids = await pidsIn(file);
@@ -89,7 +91,8 @@ function workerScript(): string {
     `import { request } from '${join(here, 'bench.ts')}';`,
     `import { claudeEngine } from '${join(here, 'claude.ts')}';`,
     'const [claudeBin, tokenFile] = process.argv.slice(2);',
-    'const engine = claudeEngine({ claudeBin, tokenFile });',
+    "const permissions = 'auto';",
+    'const engine = claudeEngine({ claudeBin, permissions, tokenFile });',
     'engine.run(request({ timeoutMs: 60_000 }));',
     "process.stdin.on('end', () => process.exit(0));",
     'process.stdin.resume();',
