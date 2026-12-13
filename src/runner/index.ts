@@ -1,4 +1,4 @@
-import { baseOf, isHeld, itemState } from '../item/index.ts';
+import { baseOf, isHeld, itemState, noteInterrupted } from '../item/index.ts';
 import { readConfig } from '../project/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { featureStep } from './feature-step.ts';
@@ -75,6 +75,7 @@ export async function workOnce(deps: RunnerDeps): Promise<Worked | null> {
       (i) => deps.projectId === undefined || i.projectId === deps.projectId,
     );
   for (const { id } of items) {
+    noteInterrupted(deps.store, changeWorkflow, id);
     const ctx = ctxFor(deps, id, now);
     if (ctx) {
       deps.store.append({
