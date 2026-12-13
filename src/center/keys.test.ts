@@ -76,6 +76,28 @@ test('a on an item not waiting on the operator says so instead', () => {
   expect(result.view.message).toBe("#9 isn't waiting on you");
 });
 
+test('g starts an item waiting at approve or ready', () => {
+  const atApprove = {
+    ...card(3, 'waiting'),
+    step: 'approve',
+  };
+  const view = {
+    ...start,
+    cards: [
+      atApprove,
+      card(4, 'ready'),
+    ],
+  };
+  expect(press(view, 'g').action?.kind).toBe('go');
+  expect(press(view, '\t', 'g').action).toHaveProperty('itemId', 4);
+});
+
+test('g on an item not waiting to start says so instead', () => {
+  const result = press(start, 'g');
+  expect(result.action).toBeUndefined();
+  expect(result.view.message).toBe("#1 isn't waiting to start");
+});
+
 test('enter asks to open the item’s session', () => {
   expect(press(start, 'j', '\r').action).toEqual({
     itemId: 2,

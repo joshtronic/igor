@@ -1,6 +1,6 @@
 import { baseOf, isHeld, itemState, noteInterrupted } from '../item/index.ts';
 import { readConfig } from '../project/index.ts';
-import { changeWorkflow } from '../workflow/index.ts';
+import { changeWorkflow, isForWorker } from '../workflow/index.ts';
 import { featureStep } from './feature-step.ts';
 import { withLock } from './lock.ts';
 import { gatesStep, proofStep } from './machine.ts';
@@ -43,7 +43,7 @@ function stepFor(ctx: Ctx): Promise<Worked> | Worked {
 function ctxFor(deps: RunnerDeps, itemId: number, now: Date): Ctx | undefined {
   const workflow = changeWorkflow;
   const item = itemState(deps.store, workflow, itemId);
-  const isMine = item.with !== null && item.with.type !== 'operator';
+  const isMine = isForWorker(item.with);
   const isPaused =
     item.stuck !== null
     || item.shelved !== null

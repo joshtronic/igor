@@ -188,4 +188,5 @@ test('the key list has every key', () => {
   expect(keyHelp).toContain('tab/⇧tab pane');
   expect(keyHelp).toContain('n new idea');
   expect(keyHelp).toContain('s stop');
+  expect(keyHelp).toContain('g go');
 });

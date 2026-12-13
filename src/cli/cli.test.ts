@@ -15,7 +15,7 @@ test('an idea with a spec waits in the inbox at approve', async () => {
 test('an item goes from idea to ship, with a pushback on the way', async () => {
   const cli = await started();
   specced(cli);
-  expect((await cli.run('approve', '1')).code).toBe(0);
+  expect((await cli.run('go', '1')).code).toBe(0);
   await work(cli, 4);
   expect((await cli.run('show', '1')).out).toContain('at review');
   expect((await cli.run('show', '1')).out).toContain(
@@ -53,7 +53,21 @@ test('approve on an item that is not waiting on you is refused', async () => {
   await cli.run('approve', '1');
   const ran = await cli.run('approve', '1');
   expect(ran.code).toBe(1);
-  expect(ran.err).toBe('igor: item #1 at build is not waiting on you');
+  expect(ran.err).toBe('igor: item #1 at ready is not waiting on you');
+});
+
+test('approve leaves an item at ready; go starts it, once', async () => {
+  const cli = await started();
+  specced(cli);
+  expect((await cli.run('approve', '1')).out).toBe('#1 approved; now at ready');
+  expect((await cli.run('work', '--once')).out).toBe('nothing to do');
+  expect((await cli.run('show', '1')).out).toContain(
+    'at ready · waiting for go',
+  );
+  expect((await cli.run('go', '1')).out).toBe('#1 started; now at build');
+  const again = await cli.run('go', '1');
+  expect(again.code).toBe(1);
+  expect(again.err).toBe('igor: item #1 at build is not waiting to start');
 });
 
 test('an unknown item is refused, saying so', async () => {
@@ -68,7 +82,7 @@ test('a failed gate says why in show', async () => {
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=false');
   await cli.run('idea', 'Add a dark mode');
   specced(cli);
-  await cli.run('approve', '1');
+  await cli.run('go', '1');
   await work(cli, 2);
   expect((await cli.run('show', '1')).out).toContain(
     'gates failed: tests (exit 1)',
@@ -145,7 +159,7 @@ test('a stuck item shows why, in the inbox and in show', async () => {
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
   await cli.run('idea', 'Add a dark mode');
   specced(cli);
-  await cli.run('approve', '1');
+  await cli.run('go', '1');
   await work(cli, 1);
   expect((await cli.run('inbox', '-p', 'nothing-here')).out).toBe(
     'nothing needs you',

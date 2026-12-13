@@ -18,6 +18,7 @@ function atBuild(): number {
   const id = createItem(scratch.store(), scratch.projectId(), 'Dark mode');
   move(scratch.store(), workflow, id, 'success');
   move(scratch.store(), workflow, id, 'approve');
+  move(scratch.store(), workflow, id, 'go');
   return id;
 }
 

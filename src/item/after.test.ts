@@ -39,6 +39,7 @@ test('an item after another is held until that one is done', () => {
   for (const outcome of [
     'success',
     'approve',
+    'go',
     'success',
     'success',
     'success',
