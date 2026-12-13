@@ -40,7 +40,7 @@ function attempt(run: () => string): string {
 export type SourceOptions = {
   abandon?: (itemId: number, reason: string, deleteBranch: boolean) => string;
   help?: () => string;
-  isWorkerUp?: (projectId: number) => boolean;
+  isWorkerUp?: () => boolean;
   now?: () => Date;
   open?: (itemId: number) => string;
   projectId?: number;
@@ -156,14 +156,15 @@ export function storeSource(
     return store
       .items()
       .map((i) =>
-        cardOf(
-          store,
-          workflow,
-          i.id,
-          now(),
-          options.isWorkerUp?.(i.projectId) ?? true,
-        ),
+        cardOf(store, workflow, i.id, now(), options.isWorkerUp?.() ?? true),
       );
+  }
+  function worker(): Pick<View, 'isWorkerUp'> {
+    return options.isWorkerUp
+      ? {
+          isWorkerUp: options.isWorkerUp(),
+        }
+      : {};
   }
   const handlers = handlersFor(store, workflow, options);
   return {
@@ -172,6 +173,7 @@ export function storeSource(
       focused(
         {
           ...view,
+          ...worker(),
           cards: cards(),
         },
         options.selection?.get(),
@@ -182,6 +184,7 @@ export function storeSource(
       cursor: 0,
       filter: '',
       frame: 0,
+      ...worker(),
       instance: 'local',
       pane: 'needs',
       stats: weekLine(store, workflow, now()),
