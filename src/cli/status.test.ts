@@ -46,28 +46,26 @@ function shown(session: string, format: string): string[] {
   ]).out.split('\n');
 }
 
-test('the status bar refresh opens a worker window per project', () => {
+test('the status bar refresh opens no window for the worker', () => {
   const { place, store } = setUp('one');
   store.addProject({
     name: 'api',
     path: '/usr',
   });
-  statusBar(place, store, []);
+  statusBar(place, []);
   store.addProject({
     name: 'site',
     path: '/',
   });
-  statusBar(place, store, []);
+  statusBar(place, []);
   expect(shown('one', '#{window_name}|#{pane_start_command}')).toEqual([
     'overview|"sleep 67"',
-    '[api] worker|"sleep 68 # work --project api"',
-    '[site] worker|"sleep 68 # work --project site"',
   ]);
 });
 
 test('the summary counts what needs you and what is working', () => {
-  const { place, store } = setUp('two');
-  statusBar(place, store, [
+  const { place } = setUp('two');
+  statusBar(place, [
     {
       id: 1,
       status: 'stuck',
@@ -83,7 +81,7 @@ test('the summary counts what needs you and what is working', () => {
 });
 
 test('the refresh gives a window back the sidebar it lost', () => {
-  const { place, store } = setUp('three');
+  const { place } = setUp('three');
   openItem(tmux, 'three', {
     command: 'sleep 69',
     cwd: '/',
@@ -104,7 +102,7 @@ test('the refresh gives a window back the sidebar it lost', () => {
     '-t',
     sidebar,
   ]);
-  statusBar(place, store, []);
+  statusBar(place, []);
   expect(
     tmux([
       'list-panes',
