@@ -1,12 +1,12 @@
 import { inPrompt } from './prompt.ts';
 import { stop } from './stop.ts';
-import type { View } from './view.ts';
+import type { Card, View } from './view.ts';
 import { inPane, listed, panes, selected } from './view.ts';
 
 export type Action =
   | {
       itemId: number;
-      kind: 'approve' | 'open' | 'restore' | 'resume';
+      kind: 'approve' | 'go' | 'open' | 'restore' | 'resume';
     }
   | {
       itemId: number;
@@ -67,6 +67,28 @@ export function splitKeys(chunk: string): string[] {
   return chunk.match(keyPattern) ?? [];
 }
 
+function decide(view: View, card: Card, key: string): Result {
+  const isWaiting = card.status === 'waiting';
+  const isGo = key === 'g';
+  const isOk = isGo
+    ? card.status === 'ready' || (isWaiting && card.step === 'approve')
+    : isWaiting;
+  return isOk
+    ? {
+        view,
+        action: {
+          itemId: card.id,
+          kind: isGo ? 'go' : 'approve',
+        },
+      }
+    : {
+        view: {
+          ...view,
+          message: `#${card.id} isn't waiting ${isGo ? 'to start' : 'on you'}`,
+        },
+      };
+}
+
 function onItem(view: View, key: string): Result {
   const card = selected(view);
   if (!card) {
@@ -89,21 +111,8 @@ function onItem(view: View, key: string): Result {
   if (key === 's') {
     return stop(view, card);
   }
-  if (key === 'a') {
-    return card.status === 'waiting'
-      ? {
-          view,
-          action: {
-            itemId: card.id,
-            kind: 'approve',
-          },
-        }
-      : {
-          view: {
-            ...view,
-            message: `#${card.id} isn't waiting on you`,
-          },
-        };
+  if (/^[ag]$/.test(key)) {
+    return decide(view, card, key);
   }
   const label = key === 'p' ? 'push back' : 'retry';
   return {
@@ -208,6 +217,7 @@ export function onKey(current: View, key: string): Result {
   return [
     '\r',
     'a',
+    'g',
     'p',
     'r',
     's',

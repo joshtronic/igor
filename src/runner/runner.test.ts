@@ -7,6 +7,7 @@ import {
   ready,
   registered,
   specced,
+  started,
   step,
   toReview,
   workflow,
@@ -17,6 +18,13 @@ test('a new idea waits for you; the worker leaves it alone', async () => {
   expect(await world.work()).toBeNull();
   expect(step(world)).toBe('brainstorm');
   expect(world.seen).toEqual([]);
+});
+
+test('the worker leaves an approved item waiting at ready', async () => {
+  const world = createWorld();
+  ready(world);
+  expect(await world.work()).toBeNull();
+  expect(step(world)).toBe('ready');
 });
 
 test('after approval, four runs build, gate, prove and open a PR', async () => {
@@ -36,15 +44,15 @@ test('after approval, four runs build, gate, prove and open a PR', async () => {
 
 test('the worker records which step it started before running it', async () => {
   const world = createWorld();
-  ready(world);
+  started(world);
   await world.work();
-  const started = world.store
+  const runs = world.store
     .events({
       itemId: world.itemId,
     })
     .filter((e) => e.type === 'run.started')
     .map((e) => e.data);
-  expect(started).toEqual([
+  expect(runs).toEqual([
     {
       step: 'build',
     },
@@ -55,8 +63,8 @@ test("one project's worker leaves other projects' items alone", async () => {
   const world = createWorld();
   const other = registered(world.store).projectId;
   const otherId = createItem(world.store, other, 'Add a footer');
-  ready(world);
-  ready(world, otherId);
+  started(world);
+  started(world, otherId);
   expect((await world.work(happy, other))?.itemId).toBe(otherId);
   expect(step(world)).toBe('build');
 });
@@ -67,6 +75,6 @@ test('an item after an unfinished one waits for it', async () => {
   const next = createItem(world.store, project, 'Add a footer');
   setAfter(world.store, workflow, next, world.itemId);
   specced(world);
-  ready(world, next);
+  started(world, next);
   expect(await world.work()).toBeNull();
 });
