@@ -7,12 +7,6 @@ type Window = {
   role: string;
 };
 
-export type Worker = {
-  command: string;
-  cwd: string;
-  name: string;
-};
-
 function windowsOf(tmux: Tmux, session: string): Window[] {
   return tmux([
     'list-windows',
@@ -93,59 +87,4 @@ export function setFolder(tmux: Tmux, session: string, folder: string): void {
     '-c',
     folder,
   ]);
-}
-
-function openWorker(tmux: Tmux, session: string, worker: Worker): void {
-  const window = tmux([
-    'new-window',
-    '-d',
-    '-t',
-    `=${session}:`,
-    '-n',
-    `[${worker.name}] worker`,
-    '-c',
-    worker.cwd,
-    '-P',
-    '-F',
-    '#{window_id}',
-    worker.command,
-  ]).out;
-  for (const [option, value] of [
-    [
-      'remain-on-exit',
-      'on',
-    ],
-    [
-      '@igor-window',
-      'worker',
-    ],
-    [
-      '@igor-project',
-      worker.name,
-    ],
-  ]) {
-    tmux([
-      'set-option',
-      '-w',
-      '-t',
-      window,
-      option ?? '',
-      value ?? '',
-    ]);
-  }
-}
-
-export function ensureWorkers(
-  tmux: Tmux,
-  session: string,
-  workers: Worker[],
-): void {
-  const open = windowsOf(tmux, session)
-    .filter((w) => w.role === 'worker')
-    .map((w) => w.project);
-  for (const worker of workers) {
-    if (!open.includes(worker.name)) {
-      openWorker(tmux, session, worker);
-    }
-  }
 }
