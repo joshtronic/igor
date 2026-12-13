@@ -1,5 +1,6 @@
 import { IgorError } from '../errors/index.ts';
 import type { Store } from '../store/index.ts';
+import type { Detach } from './background.ts';
 import type { Start } from './supervise.ts';
 
 export type Env = {
@@ -15,6 +16,7 @@ export type Io = {
   out: (line: string) => void;
   sleep: (ms: number) => Promise<void>;
   stdin: () => Promise<string>;
+  detach?: Detach;
   start?: Start;
 };
 

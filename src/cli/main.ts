@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import { logError } from '../log/index.ts';
 import { stopServer } from '../tmux/index.ts';
 import { attach, board, mend, session, sidebar, stateDir } from './app.ts';
+import { stopWorker } from './background.ts';
 import { commandNames, runCommand } from './commands.ts';
 import { nextIdea, seedDemo } from './demo.ts';
+import { detachWorker } from './detach.ts';
 import { dirsOf } from './dirs.ts';
 import type { Child } from './supervise.ts';
 import { linesOf } from './supervise.ts';
@@ -54,6 +56,7 @@ if (command === 'demo') {
   }, 45_000);
   const code = await ran.exited;
   clearInterval(feed);
+  stopWorker(demoEnv.IGOR_STATE_DIR ?? '');
   stopServer('igor-demo');
   rmSync(root, {
     force: true,
@@ -71,6 +74,7 @@ if (command !== undefined && commandNames.includes(command)) {
     stateDir: stateDir(),
   };
   const io = {
+    detach: detachWorker,
     err: (line: string): void => console.error(line),
     out: (line: string): void => console.log(line),
     sleep: (ms: number): Promise<void> => Bun.sleep(ms),

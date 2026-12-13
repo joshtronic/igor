@@ -17,6 +17,7 @@ import { hook } from './hook.ts';
 import { showItem } from './show.ts';
 import { stopCommands } from './stop.ts';
 import { work } from './work.ts';
+import { workerCommand } from './worker.ts';
 
 export type { Ctx, Env, Io };
 
@@ -24,7 +25,7 @@ const workflow = changeWorkflow;
 
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
-  'shelve | resume | abandon | restore | work]',
+  'shelve | resume | abandon | restore | work | worker]',
 ].join(' ');
 
 const initUsage = 'init [path] [--forge <name>] --gate <name>=<command>';
@@ -154,6 +155,7 @@ const commands: Record<string, Command> = {
     return `#${id} retried`;
   }),
   show: onItem('show <id>', 'none', (c, id) => showItem(c.store, workflow, id)),
+  worker: workerCommand,
 };
 
 export const commandNames = Object.keys(commands);
