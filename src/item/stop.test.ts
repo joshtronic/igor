@@ -45,6 +45,7 @@ function abandoned(id: number, isOnOrigin: boolean): void {
 const atReview: Outcome[] = [
   'success',
   'approve',
+  'go',
   'success',
   'success',
   'success',
@@ -89,13 +90,21 @@ test('the operator cannot approve, push back or retry a shelved item', () => {
 });
 
 test('the worker can still move a shelved item', () => {
-  const id = create('success', 'approve');
+  const id = create('success', 'approve', 'go');
   shelf(id);
   expect(move(scratch.store(), workflow, id, 'success').step).toBe('gates');
 });
 
 test('resuming brings the item back as it was, stuck included', () => {
-  const id = create('success', 'approve', 'success', 'fail', 'success', 'fail');
+  const id = create(
+    'success',
+    'approve',
+    'go',
+    'success',
+    'fail',
+    'success',
+    'fail',
+  );
   shelf(id);
   expect(state(id).stuck).toBe('gates failed twice in a row');
   const back = resume(scratch.store(), workflow, id);
@@ -130,7 +139,7 @@ test('an abandoned item restores where it was if origin kept the work', () => {
 });
 
 test('restoring at another step starts that step afresh', () => {
-  const id = create('success', 'approve', 'success');
+  const id = create('success', 'approve', 'go', 'success');
   scratch.store().append({
     data: {
       result: {

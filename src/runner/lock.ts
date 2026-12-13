@@ -30,7 +30,15 @@ function lockOf(stateDir: string, projectId: number): string {
   return join(stateDir, 'locks', `${projectId}.lock`);
 }
 
-function take(file: string, name: string): void {
+export function holderOf(file: string): number | undefined {
+  if (!existsSync(file)) {
+    return undefined;
+  }
+  const pid = Number(readFileSync(file, 'utf8').trim());
+  return isAlive(pid) ? pid : undefined;
+}
+
+export function take(file: string, busy: string): void {
   try {
     writeFileSync(file, `${process.pid}\n`, {
       flag: 'wx',
@@ -39,17 +47,15 @@ function take(file: string, name: string): void {
     if (codeOf(error) !== 'EEXIST') {
       throw error;
     }
-    const holder = Number(readFileSync(file, 'utf8').trim());
-    if (isAlive(holder)) {
-      throw new IgorError('runner', `a worker is already running for ${name}`);
+    if (holderOf(file) !== undefined) {
+      throw new IgorError('runner', busy);
     }
     writeFileSync(file, `${process.pid}\n`);
   }
 }
 
 export function isWorkerUp(stateDir: string, projectId: number): boolean {
-  const file = lockOf(stateDir, projectId);
-  return existsSync(file) && isAlive(Number(readFileSync(file, 'utf8').trim()));
+  return holderOf(lockOf(stateDir, projectId)) !== undefined;
 }
 
 export async function withLock<T>(
@@ -63,7 +69,7 @@ export async function withLock<T>(
   using release = new DisposableStack();
   for (const project of projects) {
     const file = lockOf(stateDir, project.id);
-    take(file, project.name);
+    take(file, `a worker is already running for ${project.name}`);
     release.defer(() =>
       rmSync(file, {
         force: true,

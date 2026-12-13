@@ -20,6 +20,7 @@ export const keyHelp = [
   '⏎ open',
   'n new brainstorm',
   'a approve',
+  'g go',
   'p push back',
   'r retry',
   's stop',
@@ -249,7 +250,7 @@ function picker(view: View, cols: number, rows: number): Line[] {
   );
   return [
     ...box(title, scrolled(content, rows - 3, 1), cols, rows - 1),
-    footer(view, pickerKeys(view)),
+    footer(view, pickerKeys(view), cols),
   ];
 }
 
@@ -262,7 +263,7 @@ function screen(view: View, cols: number, rows: number): Line[] {
   const keys = isBoard ? `${boardKeys} · ? keys` : '? keys';
   return [
     ...body,
-    footer(view, keys),
+    footer(view, keys, cols),
   ];
 }
 
