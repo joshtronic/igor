@@ -139,6 +139,28 @@ test('the strip carries the week and the footer the main keys', () => {
   );
 });
 
+test('the footer says whether the worker is up', () => {
+  expect(screen(createView()).at(-1)?.trimEnd()).toEndWith('? keys');
+  for (const [isWorkerUp, said] of [
+    [
+      true,
+      'worker up',
+    ],
+    [
+      false,
+      'worker down',
+    ],
+  ] as const) {
+    const footer = screen(
+      createView({
+        isWorkerUp,
+      }),
+    ).at(-1);
+    expect(footer).toStartWith(' tab/⇧tab pane');
+    expect(footer?.trimEnd()).toEndWith(said);
+  }
+});
+
 test('an empty pane says so', () => {
   const text = screen(
     createView({

@@ -236,6 +236,6 @@ export function render(view: View, cols: number, rows: number): Line[] {
   const keys = isBoard ? `${boardKeys} · ? keys` : '? keys';
   return [
     ...body,
-    footer(view, keys),
+    footer(view, keys, cols),
   ].map((l) => fit(l, cols));
 }

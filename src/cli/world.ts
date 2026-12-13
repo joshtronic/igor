@@ -6,6 +6,7 @@ import { move, settle } from '../item/index.ts';
 import { openStore } from '../store/index.ts';
 import { fakeGh, git, scratchRepo, withOrigin } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
+import type { Detach } from './background.ts';
 import type { Env, Io } from './commands.ts';
 import { runCommand } from './commands.ts';
 import type { Start } from './supervise.ts';
@@ -25,14 +26,20 @@ export type Cli = {
 
 const fake = join(import.meta.dir, '../demo/fake-claude.ts');
 
-function io(out: string[], err: string[], rounds: number, start?: Start): Io {
+export type Spawners = {
+  detach?: Detach;
+  start?: Start;
+};
+
+function io(
+  out: string[],
+  err: string[],
+  rounds: number,
+  spawners: Spawners = {},
+): Io {
   let slept = 0;
   return {
-    ...(start
-      ? {
-          start,
-        }
-      : {}),
+    ...spawners,
     err: (line): number => err.push(line),
     out: (line): number => out.push(line),
     sleep: (): Promise<void> => {
@@ -56,7 +63,7 @@ async function looped(env: Env, rounds: number): Promise<string[]> {
   return out;
 }
 
-export function createCli(bin = fake, start?: Start): Cli {
+export function createCli(bin = fake, spawners: Spawners = {}): Cli {
   const root = mkdtempSync(join(tmpdir(), 'igor-cli-'));
   const configDir = join(root, 'config');
   mkdirSync(configDir);
@@ -76,7 +83,7 @@ export function createCli(bin = fake, start?: Start): Cli {
     run: async (...argv): Promise<Run> => {
       const out: string[] = [];
       const err: string[] = [];
-      const code = await runCommand(argv, env, io(out, err, 0, start));
+      const code = await runCommand(argv, env, io(out, err, 0, spawners));
       return {
         code,
         err: err.join('\n'),
