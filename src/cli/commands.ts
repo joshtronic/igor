@@ -14,6 +14,7 @@ import { afterCommand } from './after.ts';
 import type { Command, Ctx, Env, Io } from './ctx.ts';
 import { idOf, onItem, refuse, textOf, usage } from './ctx.ts';
 import { hook } from './hook.ts';
+import { permissions } from './permissions.ts';
 import { showItem } from './show.ts';
 import { stopCommands } from './stop.ts';
 import { work } from './work.ts';
@@ -24,7 +25,7 @@ const workflow = changeWorkflow;
 
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
-  'shelve | resume | abandon | restore | work]',
+  'shelve | resume | abandon | restore | work | permissions]',
 ].join(' ');
 
 const initUsage = 'init [path] [--forge <name>] --gate <name>=<command>';
@@ -141,6 +142,7 @@ const commands: Record<string, Command> = {
   idea,
   inbox,
   init,
+  permissions,
   work,
   ...stopCommands,
   after: afterCommand,
