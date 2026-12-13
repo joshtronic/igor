@@ -34,6 +34,9 @@ function holderOf(item: ItemState): string {
   if (item.shelved !== null) {
     return 'shelved';
   }
+  if (item.with?.type === 'ready') {
+    return 'waiting for go';
+  }
   if (item.with) {
     return `with ${item.with.type === 'igor' ? 'Igor' : item.with.type}`;
   }

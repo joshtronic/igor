@@ -51,6 +51,7 @@ async function toChildPr(world: World): Promise<number> {
   for (const outcome of [
     'success',
     'approve',
+    'go',
     'sliced',
   ] as const) {
     move(world.store, workflow, world.itemId, outcome);

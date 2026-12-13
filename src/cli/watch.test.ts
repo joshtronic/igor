@@ -15,7 +15,7 @@ test('watching an item with no run says there is nothing to show', async () => {
 test('watching a finished run prints its log and closes', async () => {
   const cli = await started();
   specced(cli);
-  await cli.run('approve', '1');
+  await cli.run('go', '1');
   await work(cli, 1);
   const ran = await cli.run('watch', '1');
   expect(ran.out.split('\n')).toEqual([
@@ -28,7 +28,7 @@ test('watching a finished run prints its log and closes', async () => {
 test('watching a run that has started waits on its own log', async () => {
   const cli = await started();
   specced(cli);
-  await cli.run('approve', '1');
+  await cli.run('go', '1');
   const store = openStore(cli.stateDir);
   store.append({
     data: {
