@@ -6,9 +6,7 @@ import {
   mendWindows,
   sessionPane,
 } from './sidebar.ts';
-import type { Worker } from './windows.ts';
 import {
-  ensureWorkers,
   liveWindow,
   selectedItem,
   selectItem,
@@ -17,10 +15,7 @@ import {
   showOverview,
 } from './windows.ts';
 
-export type { Worker };
-
 export {
-  ensureWorkers,
   installMend,
   liveWindow,
   mendWindows,
