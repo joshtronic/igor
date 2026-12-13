@@ -68,13 +68,29 @@ function brainstormPrompt(store: Store, item: ItemState): string {
   ].join('\n');
 }
 
-function claudeArgs(deps: SessionDeps, item: ItemState): string[] {
+function remoteControl(project: string, item: ItemState): string[] {
+  const name = `${project} · #${item.id} ${item.title}`;
+  return [
+    '--remote-control',
+    name,
+    '-n',
+    name,
+  ];
+}
+
+function claudeArgs(
+  deps: SessionDeps,
+  project: string,
+  item: ItemState,
+): string[] {
   const known = sessionOf(deps.store, item.id);
   const mode = isSpecStep(deps.workflow, item.step) ? planMode : [];
+  const names = remoteControl(project, item);
   if (known) {
     return [
       '--resume',
       known,
+      ...names,
       ...mode,
     ];
   }
@@ -95,8 +111,7 @@ function claudeArgs(deps: SessionDeps, item: ItemState): string[] {
   return [
     '--session-id',
     sessionId,
-    '-n',
-    `#${item.id} ${item.step}`,
+    ...names,
     ...mode,
     ...prompt,
   ];
@@ -164,7 +179,7 @@ export async function openSession(
   const claude = Bun.spawn(
     [
       deps.bin ?? 'claude',
-      ...claudeArgs(deps, item),
+      ...claudeArgs(deps, project.name, item),
     ],
     {
       cwd: path,
