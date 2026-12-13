@@ -50,7 +50,7 @@ test('claudeArgs never carries the brief or the context', () => {
 
 test('the settings sandbox the run to its worktree and hosts', () => {
   const req = request();
-  const settings = engineSettings(req);
+  const settings = engineSettings(req, 'auto');
   expect(settings.sandbox).toMatchObject({
     allowUnsandboxedCommands: false,
     enabled: true,
@@ -76,6 +76,7 @@ test('a run that outlives its timeout is timeout', async () => {
   const started = Date.now();
   const ran = await claudeEngine({
     claudeBin: bin('sleep 5'),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(
     request({
@@ -89,6 +90,7 @@ test('a run that outlives its timeout is timeout', async () => {
 test('an exit with no result is a crash with its stderr', async () => {
   const ran = await claudeEngine({
     claudeBin: bin('echo boom >&2; exit 1'),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(request());
   expect(ran.result).toBe('crash');
@@ -107,6 +109,7 @@ test('token by env, context by stdin, the stream in the log', async () => {
   ].join('\n');
   const ran = await claudeEngine({
     claudeBin: bin(script),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(req);
   expect(readFileSync(seen, 'utf8')).toBe('tok-123|none|What is 2 + 2?');
@@ -122,6 +125,7 @@ test('a token file not mode 600 stops the run before claude', async () => {
   const marker = join(req.cwd, 'ran');
   const engine = claudeEngine({
     claudeBin: bin(`touch '${marker}'`),
+    permissions: 'auto',
     tokenFile: token(0o644),
   });
   await expect(engine.run(req)).rejects.toThrow('mode 600');
@@ -134,6 +138,7 @@ test('the run log notes each stream line igor could not read', async () => {
     claudeBin: bin(
       `echo 'half a line'; cat '${join(fixtures, 'success.jsonl')}'`,
     ),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(req);
   const log = readFileSync(req.logPath, 'utf8');
@@ -146,6 +151,7 @@ test('the run removes its scratch folder when it is done', async () => {
   const args = join(req.cwd, 'args');
   await claudeEngine({
     claudeBin: bin(`printf '%s\\n' "$@" > '${args}'`),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(req);
   const settings = after(readFileSync(args, 'utf8').split('\n'), '--settings');
@@ -160,6 +166,7 @@ test('a slicing run carries the cut hooks; others carry none', () => {
         command: 'igor hook --item 7',
       },
     }),
+    'auto',
   );
   const edits = 'Edit|Write|MultiEdit|NotebookEdit';
   expect(settings.hooks).toEqual({
@@ -196,5 +203,5 @@ test('a slicing run carries the cut hooks; others carry none', () => {
       },
     ],
   });
-  expect(engineSettings(request()).hooks).toBeUndefined();
+  expect(engineSettings(request(), 'auto').hooks).toBeUndefined();
 });
