@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { IgorError } from '../errors/index.ts';
 import type { World } from './world.ts';
-import { createWorld, happy, ready, stuck } from './world.ts';
+import { createWorld, happy, started, stuck } from './world.ts';
 
 function runEvents(world: World): string[] {
   return world.store
@@ -21,7 +21,7 @@ const dies = {
 
 test('a run cut off by a dead worker is noted and retried once', async () => {
   const world = createWorld();
-  ready(world);
+  started(world);
   world.store.append({
     data: {
       step: 'build',
@@ -40,7 +40,7 @@ test('a run cut off by a dead worker is noted and retried once', async () => {
 
 test('a crash-looping worker starts an item at most twice', async () => {
   const world = createWorld();
-  ready(world);
+  started(world);
   for (let i = 0; i < 2; i += 1) {
     await expect(world.work(dies)).rejects.toThrow('died mid-run');
   }

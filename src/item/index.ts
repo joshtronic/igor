@@ -68,6 +68,7 @@ export function createItem(
 function refusal(state: ItemState, outcome: Outcome): string | undefined {
   const isOperator = [
     'approve',
+    'go',
     'pushback',
   ].includes(outcome);
   const refused =
@@ -140,6 +141,31 @@ export function move(
       type: 'item.moved',
     });
     return itemState(store, workflow, itemId);
+  });
+}
+
+function edge(
+  workflow: Workflow,
+  step: string,
+  outcome: Outcome,
+): string | undefined {
+  return workflow.steps.find((x) => x.name === step)?.next[outcome];
+}
+
+export function start(
+  store: Store,
+  workflow: Workflow,
+  itemId: number,
+): ItemState {
+  return store.transaction(() => {
+    const { step } = itemState(store, workflow, itemId);
+    const approved = edge(workflow, step, 'approve') ?? '';
+    if (edge(workflow, approved, 'go')) {
+      move(store, workflow, itemId, 'approve');
+    } else if (!edge(workflow, step, 'go')) {
+      fail(`item #${itemId} at ${step} is not waiting to start`);
+    }
+    return move(store, workflow, itemId, 'go');
   });
 }
 

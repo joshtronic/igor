@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { scratchStore } from '../testing/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
-import { createItem, itemState, move } from './index.ts';
+import { createItem, itemState, move, start } from './index.ts';
 
 const scratch = scratchStore();
 
@@ -32,6 +32,10 @@ const everyEdge: [
   ],
   [
     'approve',
+    'ready',
+  ],
+  [
+    'go',
     'build',
   ],
   [
@@ -152,7 +156,27 @@ test('the step survives reopening the store', () => {
   go(id, 'success');
   go(id, 'approve');
   scratch.reopen();
-  expect(itemState(scratch.store(), changeWorkflow, id).step).toBe('build');
+  expect(itemState(scratch.store(), changeWorkflow, id).step).toBe('ready');
+});
+
+test('start takes a ready item to build', () => {
+  const id = create();
+  go(id, 'success');
+  go(id, 'approve');
+  expect(start(scratch.store(), changeWorkflow, id).step).toBe('build');
+});
+
+test('start approves an item at approve and builds it at once', () => {
+  const id = create();
+  go(id, 'success');
+  expect(start(scratch.store(), changeWorkflow, id).step).toBe('build');
+});
+
+test('start refuses an item that is not waiting to start', () => {
+  const id = create();
+  expect(() => start(scratch.store(), changeWorkflow, id)).toThrow(
+    /^\[item\] item #1 at brainstorm is not waiting to start$/,
+  );
 });
 
 test('a malformed item.moved event throws', () => {

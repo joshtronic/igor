@@ -19,6 +19,7 @@ test('an item is headless while Igor runs its own step', () => {
   const id = itemAt(scratch, changeWorkflow, [
     'success',
     'approve',
+    'go',
   ]);
   expect(headlessStep(scratch.store(), changeWorkflow, id)).toBeUndefined();
   started(id, 'build');
@@ -29,6 +30,7 @@ test('a run of a deterministic step is not headless', () => {
   const id = itemAt(scratch, changeWorkflow, [
     'success',
     'approve',
+    'go',
     'success',
   ]);
   started(id, 'gates');

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import change from './change.json';
 import type { Workflow } from './index.ts';
-import { loadWorkflow, nextStep } from './index.ts';
+import { isForWorker, loadWorkflow, nextStep } from './index.ts';
 
 const workflow = loadWorkflow(change);
 
@@ -52,6 +52,7 @@ test('the change workflow loads, in order', () => {
   expect(workflow.steps.map((s) => s.name)).toEqual([
     'brainstorm',
     'approve',
+    'ready',
     'build',
     'feature',
     'gates',
@@ -69,6 +70,11 @@ test('proof goes on to pr, and an opened PR waits at review', () => {
 
 test('a branch behind main goes back to gates', () => {
   expect(nextStep(workflow, 'pr', 'behind')).toBe('gates');
+});
+
+test('an approved spec waits at ready until go starts the build', () => {
+  expect(nextStep(workflow, 'approve', 'approve')).toBe('ready');
+  expect(nextStep(workflow, 'ready', 'go')).toBe('build');
 });
 
 test('pushback at approve goes back to brainstorm', () => {
@@ -95,6 +101,7 @@ test('every actor in the change workflow has a type', () => {
   expect(workflow.steps.map((s) => s.actor.type)).toEqual([
     'operator',
     'operator',
+    'ready',
     'igor',
     'feature',
     'gates',
@@ -240,7 +247,7 @@ test('asking about a step that does not exist throws', () => {
 
 test('feature, gates, proof, pr and ship each leave an artifact', () => {
   const made = workflow.steps
-    .filter((s) => s.actor.type !== 'igor' && s.actor.type !== 'operator')
+    .filter((s) => isForWorker(s.actor) && s.actor.type !== 'igor')
     .map((s) => [
       s.name,
       s.artifact,
