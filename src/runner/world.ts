@@ -61,7 +61,6 @@ function builds(req: RunRequest): RunResult {
 }
 
 export const happy: Script = {
-  brainstorm: ok(spec),
   build: builds,
 };
 
@@ -109,7 +108,6 @@ export function createWorld(): World {
         stateDir,
         store,
         briefs: {
-          brainstorm: 'You brainstorm.',
           build: 'You build.',
         },
         engine: fakeEngine(

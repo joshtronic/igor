@@ -9,7 +9,7 @@ function create(idea: string): number {
   return createItem(scratch.store(), scratch.projectId(), idea);
 }
 
-test('a new item is at brainstorm, with Igor', () => {
+test('a new item is at brainstorm, with you', () => {
   const state = itemState(
     scratch.store(),
     changeWorkflow,
@@ -17,7 +17,7 @@ test('a new item is at brainstorm, with Igor', () => {
   );
   expect(state.step).toBe('brainstorm');
   expect(state.with).toEqual({
-    type: 'igor',
+    type: 'operator',
   });
   expect(state.projectId).toBe(scratch.projectId());
 });

@@ -34,6 +34,12 @@ function ran(id: number, step: string, result: unknown): void {
   });
 }
 
+function atBuild(): number {
+  const id = create();
+  walk(id, 'success', 'approve');
+  return id;
+}
+
 const toGates: Outcome[] = [
   'success',
   'approve',
@@ -60,17 +66,17 @@ test('a success between failures resets the count', () => {
 });
 
 test('a run of the current step that ended in an error is stuck', () => {
-  const id = create();
-  ran(id, 'brainstorm', {
+  const id = atBuild();
+  ran(id, 'build', {
     ok: false,
     reason: 'timed out after 20m',
   });
-  expect(stuck(id)).toBe('brainstorm run failed: timed out after 20m');
+  expect(stuck(id)).toBe('build run failed: timed out after 20m');
 });
 
 test('a failed run of an earlier step does not count', () => {
-  const id = create();
-  ran(id, 'brainstorm', {
+  const id = atBuild();
+  ran(id, 'build', {
     ok: false,
     reason: 'crashed',
   });
@@ -79,12 +85,12 @@ test('a failed run of an earlier step does not count', () => {
 });
 
 test('a later good run clears a failed one', () => {
-  const id = create();
-  ran(id, 'brainstorm', {
+  const id = atBuild();
+  ran(id, 'build', {
     ok: false,
     reason: 'crashed',
   });
-  ran(id, 'brainstorm', {
+  ran(id, 'build', {
     ok: true,
   });
   expect(stuck(id)).toBeNull();
@@ -132,6 +138,15 @@ test('a run that waits to retry does not make the item stuck', () => {
     ok: false,
     reason: 'API Error: overloaded',
     waitUntil: '2026-12-04T07:00:00.000Z',
+  });
+  expect(stuck(id)).toBeNull();
+});
+
+test('a failed run at a step that is yours now is not stuck', () => {
+  const id = create();
+  ran(id, 'brainstorm', {
+    ok: false,
+    reason: 'crash: no result event',
   });
   expect(stuck(id)).toBeNull();
 });

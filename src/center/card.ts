@@ -7,6 +7,7 @@ import type { Card, Status } from './view.ts';
 
 const notes: Record<string, string> = {
   approve: 'Spec ready to approve',
+  brainstorm: '⏎ to brainstorm it',
   pr: 'Igor is opening the PR',
   review: 'Ready for your review',
   ship: 'Igor is merging the PR',
@@ -66,7 +67,6 @@ function statusOf(store: Store, item: ItemState, isUp: boolean): Status {
 }
 
 const doing: Record<string, string> = {
-  brainstorm: 'brainstorming',
   build: 'building',
 };
 
