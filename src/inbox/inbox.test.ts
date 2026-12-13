@@ -30,16 +30,16 @@ function ids(filter?: { projects?: string[] }): number[] {
 
 test('the inbox holds items with the operator, across projects', () => {
   const other = site();
-  const shaping = create(scratch.projectId());
-  const approve = create(scratch.projectId(), 'success');
+  const brainstorm = create(scratch.projectId());
+  const building = create(scratch.projectId(), 'success', 'approve');
   const review = create(other, 'success', 'approve', 'success', 'success');
   move(scratch.store(), workflow, review, 'success');
   move(scratch.store(), workflow, review, 'success');
   expect(ids()).toEqual([
-    approve,
+    brainstorm,
     review,
   ]);
-  expect(ids()).not.toContain(shaping);
+  expect(ids()).not.toContain(building);
 });
 
 test('stuck items come first, even when an agent has them', () => {

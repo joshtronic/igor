@@ -5,7 +5,6 @@ export function briefs(): Record<string, string> {
   return Object.fromEntries(
     [
       'build',
-      'brainstorm',
     ].map((step) => [
       step,
       readFileSync(join(import.meta.dir, `${step}.md`), 'utf8'),

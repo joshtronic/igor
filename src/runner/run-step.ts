@@ -13,7 +13,6 @@ import { cutNotes, cutRequest, cutRest, isSliced } from './build-cut.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
-import { scratchWorktree } from './scratch.ts';
 import type { Ctx, Worked } from './types.ts';
 
 const summaryCap = 600;
@@ -87,12 +86,10 @@ function pushbacksOf(artifact: unknown): BuildPushbacks {
   };
 }
 
-function workdir(ctx: Ctx, artifact: string, seq: number): string {
+function workdir(ctx: Ctx): string {
   const { deps, item, project } = ctx;
-  const base = `origin/${ctx.base}`;
-  return artifact === 'spec'
-    ? scratchWorktree(project.path, deps.stateDir, item.id, seq, base)
-    : createWorktree(project.path, deps.stateDir, item, base).path;
+  return createWorktree(project.path, deps.stateDir, item, `origin/${ctx.base}`)
+    .path;
 }
 
 function committed(
@@ -178,7 +175,7 @@ export async function runStep(
 ): Promise<Worked> {
   const { cfg, deps, item } = ctx;
   const seq = runCount(deps.store, item.id) + 1;
-  const cwd = workdir(ctx, artifact, seq);
+  const cwd = workdir(ctx);
   const logDir = join(deps.stateDir, 'logs', String(item.id));
   mkdirSync(logDir, {
     recursive: true,

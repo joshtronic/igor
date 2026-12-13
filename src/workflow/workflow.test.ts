@@ -93,7 +93,7 @@ test('an outcome with no edge gives null', () => {
 
 test('every actor in the change workflow has a type', () => {
   expect(workflow.steps.map((s) => s.actor.type)).toEqual([
-    'igor',
+    'operator',
     'operator',
     'igor',
     'feature',
@@ -117,10 +117,6 @@ test('the steps igor works and their artifacts', () => {
       : [],
   );
   expect(igors).toEqual([
-    [
-      'brainstorm',
-      'spec',
-    ],
     [
       'build',
       'build',

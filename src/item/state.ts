@@ -63,6 +63,7 @@ export function itemState(
     fail(`item #${itemId} has no item.created event`);
   }
   const isOpen = history.abandoned === undefined;
+  const actor = isOpen ? actorAt(workflow, history.step) : null;
   return {
     abandoned: history.abandoned ?? null,
     after: history.after ?? null,
@@ -78,9 +79,9 @@ export function itemState(
       : restoreStep(workflow, history.step, history.isOnOrigin),
     shelved: history.shelved ?? null,
     step: history.step,
-    stuck: isOpen ? stuckReason(history) : null,
+    stuck: isOpen ? stuckReason(history, actor?.type === 'operator') : null,
     title: history.title,
-    with: isOpen ? actorAt(workflow, history.step) : null,
+    with: actor,
   };
 }
 
