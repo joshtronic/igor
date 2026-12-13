@@ -75,25 +75,30 @@ const planMode = [
   '{"plansDirectory":".igor-plans"}',
 ];
 
+function remoteControl(setup: Setup): string[] {
+  const project = setup.store.projects()[0]?.name ?? '';
+  const name = `${project} · #${setup.itemId} Reminders`;
+  return [
+    '--remote-control',
+    name,
+    '-n',
+    name,
+  ];
+}
+
 test('a first session opens claude in the item worktree', async () => {
   const setup = createSetup('true');
   await open(setup);
   const [call] = setup.calls();
-  const [cwd, flag, id, name, label, ...rest] = call ?? [];
+  const [cwd, flag, id, ...rest] = call ?? [];
   expect(cwd).toBe(
     realpathSync(join(setup.stateDir, 'worktrees', String(setup.itemId))),
   );
   expect(flag).toBe('--session-id');
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
-  expect([
-    name,
-    label,
-  ]).toEqual([
-    '-n',
-    `#${setup.itemId} brainstorm`,
-  ]);
-  expect(rest.slice(0, 4)).toEqual(planMode);
-  expect(rest[4]).toContain('Reminders');
+  expect(rest.slice(0, 4)).toEqual(remoteControl(setup));
+  expect(rest.slice(4, 8)).toEqual(planMode);
+  expect(rest[8]).toContain('Reminders');
 });
 
 test('a second session resumes the first', async () => {
@@ -104,8 +109,19 @@ test('a second session resumes the first', async () => {
   expect(second?.slice(1)).toEqual([
     '--resume',
     first?.[2] ?? '',
+    ...remoteControl(setup),
     ...planMode,
   ]);
+});
+
+test('the session name carries the project and the title', async () => {
+  const setup = createSetup('true');
+  await open(setup);
+  const project = setup.store.projects()[0]?.name;
+  const name = setup.calls()[0]?.[4] ?? '';
+  expect(project).toBeTruthy();
+  expect(name.startsWith(`${project} · `)).toBe(true);
+  expect(name.endsWith(`#${setup.itemId} Reminders`)).toBe(true);
 });
 
 test('the plan from plan mode settles the spec', async () => {
