@@ -1,6 +1,7 @@
 import { IgorError } from '../errors/index.ts';
 import {
   createItem,
+  headlessStep,
   itemState,
   move,
   resume,
@@ -49,6 +50,7 @@ export type SourceOptions = {
     get: () => number | undefined;
     set: (itemId: number) => void;
   };
+  watch?: (itemId: number) => string;
 };
 
 function nonEmpty(view: View): View {
@@ -93,6 +95,34 @@ function onItem(
     );
 }
 
+function isRunByIgor(
+  store: Store,
+  workflow: Workflow,
+  options: SourceOptions,
+  itemId: number,
+): boolean {
+  const { projectId } = itemState(store, workflow, itemId);
+  return (
+    headlessStep(store, workflow, itemId) !== undefined
+    && (options.isWorkerUp?.(projectId) ?? true)
+  );
+}
+
+function opened(
+  store: Store,
+  workflow: Workflow,
+  options: SourceOptions,
+  itemId: number,
+): string {
+  const { watch } = options;
+  if (watch && isRunByIgor(store, workflow, options, itemId)) {
+    return watch(itemId);
+  }
+  return options.open
+    ? options.open(itemId)
+    : 'sessions open only in the real command center';
+}
+
 function handlersFor(
   store: Store,
   workflow: Workflow,
@@ -120,9 +150,7 @@ function handlersFor(
       return open ? open(id) : `#${id} added`;
     },
     open: (action) =>
-      open && 'itemId' in action
-        ? open(action.itemId)
-        : 'sessions open only in the real command center',
+      opened(store, workflow, options, 'itemId' in action ? action.itemId : 0),
     push: onItem((id, text) => {
       pushBack(store, workflow, id, text);
       return `#${id} pushed back to ${itemState(store, workflow, id).step}`;

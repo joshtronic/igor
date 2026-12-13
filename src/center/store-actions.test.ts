@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createItem } from '../item/index.ts';
-import { scratchStore } from '../testing/index.ts';
+import { itemAt, scratchStore } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { storeSource } from './store-source.ts';
 
@@ -23,6 +23,36 @@ test('enter opens the item with the given opener', () => {
       kind: 'open',
     }),
   ).toBe(`#${id} open on the right`);
+});
+
+function opener(isUp: boolean): (itemId: number) => string {
+  const source = storeSource(scratch.store(), workflow, {
+    isWorkerUp: () => isUp,
+    open: (itemId) => `#${itemId} session`,
+    watch: (itemId) => `#${itemId} watch`,
+  });
+  return (itemId) =>
+    source.act({
+      itemId,
+      kind: 'open',
+    }) ?? '';
+}
+
+test('enter watches a run Igor is doing, else opens the session', () => {
+  const id = itemAt(scratch, workflow, [
+    'success',
+    'approve',
+  ]);
+  expect(opener(true)(id)).toBe(`#${id} session`);
+  scratch.store().append({
+    data: {
+      step: 'build',
+    },
+    itemId: id,
+    type: 'run.started',
+  });
+  expect(opener(true)(id)).toBe(`#${id} watch`);
+  expect(opener(false)(id)).toBe(`#${id} session`);
 });
 
 test('a new idea opens its session straight away', () => {

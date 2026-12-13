@@ -36,7 +36,7 @@ import { follow, itemFolder } from './folder.ts';
 import { offerRegister } from './register.ts';
 import { quoted, selfCommand } from './self.ts';
 import type { Place } from './status.ts';
-import { openWorkers, statusBar } from './status.ts';
+import { openWorkers, statusBar, watchWindow } from './status.ts';
 
 const socket = process.env.IGOR_TMUX_SOCKET;
 
@@ -126,6 +126,7 @@ function sourceFor(store: Store, open: (itemId: number) => string): Source {
       get: () => selectedItem(tmux, sessionName),
       set: (itemId) => selectItem(tmux, sessionName, itemId),
     },
+    watch: (itemId) => watchWindow(place(), store, itemId),
   });
 }
 
