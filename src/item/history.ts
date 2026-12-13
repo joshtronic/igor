@@ -5,42 +5,10 @@ import type { Workflow } from '../workflow/index.ts';
 import { outcomes } from '../workflow/index.ts';
 import type { Family } from './created.ts';
 import { familyOf, startOf } from './created.ts';
+import type { Failure, History, Pushback } from './history-shape.ts';
 import { renamed } from './renamed.ts';
 
-export type { Family };
-
-export type Failure = {
-  reason: string;
-  step: string;
-};
-
-export type Pushback = {
-  id: number;
-  note: string;
-  step: string;
-};
-
-export type History = {
-  abandoned: string | undefined;
-  after: number | undefined;
-  artifacts: Record<string, unknown>;
-  bounced: Failure | undefined;
-  failedRun:
-    | {
-        reason: string;
-        step: string;
-      }
-    | undefined;
-  failures: Record<string, number>;
-  family: Family | undefined;
-  isOnOrigin: boolean;
-  lastReason: Failure | undefined;
-  open: Pushback[];
-  proposed: unknown;
-  shelved: string | undefined;
-  step: string;
-  title: string | undefined;
-};
+export type { Failure, Family, History, Pushback };
 
 type Data = Record<string, unknown>;
 
@@ -193,12 +161,15 @@ function abandoned(history: History, data: Data): Malformed | undefined {
   return undefined;
 }
 
-function shelved(history: History, data: Data): Malformed | undefined {
-  if (typeof data.reason !== 'string') {
-    return malformed;
-  }
-  history.shelved = data.reason;
-  return undefined;
+function textInto(field: 'shelved' | 'title', key: string): Apply {
+  return (history, data) => {
+    const value = data[key];
+    if (typeof value !== 'string') {
+      return malformed;
+    }
+    history[field] = value;
+    return undefined;
+  };
 }
 
 function after(history: History, data: Data): Malformed | undefined {
@@ -240,8 +211,9 @@ const appliers: Record<string, Apply> = {
   'item.moved': moved,
   'item.restored': restored,
   'item.resumed': resumed,
+  'item.retitled': textInto('title', 'title'),
   'item.retried': retried,
-  'item.shelved': shelved,
+  'item.shelved': textInto('shelved', 'reason'),
   'pushback.opened': opened,
   'pushback.resolved': resolved,
   'run.recorded': ran,
