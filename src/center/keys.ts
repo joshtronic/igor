@@ -1,4 +1,4 @@
-import { startBrainstorm } from './brainstorm.ts';
+import { inPicker, startBrainstorm } from './brainstorm.ts';
 import { inPrompt } from './prompt.ts';
 import { stop } from './stop.ts';
 import type { View } from './view.ts';
@@ -187,6 +187,9 @@ export function onKey(current: View, key: string): Result {
           view,
         }
       : inPrompt(view, key);
+  }
+  if (view.picker) {
+    return inPicker(view, key);
   }
   if (key === 'n') {
     return startBrainstorm(view);
