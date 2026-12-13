@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseJson } from '../json/index.ts';
 import { bin, request, token } from './bench.ts';
@@ -118,6 +118,30 @@ test('token by env, context by stdin, the stream in the log', async () => {
   expect(readFileSync(req.logPath, 'utf8')).toBe(
     readFileSync(join(fixtures, 'success.jsonl'), 'utf8'),
   );
+});
+
+test('the log grows while the run is still going', async () => {
+  const req = request();
+  const go = join(req.cwd, 'go');
+  const running = claudeEngine({
+    claudeBin: bin(
+      [
+        `echo '{"type":"system"}'`,
+        `while [ ! -f '${go}' ]; do sleep 0.05; done`,
+        `cat '${join(fixtures, 'success.jsonl')}'`,
+      ].join('\n'),
+    ),
+    permissions: 'auto',
+    tokenFile: token(),
+  }).run(req);
+  let seen = '';
+  for (let i = 0; i < 100 && seen === ''; i += 1) {
+    await Bun.sleep(20);
+    seen = existsSync(req.logPath) ? readFileSync(req.logPath, 'utf8') : '';
+  }
+  writeFileSync(go, '');
+  expect(seen).toBe('{"type":"system"}\n');
+  expect((await running).result).toBe('success');
 });
 
 test('a token file not mode 600 stops the run before claude', async () => {
