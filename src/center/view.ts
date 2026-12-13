@@ -3,6 +3,7 @@ export const statuses = [
   'checking',
   'done',
   'queued',
+  'ready',
   'shelved',
   'stuck',
   'waiting',
@@ -37,6 +38,7 @@ export const emptyPanes: Record<Pane, string> = {
 const order: Record<Pane, Status[]> = {
   backlog: [
     'queued',
+    'ready',
     'shelved',
   ],
   finished: [],
@@ -72,6 +74,7 @@ export type View = {
   instance: string;
   pane: Pane;
   stats: string;
+  isWorkerUp?: boolean;
   message?: string;
   prompt?: {
     label: string;

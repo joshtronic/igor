@@ -42,6 +42,7 @@ test('enter watches a run Igor is doing, else opens the session', () => {
   const id = itemAt(scratch, workflow, [
     'success',
     'approve',
+    'go',
   ]);
   expect(opener(true)(id)).toBe(`#${id} session`);
   scratch.store().append({

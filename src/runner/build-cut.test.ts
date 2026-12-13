@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
-import { childrenOf, itemState, move } from '../item/index.ts';
+import { childrenOf, itemState, start } from '../item/index.ts';
 import { git } from '../testing/index.ts';
 import { cutSlice } from './cut.ts';
 import { runsOf } from './record.ts';
@@ -98,7 +98,7 @@ test('a revised spec while cutting asks again, keeping the work', async () => {
   const tree = join(world.stateDir, 'worktrees', '1');
   expect(git(tree, 'status', '--porcelain')).toBe('?? part.txt');
   expect(childrenOf(world.store, workflow, world.itemId)).toHaveLength(1);
-  move(world.store, workflow, world.itemId, 'approve');
+  start(world.store, workflow, world.itemId);
   expect(step(world)).toBe('build');
 });
 
@@ -136,7 +136,7 @@ test('a last slice the commit hooks refuse is tried again', async () => {
 test('a build run lists the slices cut so far', async () => {
   const world = createWorld();
   await revising(world);
-  move(world.store, workflow, world.itemId, 'approve');
+  start(world.store, workflow, world.itemId);
   await world.work({
     build: cuts(world),
   });

@@ -9,7 +9,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
+import type { Permissions } from '../machine/index.ts';
 import type { Engine, RunRequest, RunResult } from './index.ts';
+import { logged } from './logged.ts';
+import { guardRuns, killGroup, track, untrack } from './runs.ts';
 import { parseStream } from './stream.ts';
 
 type Settings = {
@@ -20,6 +23,12 @@ type Settings = {
   };
   sandbox: Record<string, unknown>;
   hooks?: Record<string, unknown>;
+};
+
+type EngineOpts = {
+  permissions: Permissions;
+  tokenFile: string;
+  claudeBin?: string;
 };
 
 const edits = 'Edit|Write|MultiEdit|NotebookEdit';
@@ -87,13 +96,21 @@ export function claudeArgs(
   ];
 }
 
-export function engineSettings(req: RunRequest): Settings {
+const defaultModes: Record<Permissions, string> = {
+  auto: 'acceptEdits',
+  dangerous: 'bypassPermissions',
+};
+
+export function engineSettings(
+  req: RunRequest,
+  permissions: Permissions,
+): Settings {
   return {
     ...cutHooks(req),
     autoMemoryEnabled: false,
     permissions: {
       blockWritesOutsideWorkingDirectories: true,
-      defaultMode: 'acceptEdits',
+      defaultMode: defaultModes[permissions],
     },
     sandbox: {
       allowUnsandboxedCommands: false,
@@ -132,6 +149,7 @@ function childEnv(token: string): Record<string, string | undefined> {
 function runFiles(
   req: RunRequest,
   dir: string,
+  permissions: Permissions,
 ): {
   brief: string;
   settings: string;
@@ -141,7 +159,10 @@ function runFiles(
     settings: join(dir, 'settings.json'),
   };
   writeFileSync(files.brief, req.brief);
-  writeFileSync(files.settings, JSON.stringify(engineSettings(req)));
+  writeFileSync(
+    files.settings,
+    JSON.stringify(engineSettings(req, permissions)),
+  );
   return files;
 }
 
@@ -167,31 +188,16 @@ function finished(out: string, err: string, log: string): RunResult {
   };
 }
 
-async function logged(
-  stream: ReadableStream<Uint8Array>,
-  path: string,
-): Promise<string> {
-  const decoder = new TextDecoder();
-  let out = '';
-  for await (const chunk of stream) {
-    appendFileSync(path, chunk);
-    out += decoder.decode(chunk, {
-      stream: true,
-    });
-  }
-  return out + decoder.decode();
-}
-
 async function spawnRun(
-  bin: string,
+  opts: EngineOpts,
   req: RunRequest,
   token: string,
   dir: string,
 ): Promise<RunResult> {
   const child = Bun.spawn(
     [
-      bin,
-      ...claudeArgs(req, runFiles(req, dir)),
+      opts.claudeBin ?? 'claude',
+      ...claudeArgs(req, runFiles(req, dir, opts.permissions)),
     ],
     {
       cwd: req.cwd,
@@ -204,14 +210,16 @@ async function spawnRun(
       stdout: 'pipe',
     },
   );
+  track(child.pid);
   let isLate = false;
   const timer = setTimeout(() => {
     isLate = true;
-    process.kill(-child.pid, 'SIGKILL');
+    killGroup(child.pid);
   }, req.timeoutMs);
   const out = await logged(child.stdout, req.logPath);
   const err = await new Response(child.stderr).text();
   await child.exited;
+  untrack(child.pid);
   clearTimeout(timer);
   return isLate
     ? {
@@ -236,20 +244,13 @@ function scratchDir(): Disposable & {
   };
 }
 
-export function claudeEngine(opts: {
-  tokenFile: string;
-  claudeBin?: string;
-}): Engine {
+export function claudeEngine(opts: EngineOpts): Engine {
   return {
     run: async (req): Promise<RunResult> => {
       const token = readToken(opts.tokenFile);
+      guardRuns();
       using scratch = scratchDir();
-      return await spawnRun(
-        opts.claudeBin ?? 'claude',
-        req,
-        token,
-        scratch.path,
-      );
+      return await spawnRun(opts, req, token, scratch.path);
     },
   };
 }

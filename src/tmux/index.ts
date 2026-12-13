@@ -8,9 +8,7 @@ import {
 } from './sidebar.ts';
 import type { Watched } from './watch.ts';
 import { openWatch } from './watch.ts';
-import type { Worker } from './windows.ts';
 import {
-  ensureWorkers,
   liveWindow,
   selectedItem,
   selectItem,
@@ -19,10 +17,9 @@ import {
   showOverview,
 } from './windows.ts';
 
-export type { Watched, Worker };
+export type { Watched };
 
 export {
-  ensureWorkers,
   installMend,
   liveWindow,
   mendWindows,

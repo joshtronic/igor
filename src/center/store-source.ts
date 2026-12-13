@@ -7,6 +7,7 @@ import {
   resume,
   retry,
   shelve,
+  start,
 } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
@@ -41,7 +42,7 @@ function attempt(run: () => string): string {
 export type SourceOptions = {
   abandon?: (itemId: number, reason: string, deleteBranch: boolean) => string;
   help?: () => string;
-  isWorkerUp?: (projectId: number) => boolean;
+  isWorkerUp?: () => boolean;
   now?: () => Date;
   open?: (itemId: number) => string;
   projectId?: number;
@@ -101,10 +102,9 @@ function isRunByIgor(
   options: SourceOptions,
   itemId: number,
 ): boolean {
-  const { projectId } = itemState(store, workflow, itemId);
   return (
     headlessStep(store, workflow, itemId) !== undefined
-    && (options.isWorkerUp?.(projectId) ?? true)
+    && (options.isWorkerUp?.() ?? true)
   );
 }
 
@@ -123,6 +123,22 @@ function opened(
     : 'sessions open only in the real command center';
 }
 
+function starters(
+  store: Store,
+  workflow: Workflow,
+): Record<'approve' | 'go', (action: Action) => string> {
+  return {
+    approve: onItem((id) => {
+      const { step } = move(store, workflow, id, 'approve');
+      return `#${id} approved; now at ${step}`;
+    }),
+    go: onItem((id) => {
+      const { step } = start(store, workflow, id);
+      return `#${id} started; now at ${step}`;
+    }),
+  };
+}
+
 function handlersFor(
   store: Store,
   workflow: Workflow,
@@ -136,10 +152,7 @@ function handlersFor(
             abandon(action.itemId, action.text, action.deleteBranch),
           )
         : 'abandoning works only in the real command center',
-    approve: onItem((id) => {
-      const { step } = move(store, workflow, id, 'approve');
-      return `#${id} approved; now at ${step}`;
-    }),
+    ...starters(store, workflow),
     help: () => (options.help ? options.help() : keyHelp.join(' · ')),
     idea: (action): string => {
       if (projectId === undefined) {
@@ -184,14 +197,15 @@ export function storeSource(
     return store
       .items()
       .map((i) =>
-        cardOf(
-          store,
-          workflow,
-          i.id,
-          now(),
-          options.isWorkerUp?.(i.projectId) ?? true,
-        ),
+        cardOf(store, workflow, i.id, now(), options.isWorkerUp?.() ?? true),
       );
+  }
+  function worker(): Pick<View, 'isWorkerUp'> {
+    return options.isWorkerUp
+      ? {
+          isWorkerUp: options.isWorkerUp(),
+        }
+      : {};
   }
   const handlers = handlersFor(store, workflow, options);
   return {
@@ -200,6 +214,7 @@ export function storeSource(
       focused(
         {
           ...view,
+          ...worker(),
           cards: cards(),
         },
         options.selection?.get(),
@@ -210,6 +225,7 @@ export function storeSource(
       cursor: 0,
       filter: '',
       frame: 0,
+      ...worker(),
       instance: 'local',
       pane: 'needs',
       stats: weekLine(store, workflow, now()),

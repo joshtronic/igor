@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
-import { itemState, move } from '../item/index.ts';
+import { itemState, move, start } from '../item/index.ts';
 import { createWorld, ok, spec, step, toBuild, workflow } from './world.ts';
 
 const revised = {
@@ -39,7 +39,7 @@ test('a build proposing a new spec keeps its code and asks again', async () => {
   expect(itemState(world.store, workflow, world.itemId).artifacts.spec).toEqual(
     spec,
   );
-  move(world.store, workflow, world.itemId, 'approve');
+  start(world.store, workflow, world.itemId);
   expect(step(world)).toBe('build');
   expect(itemState(world.store, workflow, world.itemId).artifacts.spec).toEqual(
     revised,
