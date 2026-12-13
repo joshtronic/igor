@@ -168,8 +168,13 @@ export function ready(world: World, itemId = world.itemId): void {
   move(world.store, workflow, itemId, 'approve');
 }
 
+export function started(world: World, itemId = world.itemId): void {
+  ready(world, itemId);
+  move(world.store, workflow, itemId, 'go');
+}
+
 export function toBuild(world: World): Promise<void> {
-  ready(world);
+  started(world);
   return Promise.resolve();
 }
 
