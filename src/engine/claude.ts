@@ -167,6 +167,42 @@ function finished(out: string, err: string, log: string): RunResult {
   };
 }
 
+const live = new Set<number>();
+
+let isGuarded = false;
+
+function killGroup(pid: number): void {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch (error) {
+    const isGone =
+      error instanceof Error && 'code' in error && error.code === 'ESRCH';
+    if (!isGone) {
+      throw error;
+    }
+  }
+}
+
+export function killRuns(): void {
+  for (const pid of live) {
+    killGroup(pid);
+  }
+  live.clear();
+}
+
+export function leave(signal: NodeJS.Signals): void {
+  process.exit(signal === 'SIGINT' ? 130 : 143);
+}
+
+function guardRuns(): void {
+  if (!isGuarded) {
+    isGuarded = true;
+    process.on('exit', killRuns);
+    process.on('SIGINT', leave);
+    process.on('SIGTERM', leave);
+  }
+}
+
 async function spawnRun(
   bin: string,
   req: RunRequest,
@@ -189,14 +225,16 @@ async function spawnRun(
       stdout: 'pipe',
     },
   );
+  live.add(child.pid);
   let isLate = false;
   const timer = setTimeout(() => {
     isLate = true;
-    process.kill(-child.pid, 'SIGKILL');
+    killGroup(child.pid);
   }, req.timeoutMs);
   const out = await new Response(child.stdout).text();
   const err = await new Response(child.stderr).text();
   await child.exited;
+  live.delete(child.pid);
   clearTimeout(timer);
   appendFileSync(req.logPath, out);
   return isLate
@@ -229,6 +267,7 @@ export function claudeEngine(opts: {
   return {
     run: async (req): Promise<RunResult> => {
       const token = readToken(opts.tokenFile);
+      guardRuns();
       using scratch = scratchDir();
       return await spawnRun(
         opts.claudeBin ?? 'claude',
