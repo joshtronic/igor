@@ -1,11 +1,12 @@
+import { board } from './board.ts';
 import { choices, pickerKeys } from './brainstorm.ts';
 import { footer } from './footer.ts';
 import { box, emptyLine, rule, scrolled, titleOf } from './frame.ts';
-import { boardLine, cardLines } from './sidebar.ts';
+import { cardLines } from './sidebar.ts';
 import type { Line } from './spans.ts';
 import { fit, span, spread } from './spans.ts';
 import type { Pane, View } from './view.ts';
-import { inPane, panes, projectColumn, selected } from './view.ts';
+import { inPane, panes, selected } from './view.ts';
 
 export const keyHelp = [
   'j/k move',
@@ -77,63 +78,6 @@ function stackedContent(view: View, width: number): Line[] {
   ]);
 }
 
-function paneBox(
-  view: View,
-  pane: Pane,
-  width: number,
-  height: number,
-): Line[] {
-  const cards = inPane(view, pane);
-  const isFocused = view.pane === pane;
-  const chosen = isFocused ? selected(view) : undefined;
-  const content =
-    cards.length === 0
-      ? emptyLine(pane)
-      : cards.map((c) =>
-          boardLine(
-            c,
-            c === chosen,
-            view.frame,
-            width - 2,
-            projectColumn(view),
-          ),
-        );
-  const title = rule(
-    [
-      '┌',
-      '┐',
-    ],
-    titleOf(view, pane),
-    width,
-    isFocused ? 'accent' : 'grey',
-  );
-  return box(title, scrolled(content, height - 2, 1), width, height);
-}
-
-function side(left: Line[], right: Line[]): Line[] {
-  return left.map((l, i) => [
-    ...l,
-    ...(right[i] ?? []),
-  ]);
-}
-
-function board(view: View, cols: number, rows: number): Line[] {
-  const grid = rows - 2;
-  const top = Math.floor(grid / 2);
-  const left = Math.floor(cols / 2);
-  return [
-    strip(view, cols),
-    ...side(
-      paneBox(view, 'needs', left, top),
-      paneBox(view, 'working', cols - left, top),
-    ),
-    ...side(
-      paneBox(view, 'backlog', left, grid - top),
-      paneBox(view, 'finished', cols - left, grid - top),
-    ),
-  ];
-}
-
 function stacked(view: View, cols: number, rows: number): Line[] {
   const height = rows - 1;
   const content = scrolled(stackedContent(view, cols - 2), height - 2, 3);
@@ -174,7 +118,12 @@ function screen(view: View, cols: number, rows: number): Line[] {
     return picker(view, cols, rows);
   }
   const isBoard = cols >= boardWidth;
-  const body = isBoard ? board(view, cols, rows) : stacked(view, cols, rows);
+  const body = isBoard
+    ? [
+        strip(view, cols),
+        ...board(view, cols, rows - 2),
+      ]
+    : stacked(view, cols, rows);
   const keys = isBoard ? `${boardKeys} · ? keys` : '? keys';
   return [
     ...body,
