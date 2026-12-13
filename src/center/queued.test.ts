@@ -33,9 +33,11 @@ test('a queued card says what it waits for', () => {
     `after #${first}`,
     'waiting its turn',
   ]);
-  const down = storeSource(scratch.store(), workflow, {
+  const source = storeSource(scratch.store(), workflow, {
     isWorkerUp: () => false,
-  }).view().cards;
+  });
+  const down = source.view().cards;
+  expect(source.reload(source.view()).isWorkerUp).toBe(false);
   expect(notes(down)).toEqual([
     `after #${first}`,
     `no worker for ${down[0]?.project}`,

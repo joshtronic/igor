@@ -74,6 +74,7 @@ export type View = {
   instance: string;
   pane: Pane;
   stats: string;
+  isWorkerUp?: boolean;
   message?: string;
   prompt?: {
     label: string;
