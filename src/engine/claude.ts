@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Permissions } from '../machine/index.ts';
 import type { Engine, RunRequest, RunResult } from './index.ts';
+import { logged } from './logged.ts';
 import { guardRuns, killGroup, track, untrack } from './runs.ts';
 import { parseStream } from './stream.ts';
 
@@ -185,21 +186,6 @@ function finished(out: string, err: string, log: string): RunResult {
       .filter(Boolean)
       .join(': '),
   };
-}
-
-async function logged(
-  stream: ReadableStream<Uint8Array>,
-  path: string,
-): Promise<string> {
-  const decoder = new TextDecoder();
-  let out = '';
-  for await (const chunk of stream) {
-    appendFileSync(path, chunk);
-    out += decoder.decode(chunk, {
-      stream: true,
-    });
-  }
-  return out + decoder.decode();
 }
 
 async function spawnRun(

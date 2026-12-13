@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseJson } from '../json/index.ts';
 import { bin, request, token } from './bench.ts';
@@ -131,6 +131,7 @@ test('the log grows while the run is still going', async () => {
         `cat '${join(fixtures, 'success.jsonl')}'`,
       ].join('\n'),
     ),
+    permissions: 'auto',
     tokenFile: token(),
   }).run(req);
   let seen = '';
