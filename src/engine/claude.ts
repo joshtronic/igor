@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Permissions } from '../machine/index.ts';
 import type { Engine, RunRequest, RunResult } from './index.ts';
+import { logged } from './logged.ts';
 import { guardRuns, killGroup, track, untrack } from './runs.ts';
 import { parseStream } from './stream.ts';
 
@@ -215,12 +216,11 @@ async function spawnRun(
     isLate = true;
     killGroup(child.pid);
   }, req.timeoutMs);
-  const out = await new Response(child.stdout).text();
+  const out = await logged(child.stdout, req.logPath);
   const err = await new Response(child.stderr).text();
   await child.exited;
   untrack(child.pid);
   clearTimeout(timer);
-  appendFileSync(req.logPath, out);
   return isLate
     ? {
         log: req.logPath,
