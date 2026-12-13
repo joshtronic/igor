@@ -12,6 +12,13 @@ import {
   workflow,
 } from './world.ts';
 
+test('a new idea waits for you; the worker leaves it alone', async () => {
+  const world = createWorld();
+  expect(await world.work()).toBeNull();
+  expect(step(world)).toBe('brainstorm');
+  expect(world.seen).toEqual([]);
+});
+
 test('after approval, four runs build, gate, prove and open a PR', async () => {
   const world = createWorld();
   await toReview(world);
