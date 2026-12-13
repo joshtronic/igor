@@ -13,7 +13,7 @@ import type { Workflow } from '../workflow/index.ts';
 import { cardOf } from './card.ts';
 import type { Action } from './keys.ts';
 import { keyHelp } from './render.ts';
-import type { Card, View } from './view.ts';
+import type { Card, Choice, View } from './view.ts';
 import { inPane, panes } from './view.ts';
 import { weekLine } from './week.ts';
 
@@ -98,7 +98,7 @@ function handlersFor(
   workflow: Workflow,
   options: SourceOptions,
 ): Record<Action['kind'], (action: Action) => string> {
-  const { abandon, open, projectId } = options;
+  const { abandon, open } = options;
   return {
     abandon: (action) =>
       abandon && action.kind === 'abandon'
@@ -110,15 +110,12 @@ function handlersFor(
       const { step } = move(store, workflow, id, 'approve');
       return `#${id} approved; now at ${step}`;
     }),
-    help: () => (options.help ? options.help() : keyHelp.join(' · ')),
-    idea: (action): string => {
-      if (projectId === undefined) {
-        return 'run igor init in a repo to add ideas there';
-      }
-      const text = 'text' in action ? action.text : '';
-      const id = createItem(store, projectId, text);
+    brainstorm: (action): string => {
+      const projectId = 'projectId' in action ? action.projectId : 0;
+      const id = createItem(store, projectId, '', 'new idea');
       return open ? open(id) : `#${id} added`;
     },
+    help: () => (options.help ? options.help() : keyHelp.join(' · ')),
     open: (action) =>
       open && 'itemId' in action
         ? open(action.itemId)
@@ -165,6 +162,12 @@ export function storeSource(
         ),
       );
   }
+  function projects(): Choice[] {
+    return store.projects().map(({ id, name }) => ({
+      id,
+      name,
+    }));
+  }
   const handlers = handlersFor(store, workflow, options);
   return {
     act: (action): string => handlers[action.kind](action),
@@ -173,6 +176,7 @@ export function storeSource(
         {
           ...view,
           cards: cards(),
+          projects: projects(),
         },
         options.selection?.get(),
       ),
@@ -182,8 +186,10 @@ export function storeSource(
       cursor: 0,
       filter: '',
       frame: 0,
+      home: options.projectId,
       instance: 'local',
       pane: 'needs',
+      projects: projects(),
       stats: weekLine(store, workflow, now()),
     }),
   };

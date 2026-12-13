@@ -56,8 +56,21 @@ function isSpecStep(workflow: Workflow, step: string): boolean {
   return workflow.steps.find((x) => x.name === step)?.artifact === 'spec';
 }
 
+export function sessionLabel(store: Store, item: ItemState): string {
+  const project = store.projects().find((p) => p.id === item.projectId);
+  return `${project?.name ?? '?'} · #${item.id} ${item.title}`;
+}
+
 function brainstormPrompt(store: Store, item: ItemState): string {
   const idea = text(recorded(store, item.id, 'item.created')[0], 'idea') ?? '';
+  if (idea === '') {
+    return [
+      `Brainstorm item #${item.id} with me: a new idea for this project,`,
+      'from scratch. Ask me what I have in mind, shape it with me, then',
+      'present the spec and the plan as your plan. Igor settles it when I',
+      'exit.',
+    ].join('\n');
+  }
   return [
     `Brainstorm item #${item.id}, "${item.title}", into a spec and a plan.`,
     'Brainstorm it with me first, then present the spec and the plan as',
@@ -96,7 +109,7 @@ function claudeArgs(deps: SessionDeps, item: ItemState): string[] {
     '--session-id',
     sessionId,
     '-n',
-    `#${item.id} ${item.step}`,
+    sessionLabel(deps.store, item),
     ...mode,
     ...prompt,
   ];
