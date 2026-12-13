@@ -6,6 +6,8 @@ import {
   mendWindows,
   sessionPane,
 } from './sidebar.ts';
+import type { Watched } from './watch.ts';
+import { openWatch } from './watch.ts';
 import type { Worker } from './windows.ts';
 import {
   ensureWorkers,
@@ -17,13 +19,14 @@ import {
   showOverview,
 } from './windows.ts';
 
-export type { Worker };
+export type { Watched, Worker };
 
 export {
   ensureWorkers,
   installMend,
   liveWindow,
   mendWindows,
+  openWatch,
   selectedItem,
   selectItem,
   setFolder,

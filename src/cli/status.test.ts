@@ -2,11 +2,12 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createItem } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import { ensureSession, openItem, stopServer, tmuxOn } from '../tmux/index.ts';
 import type { Place } from './status.ts';
-import { statusBar } from './status.ts';
+import { statusBar, watchWindow } from './status.ts';
 
 const server = `igor-status-${process.pid}`;
 
@@ -116,5 +117,20 @@ test('the refresh gives a window back the sidebar it lost', () => {
   ).toEqual([
     '"sleep 68 # sidebar":sidebar',
     '"sleep 69":',
+  ]);
+});
+
+test('a watch opens in a window of its own, the operator left put', () => {
+  const { place, store } = setUp('four');
+  const projectId = store.addProject({
+    name: 'acme',
+    path: '/',
+  }).id;
+  const id = createItem(store, projectId, 'Dark mode');
+  expect(watchWindow(place, store, id)).toBe(`watching #${id} in a new window`);
+  expect(watchWindow(place, store, id)).toBe(`#${id} is already being watched`);
+  expect(shown('four', '#{window_active}|#{window_name}')).toEqual([
+    '1|overview',
+    `0|acme · #${id} Dark mode (watch)`,
   ]);
 });
