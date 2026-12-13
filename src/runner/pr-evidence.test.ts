@@ -5,7 +5,7 @@ import { itemState } from '../item/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { git } from '../testing/index.ts';
 import type { World } from './world.ts';
-import { createWorld, ready, step, workflow } from './world.ts';
+import { createWorld, started, step, workflow } from './world.ts';
 
 function withEvidence(
   world: World,
@@ -36,7 +36,7 @@ function withEvidence(
 }
 
 async function toPr(world: World): Promise<void> {
-  ready(world);
+  started(world);
   for (let i = 0; i < 3; i += 1) {
     await world.work();
   }

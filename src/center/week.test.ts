@@ -19,6 +19,7 @@ function shipped(store: Store): void {
   for (const outcome of [
     'success',
     'approve',
+    'go',
     'success',
     'success',
     'success',

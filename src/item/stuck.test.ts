@@ -36,13 +36,14 @@ function ran(id: number, step: string, result: unknown): void {
 
 function atBuild(): number {
   const id = create();
-  walk(id, 'success', 'approve');
+  walk(id, 'success', 'approve', 'go');
   return id;
 }
 
 const toGates: Outcome[] = [
   'success',
   'approve',
+  'go',
   'success',
 ];
 
