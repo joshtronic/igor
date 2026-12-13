@@ -106,6 +106,18 @@ test('a first session opens claude in the item worktree', async () => {
   expect(rest[8]).toContain('Reminders');
 });
 
+test('a new idea with no text is brainstormed from scratch', async () => {
+  const setup = createSetup('true');
+  const projectId = setup.store.projects()[0]?.id ?? 0;
+  await open({
+    ...setup,
+    itemId: createItem(setup.store, projectId, '', 'new idea'),
+  });
+  const prompt = setup.calls()[0]?.slice(9).join(' ') ?? '';
+  expect(prompt).toContain('a new idea for this project, from scratch.');
+  expect(prompt).not.toContain('The idea:');
+});
+
 test('a second session resumes the first', async () => {
   const setup = createSetup('true');
   await open(setup);

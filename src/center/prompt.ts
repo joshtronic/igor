@@ -42,43 +42,6 @@ function inFilter(view: View, key: string): Result {
   };
 }
 
-function inIdea(view: View, text: string, key: string): Result {
-  const closed = {
-    ...view,
-    prompt: undefined,
-  };
-  const idea = text.trim();
-  if (key === '\r' && idea !== '') {
-    return {
-      action: {
-        kind: 'idea',
-        text: idea,
-      },
-      view: closed,
-    };
-  }
-  if (
-    [
-      '\r',
-      '\x1b',
-    ].includes(key)
-  ) {
-    return {
-      view: closed,
-    };
-  }
-  const prompt = {
-    label: 'new idea',
-    text: typed(text, key),
-  };
-  return {
-    view: {
-      ...view,
-      prompt,
-    },
-  };
-}
-
 export function inPrompt(view: View, key: string): Result {
   const prompt = view.prompt ?? {
     label: '',
@@ -89,9 +52,6 @@ export function inPrompt(view: View, key: string): Result {
   }
   if (prompt.label === 'filter') {
     return inFilter(view, key);
-  }
-  if (prompt.label === 'new idea') {
-    return inIdea(view, prompt.text, key);
   }
   const closed = {
     ...view,

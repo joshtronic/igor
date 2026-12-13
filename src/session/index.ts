@@ -58,6 +58,11 @@ function isSpecStep(workflow: Workflow, step: string): boolean {
   return workflow.steps.find((x) => x.name === step)?.artifact === 'spec';
 }
 
+export function sessionLabel(store: Store, item: ItemState): string {
+  const project = store.projects().find((p) => p.id === item.projectId);
+  return `${project?.name ?? '?'} · #${item.id} ${item.title}`;
+}
+
 function modeArgs(deps: SessionDeps, step: string): string[] {
   const isDangerous = deps.permissions === 'dangerous';
   if (isSpecStep(deps.workflow, step)) {
@@ -80,6 +85,14 @@ function modeArgs(deps: SessionDeps, step: string): string[] {
 
 function brainstormPrompt(store: Store, item: ItemState): string {
   const idea = text(recorded(store, item.id, 'item.created')[0], 'idea') ?? '';
+  if (idea === '') {
+    return [
+      `Brainstorm item #${item.id} with me: a new idea for this project,`,
+      'from scratch. Ask me what I have in mind, shape it with me, then',
+      'present the spec and the plan as your plan. Igor settles it when I',
+      'exit.',
+    ].join('\n');
+  }
   return [
     `Brainstorm item #${item.id}, "${item.title}", into a spec and a plan.`,
     'Brainstorm it with me first, then present the spec and the plan as',
@@ -90,8 +103,7 @@ function brainstormPrompt(store: Store, item: ItemState): string {
   ].join('\n');
 }
 
-function remoteControl(project: string, item: ItemState): string[] {
-  const name = `${project} · #${item.id} ${item.title}`;
+function remoteControl(name: string): string[] {
   return [
     '--remote-control',
     name,
@@ -100,14 +112,10 @@ function remoteControl(project: string, item: ItemState): string[] {
   ];
 }
 
-function claudeArgs(
-  deps: SessionDeps,
-  project: string,
-  item: ItemState,
-): string[] {
+function claudeArgs(deps: SessionDeps, item: ItemState): string[] {
   const known = sessionOf(deps.store, item.id);
   const mode = modeArgs(deps, item.step);
-  const names = remoteControl(project, item);
+  const names = remoteControl(sessionLabel(deps.store, item));
   if (known) {
     return [
       '--resume',
@@ -201,7 +209,7 @@ export async function openSession(
   const claude = Bun.spawn(
     [
       deps.bin ?? 'claude',
-      ...claudeArgs(deps, project.name, item),
+      ...claudeArgs(deps, item),
     ],
     {
       cwd: path,

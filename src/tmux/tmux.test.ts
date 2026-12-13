@@ -67,30 +67,37 @@ test('ensureSession starts the overview once, one board pane', () => {
   ]);
 });
 
-test('openItem opens a named window with a sidebar on the left', () => {
+test('openItem opens a named window and leaves you where you are', () => {
   ensureSession(tmux, 'two', overview);
   openItem(tmux, 'two', item(7));
   expect(windows('two')).toEqual([
-    'overview:1:',
-    '#7 brainstorm:2:active',
+    'overview:1:active',
+    '#7 brainstorm:2:',
   ]);
-  expect(activePane('two')).toBe('"sleep 61":0');
+});
+
+test('an item window has its session on the right of a sidebar', () => {
+  ensureSession(tmux, 'eight', overview);
+  openItem(tmux, 'eight', item(7));
+  openItem(tmux, 'eight', item(7));
+  expect(activePane('eight')).toBe('"sleep 61":0');
 });
 
 test('opening a live item goes to its window; others keep theirs', () => {
   ensureSession(tmux, 'three', overview);
   openItem(tmux, 'three', item(7));
   openItem(tmux, 'three', item(8));
-  openItem(tmux, 'three', item(7));
+  openItem(tmux, 'three', item(8));
   expect(windows('three')).toEqual([
     'overview:1:',
-    '#7 brainstorm:2:active',
-    '#8 brainstorm:2:',
+    '#7 brainstorm:2:',
+    '#8 brainstorm:2:active',
   ]);
 });
 
 test('going to a live item focuses its session, not its sidebar', () => {
   ensureSession(tmux, 'seven', overview);
+  openItem(tmux, 'seven', item(7));
   openItem(tmux, 'seven', item(7));
   tmux([
     'select-pane',
@@ -127,6 +134,7 @@ test('the selection is shared across the session', () => {
 test('going to an item window selects that item', () => {
   ensureSession(tmux, sessionName, overview);
   applyConfig(tmux, configFile);
+  openItem(tmux, sessionName, item(9));
   openItem(tmux, sessionName, item(9));
   expect(selectedItem(tmux, sessionName)).toBe(9);
   showOverview(tmux, sessionName);

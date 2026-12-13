@@ -56,21 +56,27 @@ test('enter watches a run Igor is doing, else opens the session', () => {
   expect(opener(false)(id)).toBe(`#${id} session`);
 });
 
-test('a new idea opens its session straight away', () => {
+test('a brainstorm adds a new idea and opens its session', () => {
   const opened: number[] = [];
   const opens = storeSource(scratch.store(), workflow, {
     open: (itemId) => {
       opened.push(itemId);
       return `#${itemId} open`;
     },
-    projectId: scratch.projectId(),
   });
   const said = opens.act({
-    kind: 'idea',
-    text: 'Reminders',
+    kind: 'brainstorm',
+    projectId: scratch.projectId(),
   });
   expect(said).toBe(`#${opened[0]} open`);
-  expect(opened).toHaveLength(1);
+  expect(opens.view().cards).toMatchObject([
+    {
+      id: opened[0],
+      status: 'waiting',
+      step: 'brainstorm',
+      title: 'new idea',
+    },
+  ]);
 });
 
 test('the shared selection picks the highlighted item', () => {
@@ -115,33 +121,24 @@ test('help opens the given help, or lists the keys', () => {
     storeSource(scratch.store(), workflow).act({
       kind: 'help',
     }),
-  ).toContain('n new idea');
+  ).toContain('n new brainstorm');
 });
 
-test('an idea is added to the project igor runs in', () => {
-  const inRepo = storeSource(scratch.store(), workflow, {
-    projectId: scratch.projectId(),
-  });
-  expect(
-    inRepo.act({
-      kind: 'idea',
-      text: 'Reminders',
-    }),
-  ).toMatch(/^#\d+ added$/);
-  expect(
-    storeSource(scratch.store(), workflow)
-      .view()
-      .cards.map((c) => c.title),
-  ).toEqual([
-    'Reminders',
-  ]);
-});
-
-test('outside a registered repo, an idea says how to add one', () => {
+test('without an opener, a brainstorm is only added', () => {
   expect(
     storeSource(scratch.store(), workflow).act({
-      kind: 'idea',
-      text: 'Reminders',
+      kind: 'brainstorm',
+      projectId: scratch.projectId(),
     }),
-  ).toBe('run igor init in a repo to add ideas there');
+  ).toMatch(/^#\d+ added$/);
+});
+
+test('the view knows the projects and the one igor runs in', () => {
+  const view = storeSource(scratch.store(), workflow, {
+    projectId: scratch.projectId(),
+  }).view();
+  expect(view.home).toBe(scratch.projectId());
+  expect(view.projects?.map((p) => p.id)).toEqual([
+    scratch.projectId(),
+  ]);
 });

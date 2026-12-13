@@ -46,8 +46,8 @@ export function createItem(
   store: Store,
   projectId: number,
   idea: string,
+  title = titleOf(idea),
 ): number {
-  const title = titleOf(idea);
   if (title === '') {
     fail('an idea needs some text');
   }

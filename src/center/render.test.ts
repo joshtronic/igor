@@ -186,7 +186,7 @@ test('the key line, or a prompt or message in its place', () => {
 
 test('the key list has every key', () => {
   expect(keyHelp).toContain('tab/⇧tab pane');
-  expect(keyHelp).toContain('n new idea');
+  expect(keyHelp).toContain('n new brainstorm');
   expect(keyHelp).toContain('s stop');
   expect(keyHelp).toContain('g go');
 });

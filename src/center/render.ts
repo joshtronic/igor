@@ -17,7 +17,7 @@ export const keyHelp = [
   '1-9 jump',
   'tab/⇧tab pane',
   '⏎ open',
-  'n new idea',
+  'n new brainstorm',
   'a approve',
   'g go',
   'p push back',
@@ -28,7 +28,8 @@ export const keyHelp = [
   'q quit',
 ];
 
-const boardKeys = 'tab/⇧tab pane · j/k move · ⏎ open · a approve · s stop';
+const boardKeys =
+  'tab/⇧tab pane · j/k move · ⏎ open · n new · a approve · s stop';
 
 const boardWidth = 100;
 
