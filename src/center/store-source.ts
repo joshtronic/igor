@@ -16,7 +16,7 @@ import { cardOf } from './card.ts';
 import type { Action } from './keys.ts';
 import { keyHelp } from './render.ts';
 import type { Card, Choice, View } from './view.ts';
-import { inPane, panes } from './view.ts';
+import { boardOf, inPane } from './view.ts';
 import { weekLine } from './week.ts';
 
 export { cardOf };
@@ -62,7 +62,8 @@ function nonEmpty(view: View): View {
       cursor: Math.min(view.cursor, cards.length - 1),
     };
   }
-  const pane = panes.find((p) => inPane(view, p).length > 0) ?? view.pane;
+  const pane =
+    boardOf(view.pane).find((p) => inPane(view, p).length > 0) ?? view.pane;
   return {
     ...view,
     pane,
@@ -71,7 +72,7 @@ function nonEmpty(view: View): View {
 }
 
 function focused(view: View, itemId: number | undefined): View {
-  for (const pane of panes) {
+  for (const pane of boardOf(view.pane)) {
     const at = inPane(view, pane).findIndex((c) => c.id === itemId);
     if (at >= 0) {
       return {

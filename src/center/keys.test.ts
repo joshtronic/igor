@@ -45,22 +45,41 @@ test('number keys jump to a card in the pane', () => {
 });
 
 test('tab and shift-tab move between panes, skipping empty ones', () => {
+  const withReady = {
+    ...start,
+    cards: [
+      ...start.cards,
+      card(4, 'ready'),
+      card(5, 'done'),
+    ],
+  };
+  const once = press(withReady, 'j', '\t').view;
+  expect(once).toMatchObject({
+    cursor: 0,
+    pane: 'backlog',
+  });
+  expect(press(once, '\t').view.pane).toBe('working');
+  expect(press(once, '\t', '\t').view.pane).toBe('needs');
+  expect(press(withReady, '\x1b[Z').view.pane).toBe('working');
+  expect(press(withReady, '\x1b[Z', '\x1b[Z').view.pane).toBe('backlog');
+});
+
+test('f flips to shelved and finished, and back', () => {
   const withDone = {
     ...start,
     cards: [
       ...start.cards,
-      card(4, 'done'),
+      card(5, 'done'),
     ],
   };
-  const once = press(withDone, 'j', '\t').view;
-  expect(once).toMatchObject({
+  const flipped = press(withDone, 'j', 'f').view;
+  expect(flipped).toMatchObject({
     cursor: 0,
-    pane: 'working',
+    pane: 'finished',
   });
-  expect(press(once, '\t').view.pane).toBe('finished');
-  expect(press(once, '\t', '\t').view.pane).toBe('needs');
-  expect(press(withDone, '\x1b[Z').view.pane).toBe('finished');
-  expect(press(withDone, '\x1b[Z', '\x1b[Z').view.pane).toBe('working');
+  expect(press(flipped, '\t').view.pane).toBe('finished');
+  expect(press(flipped, 'f').view.pane).toBe('needs');
+  expect(press(start, 'f').view.pane).toBe('shelved');
 });
 
 test('a approves an item that waits on the operator', () => {

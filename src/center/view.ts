@@ -12,43 +12,59 @@ export const statuses = [
 
 export type Status = (typeof statuses)[number];
 
-export type Pane = 'needs' | 'working' | 'backlog' | 'finished';
+export type Pane = 'needs' | 'backlog' | 'working' | 'shelved' | 'finished';
 
-export const panes: Pane[] = [
+const overview: Pane[] = [
   'needs',
-  'working',
   'backlog',
+  'working',
+];
+
+const archive: Pane[] = [
+  'shelved',
   'finished',
 ];
+
+export function boardOf(pane: Pane): Pane[] {
+  return archive.includes(pane) ? archive : overview;
+}
+
+export function otherBoard(pane: Pane): Pane[] {
+  return archive.includes(pane) ? overview : archive;
+}
 
 export const paneTitles: Record<Pane, string> = {
   backlog: 'Backlog',
   finished: 'Finished',
   needs: 'Needs you',
+  shelved: 'Shelved',
   working: 'Working',
 };
 
 export const emptyPanes: Record<Pane, string> = {
   backlog: 'The backlog is empty.',
   finished: 'Nothing finished yet.',
-  needs: 'Nothing needs you.',
+  needs: 'All clear.',
+  shelved: 'Nothing shelved.',
   working: 'Nothing working.',
 };
 
 const order: Record<Pane, Status[]> = {
   backlog: [
-    'queued',
     'ready',
-    'shelved',
   ],
   finished: [],
   needs: [
     'stuck',
     'waiting',
   ],
+  shelved: [
+    'shelved',
+  ],
   working: [
     'working',
     'checking',
+    'queued',
   ],
 };
 
