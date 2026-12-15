@@ -95,23 +95,23 @@ test('each pane lists its cards in pipeline order', () => {
   expect(text.indexOf('#5 ')).toBeLessThan(text.indexOf('#3 '));
 });
 
-test('a board card is one line: status, id, step, note and age', () => {
-  const text = screen(createView()).join('\n');
-  expect(text).toMatch(/▌✗ #7 +gates +gates failed: tests +1h │/);
-  expect(text).toMatch(/· #15 +brainstorm +note for #15/);
+test('a board card is two lines: id, step and age, then its title', () => {
+  const lines = screen(createView());
+  const at = lines.findIndex((l) => / · #15 +brainstorm +1h │/.test(l));
+  expect(lines[at + 1]).toMatch(/│ {3}Title 15 +│/);
 });
 
-test('a ten-letter step keeps a space before its note', () => {
-  const text = screen(
+test('a card shows its note in needs you, or when it is selected', () => {
+  const text = screen(createView()).join('\n');
+  expect(text).toMatch(/│▌✗ #7 +gates +1h │/);
+  expect(text).toMatch(/│▌ {2}gates failed: tests +│/);
+  expect(text).toMatch(/│ {3}note for #9 +│/);
+  const working = screen(
     createView({
-      cards: [
-        card(4, 'queued', {
-          step: 'brainstorm',
-        }),
-      ],
+      pane: 'working',
     }),
   ).join('\n');
-  expect(text).toMatch(/#4 +brainstorm +note for #4/);
+  expect(working).toMatch(/│▌ {2}note for #14 +│/);
 });
 
 function marked(view: View): string[] {
@@ -119,12 +119,12 @@ function marked(view: View): string[] {
 }
 
 test('only the focused pane marks its selected card', () => {
-  expect(marked(createView())).toHaveLength(1);
+  expect(marked(createView())).toHaveLength(2);
   expect(marked(createView())[0]).toContain('#7 ');
   const finished = createView({
     pane: 'finished',
   });
-  expect(marked(finished)).toHaveLength(1);
+  expect(marked(finished)).toHaveLength(2);
   expect(marked(finished)[0]).toContain('#5 ');
 });
 
@@ -188,8 +188,8 @@ test('cards name their project once the board holds more than one', () => {
       ],
     }),
   ).join('\n');
-  expect(text).toMatch(/◆ #9 +acme\/api +review +note for #9/);
-  expect(text).toMatch(/◆ #4 +site {5}review +note for #4/);
+  expect(text).toMatch(/◆ #9 +acme\/api +review/);
+  expect(text).toMatch(/◆ #4 +site {5}review/);
 });
 
 test('a long project name is cut to keep the column', () => {
@@ -208,16 +208,16 @@ test('a long project name is cut to keep the column', () => {
   expect(text).toMatch(/◆ #9 +a-very-long- review/);
 });
 
-test('a long note is cut so the card keeps its age', () => {
+test('a long title is cut to fit its column', () => {
   const text = screen(
     createView({
       cards: [
-        card(5, 'abandoned', {
-          note: 'abandoned: '.repeat(10),
-          since: '3d',
+        card(5, 'queued', {
+          title: 'title '.repeat(20),
         }),
       ],
+      pane: 'working',
     }),
   ).join('\n');
-  expect(text).toMatch(/abandoned: a…\s3d │/);
+  expect(text).toMatch(/title t\w*… │/);
 });

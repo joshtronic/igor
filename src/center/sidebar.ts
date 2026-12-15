@@ -50,13 +50,16 @@ export function squares(card: Card): Span[] {
   });
 }
 
-export function boardLine(
-  card: Card,
-  isSelected: boolean,
-  frame: number,
-  width: number,
-  projectWidth = 0,
-): Line {
+type BoardCard = {
+  frame: number;
+  isNoted: boolean;
+  isSelected: boolean;
+  projectWidth: number;
+  width: number;
+};
+
+export function boardCard(card: Card, options: BoardCard): Line[] {
+  const { frame, isNoted, isSelected, projectWidth, width } = options;
   const bar = isSelected ? span('▌', 'accent') : span(' ');
   const project =
     projectWidth === 0
@@ -64,23 +67,37 @@ export function boardLine(
       : [
           span(`${card.project.slice(0, projectWidth).padEnd(projectWidth)} `),
         ];
-  const left = [
+  const head = [
     icon(card, frame),
     span(' '),
     span(`#${card.id}`.padEnd(5), isSelected ? 'bold' : undefined),
     ...project,
-    span(card.step.padEnd(11)),
-    span(card.note, 'dim'),
+    span(card.step, 'dim'),
   ];
+  const text = isNoted
+    ? span(`  ${card.note}`, 'dim')
+    : span(`  ${card.title}`);
   return [
-    bar,
-    ...pinned(
-      left,
-      [
-        span(`${card.since} `, 'dim'),
-      ],
-      width - 1,
-    ),
+    [
+      bar,
+      ...pinned(
+        head,
+        [
+          span(`${card.since} `, 'dim'),
+        ],
+        width - 1,
+      ),
+    ],
+    [
+      bar,
+      ...pinned(
+        [
+          text,
+        ],
+        [],
+        width - 1,
+      ),
+    ],
   ];
 }
 
