@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Card, Status, View } from './view.ts';
-import { inPane, panes } from './view.ts';
+import { boardOf, inPane } from './view.ts';
 import { press } from './world.ts';
 
 function viewOf(status: Status, over: Partial<Card> = {}): View {
@@ -32,7 +32,11 @@ function viewOf(status: Status, over: Partial<Card> = {}): View {
   };
   return {
     ...view,
-    pane: panes.find((p) => inPane(view, p).length > 0) ?? 'needs',
+    pane:
+      [
+        ...boardOf('needs'),
+        ...boardOf('finished'),
+      ].find((p) => inPane(view, p).length > 0) ?? 'needs',
   };
 }
 

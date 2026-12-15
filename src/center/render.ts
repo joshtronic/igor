@@ -6,12 +6,13 @@ import { cardLines } from './sidebar.ts';
 import type { Line } from './spans.ts';
 import { fit, span, spread } from './spans.ts';
 import type { Pane, View } from './view.ts';
-import { inPane, panes, selected } from './view.ts';
+import { boardOf, inPane, selected } from './view.ts';
 
 export const keyHelp = [
   'j/k move',
   '1-9 jump',
   'tab/⇧tab pane',
+  'f finished and shelved',
   '⏎ open',
   'n new brainstorm',
   'a approve',
@@ -26,6 +27,10 @@ export const keyHelp = [
 
 const boardKeys =
   'tab/⇧tab pane · j/k move · ⏎ open · n new · a approve · s stop';
+
+function flipKey(view: View): string {
+  return boardOf(view.pane).includes('needs') ? 'f finished' : 'f board';
+}
 
 const boardWidth = 100;
 
@@ -60,7 +65,7 @@ function stackedSection(view: View, pane: Pane, width: number): Line[] {
 }
 
 function stackedContent(view: View, width: number): Line[] {
-  return panes.flatMap((pane, i) => [
+  return boardOf(view.pane).flatMap((pane, i) => [
     ...(i === 0
       ? []
       : [
@@ -86,7 +91,7 @@ function stacked(view: View, cols: number, rows: number): Line[] {
       '┌',
       '┐',
     ],
-    titleOf(view, 'needs'),
+    titleOf(view, boardOf(view.pane)[0] ?? view.pane),
     cols,
   );
   return box(title, content, cols, height);
@@ -124,7 +129,9 @@ function screen(view: View, cols: number, rows: number): Line[] {
         ...board(view, cols, rows - 2),
       ]
     : stacked(view, cols, rows);
-  const keys = isBoard ? `${boardKeys} · ? keys` : '? keys';
+  const keys = isBoard
+    ? `${boardKeys} · ${flipKey(view)} · ? keys`
+    : `${flipKey(view)} · ? keys`;
   return [
     ...body,
     footer(view, keys, cols),
