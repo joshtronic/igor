@@ -267,3 +267,5 @@ export {
   packageManagers,
   scriptsOf,
 } from './detect.ts';
+export type { Verified } from './verify.ts';
+export { verifiedLines, verifyGates } from './verify.ts';

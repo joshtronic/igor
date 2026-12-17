@@ -1,0 +1,143 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { gitOutput, removeWorktree, withoutGitVars } from '../git/index.ts';
+import type { GateRole, Gates } from './agents.ts';
+import { gateRoles } from './agents.ts';
+
+export type Verified = {
+  gate: GateRole;
+  log: string;
+  ok: boolean;
+  skipped?: string;
+};
+
+const fastFiles = 5;
+
+const tailLines = 20;
+
+const gateTimeoutMs = 10 * 60 * 1_000;
+
+function quoted(file: string): string {
+  return `'${file.replaceAll("'", "'\\''")}'`;
+}
+
+function lastFiles(worktree: string): string[] {
+  const names =
+    gitOutput(worktree, [
+      'show',
+      '--name-only',
+      '--format=',
+      'HEAD',
+    ]) ?? '';
+  return names
+    .split('\n')
+    .filter((f) => f !== '' && existsSync(join(worktree, f)))
+    .slice(0, fastFiles);
+}
+
+function baseOf(repo: string): string {
+  const head = gitOutput(repo, [
+    'symbolic-ref',
+    '--short',
+    'refs/remotes/origin/HEAD',
+  ])?.trim();
+  return head || 'HEAD';
+}
+
+function ran(gate: GateRole, command: string, worktree: string): Verified {
+  const done = Bun.spawnSync(
+    [
+      'sh',
+      '-c',
+      command,
+    ],
+    {
+      cwd: worktree,
+      env: withoutGitVars(),
+      stderr: 'pipe',
+      stdout: 'pipe',
+      timeout: gateTimeoutMs,
+    },
+  );
+  return {
+    gate,
+    log: `${done.stdout.toString()}${done.stderr.toString()}`.trim(),
+    ok: done.exitCode === 0,
+  };
+}
+
+function verifyOne(
+  gate: GateRole,
+  command: string,
+  worktree: string,
+): Verified {
+  if (gate !== 'fast') {
+    return ran(gate, command, worktree);
+  }
+  const files = lastFiles(worktree);
+  if (files.length === 0) {
+    return {
+      gate,
+      log: '',
+      ok: true,
+      skipped: 'no files to try',
+    };
+  }
+  return ran(
+    gate,
+    command.replaceAll('{files}', files.map(quoted).join(' ')),
+    worktree,
+  );
+}
+
+export function verifyGates(
+  repo: string,
+  gates: Gates,
+  stateDir: string,
+): Verified[] {
+  using cleanup = new DisposableStack();
+  const parent = join(stateDir, 'verify');
+  mkdirSync(parent, {
+    recursive: true,
+  });
+  const worktree = mkdtempSync(join(parent, 'gates-'));
+  rmSync(worktree, {
+    recursive: true,
+  });
+  gitOutput(repo, [
+    'worktree',
+    'add',
+    '-q',
+    '--detach',
+    worktree,
+    baseOf(repo),
+  ]);
+  cleanup.defer(() => removeWorktree(repo, worktree));
+  return gateRoles.flatMap((gate) => {
+    const command = gates[gate];
+    return command === undefined
+      ? []
+      : [
+          verifyOne(gate, command, worktree),
+        ];
+  });
+}
+
+function lineOf(one: Verified): string {
+  if (one.skipped !== undefined) {
+    return `– ${one.gate}: ${one.skipped}`;
+  }
+  return `${one.ok ? '✅' : '❌'} ${one.gate}`;
+}
+
+export function verifiedLines(verified: Verified[]): string[] {
+  const failed = verified.filter((one) => !one.ok);
+  return [
+    ...verified.map(lineOf),
+    ...failed.flatMap((one) => [
+      '',
+      `${one.gate}:`,
+      ...one.log.split('\n').slice(-tailLines),
+    ]),
+  ];
+}
