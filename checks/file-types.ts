@@ -28,6 +28,7 @@ const markdown = [
   'AGENTS.md',
   'README.md',
   'src/briefs/build.md',
+  'src/briefs/onboard.md',
 ];
 
 function typeOf(file: string): string | undefined {
