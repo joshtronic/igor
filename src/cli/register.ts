@@ -4,11 +4,17 @@ import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { forgeNames, forges } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
-import type { Command, GateChoice, PackageManager } from '../project/index.ts';
+import type {
+  Command,
+  GateChoice,
+  Gates,
+  PackageManager,
+} from '../project/index.ts';
 import {
   checkForge,
   gateChoices,
   initProject,
+  isGateRole,
   lockfiles,
   packageManagerOf,
   packageManagers,
@@ -151,14 +157,24 @@ async function chooseGates(
   ];
 }
 
+function asGates(commands: Command[]): Gates {
+  const gates: Gates = {};
+  for (const command of commands) {
+    if (isGateRole(command.name)) {
+      gates[command.name] = command.cmd.join(' ');
+    }
+  }
+  return gates;
+}
+
 async function register(deps: RegisterDeps, repo: string): Promise<void> {
   const hasConfig = existsSync(join(repo, '.igor', 'config.json'));
   const forge = hasConfig ? undefined : await chooseForge(deps, repo);
-  const gates = hasConfig ? [] : await chooseGates(deps, repo);
+  const gates = hasConfig ? {} : asGates(await chooseGates(deps, repo));
   const project = initProject(deps.store, repo, gates, forge);
   const written = hasConfig
     ? ''
-    : '; .igor/config.json is written but not committed';
+    : '; .igor/config.json and AGENTS.md are written but not committed';
   deps.out(`registered ${project.name} (${project.path})${written}`);
 }
 
