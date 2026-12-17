@@ -53,3 +53,6 @@ export function writePermissions(
   });
   writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
 }
+
+export type { Dirs } from './dirs.ts';
+export { dirsOf } from './dirs.ts';
