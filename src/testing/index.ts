@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach } from 'bun:test';
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -122,6 +123,17 @@ export function hook(repo: string, name: string, script: string): void {
   const file = join(repo, '.git', 'hooks', name);
   writeFileSync(file, `#!/bin/sh\n${script}\n`);
   chmodSync(file, 0o755);
+}
+
+export function configFile(repo: string): string {
+  return join(repo, '.igor', 'config.json');
+}
+
+export function writeConfigFile(repo: string, text: string): void {
+  mkdirSync(join(repo, '.igor'), {
+    recursive: true,
+  });
+  writeFileSync(configFile(repo), text);
 }
 
 export function writeAgents(repo: string, lines: string[] = []): void {
