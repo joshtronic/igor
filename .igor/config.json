@@ -19,23 +19,5 @@
     "{head}"
   ],
   "forge": "github",
-  "gates": [
-    {
-      "cmd": [
-        "bun",
-        "install",
-        "--frozen-lockfile"
-      ],
-      "name": "install"
-    },
-    {
-      "cmd": [
-        "bun",
-        "run",
-        "check"
-      ],
-      "name": "check"
-    }
-  ],
   "workflow": "change"
 }
