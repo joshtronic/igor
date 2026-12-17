@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { scratchRepo } from '../testing/index.ts';
+import { scratchRepo, writeAgents } from '../testing/index.ts';
 import { readConfig } from './index.ts';
 
 const pairGood = {
@@ -9,14 +9,6 @@ const pairGood = {
   checks: [],
   defaultBranch: 'main',
   forge: 'github',
-  gates: [
-    {
-      cmd: [
-        'true',
-      ],
-      name: 'tests',
-    },
-  ],
   workflow: 'change',
 };
 
@@ -40,6 +32,7 @@ function configFile(repo: string): string {
 
 function configWith(extra: Record<string, unknown>): string {
   const repo = scratchRepo();
+  writeAgents(repo);
   mkdirSync(join(repo, '.igor'));
   writeFileSync(
     configFile(repo),

@@ -69,14 +69,9 @@ export function registered(store: Store): {
   repo: string;
 } {
   const repo = withOrigin(scratchRepo());
-  const gates = [
-    {
-      cmd: [
-        'true',
-      ],
-      name: 'tests',
-    },
-  ];
+  const gates = {
+    tests: 'true',
+  };
   return {
     repo,
     projectId: initProject(store, repo, gates, 'github').id,

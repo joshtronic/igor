@@ -12,8 +12,8 @@ import {
   setAfter,
   start,
 } from '../item/index.ts';
-import type { Command as GateCommand } from '../project/index.ts';
-import { initProject } from '../project/index.ts';
+import type { Gates } from '../project/index.ts';
+import { initProject, isGateRole } from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import { openStore } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -38,21 +38,21 @@ const usageLine = [
   'permissions]',
 ].join(' ');
 
-const initUsage = 'init [path] [--forge <name>] --gate <name>=<command>';
+const initUsage = 'init [path] [--forge <name>] --gate <role>=<command>';
 
-function gateOf(arg: string): GateCommand | undefined {
-  const [name = '', ...cmd] = arg.split('=');
-  const words = cmd.join('=').split(' ').filter(Boolean);
-  return name === '' || words.length === 0
-    ? undefined
-    : {
-        name,
-        cmd: words,
-      };
+function didAddGate(gates: Gates, arg: string): boolean {
+  const at = arg.indexOf('=');
+  const role = arg.slice(0, at);
+  const command = arg.slice(at + 1).trim();
+  if (at < 0 || command === '' || !isGateRole(role) || gates[role]) {
+    return false;
+  }
+  gates[role] = command;
+  return true;
 }
 
 function init(ctx: Ctx): number {
-  const gates: GateCommand[] = [];
+  const gates: Gates = {};
   const paths: string[] = [];
   let forge: Forge | undefined;
   for (let i = 0; i < ctx.args.length; i += 1) {
@@ -77,11 +77,9 @@ function init(ctx: Ctx): number {
       paths.push(arg);
       continue;
     }
-    const gate = gateOf(value);
-    if (gate === undefined) {
+    if (!didAddGate(gates, value)) {
       return usage(ctx, initUsage);
     }
-    gates.push(gate);
   }
   const project = initProject(ctx.store, paths[0] ?? ctx.env.cwd, gates, forge);
   ctx.io.out(`registered ${project.name} (${project.path})`);

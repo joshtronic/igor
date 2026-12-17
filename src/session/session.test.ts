@@ -36,7 +36,7 @@ function createSetup(script: string): Setup {
   const dir = mkdtempSync(join(tmpdir(), 'igor-session-'));
   const stateDir = join(dir, 'state');
   const store = openStore(stateDir);
-  const project = initProject(store, withOrigin(scratchRepo()), [], 'github');
+  const project = initProject(store, withOrigin(scratchRepo()), {}, 'github');
   const itemId = createItem(store, project.id, 'Reminders\n\nNudge me later.');
   const log = join(dir, 'calls');
   const bin = join(dir, 'claude');

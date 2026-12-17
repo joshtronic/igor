@@ -21,7 +21,7 @@ function createWorld(): World {
   const stateDir = mkdtempSync(join(tmpdir(), 'igor-hook-'));
   const store = openStore(stateDir);
   const repo = withOrigin(scratchRepo());
-  const project = initProject(store, repo, [], 'github');
+  const project = initProject(store, repo, {}, 'github');
   return {
     repo,
     stateDir,
