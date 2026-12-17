@@ -1,15 +1,18 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { forgeNames, isForge } from '../forge/index.ts';
 import { commitMsgHook, gitOutput } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
+import { configDirOf } from '../machine/index.ts';
 import type { Project, Store } from '../store/index.ts';
 import type { Command, Gates } from './agents.ts';
 import { gatesConfig, placeGates } from './agents.ts';
 import type { Origin } from './detect.ts';
 import { originOf } from './detect.ts';
+import type { Where } from './home.ts';
+import { homeOf, newHomeOf, whereOf } from './home.ts';
 
 export type ProjectConfig = {
   allowHosts: string[];
@@ -65,10 +68,6 @@ function nonEmpty(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
-function configPath(repo: string): string {
-  return join(repo, '.igor', 'config.json');
-}
-
 function parsed(path: string): Record<string, unknown> {
   if (!existsSync(path)) {
     fail(`${path}: not found; run igor init`);
@@ -116,8 +115,12 @@ function evidenceOf(
   );
 }
 
-export function readConfig(repo: string): ProjectConfig {
-  const path = configPath(repo);
+export function readConfig(
+  repo: string,
+  configDir = configDirOf(),
+): ProjectConfig {
+  const home = homeOf(repo, configDir);
+  const path = home.configFile;
   const data = parsed(path);
   function need<T>(value: T | undefined, field: string): T {
     return value === undefined ? fail(`${path}: bad ${field}`) : value;
@@ -146,7 +149,7 @@ export function readConfig(repo: string): ProjectConfig {
   };
   return {
     ...config,
-    ...gatesConfig(repo),
+    ...gatesConfig(home.agentsDir),
   };
 }
 
@@ -193,8 +196,8 @@ function forgeFor(repo: string, named: Forge | undefined): Forge {
   return checkForge(forge);
 }
 
-function writeConfig(repo: string, forge: Forge): void {
-  if (existsSync(configPath(repo))) {
+function writeConfig(file: string, repo: string, forge: Forge): void {
+  if (existsSync(file)) {
     return;
   }
   const config: Omit<ProjectConfig, 'gates' | 'merge'> = {
@@ -204,14 +207,14 @@ function writeConfig(repo: string, forge: Forge): void {
     defaultBranch: defaultBranchOf(repo),
     workflow: 'change',
   };
-  mkdirSync(join(repo, '.igor'), {
+  mkdirSync(dirname(file), {
     recursive: true,
   });
-  writeFileSync(configPath(repo), `${JSON.stringify(config, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
 }
 
-function checkMerge(repo: string): void {
-  const message = mergeMessage(readConfig(repo));
+function checkMerge(repo: string, configDir: string): void {
+  const message = mergeMessage(readConfig(repo, configDir));
   const heard = commitMsgHook(repo, message);
   if (!heard.ok) {
     fail(
@@ -228,6 +231,7 @@ export function initProject(
   path: string,
   gates: Gates,
   forge?: Forge,
+  wanted?: Partial<Where>,
 ): Project {
   const repo = gitOutput(path, [
     'rev-parse',
@@ -236,13 +240,16 @@ export function initProject(
   if (!repo) {
     fail(`not a git repository: ${path}`);
   }
-  const place = placeGates(repo, gates);
-  writeConfig(repo, forgeFor(repo, forge));
+  const where = whereOf(wanted);
+  const known = homeOf(repo, where.configDir);
+  const home = existsSync(known.configFile) ? known : newHomeOf(repo, where);
+  const place = placeGates(home.agentsDir, gates);
+  writeConfig(home.configFile, repo, forgeFor(repo, forge));
   place();
-  checkMerge(repo);
-  const known = store.projects().find((p) => p.path === repo);
+  checkMerge(repo, where.configDir);
+  const project = store.projects().find((p) => p.path === repo);
   return (
-    known
+    project
     ?? store.addProject({
       name: repo.split('/').at(-1) ?? repo,
       path: repo,
