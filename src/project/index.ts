@@ -264,14 +264,7 @@ export {
   isGateRole,
   parseGates,
 } from './agents.ts';
-export type { GateChoice, Origin, PackageManager } from './detect.ts';
-export {
-  gateChoices,
-  lockfiles,
-  packageManagerOf,
-  packageManagers,
-  scriptsOf,
-} from './detect.ts';
+export type { Origin } from './detect.ts';
 export { homeOf } from './home.ts';
 export type { Verified } from './verify.ts';
 export { verifiedLines, verifyGates } from './verify.ts';
