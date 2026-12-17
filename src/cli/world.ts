@@ -18,6 +18,7 @@ export type Run = {
 };
 
 export type Cli = {
+  configDir: string;
   loop: (rounds: number) => Promise<string[]>;
   repo: string;
   run: (...argv: string[]) => Promise<Run>;
@@ -78,6 +79,7 @@ export function createCli(bin = fake, spawners: Spawners = {}): Cli {
     stateDir: join(root, 'state'),
   };
   return {
+    configDir,
     repo,
     loop: (rounds) => looped(env, rounds),
     run: async (...argv): Promise<Run> => {
