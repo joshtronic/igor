@@ -258,7 +258,7 @@ export function initProject(
 }
 
 export type { Command, GateRole, Gates } from './agents.ts';
-export { gateRoles, isGateRole } from './agents.ts';
+export { gateRoles, isGateRole, parseGates } from './agents.ts';
 export type { GateChoice, Origin, PackageManager } from './detect.ts';
 export {
   gateChoices,
