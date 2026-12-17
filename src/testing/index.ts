@@ -124,6 +124,20 @@ export function hook(repo: string, name: string, script: string): void {
   chmodSync(file, 0o755);
 }
 
+export function writeAgents(repo: string, lines: string[] = []): void {
+  writeFileSync(
+    join(repo, 'AGENTS.md'),
+    [
+      '## Gates',
+      '',
+      '```gates',
+      ...lines,
+      '```',
+      '',
+    ].join('\n'),
+  );
+}
+
 export function setMerge(repo: string, merge: string): void {
   const file = join(repo, '.igor', 'config.json');
   const text = readFileSync(file, 'utf8');

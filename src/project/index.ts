@@ -6,13 +6,9 @@ import { forgeNames, isForge } from '../forge/index.ts';
 import { commitMsgHook, gitOutput } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import type { Project, Store } from '../store/index.ts';
+import type { Command } from './agents.ts';
 import type { Origin } from './detect.ts';
 import { originOf } from './detect.ts';
-
-export type Command = {
-  cmd: string[];
-  name: string;
-};
 
 export type ProjectConfig = {
   allowHosts: string[];
@@ -245,6 +241,7 @@ export function initProject(
   );
 }
 
+export type { Command } from './agents.ts';
 export type { GateChoice, Origin, PackageManager } from './detect.ts';
 export {
   gateChoices,
