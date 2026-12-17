@@ -43,9 +43,9 @@ function sessionOf(store: Store, itemId: number): string | undefined {
   return text(recorded(store, itemId, 'session.opened').at(-1), 'sessionId');
 }
 
-const plansDir = '.igor-plans';
+export const plansDir = '.igor-plans';
 
-const planMode = [
+export const planMode = [
   '--permission-mode',
   'plan',
   '--settings',
@@ -191,7 +191,7 @@ function finish(deps: SessionDeps, itemId: number, worktree: string): string {
   return `#${itemId} spec settled from ${count}; now at ${now}`;
 }
 
-function ignorePlans(worktree: string): void {
+export function ignorePlans(worktree: string): void {
   const common =
     gitOutput(worktree, [
       'rev-parse',
