@@ -1,8 +1,13 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { scratchRepo, withOrigin } from '../testing/index.ts';
+import {
+  fakePlanner,
+  gatesPlan,
+  scratchRepo,
+  withOrigin,
+} from '../testing/index.ts';
 import { onboard } from './index.ts';
 
 type Run = {
@@ -11,41 +16,6 @@ type Run = {
   result: Awaited<ReturnType<typeof onboard>>;
   said: string[];
 };
-
-function fakeClaude(dir: string, plans: string[]): string {
-  const log = join(dir, 'calls');
-  const bin = join(dir, 'claude');
-  const steps = plans
-    .map(
-      (plan, index) =>
-        `[ "$n" = ${index + 1} ] && mkdir -p .igor-plans`
-        + ` && printf '%s' '${plan}' > .igor-plans/p.md`,
-    )
-    .join('\n');
-  writeFileSync(
-    bin,
-    [
-      '#!/bin/sh',
-      `printf '%s\\n' "$@" "--" >> '${log}'`,
-      `n=$(grep -c '^--$' '${log}')`,
-      steps,
-      'exit 0',
-    ].join('\n'),
-  );
-  chmodSync(bin, 0o755);
-  return bin;
-}
-
-function plan(...gates: string[]): string {
-  return [
-    '# Gates',
-    '',
-    '```gates',
-    ...gates,
-    '```',
-    '',
-  ].join('\n');
-}
 
 async function run(plans: string[], answers: string[]): Promise<Run> {
   const dir = mkdtempSync(join(tmpdir(), 'igor-onboard-'));
@@ -58,7 +28,7 @@ async function run(plans: string[], answers: string[]): Promise<Run> {
         asked.push(question);
         return Promise.resolve(answers.shift());
       },
-      bin: fakeClaude(dir, plans),
+      bin: fakePlanner(dir, plans),
       out: (line) => said.push(line),
       stateDir: join(dir, 'state'),
     },
@@ -79,7 +49,7 @@ async function run(plans: string[], answers: string[]): Promise<Run> {
 test('a plan whose gates pass is written on yes', async () => {
   const done = await run(
     [
-      plan('lint: true'),
+      gatesPlan('lint: true'),
     ],
     [
       'y',
@@ -97,7 +67,7 @@ test('a plan whose gates pass is written on yes', async () => {
 test('the session plans in the repo, named and remote-controlled', async () => {
   const done = await run(
     [
-      plan('lint: true'),
+      gatesPlan('lint: true'),
     ],
     [
       'y',
@@ -114,7 +84,7 @@ test('the session plans in the repo, named and remote-controlled', async () => {
 test('no to writing keeps the gates out', async () => {
   const done = await run(
     [
-      plan('lint: true'),
+      gatesPlan('lint: true'),
     ],
     [
       'n',
@@ -126,8 +96,8 @@ test('no to writing keeps the gates out', async () => {
 test('a failing gate can reopen the session with its output', async () => {
   const done = await run(
     [
-      plan('tests: echo red; exit 1'),
-      plan('tests: true'),
+      gatesPlan('tests: echo red; exit 1'),
+      gatesPlan('tests: true'),
     ],
     [
       'y',
@@ -150,7 +120,7 @@ test('a failing gate can reopen the session with its output', async () => {
 test('a failing gate left closed returns nothing', async () => {
   const done = await run(
     [
-      plan('tests: false'),
+      gatesPlan('tests: false'),
     ],
     [
       'n',
@@ -173,7 +143,7 @@ test('a session that leaves no plan says so and offers to reopen', async () => {
 test('a gates block Igor cannot read names the problem', async () => {
   const done = await run(
     [
-      plan('deploy: make deploy'),
+      gatesPlan('deploy: make deploy'),
     ],
     [
       'n',
