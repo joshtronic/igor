@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 
 export const gateRoles = [
@@ -12,6 +14,11 @@ export type GateRole = (typeof gateRoles)[number];
 
 export type Gates = Partial<Record<GateRole, string>>;
 
+export type Command = {
+  cmd: string[];
+  name: string;
+};
+
 export const agentsLimit = 200;
 
 const heading = '## Gates';
@@ -20,7 +27,7 @@ const fence = '```';
 
 const filesSlot = '{files}';
 
-function isGateRole(value: string): value is GateRole {
+export function isGateRole(value: string): value is GateRole {
   return gateRoles.some((role) => role === value);
 }
 
@@ -153,4 +160,76 @@ export function withGates(text: string, gates: Gates): string {
   }
   const gap = text.endsWith('\n') ? '\n' : '\n\n';
   return `${text}${gap}${section}`;
+}
+
+export function agentsFile(repo: string): string {
+  return join(repo, 'AGENTS.md');
+}
+
+export function hasGatesSection(repo: string): boolean {
+  const path = agentsFile(repo);
+  return (
+    existsSync(path)
+    && sectionBounds(readFileSync(path, 'utf8').split('\n')) !== undefined
+  );
+}
+
+export function readGates(repo: string): Gates {
+  const path = agentsFile(repo);
+  if (!existsSync(path)) {
+    throw new IgorError('project', `${path}: no AGENTS.md; run igor init`);
+  }
+  return parseGates(readFileSync(path, 'utf8'), path);
+}
+
+export function writeGates(repo: string, gates: Gates): void {
+  const path = agentsFile(repo);
+  const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  writeFileSync(path, withGates(text, gates));
+}
+
+export function gateCommands(gates: Gates): Command[] {
+  return gateRoles.flatMap((role) => {
+    const command = gates[role];
+    return role === 'fast' || command === undefined
+      ? []
+      : [
+          {
+            cmd: [
+              'sh',
+              '-c',
+              command,
+            ],
+            name: role,
+          },
+        ];
+  });
+}
+
+export function gatesConfig(repo: string): {
+  gates: Command[];
+  fast?: string;
+} {
+  const gates = readGates(repo);
+  return {
+    ...(gates.fast === undefined
+      ? {}
+      : {
+          fast: gates.fast,
+        }),
+    gates: gateCommands(gates),
+  };
+}
+
+export function placeGates(repo: string, gates: Gates): () => void {
+  if (!hasGatesSection(repo)) {
+    return () => writeGates(repo, gates);
+  }
+  if (Object.keys(gates).length > 0) {
+    throw new IgorError(
+      'project',
+      'AGENTS.md already has gates; change them there',
+    );
+  }
+  return () => undefined;
 }
