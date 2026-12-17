@@ -15,7 +15,12 @@ import {
 import type { Rules } from '../machine/index.ts';
 import { isRules } from '../machine/index.ts';
 import type { Gates } from '../project/index.ts';
-import { initProject, isGateRole } from '../project/index.ts';
+import {
+  initProject,
+  isGateRole,
+  verifiedLines,
+  verifyGates,
+} from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import { openStore } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -98,20 +103,26 @@ function init(ctx: Ctx): number {
     return usage(ctx, initUsage);
   }
   const { forge, gates, paths, rules } = found;
-  const project = initProject(
-    ctx.store,
-    paths[0] ?? ctx.env.cwd,
-    gates,
-    forge,
-    {
-      configDir: ctx.env.configDir,
-      ...(rules
-        ? {
-            rules,
-          }
-        : {}),
-    },
-  );
+  const path = paths[0] ?? ctx.env.cwd;
+  const repo = gitOutput(path, [
+    'rev-parse',
+    '--show-toplevel',
+  ])?.trim();
+  const verified = repo ? verifyGates(repo, gates, ctx.env.stateDir) : [];
+  if (verified.length > 0) {
+    ctx.io.out(verifiedLines(verified).join('\n'));
+  }
+  if (verified.some((one) => !one.ok)) {
+    refuse('fix the gates above; nothing was registered');
+  }
+  const project = initProject(ctx.store, path, gates, forge, {
+    configDir: ctx.env.configDir,
+    ...(rules
+      ? {
+          rules,
+        }
+      : {}),
+  });
   ctx.io.out(`registered ${project.name} (${project.path})`);
   return 0;
 }
