@@ -1,7 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
+import { dirsOf } from './dirs.ts';
 
 export type Permissions = 'auto' | 'dangerous';
 
@@ -47,6 +49,10 @@ const homes: Rules[] = [
   'local',
 ];
 
+export function isRules(value: string): value is Rules {
+  return homes.some((h) => h === value);
+}
+
 export function checkRules(value: unknown): Rules {
   return checkChoice('rules', homes, value);
 }
@@ -86,6 +92,10 @@ export function readRules(configDir: string): Rules {
 
 export function writeRules(configDir: string, rules: Rules): void {
   writeSetting(configDir, 'rules', rules);
+}
+
+export function configDirOf(): string {
+  return dirsOf(process.env, homedir()).config;
 }
 
 export type { Dirs } from './dirs.ts';

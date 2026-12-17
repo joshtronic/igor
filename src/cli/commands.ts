@@ -12,6 +12,8 @@ import {
   setAfter,
   start,
 } from '../item/index.ts';
+import type { Rules } from '../machine/index.ts';
+import { isRules } from '../machine/index.ts';
 import type { Gates } from '../project/index.ts';
 import { initProject, isGateRole } from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
@@ -38,7 +40,8 @@ const usageLine = [
   'permissions | rules]',
 ].join(' ');
 
-const initUsage = 'init [path] [--forge <name>] --gate <role>=<command>';
+const initUsage =
+  'init [path] [--forge <name>] [--rules repo|local] --gate <role>=<command>';
 
 function didAddGate(gates: Gates, arg: string): boolean {
   const at = arg.indexOf('=');
@@ -51,37 +54,64 @@ function didAddGate(gates: Gates, arg: string): boolean {
   return true;
 }
 
-function init(ctx: Ctx): number {
-  const gates: Gates = {};
-  const paths: string[] = [];
-  let forge: Forge | undefined;
-  for (let i = 0; i < ctx.args.length; i += 1) {
-    const arg = ctx.args[i] ?? '';
-    const value = ctx.args[i + 1] ?? '';
-    if (
-      [
-        '--forge',
-        '--gate',
-      ].includes(arg)
-    ) {
-      i += 1;
-    }
-    if (arg === '--forge') {
-      forge = isForge(value) ? value : undefined;
-      if (forge === undefined) {
-        return usage(ctx, initUsage);
-      }
+type InitArgs = {
+  gates: Gates;
+  paths: string[];
+  forge?: Forge;
+  rules?: Rules;
+};
+
+function didTakeFlag(found: InitArgs, flag: string, value: string): boolean {
+  if (flag === '--forge' && isForge(value)) {
+    found.forge = value;
+    return true;
+  }
+  if (flag === '--rules' && isRules(value)) {
+    found.rules = value;
+    return true;
+  }
+  return flag === '--gate' && didAddGate(found.gates, value);
+}
+
+function initArgs(args: string[]): InitArgs | undefined {
+  const found: InitArgs = {
+    gates: {},
+    paths: [],
+  };
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? '';
+    if (!arg.startsWith('--')) {
+      found.paths.push(arg);
       continue;
     }
-    if (arg !== '--gate') {
-      paths.push(arg);
-      continue;
-    }
-    if (!didAddGate(gates, value)) {
-      return usage(ctx, initUsage);
+    i += 1;
+    if (!didTakeFlag(found, arg, args[i] ?? '')) {
+      return undefined;
     }
   }
-  const project = initProject(ctx.store, paths[0] ?? ctx.env.cwd, gates, forge);
+  return found;
+}
+
+function init(ctx: Ctx): number {
+  const found = initArgs(ctx.args);
+  if (!found) {
+    return usage(ctx, initUsage);
+  }
+  const { forge, gates, paths, rules } = found;
+  const project = initProject(
+    ctx.store,
+    paths[0] ?? ctx.env.cwd,
+    gates,
+    forge,
+    {
+      configDir: ctx.env.configDir,
+      ...(rules
+        ? {
+            rules,
+          }
+        : {}),
+    },
+  );
   ctx.io.out(`registered ${project.name} (${project.path})`);
   return 0;
 }
