@@ -3,7 +3,12 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { readConfig } from '../project/index.ts';
-import { git, scratchRepo, scratchStore } from '../testing/index.ts';
+import {
+  git,
+  scratchRepo,
+  scratchStore,
+  writeAgents,
+} from '../testing/index.ts';
 import { offerRegister } from './register.ts';
 
 const scratch = scratchStore();
@@ -101,15 +106,15 @@ test('enter takes what was detected, all the way through', async () => {
   ]);
   const { forge, gates } = readConfig(repo);
   expect(forge).toBe('github');
-  expect(gates.map((gate) => `${gate.name}: ${gate.cmd.join(' ')}`)).toEqual([
-    'tests: npm test',
+  expect(gates.map((gate) => `${gate.name}: ${gate.cmd.at(-1)}`)).toEqual([
     'lint: npm run lint',
     'types: npm run typecheck',
+    'tests: npm test',
   ]);
   expect(isRegistered(repo)).toBe(true);
   expect(talk.said.at(-1)).toBe(
     `registered ${basename(repo)} (${repo}); `
-      + '.igor/config.json is written but not committed',
+      + '.igor/config.json and AGENTS.md are written but not committed',
   );
 });
 
@@ -156,22 +161,10 @@ test('custom asks for the command, and none leaves the gate out', async () => {
     '',
     '',
   ]);
-  expect(readConfig(repo).gates).toEqual([
-    {
-      cmd: [
-        'make',
-        'check',
-      ],
-      name: 'tests',
-    },
-    {
-      cmd: [
-        'npm',
-        'run',
-        'lint',
-      ],
-      name: 'lint',
-    },
+  const { gates } = readConfig(repo);
+  expect(gates.map((gate) => `${gate.name}: ${gate.cmd.at(-1)}`)).toEqual([
+    'lint: npm run lint',
+    'tests: make check',
   ]);
 });
 
@@ -226,10 +219,10 @@ test('an existing config is used as is', async () => {
       checks: [],
       defaultBranch: 'main',
       forge: 'github',
-      gates: [],
       workflow: 'change',
     }),
   );
+  writeAgents(repo);
   const talk = await offer(repo, [
     '',
   ]);

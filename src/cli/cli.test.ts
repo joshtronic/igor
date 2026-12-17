@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { writeAgents } from '../testing/index.ts';
 import { runCommand } from './commands.ts';
 import { createCli, specced, started, work } from './world.ts';
 
@@ -79,7 +80,10 @@ test('an unknown item is refused, saying so', async () => {
 
 test('a failed gate says why in show', async () => {
   const cli = createCli();
-  await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=false');
+  await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
+  writeAgents(cli.repo, [
+    'tests: false',
+  ]);
   await cli.run('idea', 'Add a dark mode');
   specced(cli);
   await cli.run('go', '1');
@@ -109,6 +113,39 @@ test('a bad command or missing argument is a usage error', async () => {
   expect((await cli.run('approve')).code).toBe(2);
   expect((await cli.run('init', '--gate', 'nocommand')).code).toBe(2);
   expect((await cli.run('init', '--forge', 'svn')).code).toBe(2);
+});
+
+test('init refuses a gate role it does not know, or one twice', async () => {
+  const cli = createCli();
+  expect((await cli.run('init', '--gate', 'deploy=make')).code).toBe(2);
+  const twice = await cli.run('init', '--gate', 'lint=a', '--gate', 'lint=b');
+  expect(twice.code).toBe(2);
+});
+
+test('init refuses gates that fail on the default branch', async () => {
+  const cli = createCli();
+  const gate = 'tests=echo red; exit 1';
+  const ran = await cli.run(
+    'init',
+    cli.repo,
+    '--forge',
+    'github',
+    '--gate',
+    gate,
+  );
+  expect(ran.code).toBe(1);
+  expect(ran.out).toBe('❌ tests\n\ntests:\nred');
+  expect(ran.err).toBe('igor: fix the gates above; nothing was registered');
+  expect((await cli.run('idea', 'x')).err).toContain('igor init');
+});
+
+test('init writes the whole gate command into AGENTS.md', async () => {
+  const cli = createCli();
+  const gate = 'lint=true && echo checked';
+  await cli.run('init', cli.repo, '--forge', 'github', '--gate', gate);
+  expect(readFileSync(join(cli.repo, 'AGENTS.md'), 'utf8')).toContain(
+    'lint: true && echo checked',
+  );
 });
 
 test('work with nothing to do says so', async () => {

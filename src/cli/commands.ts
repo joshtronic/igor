@@ -12,8 +12,15 @@ import {
   setAfter,
   start,
 } from '../item/index.ts';
-import type { Command as GateCommand } from '../project/index.ts';
-import { initProject } from '../project/index.ts';
+import type { Rules } from '../machine/index.ts';
+import { isRules } from '../machine/index.ts';
+import type { Gates } from '../project/index.ts';
+import {
+  initProject,
+  isGateRole,
+  verifiedLines,
+  verifyGates,
+} from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import { openStore } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -21,7 +28,7 @@ import { afterCommand } from './after.ts';
 import type { Command, Ctx, Env, Io } from './ctx.ts';
 import { idOf, onItem, refuse, textOf, usage } from './ctx.ts';
 import { hook } from './hook.ts';
-import { permissions } from './permissions.ts';
+import { permissions, rules } from './settings.ts';
 import { showItem } from './show.ts';
 import { stopCommands } from './stop.ts';
 import { watch } from './watch.ts';
@@ -35,55 +42,87 @@ const workflow = changeWorkflow;
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker |',
-  'permissions]',
+  'permissions | rules]',
 ].join(' ');
 
-const initUsage = 'init [path] [--forge <name>] --gate <name>=<command>';
+const initUsage =
+  'init [path] [--forge <name>] [--rules repo|local] --gate <role>=<command>';
 
-function gateOf(arg: string): GateCommand | undefined {
-  const [name = '', ...cmd] = arg.split('=');
-  const words = cmd.join('=').split(' ').filter(Boolean);
-  return name === '' || words.length === 0
-    ? undefined
-    : {
-        name,
-        cmd: words,
-      };
+function didAddGate(gates: Gates, arg: string): boolean {
+  const at = arg.indexOf('=');
+  const role = arg.slice(0, at);
+  const command = arg.slice(at + 1).trim();
+  if (at < 0 || command === '' || !isGateRole(role) || gates[role]) {
+    return false;
+  }
+  gates[role] = command;
+  return true;
+}
+
+type InitArgs = {
+  gates: Gates;
+  paths: string[];
+  forge?: Forge;
+  rules?: Rules;
+};
+
+function didTakeFlag(found: InitArgs, flag: string, value: string): boolean {
+  if (flag === '--forge' && isForge(value)) {
+    found.forge = value;
+    return true;
+  }
+  if (flag === '--rules' && isRules(value)) {
+    found.rules = value;
+    return true;
+  }
+  return flag === '--gate' && didAddGate(found.gates, value);
+}
+
+function initArgs(args: string[]): InitArgs | undefined {
+  const found: InitArgs = {
+    gates: {},
+    paths: [],
+  };
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? '';
+    if (!arg.startsWith('--')) {
+      found.paths.push(arg);
+      continue;
+    }
+    i += 1;
+    if (!didTakeFlag(found, arg, args[i] ?? '')) {
+      return undefined;
+    }
+  }
+  return found;
 }
 
 function init(ctx: Ctx): number {
-  const gates: GateCommand[] = [];
-  const paths: string[] = [];
-  let forge: Forge | undefined;
-  for (let i = 0; i < ctx.args.length; i += 1) {
-    const arg = ctx.args[i] ?? '';
-    const value = ctx.args[i + 1] ?? '';
-    if (
-      [
-        '--forge',
-        '--gate',
-      ].includes(arg)
-    ) {
-      i += 1;
-    }
-    if (arg === '--forge') {
-      forge = isForge(value) ? value : undefined;
-      if (forge === undefined) {
-        return usage(ctx, initUsage);
-      }
-      continue;
-    }
-    if (arg !== '--gate') {
-      paths.push(arg);
-      continue;
-    }
-    const gate = gateOf(value);
-    if (gate === undefined) {
-      return usage(ctx, initUsage);
-    }
-    gates.push(gate);
+  const found = initArgs(ctx.args);
+  if (!found) {
+    return usage(ctx, initUsage);
   }
-  const project = initProject(ctx.store, paths[0] ?? ctx.env.cwd, gates, forge);
+  const { forge, gates, paths, rules } = found;
+  const path = paths[0] ?? ctx.env.cwd;
+  const repo = gitOutput(path, [
+    'rev-parse',
+    '--show-toplevel',
+  ])?.trim();
+  const verified = repo ? verifyGates(repo, gates, ctx.env.stateDir) : [];
+  if (verified.length > 0) {
+    ctx.io.out(verifiedLines(verified).join('\n'));
+  }
+  if (verified.some((one) => !one.ok)) {
+    refuse('fix the gates above; nothing was registered');
+  }
+  const project = initProject(ctx.store, path, gates, forge, {
+    configDir: ctx.env.configDir,
+    ...(rules
+      ? {
+          rules,
+        }
+      : {}),
+  });
   ctx.io.out(`registered ${project.name} (${project.path})`);
   return 0;
 }
@@ -153,6 +192,7 @@ const commands: Record<string, Command> = {
   inbox,
   init,
   permissions,
+  rules,
   watch,
   work,
   ...stopCommands,

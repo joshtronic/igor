@@ -1,45 +1,36 @@
 import { expect, test } from 'bun:test';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import {
+  configFile,
   git,
   hook,
   scratchRepo,
   scratchStore,
   setMerge,
   withOrigin,
+  writeAgents,
+  writeConfigFile,
 } from '../testing/index.ts';
 import { initProject, readConfig } from './index.ts';
 
 const scratch = scratchStore();
 
-const gates = [
+const gates = {
+  tests: 'bun test',
+};
+
+const commands = [
   {
     cmd: [
-      'bun',
-      'test',
+      'sh',
+      '-c',
+      'bun test',
     ],
     name: 'tests',
   },
 ];
-
-function configFile(repo: string): string {
-  return join(repo, '.igor', 'config.json');
-}
-
-function writeConfig(repo: string, text: string): void {
-  mkdirSync(join(repo, '.igor'), {
-    recursive: true,
-  });
-  writeFileSync(configFile(repo), text);
-}
 
 function hosted(url = 'git@github.com:someone/repo.git'): string {
   const repo = scratchRepo();
@@ -55,15 +46,20 @@ test('init writes the config and registers the repo by folder name', () => {
     path: repo,
   });
   expect(readConfig(repo)).toEqual({
-    gates,
     allowHosts: [],
     checks: [],
     defaultBranch: 'main',
     forge: 'github',
+    gates: commands,
     merge: 'chore: merge {base}',
     workflow: 'change',
   });
-  expect(readFileSync(configFile(repo), 'utf8')).not.toContain('merge');
+  const config = readFileSync(configFile(repo), 'utf8');
+  expect(config).not.toContain('merge');
+  expect(config).not.toContain('gates');
+  expect(readFileSync(join(repo, 'AGENTS.md'), 'utf8')).toContain(
+    'tests: bun test',
+  );
 });
 
 test('the default branch is the one origin points at', () => {
@@ -106,27 +102,22 @@ test('GitLab and Forgejo are refused until Igor supports them', () => {
 test('init again returns the same project and keeps the config', () => {
   const repo = hosted();
   const first = initProject(scratch.store(), repo, gates);
-  const again = initProject(scratch.store(), repo, []);
+  const again = initProject(scratch.store(), repo, {});
   expect(again).toEqual(first);
-  expect(readConfig(repo).gates).toEqual(gates);
+  expect(readConfig(repo).gates).toEqual(commands);
   expect(scratch.store().projects()).toHaveLength(2);
 });
 
 test('init again with gates refuses and keeps the config', () => {
   const repo = hosted();
   initProject(scratch.store(), repo, gates);
-  const other = [
-    {
-      cmd: [
-        'make',
-      ],
-      name: 'build',
-    },
-  ];
+  const other = {
+    lint: 'make lint',
+  };
   expect(() => initProject(scratch.store(), repo, other)).toThrow(
-    '.igor/config.json already exists; change its gates there',
+    'AGENTS.md already has gates; change them there',
   );
-  expect(readConfig(repo).gates).toEqual(gates);
+  expect(readConfig(repo).gates).toEqual(commands);
 });
 
 test('init refuses a folder that is not a git repo', () => {
@@ -156,7 +147,7 @@ test('a missing config names the file', () => {
 
 test('a config that is not JSON names the file', () => {
   const repo = scratchRepo();
-  writeConfig(repo, '{ nope');
+  writeConfigFile(repo, '{ nope');
   expect(() => readConfig(repo)).toThrow(configFile(repo));
 });
 
@@ -169,20 +160,20 @@ const badFields: Record<string, unknown> = {
   defaultBranch: '',
   evidence: 'bun evidence',
   forge: 'yolo',
-  gates: [
-    {
-      cmd: [],
-      name: 'empty',
-    },
-  ],
   merge: '',
   workflow: 'other',
 };
 
+test('init with no gates writes an empty Gates section', () => {
+  const repo = hosted();
+  initProject(scratch.store(), repo, {});
+  expect(readConfig(repo).gates).toEqual([]);
+});
+
 test('each bad field is named, with the file', () => {
   const repo = scratchRepo();
+  writeAgents(repo, []);
   const good = {
-    gates,
     allowHosts: [],
     checks: [],
     defaultBranch: 'main',
@@ -190,7 +181,7 @@ test('each bad field is named, with the file', () => {
     workflow: 'change',
   };
   for (const [field, value] of Object.entries(badFields)) {
-    writeConfig(
+    writeConfigFile(
       repo,
       JSON.stringify({
         ...good,
@@ -222,6 +213,6 @@ test('init accepts a merge message the config names', () => {
   hook(repo, 'commit-msg', refusesChores);
   expect(() => initProject(scratch.store(), repo, gates)).toThrow();
   setMerge(repo, 'Merge {base}');
-  expect(initProject(scratch.store(), repo, []).path).toBe(repo);
+  expect(initProject(scratch.store(), repo, {}).path).toBe(repo);
   expect(readConfig(repo).merge).toBe('Merge {base}');
 });
