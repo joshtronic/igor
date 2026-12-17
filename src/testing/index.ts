@@ -243,3 +243,38 @@ export function itemAt(
   }
   return id;
 }
+
+export function fakePlanner(dir: string, plans: string[]): string {
+  const log = join(dir, 'calls');
+  const bin = join(dir, 'claude');
+  const steps = plans
+    .map(
+      (plan, index) =>
+        `[ "$n" = ${index + 1} ] && mkdir -p .igor-plans`
+        + ` && printf '%s' '${plan}' > .igor-plans/p.md`,
+    )
+    .join('\n');
+  writeFileSync(
+    bin,
+    [
+      '#!/bin/sh',
+      `printf '%s\\n' "$@" "--" >> '${log}'`,
+      `n=$(grep -c '^--$' '${log}')`,
+      steps,
+      'exit 0',
+    ].join('\n'),
+  );
+  chmodSync(bin, 0o755);
+  return bin;
+}
+
+export function gatesPlan(...gates: string[]): string {
+  return [
+    '# Gates',
+    '',
+    '```gates',
+    ...gates,
+    '```',
+    '',
+  ].join('\n');
+}
