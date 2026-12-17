@@ -30,3 +30,40 @@ test('readConfig refuses gates left in the config file', () => {
       + 'remove "gates" from .igor/config.json',
   );
 });
+
+test('readConfig reads checks, and names a bad one', () => {
+  const repo = scratchRepo();
+  writeAgents(repo, []);
+  const check = {
+    cmd: [
+      'make',
+      'audit',
+    ],
+    name: 'audit',
+  };
+  writeConfigFile(
+    repo,
+    JSON.stringify({
+      ...goodConfig,
+      checks: [
+        check,
+      ],
+    }),
+  );
+  expect(readConfig(repo).checks).toEqual([
+    check,
+  ]);
+  writeConfigFile(
+    repo,
+    JSON.stringify({
+      ...goodConfig,
+      checks: [
+        {
+          cmd: [],
+          name: 'empty',
+        },
+      ],
+    }),
+  );
+  expect(() => readConfig(repo)).toThrow(`${configFile(repo)}: bad checks`);
+});
