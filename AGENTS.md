@@ -40,3 +40,15 @@
   PRs under the limit.
 - The intro is the only prose. Every claim in it must be true of the
   code; re-read it against the evidence before publishing.
+
+## Gates
+
+Igor runs these; one `role: command` per line.
+
+```gates
+install: bun install --frozen-lockfile
+fast: bunx biome check --error-on-warnings --no-errors-on-unmatched {files}
+lint: bun run lint && bun run checks
+types: bun run types
+tests: bun run test
+```

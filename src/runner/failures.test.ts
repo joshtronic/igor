@@ -1,10 +1,8 @@
 import { expect, test } from 'bun:test';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { operatorInbox } from '../inbox/index.ts';
 import { itemState } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
-import { git, hook } from '../testing/index.ts';
+import { git, hook, writeAgents } from '../testing/index.ts';
 import type { World } from './world.ts';
 import {
   createWorld,
@@ -208,12 +206,9 @@ test('commit hooks failing twice in a row stop the item', async () => {
 
 test("a gate failure is in the next build run's context", async () => {
   const world = createWorld();
-  const file = join(world.repo, '.igor', 'config.json');
-  const cfg = readFileSync(file, 'utf8').replace(
-    '"true"',
-    '"sh", "-c", "echo broken thing; exit 1"',
-  );
-  writeFileSync(file, cfg);
+  writeAgents(world.repo, [
+    'tests: echo broken thing; exit 1',
+  ]);
   await toBuild(world);
   await world.work();
   await world.work();
@@ -226,9 +221,9 @@ test("a gate failure is in the next build run's context", async () => {
 
 async function failingGates(): Promise<World> {
   const world = createWorld();
-  const file = join(world.repo, '.igor', 'config.json');
-  const cfg = readFileSync(file, 'utf8').replace('"true"', '"false"');
-  writeFileSync(file, cfg);
+  writeAgents(world.repo, [
+    'tests: false',
+  ]);
   await toBuild(world);
   return world;
 }
