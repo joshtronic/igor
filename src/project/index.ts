@@ -6,7 +6,8 @@ import { forgeNames, isForge } from '../forge/index.ts';
 import { commitMsgHook, gitOutput } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import type { Project, Store } from '../store/index.ts';
-import type { Command } from './agents.ts';
+import type { Command, Gates } from './agents.ts';
+import { gatesConfig, placeGates } from './agents.ts';
 import type { Origin } from './detect.ts';
 import { originOf } from './detect.ts';
 
@@ -20,6 +21,7 @@ export type ProjectConfig = {
   workflow: 'change';
   bodyCheck?: string[];
   evidence?: string[];
+  fast?: string;
 };
 
 const defaultMerge = 'chore: merge {base}';
@@ -120,22 +122,31 @@ export function readConfig(repo: string): ProjectConfig {
   function need<T>(value: T | undefined, field: string): T {
     return value === undefined ? fail(`${path}: bad ${field}`) : value;
   }
+  if (data.gates !== undefined) {
+    fail(
+      `${path}: gates moved to AGENTS.md's ## Gates section; `
+        + 'remove "gates" from .igor/config.json',
+    );
+  }
   const pair = evidenceOf(path, data);
-  return {
+  const config = {
     ...pair,
     allowHosts: need(strings(data.allowHosts), 'allowHosts'),
     checks: need(commands(data.checks), 'checks'),
     defaultBranch: need(nonEmpty(data.defaultBranch), 'defaultBranch'),
     forge: need(isForge(data.forge) ? data.forge : undefined, 'forge'),
-    gates: need(commands(data.gates), 'gates'),
     merge:
       data.merge === undefined
         ? defaultMerge
         : need(nonEmpty(data.merge), 'merge'),
-    workflow: need(
+    workflow: need<'change'>(
       data.workflow === 'change' ? 'change' : undefined,
       'workflow',
     ),
+  };
+  return {
+    ...config,
+    ...gatesConfig(repo),
   };
 }
 
@@ -182,16 +193,12 @@ function forgeFor(repo: string, named: Forge | undefined): Forge {
   return checkForge(forge);
 }
 
-function writeConfig(repo: string, gates: Command[], forge: Forge): void {
+function writeConfig(repo: string, forge: Forge): void {
   if (existsSync(configPath(repo))) {
-    if (gates.length > 0) {
-      fail('.igor/config.json already exists; change its gates there');
-    }
     return;
   }
-  const config: Omit<ProjectConfig, 'merge'> = {
+  const config: Omit<ProjectConfig, 'gates' | 'merge'> = {
     forge,
-    gates,
     allowHosts: [],
     checks: [],
     defaultBranch: defaultBranchOf(repo),
@@ -219,7 +226,7 @@ function checkMerge(repo: string): void {
 export function initProject(
   store: Store,
   path: string,
-  gates: Command[],
+  gates: Gates,
   forge?: Forge,
 ): Project {
   const repo = gitOutput(path, [
@@ -229,7 +236,9 @@ export function initProject(
   if (!repo) {
     fail(`not a git repository: ${path}`);
   }
-  writeConfig(repo, gates, forgeFor(repo, forge));
+  const place = placeGates(repo, gates);
+  writeConfig(repo, forgeFor(repo, forge));
+  place();
   checkMerge(repo);
   const known = store.projects().find((p) => p.path === repo);
   return (
@@ -241,7 +250,8 @@ export function initProject(
   );
 }
 
-export type { Command } from './agents.ts';
+export type { Command, GateRole, Gates } from './agents.ts';
+export { gateRoles, isGateRole } from './agents.ts';
 export type { GateChoice, Origin, PackageManager } from './detect.ts';
 export {
   gateChoices,

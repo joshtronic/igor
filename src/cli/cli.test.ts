@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runCommand } from './commands.ts';
@@ -109,6 +109,22 @@ test('a bad command or missing argument is a usage error', async () => {
   expect((await cli.run('approve')).code).toBe(2);
   expect((await cli.run('init', '--gate', 'nocommand')).code).toBe(2);
   expect((await cli.run('init', '--forge', 'svn')).code).toBe(2);
+});
+
+test('init refuses a gate role it does not know, or one twice', async () => {
+  const cli = createCli();
+  expect((await cli.run('init', '--gate', 'deploy=make')).code).toBe(2);
+  const twice = await cli.run('init', '--gate', 'lint=a', '--gate', 'lint=b');
+  expect(twice.code).toBe(2);
+});
+
+test('init writes the whole gate command into AGENTS.md', async () => {
+  const cli = createCli();
+  const gate = 'lint=make lint && make check';
+  await cli.run('init', cli.repo, '--forge', 'github', '--gate', gate);
+  expect(readFileSync(join(cli.repo, 'AGENTS.md'), 'utf8')).toContain(
+    'lint: make lint && make check',
+  );
 });
 
 test('work with nothing to do says so', async () => {
