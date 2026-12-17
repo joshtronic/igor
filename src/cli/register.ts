@@ -1,25 +1,16 @@
 import { existsSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { forgeNames, forges } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
-import type {
-  Command,
-  GateChoice,
-  Gates,
-  PackageManager,
-} from '../project/index.ts';
+import { onboard } from '../onboard/index.ts';
 import {
   checkForge,
-  gateChoices,
+  hasGatesSection,
+  homeOf,
   initProject,
-  isGateRole,
-  lockfiles,
-  packageManagerOf,
-  packageManagers,
   requireOrigin,
-  scriptsOf,
 } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { refuse } from './ctx.ts';
@@ -28,9 +19,12 @@ export type Ask = (question: string) => Promise<string | undefined>;
 
 export type RegisterDeps = {
   ask: Ask;
+  configDir: string;
   cwd: string;
   out: (line: string) => void;
+  stateDir: string;
   store: Store;
+  bin?: string;
 };
 
 async function answer(deps: RegisterDeps, question: string): Promise<string> {
@@ -76,106 +70,30 @@ async function chooseForge(deps: RegisterDeps, repo: string): Promise<Forge> {
   return checkForge(forges[index] ?? 'github');
 }
 
-function sourceOf(repo: string, manager: PackageManager): string {
-  return (
-    Object.keys(lockfiles).find(
-      (file) => lockfiles[file] === manager && existsSync(join(repo, file)),
-    ) ?? 'package.json'
-  );
-}
-
-async function chooseManager(
-  deps: RegisterDeps,
-  repo: string,
-): Promise<PackageManager | undefined> {
-  if (!existsSync(join(repo, 'package.json'))) {
-    return undefined;
-  }
-  const found = packageManagerOf(repo);
-  const index = await pick(
-    deps,
-    found
-      ? `Package manager (from ${sourceOf(repo, found)})`
-      : 'Package manager',
-    [
-      ...packageManagers,
-    ],
-    found && packageManagers.indexOf(found),
-  );
-  return packageManagers[index];
-}
-
-async function chooseGate(
-  deps: RegisterDeps,
-  name: string,
-  title: string,
-  choices: GateChoice[],
-): Promise<Command[]> {
-  const options = [
-    ...choices.map(
-      (choice) => `${choice.cmd.join(' ')} (script: ${choice.script})`,
-    ),
-    'Custom…',
-    'None',
-  ];
-  const index = await pick(
-    deps,
-    title,
-    options,
-    choices.length > 0 ? 0 : options.length - 1,
-  );
-  const cmd =
-    index === choices.length
-      ? (await answer(deps, 'Command: ')).split(' ').filter(Boolean)
-      : (choices[index]?.cmd ?? []);
-  return cmd.length > 0
-    ? [
-        {
-          cmd,
-          name,
-        },
-      ]
-    : [];
-}
-
-async function chooseGates(
-  deps: RegisterDeps,
-  repo: string,
-): Promise<Command[]> {
-  const manager = await chooseManager(deps, repo);
-  const choices = manager
-    ? gateChoices(scriptsOf(repo), manager)
-    : {
-        lint: [],
-        tests: [],
-        types: [],
-      };
-  return [
-    ...(await chooseGate(deps, 'tests', 'Tests', choices.tests)),
-    ...(await chooseGate(deps, 'lint', 'Lint', choices.lint)),
-    ...(await chooseGate(deps, 'types', 'Types', choices.types)),
-  ];
-}
-
-function asGates(commands: Command[]): Gates {
-  const gates: Gates = {};
-  for (const command of commands) {
-    if (isGateRole(command.name)) {
-      gates[command.name] = command.cmd.join(' ');
-    }
-  }
-  return gates;
+function noteOf(repo: string, configDir: string): string {
+  const { agentsDir } = homeOf(repo, configDir);
+  return agentsDir === repo
+    ? '; .igor/config.json and AGENTS.md are written but not committed'
+    : `; its rules are kept on this machine in ${agentsDir}`;
 }
 
 async function register(deps: RegisterDeps, repo: string): Promise<void> {
-  const hasConfig = existsSync(join(repo, '.igor', 'config.json'));
+  const home = homeOf(repo, deps.configDir);
+  const hasConfig = existsSync(home.configFile);
   const forge = hasConfig ? undefined : await chooseForge(deps, repo);
-  const gates = hasConfig ? {} : asGates(await chooseGates(deps, repo));
-  const project = initProject(deps.store, repo, gates, forge);
-  const written = hasConfig
-    ? ''
-    : '; .igor/config.json and AGENTS.md are written but not committed';
-  deps.out(`registered ${project.name} (${project.path})${written}`);
+  const gates =
+    hasConfig || hasGatesSection(home.agentsDir)
+      ? {}
+      : await onboard(deps, repo);
+  if (gates === undefined) {
+    deps.out('nothing was registered');
+    return;
+  }
+  const project = initProject(deps.store, repo, gates, forge, {
+    configDir: deps.configDir,
+  });
+  const note = hasConfig ? '' : noteOf(repo, deps.configDir);
+  deps.out(`registered ${project.name} (${project.path})${note}`);
 }
 
 export async function offerRegister(deps: RegisterDeps): Promise<void> {

@@ -2,13 +2,17 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { writeRules } from '../machine/index.ts';
 import { readConfig } from '../project/index.ts';
 import {
+  fakePlanner,
+  gatesPlan,
   git,
   scratchRepo,
   scratchStore,
   writeAgents,
 } from '../testing/index.ts';
+import type { RegisterDeps } from './register.ts';
 import { offerRegister } from './register.ts';
 
 const scratch = scratchStore();
@@ -18,19 +22,36 @@ type Talk = {
   said: string[];
 };
 
-async function offer(cwd: string, answers: string[]): Promise<Talk> {
+function depsFor(cwd: string, plans: string[]): Omit<RegisterDeps, 'ask'> {
+  const dir = mkdtempSync(join(tmpdir(), 'igor-register-'));
+  return {
+    cwd,
+    bin: fakePlanner(dir, plans),
+    configDir: join(dir, 'config'),
+    out: () => undefined,
+    stateDir: join(dir, 'state'),
+    store: scratch.store(),
+  };
+}
+
+async function offer(
+  cwd: string,
+  answers: string[],
+  deps = depsFor(cwd, [
+    gatesPlan('lint: true'),
+  ]),
+): Promise<Talk> {
   const talk: Talk = {
     asked: [],
     said: [],
   };
   await offerRegister({
-    cwd,
+    ...deps,
     ask: (question) => {
       talk.asked.push(question);
       return Promise.resolve(answers.shift());
     },
     out: (line) => talk.said.push(line),
-    store: scratch.store(),
   });
   return talk;
 }
@@ -38,23 +59,6 @@ async function offer(cwd: string, answers: string[]): Promise<Talk> {
 function githubRepo(): string {
   const repo = scratchRepo();
   git(repo, 'remote', 'add', 'origin', 'git@github.com:someone/repo.git');
-  return repo;
-}
-
-function npmRepo(scripts: string[]): string {
-  const repo = githubRepo();
-  writeFileSync(join(repo, 'package-lock.json'), '{}');
-  writeFileSync(
-    join(repo, 'package.json'),
-    JSON.stringify({
-      scripts: Object.fromEntries(
-        scripts.map((name) => [
-          name,
-          'x',
-        ]),
-      ),
-    }),
-  );
   return repo;
 }
 
@@ -90,113 +94,82 @@ test('no leaves the repo unregistered', async () => {
   expect(isRegistered(repo)).toBe(false);
 });
 
-test('enter takes what was detected, all the way through', async () => {
-  const repo = npmRepo([
-    'test',
-    'lint',
-    'typecheck',
-  ]);
+test('enter takes the forge, then the gates the session found', async () => {
+  const repo = githubRepo();
   const talk = await offer(repo, [
     '',
     '',
-    '',
-    '',
-    '',
-    '',
+    'y',
   ]);
-  const { forge, gates } = readConfig(repo);
-  expect(forge).toBe('github');
-  expect(gates.map((gate) => `${gate.name}: ${gate.cmd.at(-1)}`)).toEqual([
-    'lint: npm run lint',
-    'types: npm run typecheck',
-    'tests: npm test',
+  expect(talk.asked).toEqual([
+    `${basename(repo)} isn't registered with Igor. Register it? [Y/n] `,
+    'Pick [1]: ',
+    'Write these gates to AGENTS.md? [Y/n] ',
   ]);
-  expect(isRegistered(repo)).toBe(true);
-  expect(talk.said.at(-1)).toBe(
-    `registered ${basename(repo)} (${repo}); `
-      + '.igor/config.json and AGENTS.md are written but not committed',
-  );
-});
-
-test('answers are numbered and the detected one is marked', async () => {
-  const talk = await offer(
-    npmRepo([
-      'test',
-      'test:unit',
-    ]),
-    [
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-    ],
-  );
   expect(talk.said.slice(0, 4)).toEqual([
     'Forge (from origin: github.com)',
     '  1) GitHub ←',
     '  2) GitLab (not supported yet)',
     '  3) Forgejo (not supported yet)',
   ]);
-  expect(talk.said).toContain('Package manager (from package-lock.json)');
-  expect(talk.said).toContain('  1) npm test (script: test) ←');
-  expect(talk.said).toContain('  2) npm run test:unit (script: test:unit)');
-  expect(talk.asked.slice(1, 3)).toEqual([
-    'Pick [1]: ',
-    'Pick [1]: ',
-  ]);
-});
-
-test('custom asks for the command, and none leaves the gate out', async () => {
-  const repo = npmRepo([
+  expect(readConfig(repo).gates.map((gate) => gate.name)).toEqual([
     'lint',
   ]);
-  await offer(repo, [
-    'y',
-    '',
-    '',
-    '1',
-    'make check',
-    '',
-    '',
-  ]);
-  const { gates } = readConfig(repo);
-  expect(gates.map((gate) => `${gate.name}: ${gate.cmd.at(-1)}`)).toEqual([
-    'lint: npm run lint',
-    'tests: make check',
-  ]);
+  expect(talk.said.at(-1)).toBe(
+    `registered ${basename(repo)} (${repo}); `
+      + '.igor/config.json and AGENTS.md are written but not committed',
+  );
 });
 
-test('without package.json the gates offer only custom and none', async () => {
+test('turning the gates down registers nothing', async () => {
   const repo = githubRepo();
   const talk = await offer(repo, [
     '',
     '',
-    '',
-    '',
-    '',
+    'n',
   ]);
-  expect(talk.said.some((line) => line.startsWith('Package'))).toBe(false);
-  expect(talk.said).toContain('  1) Custom…');
-  expect(talk.said).toContain('  2) None ←');
-  expect(readConfig(repo).gates).toEqual([]);
+  expect(talk.said.at(-1)).toBe('nothing was registered');
+  expect(isRegistered(repo)).toBe(false);
 });
 
-test('with no lockfile the package manager is asked, unmarked', async () => {
+test('a repo whose AGENTS.md has gates skips the session', async () => {
   const repo = githubRepo();
-  writeFileSync(join(repo, 'package.json'), '{}');
-  const talk = await offer(repo, [
-    '',
-    '',
-    '2',
-    '',
-    '',
-    '',
+  writeAgents(repo, [
+    'lint: true',
   ]);
-  expect(talk.said).toContain('Package manager');
-  expect(talk.asked[2]).toBe('Pick: ');
+  const talk = await offer(
+    repo,
+    [
+      '',
+      '',
+    ],
+    depsFor(repo, []),
+  );
+  expect(talk.asked).toHaveLength(2);
   expect(isRegistered(repo)).toBe(true);
+});
+
+test('a local machine keeps the rules out of the repo', async () => {
+  const repo = githubRepo();
+  const deps = depsFor(repo, [
+    gatesPlan('lint: true'),
+  ]);
+  writeRules(deps.configDir, 'local');
+  const talk = await offer(
+    repo,
+    [
+      '',
+      '',
+      'y',
+    ],
+    deps,
+  );
+  const home = join(deps.configDir, 'projects', basename(repo));
+  expect(talk.said.at(-1)).toBe(
+    `registered ${basename(repo)} (${repo}); `
+      + `its rules are kept on this machine in ${home}`,
+  );
+  expect(git(repo, 'status', '--porcelain')).toBe('');
 });
 
 test('an unsupported forge is refused', async () => {
@@ -255,13 +228,11 @@ test('an error that is not Igor’s still escapes', async () => {
     '',
   ];
   const offered = offerRegister({
+    ...depsFor(githubRepo(), []),
     ask: (question) =>
       question.startsWith('Pick')
         ? Promise.reject(new TypeError('terminal gone'))
         : Promise.resolve(answers.shift()),
-    cwd: githubRepo(),
-    out: () => undefined,
-    store: scratch.store(),
   });
   await expect(offered).rejects.toThrow('terminal gone');
 });

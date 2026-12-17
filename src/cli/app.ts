@@ -222,8 +222,10 @@ async function offerHere(store: Store): Promise<void> {
       const read = await next.next();
       return read.done ? undefined : String(read.value);
     },
+    configDir: dirsOf(process.env, homedir()).config,
     cwd: process.cwd(),
     out: (line) => console.log(line),
+    stateDir: stateDir(),
   });
   lines.close();
 }
