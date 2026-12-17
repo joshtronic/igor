@@ -1,7 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
+import { dirsOf } from './dirs.ts';
 
 export type Permissions = 'auto' | 'dangerous';
 
@@ -10,15 +12,23 @@ const modes: Permissions[] = [
   'dangerous',
 ];
 
-export function checkPermissions(value: unknown): Permissions {
-  const mode = modes.find((m) => m === value);
-  if (mode !== undefined) {
-    return mode;
+function checkChoice<T extends string>(
+  name: string,
+  choices: T[],
+  value: unknown,
+): T {
+  const found = choices.find((c) => c === value);
+  if (found !== undefined) {
+    return found;
   }
   throw new IgorError(
     'machine',
-    `permissions must be auto or dangerous, not ${String(value)}`,
+    `${name} must be ${choices.join(' or ')}, not ${String(value)}`,
   );
+}
+
+export function checkPermissions(value: unknown): Permissions {
+  return checkChoice('permissions', modes, value);
 }
 
 function readMachine(file: string): Record<string, unknown> {
@@ -32,24 +42,61 @@ function readMachine(file: string): Record<string, unknown> {
   return data;
 }
 
-export function readPermissions(configDir: string): Permissions {
-  const data = readMachine(join(configDir, 'config.json'));
-  return data.permissions === undefined
-    ? 'auto'
-    : checkPermissions(data.permissions);
+export type Rules = 'repo' | 'local';
+
+const homes: Rules[] = [
+  'repo',
+  'local',
+];
+
+export function isRules(value: string): value is Rules {
+  return homes.some((h) => h === value);
 }
 
-export function writePermissions(
-  configDir: string,
-  permissions: Permissions,
-): void {
+export function checkRules(value: unknown): Rules {
+  return checkChoice('rules', homes, value);
+}
+
+function readSetting(configDir: string, key: string): unknown {
+  return readMachine(join(configDir, 'config.json'))[key];
+}
+
+function writeSetting(configDir: string, key: string, value: string): void {
   const file = join(configDir, 'config.json');
   const data = {
     ...readMachine(file),
-    permissions,
+    [key]: value,
   };
   mkdirSync(configDir, {
     recursive: true,
   });
   writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
 }
+
+export function readPermissions(configDir: string): Permissions {
+  const value = readSetting(configDir, 'permissions');
+  return value === undefined ? 'auto' : checkPermissions(value);
+}
+
+export function writePermissions(
+  configDir: string,
+  permissions: Permissions,
+): void {
+  writeSetting(configDir, 'permissions', permissions);
+}
+
+export function readRules(configDir: string): Rules {
+  const value = readSetting(configDir, 'rules');
+  return value === undefined ? 'repo' : checkRules(value);
+}
+
+export function writeRules(configDir: string, rules: Rules): void {
+  writeSetting(configDir, 'rules', rules);
+}
+
+export function configDirOf(): string {
+  return dirsOf(process.env, homedir()).config;
+}
+
+export type { Dirs } from './dirs.ts';
+export { dirsOf } from './dirs.ts';

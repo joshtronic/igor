@@ -3,13 +3,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { logError } from '../log/index.ts';
+import { dirsOf } from '../machine/index.ts';
 import { stopServer } from '../tmux/index.ts';
 import { attach, board, mend, session, sidebar, stateDir } from './app.ts';
 import { stopWorker } from './background.ts';
 import { commandNames, runCommand } from './commands.ts';
 import { nextIdea, seedDemo } from './demo.ts';
 import { detachWorker } from './detach.ts';
-import { dirsOf } from './dirs.ts';
 import type { Child } from './supervise.ts';
 import { linesOf } from './supervise.ts';
 

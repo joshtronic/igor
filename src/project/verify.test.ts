@@ -1,0 +1,129 @@
+import { expect, test } from 'bun:test';
+import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { git, scratchRepo, withOrigin } from '../testing/index.ts';
+import { verifiedLines, verifyGates } from './verify.ts';
+
+function pushed(files: Record<string, string>): string {
+  const repo = withOrigin(scratchRepo());
+  for (const [name, text] of Object.entries(files)) {
+    writeFileSync(join(repo, name), text);
+  }
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'files');
+  git(repo, 'push', '-q', 'origin', 'main');
+  return repo;
+}
+
+function stateDir(): string {
+  return mkdtempSync(join(tmpdir(), 'igor-state-'));
+}
+
+test('gates that pass get a check mark, in role order', () => {
+  const repo = pushed({
+    'a.txt': 'a',
+  });
+  const verified = verifyGates(
+    repo,
+    {
+      fast: 'test -n {files}',
+      install: 'true',
+    },
+    stateDir(),
+  );
+  expect(verifiedLines(verified)).toEqual([
+    '✅ install',
+    '✅ fast',
+  ]);
+});
+
+test('a failing gate shows the end of its output', () => {
+  const repo = pushed({
+    'a.txt': 'a',
+  });
+  const verified = verifyGates(
+    repo,
+    {
+      tests: 'echo nope; exit 3',
+    },
+    stateDir(),
+  );
+  expect(verified[0]?.ok).toBe(false);
+  expect(verifiedLines(verified)).toEqual([
+    '❌ tests',
+    '',
+    'tests:',
+    'nope',
+  ]);
+});
+
+test('fast runs on the last commit files, quoted', () => {
+  const repo = pushed({
+    'it is.txt': 'a',
+  });
+  const verified = verifyGates(
+    repo,
+    {
+      fast: 'test -f {files}',
+    },
+    stateDir(),
+  );
+  expect(verifiedLines(verified)).toEqual([
+    '✅ fast',
+  ]);
+});
+
+test('fast is skipped when the last commit left no files', () => {
+  const repo = pushed({
+    'a.txt': 'a',
+  });
+  git(repo, 'rm', '-q', 'a.txt');
+  git(repo, 'commit', '-q', '-m', 'gone');
+  git(repo, 'push', '-q', 'origin', 'main');
+  const verified = verifyGates(
+    repo,
+    {
+      fast: 'false {files}',
+    },
+    stateDir(),
+  );
+  expect(verifiedLines(verified)).toEqual([
+    '– fast: no files to try',
+  ]);
+});
+
+test('gates run on the default branch, not the checkout', () => {
+  const repo = pushed({
+    'a.txt': 'a',
+  });
+  git(repo, 'checkout', '-q', '-b', 'mine');
+  writeFileSync(join(repo, 'b.txt'), 'b');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'mine');
+  const verified = verifyGates(
+    repo,
+    {
+      lint: 'test ! -e b.txt',
+    },
+    stateDir(),
+  );
+  expect(verified[0]?.ok).toBe(true);
+});
+
+test('the worktree is gone afterwards', () => {
+  const repo = pushed({
+    'a.txt': 'a',
+  });
+  const state = stateDir();
+  verifyGates(
+    repo,
+    {
+      lint: 'true',
+    },
+    state,
+  );
+  const left = join(state, 'verify');
+  expect(existsSync(left) ? readdirSync(left) : []).toEqual([]);
+  expect(git(repo, 'worktree', 'list')).not.toContain(state);
+});
