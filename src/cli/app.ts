@@ -11,7 +11,7 @@ import {
 } from '../center/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
-import { readPermissions } from '../machine/index.ts';
+import { dirsOf, readPermissions } from '../machine/index.ts';
 import { abandonItem, restoreItem } from '../runner/index.ts';
 import { openSession, sessionLabel } from '../session/index.ts';
 import type { Store } from '../store/index.ts';
@@ -34,7 +34,6 @@ import {
 import { changeWorkflow } from '../workflow/index.ts';
 import { startWorker, workerPid } from './background.ts';
 import { detachWorker } from './detach.ts';
-import { dirsOf } from './dirs.ts';
 import { follow, itemFolder } from './folder.ts';
 import { offerRegister } from './register.ts';
 import { quoted, selfCommand } from './self.ts';
