@@ -258,7 +258,12 @@ export function initProject(
 }
 
 export type { Command, GateRole, Gates } from './agents.ts';
-export { gateRoles, isGateRole, parseGates } from './agents.ts';
+export {
+  gateRoles,
+  hasGatesSection,
+  isGateRole,
+  parseGates,
+} from './agents.ts';
 export type { GateChoice, Origin, PackageManager } from './detect.ts';
 export {
   gateChoices,
@@ -267,5 +272,6 @@ export {
   packageManagers,
   scriptsOf,
 } from './detect.ts';
+export { homeOf } from './home.ts';
 export type { Verified } from './verify.ts';
 export { verifiedLines, verifyGates } from './verify.ts';
