@@ -24,6 +24,10 @@ const bare = [
   'LICENSE',
 ];
 
+const scripts = [
+  'install.sh',
+];
+
 const markdown = [
   'AGENTS.md',
   'README.md',
@@ -39,6 +43,9 @@ function typeOf(file: string): string | undefined {
 
 function problem(file: string): string | undefined {
   const type = typeOf(file);
+  if (scripts.includes(file)) {
+    return undefined;
+  }
   if (type === undefined) {
     return bare.includes(file)
       ? undefined
