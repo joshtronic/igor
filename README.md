@@ -1,6 +1,8 @@
 # Igor
 
-**The harness that pushes back.**
+> "Wait, master, it might be dangerous… you go first."
+>
+> — Igor, *Young Frankenstein* (1974)
 
 ## Install
 
