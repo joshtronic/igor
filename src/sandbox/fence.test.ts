@@ -162,3 +162,13 @@ test.skipIf(!fenced)(
     expect(said).toStartWith('403 000');
   },
 );
+
+test.skipIf(Bun.which('bwrap') !== null)(
+  'a Linux machine without bubblewrap is told to install it',
+  async () => {
+    const fence = await fenceFor([]);
+    const said = await ran(fencedCommand('linux', fence, 'true'), fence.cwd);
+    expect(said).toStartWith("igor: pi's sandbox needs bubblewrap;");
+    expect(said).toEndWith('apt install bubblewrap\nexit 127');
+  },
+);

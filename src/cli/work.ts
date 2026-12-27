@@ -35,10 +35,8 @@ function projectsOf(ctx: Ctx): Locked[] {
 }
 
 function engineOf(ctx: Ctx): Engine {
-  const permissions = readPermissions(ctx.env.configDir);
   if (readEngine(ctx.env.configDir) === 'pi') {
     return piEngine({
-      permissions,
       piBin: ctx.env.piBin,
     });
   }
@@ -53,9 +51,9 @@ function engineOf(ctx: Ctx): Engine {
     );
   }
   return claudeEngine({
-    permissions,
     tokenFile,
     claudeBin: ctx.env.claudeBin,
+    permissions: readPermissions(ctx.env.configDir),
   });
 }
 
