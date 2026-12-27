@@ -80,14 +80,11 @@ const planMode = [
   '{"plansDirectory":".igor-plans"}',
 ];
 
-function remoteControl(setup: Setup): string[] {
+function named(setup: Setup): string[] {
   const project = setup.store.projects()[0]?.name ?? '';
-  const name = `${project} · #${setup.itemId} Reminders`;
   return [
-    '--remote-control',
-    name,
     '-n',
-    name,
+    `${project} · #${setup.itemId} Reminders`,
   ];
 }
 
@@ -101,9 +98,10 @@ test('a first session opens claude in the item worktree', async () => {
   );
   expect(flag).toBe('--session-id');
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
-  expect(rest.slice(0, 4)).toEqual(remoteControl(setup));
-  expect(rest.slice(4, 8)).toEqual(planMode);
-  expect(rest[8]).toContain('Reminders');
+  expect(rest.slice(0, 2)).toEqual(named(setup));
+  expect(rest.slice(2, 6)).toEqual(planMode);
+  expect(rest[6]).toContain('Reminders');
+  expect(call).not.toContain('--remote-control');
 });
 
 test('a new idea with no text is brainstormed from scratch', async () => {
@@ -156,7 +154,7 @@ test('a second session resumes the first', async () => {
   expect(second?.slice(1)).toEqual([
     '--resume',
     first?.[2] ?? '',
-    ...remoteControl(setup),
+    ...named(setup),
     ...planMode,
   ]);
 });
