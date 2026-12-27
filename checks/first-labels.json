@@ -13,6 +13,7 @@
   "ClassDeclaration": "a class",
   "ComputedPropertyName": "a computed key (`[key]: value`)",
   "DeclareKeyword": "`declare`",
+  "DefaultKeyword": "`export default`",
   "DeleteExpression": "`delete`",
   "DoStatement": "`do … while`",
   "ExportKeyword": "`export`",
