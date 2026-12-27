@@ -27,6 +27,8 @@ export type Cli = {
 
 const fake = join(import.meta.dir, '../demo/fake-claude.ts');
 
+const fakePi = join(import.meta.dir, '../demo/fake-pi.ts');
+
 export type Spawners = {
   detach?: Detach;
   start?: Start;
@@ -76,6 +78,7 @@ export function createCli(bin = fake, spawners: Spawners = {}): Cli {
     claudeBin: bin,
     cwd: repo,
     ghBin: fakeGh().bin,
+    piBin: fakePi,
     stateDir: join(root, 'state'),
   };
   return {

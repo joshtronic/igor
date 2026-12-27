@@ -1,5 +1,6 @@
 import { claudeEngine } from './claude.ts';
 import { fakeEngine } from './fake.ts';
+import { piEngine } from './pi-engine.ts';
 import { parseStream, streamEvents } from './stream.ts';
 
 export type RunRequest = {
@@ -42,4 +43,4 @@ export type Engine = {
   run: (req: RunRequest) => Promise<RunResult>;
 };
 
-export { claudeEngine, fakeEngine, parseStream, streamEvents };
+export { claudeEngine, fakeEngine, parseStream, piEngine, streamEvents };

@@ -71,6 +71,7 @@ if (command !== undefined && commandNames.includes(command)) {
     configDir: dirsOf(process.env, homedir()).config,
     cwd: process.cwd(),
     ghBin: process.env.IGOR_GH_BIN,
+    piBin: process.env.IGOR_PI_BIN,
     stateDir: stateDir(),
   };
   const io = {

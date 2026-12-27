@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { briefs } from '../briefs/index.ts';
-import { claudeEngine } from '../engine/index.ts';
+import type { Engine } from '../engine/index.ts';
+import { claudeEngine, piEngine } from '../engine/index.ts';
 import { IgorError } from '../errors/index.ts';
 import { waitingLine } from '../inbox/index.ts';
-import { readPermissions } from '../machine/index.ts';
+import { readEngine, readPermissions } from '../machine/index.ts';
 import type { Locked, Worked } from '../runner/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -33,12 +34,14 @@ function projectsOf(ctx: Ctx): Locked[] {
   ];
 }
 
-export async function work(ctx: Ctx): Promise<number> {
-  const isOne = ctx.args.includes('--project') || ctx.args.includes('--once');
-  if (!isOne && ctx.io.start) {
-    return await supervise(ctx.io, ctx.store, ctx.io.start);
+function engineOf(ctx: Ctx): Engine {
+  const permissions = readPermissions(ctx.env.configDir);
+  if (readEngine(ctx.env.configDir) === 'pi') {
+    return piEngine({
+      permissions,
+      piBin: ctx.env.piBin,
+    });
   }
-  const projects = projectsOf(ctx);
   const tokenFile = join(ctx.env.configDir, 'claude-token');
   if (!existsSync(tokenFile)) {
     throw new IgorError(
@@ -49,13 +52,22 @@ export async function work(ctx: Ctx): Promise<number> {
       ].join(' '),
     );
   }
+  return claudeEngine({
+    permissions,
+    tokenFile,
+    claudeBin: ctx.env.claudeBin,
+  });
+}
+
+export async function work(ctx: Ctx): Promise<number> {
+  const isOne = ctx.args.includes('--project') || ctx.args.includes('--once');
+  if (!isOne && ctx.io.start) {
+    return await supervise(ctx.io, ctx.store, ctx.io.start);
+  }
+  const projects = projectsOf(ctx);
   const deps = {
     briefs: briefs(),
-    engine: claudeEngine({
-      tokenFile,
-      claudeBin: ctx.env.claudeBin,
-      permissions: readPermissions(ctx.env.configDir),
-    }),
+    engine: engineOf(ctx),
     ghBin: ctx.env.ghBin,
     projectId: ctx.args.includes('--project') ? projects[0]?.id : undefined,
     self: selfCommand(ctx.env.stateDir, undefined),

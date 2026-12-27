@@ -1,8 +1,11 @@
 import {
+  checkEngine,
   checkPermissions,
   checkRules,
+  readEngine,
   readPermissions,
   readRules,
+  writeEngine,
   writePermissions,
   writeRules,
 } from '../machine/index.ts';
@@ -55,4 +58,15 @@ export const rules = settingCommand({
   name: 'rules',
   read: readRules,
   write: writeRules,
+});
+
+export const engine = settingCommand({
+  check: checkEngine,
+  choices: [
+    'claude',
+    'pi',
+  ],
+  name: 'engine',
+  read: readEngine,
+  write: writeEngine,
 });

@@ -57,6 +57,17 @@ export function checkRules(value: unknown): Rules {
   return checkChoice('rules', homes, value);
 }
 
+export type Engines = 'claude' | 'pi';
+
+const engines: Engines[] = [
+  'claude',
+  'pi',
+];
+
+export function checkEngine(value: unknown): Engines {
+  return checkChoice('engine', engines, value);
+}
+
 function readSetting(configDir: string, key: string): unknown {
   return readMachine(join(configDir, 'config.json'))[key];
 }
@@ -73,26 +84,37 @@ function writeSetting(configDir: string, key: string, value: string): void {
   writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
 }
 
-export function readPermissions(configDir: string): Permissions {
-  const value = readSetting(configDir, 'permissions');
-  return value === undefined ? 'auto' : checkPermissions(value);
+function machineSetting<T extends string>(
+  key: string,
+  check: (value: unknown) => T,
+  fallback: T,
+): {
+  read: (configDir: string) => T;
+  write: (configDir: string, value: T) => void;
+} {
+  return {
+    read: (configDir): T => {
+      const value = readSetting(configDir, key);
+      return value === undefined ? fallback : check(value);
+    },
+    write: (configDir, value): void => writeSetting(configDir, key, value),
+  };
 }
 
-export function writePermissions(
-  configDir: string,
-  permissions: Permissions,
-): void {
-  writeSetting(configDir, 'permissions', permissions);
-}
+export const { read: readPermissions, write: writePermissions } =
+  machineSetting('permissions', checkPermissions, 'auto');
 
-export function readRules(configDir: string): Rules {
-  const value = readSetting(configDir, 'rules');
-  return value === undefined ? 'repo' : checkRules(value);
-}
+export const { read: readRules, write: writeRules } = machineSetting(
+  'rules',
+  checkRules,
+  'repo',
+);
 
-export function writeRules(configDir: string, rules: Rules): void {
-  writeSetting(configDir, 'rules', rules);
-}
+export const { read: readEngine, write: writeEngine } = machineSetting(
+  'engine',
+  checkEngine,
+  'claude',
+);
 
 export function configDirOf(): string {
   return dirsOf(process.env, homedir()).config;
