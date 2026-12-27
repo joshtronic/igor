@@ -1,6 +1,7 @@
 import { claudeEngine } from './claude.ts';
 import { fakeEngine } from './fake.ts';
-import { piEngine } from './pi-engine.ts';
+import { extensionPath, piEngine } from './pi-engine.ts';
+import { settingsEnv } from './pi-extension.ts';
 import { parseStream, streamEvents } from './stream.ts';
 
 export type RunRequest = {
@@ -43,4 +44,13 @@ export type Engine = {
   run: (req: RunRequest) => Promise<RunResult>;
 };
 
-export { claudeEngine, fakeEngine, parseStream, piEngine, streamEvents };
+export type { PiSettings } from './pi-extension.ts';
+export {
+  claudeEngine,
+  extensionPath,
+  fakeEngine,
+  parseStream,
+  piEngine,
+  settingsEnv,
+  streamEvents,
+};
