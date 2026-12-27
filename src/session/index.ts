@@ -114,10 +114,8 @@ function brainstormPrompt(store: Store, item: ItemState): string {
   ].join('\n');
 }
 
-function remoteControl(name: string): string[] {
+function named(name: string): string[] {
   return [
-    '--remote-control',
-    name,
     '-n',
     name,
   ];
@@ -126,7 +124,7 @@ function remoteControl(name: string): string[] {
 function claudeArgs(deps: SessionDeps, item: ItemState): string[] {
   const known = sessionOf(deps.store, item.id);
   const mode = modeArgs(deps, item.step);
-  const names = remoteControl(sessionLabel(deps.store, item));
+  const names = named(sessionLabel(deps.store, item));
   if (known) {
     return [
       '--resume',
