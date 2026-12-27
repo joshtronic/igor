@@ -1,18 +1,9 @@
-import {
-  appendFileSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
 import { IgorError } from '../errors/index.ts';
 import type { Permissions } from '../machine/index.ts';
 import type { Engine, RunRequest, RunResult } from './index.ts';
-import { logged } from './logged.ts';
-import { guardRuns, killGroup, track, untrack } from './runs.ts';
+import { guardRuns } from './runs.ts';
+import { runFiles, scratchDir, spawnRun } from './spawn.ts';
 import { parseStream } from './stream.ts';
 
 type Settings = {
@@ -146,111 +137,27 @@ function childEnv(token: string): Record<string, string | undefined> {
   };
 }
 
-function runFiles(
-  req: RunRequest,
-  dir: string,
-  permissions: Permissions,
-): {
-  brief: string;
-  settings: string;
-} {
-  const files = {
-    brief: join(dir, 'brief.md'),
-    settings: join(dir, 'settings.json'),
-  };
-  writeFileSync(files.brief, req.brief);
-  writeFileSync(
-    files.settings,
-    JSON.stringify(engineSettings(req, permissions)),
-  );
-  return files;
-}
-
-function finished(out: string, err: string, log: string): RunResult {
-  const parsed = parseStream(out.split('\n'), (note) =>
-    appendFileSync(log, `${note}\n`),
-  );
-  if (parsed.result !== 'crash') {
-    return {
-      ...parsed,
-      log,
-    };
-  }
-  return {
-    ...parsed,
-    log,
-    reason: [
-      parsed.reason,
-      err.trim(),
-    ]
-      .filter(Boolean)
-      .join(': '),
-  };
-}
-
-async function spawnRun(
-  opts: EngineOpts,
-  req: RunRequest,
-  token: string,
-  dir: string,
-): Promise<RunResult> {
-  const child = Bun.spawn(
-    [
-      opts.claudeBin ?? 'claude',
-      ...claudeArgs(req, runFiles(req, dir, opts.permissions)),
-    ],
-    {
-      cwd: req.cwd,
-      detached: true,
-      env: childEnv(token),
-      stderr: 'pipe',
-      stdin: new Blob([
-        req.context,
-      ]),
-      stdout: 'pipe',
-    },
-  );
-  track(child.pid);
-  let isLate = false;
-  const timer = setTimeout(() => {
-    isLate = true;
-    killGroup(child.pid);
-  }, req.timeoutMs);
-  const out = await logged(child.stdout, req.logPath);
-  const err = await new Response(child.stderr).text();
-  await child.exited;
-  untrack(child.pid);
-  clearTimeout(timer);
-  return isLate
-    ? {
-        log: req.logPath,
-        reason: `no result within ${req.timeoutMs}ms`,
-        result: 'timeout',
-      }
-    : finished(out, err, req.logPath);
-}
-
-function scratchDir(): Disposable & {
-  path: string;
-} {
-  const path = mkdtempSync(join(tmpdir(), 'igor-run-'));
-  return {
-    path,
-    [Symbol.dispose]: (): void =>
-      rmSync(path, {
-        force: true,
-        recursive: true,
-      }),
-  };
-}
-
 export function claudeEngine(opts: EngineOpts): Engine {
   return {
     run: async (req): Promise<RunResult> => {
       const token = readToken(opts.tokenFile);
       guardRuns();
       using scratch = scratchDir();
-      return await spawnRun(opts, req, token, scratch.path);
+      return await spawnRun(req, {
+        argv: [
+          opts.claudeBin ?? 'claude',
+          ...claudeArgs(
+            req,
+            runFiles(
+              scratch.path,
+              req.brief,
+              engineSettings(req, opts.permissions),
+            ),
+          ),
+        ],
+        env: childEnv(token),
+        parse: parseStream,
+      });
     },
   };
 }
