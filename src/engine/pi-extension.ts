@@ -25,7 +25,9 @@ export type PiSettings = {
   cut?: string;
   fence?: {
     allowHosts: string[];
+    writable?: string;
   };
+  isSession?: boolean;
 };
 
 export const settingsEnv = 'IGOR_PI_SETTINGS';
@@ -40,6 +42,7 @@ function settingsOf(): PiSettings {
   const parsed = parseJson(readFileSync(path, 'utf8'), path);
   const fields = isRecord(parsed) ? parsed : {};
   return {
+    isSession: fields.isSession === true,
     maxTurns: Number(fields.maxTurns) || 0,
     schema: isRecord(fields.schema) ? fields.schema : {},
     ...(typeof fields.cut === 'string'
@@ -55,6 +58,11 @@ function settingsOf(): PiSettings {
             ]
               .flat()
               .map(String),
+            ...(typeof fields.fence.writable === 'string'
+              ? {
+                  writable: fields.fence.writable,
+                }
+              : {}),
           },
         }
       : {}),
@@ -154,13 +162,13 @@ export default async function igorExtension(pi: PiApi): Promise<void> {
   const fenced =
     settings.fence === undefined
       ? undefined
-      : await startFence(settings.fence.allowHosts);
+      : await startFence(settings.fence.allowHosts, settings.fence.writable);
   let turns = 0;
   pi.on('turn_start', async () => {
     turns += 1;
   });
   pi.on('tool_call', async (event) => {
-    if (turns > settings.maxTurns) {
+    if (!settings.isSession && turns > settings.maxTurns) {
       return {
         block: true,
         reason: `Igor's limit of ${settings.maxTurns} turns is reached.`,
@@ -173,5 +181,7 @@ export default async function igorExtension(pi: PiApi): Promise<void> {
   pi.on('tool_result', async (event) =>
     cut === undefined ? undefined : warned(cut, event),
   );
-  pi.registerTool(submit(settings));
+  if (!settings.isSession) {
+    pi.registerTool(submit(settings));
+  }
 }
