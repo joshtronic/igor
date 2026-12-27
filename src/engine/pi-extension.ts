@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { isRecord, parseJson } from '../json/index.ts';
+import { startFence } from './pi-fence.ts';
 import { submitTool } from './pi-stream.ts';
 
 type Event = Record<string, unknown>;
@@ -22,6 +23,9 @@ export type PiSettings = {
   maxTurns: number;
   schema: object;
   cut?: string;
+  fence?: {
+    allowHosts: string[];
+  };
 };
 
 export const settingsEnv = 'IGOR_PI_SETTINGS';
@@ -41,6 +45,17 @@ function settingsOf(): PiSettings {
     ...(typeof fields.cut === 'string'
       ? {
           cut: fields.cut,
+        }
+      : {}),
+    ...(isRecord(fields.fence)
+      ? {
+          fence: {
+            allowHosts: [
+              fields.fence.allowHosts ?? [],
+            ]
+              .flat()
+              .map(String),
+          },
         }
       : {}),
   };
@@ -133,9 +148,13 @@ function submit(settings: PiSettings): PiTool {
   };
 }
 
-export default function igorExtension(pi: PiApi): void {
+export default async function igorExtension(pi: PiApi): Promise<void> {
   const settings = settingsOf();
   const cut = settings.cut;
+  const fenced =
+    settings.fence === undefined
+      ? undefined
+      : await startFence(settings.fence.allowHosts);
   let turns = 0;
   pi.on('turn_start', async () => {
     turns += 1;
@@ -148,7 +167,8 @@ export default function igorExtension(pi: PiApi): void {
         terminate: true,
       };
     }
-    return cut === undefined ? undefined : checked(cut, event);
+    const refused = cut === undefined ? undefined : checked(cut, event);
+    return refused ?? fenced?.(event);
   });
   pi.on('tool_result', async (event) =>
     cut === undefined ? undefined : warned(cut, event),

@@ -55,6 +55,9 @@ export function seatbeltCommand(fence: Fence, command: string): string {
   ].join(' ');
 }
 
+const needsBwrap =
+  "igor: pi's sandbox needs bubblewrap; install it with apt install bubblewrap";
+
 export function bwrapCommand(fence: Fence, command: string): string {
   const inside = [
     `${quoted(fence.node)} ${quoted(fence.bridge)} ${fence.port}`,
@@ -68,6 +71,8 @@ export function bwrapCommand(fence: Fence, command: string): string {
     'kill $bridge; exit $code',
   ].join(' ');
   return [
+    'command -v bwrap >/dev/null ||',
+    `{ echo ${quoted(needsBwrap)} >&2; exit 127; };`,
     'env',
     `TMPDIR=${quoted(fence.temp)}`,
     proxyEnv(fence.port),
