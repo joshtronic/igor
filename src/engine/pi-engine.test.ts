@@ -33,6 +33,9 @@ test('piArgs asks for json with only igor extension loaded', () => {
 test('a slicing run hands pi the cut command; others do not', () => {
   const plain = request();
   expect(piSettings(plain)).toEqual({
+    fence: {
+      allowHosts: plain.allowHosts,
+    },
     maxTurns: 3,
     schema: plain.schema,
   });
@@ -42,14 +45,6 @@ test('a slicing run hands pi the cut command; others do not', () => {
     },
   });
   expect(piSettings(slicing).cut).toBe('igor hook --item 4 --base main');
-});
-
-test('pi refuses auto permissions before it starts', () => {
-  expect(() =>
-    piEngine({
-      permissions: 'auto',
-    }),
-  ).toThrow('no sandbox yet');
 });
 
 test('brief by file, context by stdin, settings by env', async () => {
@@ -65,7 +60,6 @@ test('brief by file, context by stdin, settings by env', async () => {
     `cat '${fixture}'`,
   ].join('\n');
   const ran = await piEngine({
-    permissions: 'dangerous',
     piBin: bin(script),
   }).run(req);
   expect(readFileSync(seen, 'utf8')).toBe('What is 2 + 2?');
@@ -78,7 +72,6 @@ test('brief by file, context by stdin, settings by env', async () => {
 
 test('the run turn limit reaches the stream parser', async () => {
   const ran = await piEngine({
-    permissions: 'dangerous',
     piBin: bin(`echo '{"type":"turn_start"}'; echo '{"type":"turn_start"}'`),
   }).run(
     request({
@@ -90,7 +83,6 @@ test('the run turn limit reaches the stream parser', async () => {
 
 test('a pi that exits with no result is a crash with its stderr', async () => {
   const ran = await piEngine({
-    permissions: 'dangerous',
     piBin: bin('echo boom >&2; exit 1'),
   }).run(request());
   expect(ran.result).toBe('crash');
@@ -99,7 +91,6 @@ test('a pi that exits with no result is a crash with its stderr', async () => {
 
 test('a pi run that outlives its timeout is timeout', async () => {
   const ran = await piEngine({
-    permissions: 'dangerous',
     piBin: bin('sleep 5'),
   }).run(
     request({
@@ -113,7 +104,6 @@ test('the pi run removes its scratch folder when it is done', async () => {
   const req = request();
   const args = join(req.cwd, 'args');
   await piEngine({
-    permissions: 'dangerous',
     piBin: bin(`printf '%s\\n' "$@" > '${args}'`),
   }).run(req);
   const lines = readFileSync(args, 'utf8').split('\n');
