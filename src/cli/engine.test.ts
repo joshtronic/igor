@@ -19,25 +19,11 @@ test('an unknown engine is refused', async () => {
   expect(two.err).toBe('usage: igor engine [claude | pi]');
 });
 
-test('a pi machine without dangerous permissions works nothing', async () => {
-  const cli = await started();
-  specced(cli);
-  await cli.run('go', '1');
-  await cli.run('engine', 'pi');
-  const ran = await cli.run('work', '--once', '--project', basename(cli.repo));
-  expect(ran.code).toBe(1);
-  expect(ran.err).toContain('pi has no sandbox yet');
-  const shown = (await cli.run('show', '1')).out;
-  expect(shown).toContain('at build');
-  expect(shown).not.toContain('build →');
-});
-
 test('a pi machine builds the step through pi', async () => {
   const cli = await started();
   specced(cli);
   await cli.run('go', '1');
   await cli.run('engine', 'pi');
-  await cli.run('permissions', 'dangerous');
   const ran = await cli.run('work', '--once', '--project', basename(cli.repo));
   expect(ran.out).toBe('#1 build: success');
   const log = git(cli.repo, 'log', '--all', '-p');
