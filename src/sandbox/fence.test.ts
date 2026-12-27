@@ -75,6 +75,15 @@ test('the macOS profile writes only the worktree and temp', () => {
   expect(profile).toContain('(deny network*)');
 });
 
+test('the macOS command runs the profile under sandbox-exec', async () => {
+  const fence = await fenceFor([]);
+  const command = fencedCommand('darwin', fence, 'true');
+  expect(command).toContain('sandbox-exec -p');
+  expect(command).toContain(`(subpath "${fence.cwd}")`);
+  expect(command).toContain(`HTTPS_PROXY=http://127.0.0.1:${fence.port}`);
+  expect(command).toEndWith("/bin/bash -c 'true'");
+});
+
 test('the Linux command binds only the worktree and temp', async () => {
   const fence = await fenceFor([]);
   const command = fencedCommand('linux', fence, 'true');
