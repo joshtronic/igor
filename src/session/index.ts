@@ -1,21 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-} from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
-import { createWorktree, gitOutput } from '../git/index.ts';
+import { createWorktree } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { itemState, move, retitle, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
-import type { Permissions } from '../machine/index.ts';
+import type { Engines, Permissions } from '../machine/index.ts';
 import { readConfig } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
+import type { Opening } from './pi-session.ts';
+import { piSessionArgs, piSessionEnv } from './pi-session.ts';
+import { ignorePlans, plansDir } from './plans.ts';
 
 export type SessionDeps = {
   permissions: Permissions;
@@ -23,6 +20,8 @@ export type SessionDeps = {
   store: Store;
   workflow: Workflow;
   bin?: string;
+  engine?: Engines;
+  piBin?: string;
 };
 
 function recorded(store: Store, itemId: number, type: string): unknown[] {
@@ -42,8 +41,6 @@ function text(data: unknown, field: string): string | undefined {
 function sessionOf(store: Store, itemId: number): string | undefined {
   return text(recorded(store, itemId, 'session.opened').at(-1), 'sessionId');
 }
-
-export const plansDir = '.igor-plans';
 
 export const planMode = [
   '--permission-mode',
@@ -121,38 +118,48 @@ function named(name: string): string[] {
   ];
 }
 
-function claudeArgs(deps: SessionDeps, item: ItemState): string[] {
+function opening(deps: SessionDeps, item: ItemState): Opening {
   const known = sessionOf(deps.store, item.id);
-  const mode = modeArgs(deps, item.step);
-  const names = named(sessionLabel(deps.store, item));
+  const name = sessionLabel(deps.store, item);
+  const isSpec = isSpecStep(deps.workflow, item.step);
   if (known) {
-    return [
-      '--resume',
-      known,
-      ...names,
-      ...mode,
-    ];
+    return {
+      isSpec,
+      name,
+      id: known,
+      isNew: false,
+      prompt: [],
+    };
   }
-  const sessionId = randomUUID();
+  const id = randomUUID();
   deps.store.append({
     data: {
-      sessionId,
+      sessionId: id,
       step: item.step,
     },
     itemId: item.id,
     type: 'session.opened',
   });
-  const prompt = isSpecStep(deps.workflow, item.step)
-    ? [
-        brainstormPrompt(deps.store, item),
-      ]
-    : [];
+  return {
+    id,
+    isSpec,
+    name,
+    isNew: true,
+    prompt: isSpec
+      ? [
+          brainstormPrompt(deps.store, item),
+        ]
+      : [],
+  };
+}
+
+function claudeArgs(deps: SessionDeps, item: ItemState, at: Opening): string[] {
   return [
-    '--session-id',
-    sessionId,
-    ...names,
-    ...mode,
-    ...prompt,
+    at.isNew ? '--session-id' : '--resume',
+    at.id,
+    ...named(at.name),
+    ...modeArgs(deps, item.step),
+    ...at.prompt,
   ];
 }
 
@@ -189,26 +196,6 @@ function finish(deps: SessionDeps, itemId: number, worktree: string): string {
   return `#${itemId} spec settled from ${count}; now at ${now}`;
 }
 
-export function ignorePlans(worktree: string): void {
-  const common =
-    gitOutput(worktree, [
-      'rev-parse',
-      '--path-format=absolute',
-      '--git-common-dir',
-    ])?.trim() ?? join(worktree, '.git');
-  const info = join(common, 'info');
-  const exclude = join(info, 'exclude');
-  const line = `/${plansDir}/`;
-  mkdirSync(info, {
-    recursive: true,
-  });
-  const listed = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
-  if (!listed.split('\n').includes(line)) {
-    const gap = listed === '' || listed.endsWith('\n') ? '' : '\n';
-    appendFileSync(exclude, `${gap}${line}\n`);
-  }
-}
-
 export async function openSession(
   deps: SessionDeps,
   itemId: number,
@@ -221,13 +208,22 @@ export async function openSession(
   const base = `origin/${readConfig(project.path).defaultBranch}`;
   const { path } = createWorktree(project.path, deps.stateDir, item, base);
   ignorePlans(path);
+  const at = opening(deps, item);
+  const isPi = deps.engine === 'pi';
+  const plans = at.isSpec ? join(path, plansDir) : undefined;
   const claude = Bun.spawn(
-    [
-      deps.bin ?? 'claude',
-      ...claudeArgs(deps, item),
-    ],
+    isPi
+      ? [
+          deps.piBin ?? 'pi',
+          ...piSessionArgs(at),
+        ]
+      : [
+          deps.bin ?? 'claude',
+          ...claudeArgs(deps, item, at),
+        ],
     {
       cwd: path,
+      env: isPi ? piSessionEnv(path, plans) : process.env,
       stdio: [
         'inherit',
         'inherit',
@@ -238,3 +234,5 @@ export async function openSession(
   await claude.exited;
   return finish(deps, itemId, path);
 }
+
+export { ignorePlans, plansDir } from './plans.ts';

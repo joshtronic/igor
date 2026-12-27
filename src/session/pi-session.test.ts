@@ -1,0 +1,89 @@
+import { expect, test } from 'bun:test';
+import { readFileSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { extensionPath } from '../engine/index.ts';
+import { parseJson } from '../json/index.ts';
+import { changeWorkflow } from '../workflow/index.ts';
+import type { Setup } from './bench.ts';
+import { createSetup } from './bench.ts';
+import { openSession } from './index.ts';
+import { piSessionSettings, planBrief } from './pi-session.ts';
+
+function openPi(setup: Setup): Promise<string> {
+  return openSession(
+    {
+      engine: 'pi',
+      permissions: 'auto',
+      piBin: setup.bin,
+      stateDir: setup.stateDir,
+      store: setup.store,
+      workflow: changeWorkflow,
+    },
+    setup.itemId,
+  );
+}
+
+function worktreeOf(setup: Setup): string {
+  return realpathSync(join(setup.stateDir, 'worktrees', String(setup.itemId)));
+}
+
+test('a pi machine brainstorms in pi with igor extension', async () => {
+  const setup = createSetup('cp "$IGOR_PI_SETTINGS" seen.json');
+  await openPi(setup);
+  const [call = []] = setup.calls();
+  const [cwd, ...args] = call;
+  expect(cwd).toBe(worktreeOf(setup));
+  expect(args[0]).toBe('--session-id');
+  expect(args[1]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(args.slice(2, 8)).toEqual([
+    '-n',
+    `${setup.store.projects()[0]?.name} · #${setup.itemId} Reminders`,
+    '-e',
+    extensionPath,
+    '--append-system-prompt',
+    planBrief,
+  ]);
+  expect(args[8]).toContain('Reminders');
+  const seen = readFileSync(join(cwd ?? '', 'seen.json'), 'utf8');
+  expect(parseJson(seen, 'seen')).toEqual(
+    piSessionSettings(
+      join(setup.stateDir, 'worktrees', String(setup.itemId), '.igor-plans'),
+    ),
+  );
+});
+
+test('a second pi session opens the same pi session again', async () => {
+  const setup = createSetup('true');
+  await openPi(setup);
+  await openPi(setup);
+  const [first = [], second = []] = setup.calls();
+  expect(second[1]).toBe('--session-id');
+  expect(second[2]).toBe(first[2]);
+  expect(second).not.toContain(first.at(-1));
+});
+
+test('the plan pi writes is settled when the session ends', async () => {
+  const setup = createSetup(
+    'mkdir -p .igor-plans && printf "# Plan\\n" > .igor-plans/reminders.md',
+  );
+  expect(await openPi(setup)).toBe(
+    `#${setup.itemId} spec settled from 1 file; now at approve`,
+  );
+});
+
+test('a pi session past shaping may write the whole worktree', async () => {
+  const setup = createSetup(
+    [
+      'mkdir -p .igor-plans && printf "# Plan\\n" > .igor-plans/reminders.md',
+      'cp "$IGOR_PI_SETTINGS" seen.json',
+    ].join('\n'),
+  );
+  await openPi(setup);
+  await openPi(setup);
+  const [, second = []] = setup.calls();
+  expect(second).not.toContain('--append-system-prompt');
+  const seen = readFileSync(join(worktreeOf(setup), 'seen.json'), 'utf8');
+  expect(parseJson(seen, 'seen')).toEqual(
+    piSessionSettings(join(setup.stateDir, 'worktrees', String(setup.itemId))),
+  );
+});
