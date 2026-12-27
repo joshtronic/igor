@@ -180,3 +180,27 @@ test('the proxy also answers on a unix socket when given one', async () => {
   });
   expect(got).toStartWith('HTTP/1.1 200');
 });
+
+test('a running proxy does not keep its process alive', async () => {
+  const script = [
+    `import { startProxy } from '${join(import.meta.dir, 'proxy.ts')}';`,
+    'await startProxy([], process.argv[2]);',
+    "console.log('up');",
+  ].join('\n');
+  const dir = mkdtempSync(join(tmpdir(), 'igor-alive-'));
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      '-e',
+      script,
+      join(dir, 'proxy.sock'),
+    ],
+    {
+      stdout: 'pipe',
+    },
+  );
+  const timer = setTimeout(() => child.kill(), 5_000);
+  expect(await child.exited).toBe(0);
+  clearTimeout(timer);
+  expect(await new Response(child.stdout).text()).toBe('up\n');
+});
