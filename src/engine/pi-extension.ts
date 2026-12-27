@@ -1,0 +1,157 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { isRecord, parseJson } from '../json/index.ts';
+import { submitTool } from './pi-stream.ts';
+
+type Event = Record<string, unknown>;
+
+export type PiTool = {
+  description: string;
+  execute: (id: string, params: unknown) => Promise<unknown>;
+  label: string;
+  name: string;
+  parameters: object;
+};
+
+export type PiApi = {
+  on: (event: string, handler: (event: Event) => Promise<unknown>) => void;
+  registerTool: (tool: PiTool) => void;
+};
+
+export type PiSettings = {
+  maxTurns: number;
+  schema: object;
+  cut?: string;
+};
+
+export const settingsEnv = 'IGOR_PI_SETTINGS';
+
+const edits = [
+  'edit',
+  'write',
+];
+
+function settingsOf(): PiSettings {
+  const path = process.env[settingsEnv] ?? '';
+  const parsed = parseJson(readFileSync(path, 'utf8'), path);
+  const fields = isRecord(parsed) ? parsed : {};
+  return {
+    maxTurns: Number(fields.maxTurns) || 0,
+    schema: isRecord(fields.schema) ? fields.schema : {},
+    ...(typeof fields.cut === 'string'
+      ? {
+          cut: fields.cut,
+        }
+      : {}),
+  };
+}
+
+function runHook(
+  cut: string,
+  kind: string,
+  input: unknown,
+): {
+  code: number;
+  err: string;
+  out: string;
+} {
+  const ran = spawnSync(
+    'sh',
+    [
+      '-c',
+      `${cut} ${kind}`,
+    ],
+    {
+      encoding: 'utf8',
+      input: JSON.stringify({
+        cwd: process.cwd(),
+        tool_input: input,
+      }),
+    },
+  );
+  return {
+    code: ran.status ?? 1,
+    err: ran.stderr.trim(),
+    out: ran.stdout.trim(),
+  };
+}
+
+function checked(cut: string, event: Event): unknown {
+  const input = isRecord(event.input) ? event.input : {};
+  const name = String(event.toolName);
+  if (!edits.includes(name) && name !== 'bash') {
+    return undefined;
+  }
+  const kind = name === 'bash' ? 'bash' : 'edit';
+  const ran = runHook(cut, kind, input);
+  return ran.code === 2
+    ? {
+        block: true,
+        reason: ran.err,
+      }
+    : undefined;
+}
+
+function warned(cut: string, event: Event): unknown {
+  if (!edits.includes(String(event.toolName))) {
+    return undefined;
+  }
+  const out = runHook(cut, 'warn', event.input).out;
+  const said = out === '' ? {} : parseJson(out, 'the hook warning');
+  if (!isRecord(said) || said.decision !== 'block') {
+    return undefined;
+  }
+  const content = Array.isArray(event.content) ? event.content : [];
+  return {
+    content: [
+      ...content,
+      {
+        text: String(said.reason),
+        type: 'text',
+      },
+    ],
+  };
+}
+
+function submit(settings: PiSettings): PiTool {
+  return {
+    description:
+      'Submit the result of this step. Call it once, when the work is done.',
+    execute: async (_id, params) => ({
+      content: [
+        {
+          text: 'Result submitted.',
+          type: 'text',
+        },
+      ],
+      details: params,
+      terminate: true,
+    }),
+    label: 'Submit result',
+    name: submitTool,
+    parameters: settings.schema,
+  };
+}
+
+export default function igorExtension(pi: PiApi): void {
+  const settings = settingsOf();
+  const cut = settings.cut;
+  let turns = 0;
+  pi.on('turn_start', async () => {
+    turns += 1;
+  });
+  pi.on('tool_call', async (event) => {
+    if (turns > settings.maxTurns) {
+      return {
+        block: true,
+        reason: `Igor's limit of ${settings.maxTurns} turns is reached.`,
+        terminate: true,
+      };
+    }
+    return cut === undefined ? undefined : checked(cut, event);
+  });
+  pi.on('tool_result', async (event) =>
+    cut === undefined ? undefined : warned(cut, event),
+  );
+  pi.registerTool(submit(settings));
+}
