@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startFence } from './pi-fence.ts';
@@ -108,4 +108,24 @@ test('the fence removes its temp folder when pi exits', async () => {
   process.off('exit', onExit ?? ((): undefined => undefined));
   onExit?.(0);
   expect(readdirSync(temp)).toEqual([]);
+});
+
+test('a fence on a plans folder blocks the rest of the worktree', async () => {
+  const plans = mkdtempSync(join(process.cwd(), '.igor-test-plans-'));
+  const fenced = await startFence([], plans);
+  function write(path: string): unknown {
+    return fenced({
+      input: {
+        path,
+      },
+      toolName: 'write',
+    });
+  }
+  expect(write(join(plans, 'spec.md'))).toBeUndefined();
+  expect(write('src/x.ts')).toMatchObject({
+    block: true,
+  });
+  rmSync(plans, {
+    recursive: true,
+  });
 });
