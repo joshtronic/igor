@@ -226,7 +226,8 @@ test('a fenced run hooks the plain command, then fences it', async () => {
     toolName: 'bash',
   });
   expect(readFileSync(join(dir, 'bash.json'), 'utf8')).toContain('"ls"');
-  expect(input.command).toContain("/bin/bash -c 'ls'");
+  expect(input.command).toMatch(/sandbox-exec|bwrap/);
+  expect(input.command).toContain('ls');
 });
 
 test('a fenced run keeps the hook refusal over the fence', async () => {
