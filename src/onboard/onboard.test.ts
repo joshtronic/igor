@@ -64,7 +64,7 @@ test('a plan whose gates pass is written on yes', async () => {
   ]);
 });
 
-test('the session plans in the repo, named and remote-controlled', async () => {
+test('the session plans in the repo under its name, not remotely', async () => {
   const done = await run(
     [
       gatesPlan('lint: true'),
@@ -75,7 +75,7 @@ test('the session plans in the repo, named and remote-controlled', async () => {
   );
   const [call = []] = done.calls();
   expect(call).toContain('plan');
-  expect(call).toContain('--remote-control');
+  expect(call).not.toContain('--remote-control');
   expect(call.find((arg) => arg.endsWith('· onboarding'))).toBeDefined();
   expect(call).toContain('--session-id');
   expect(call.join('\n')).toContain('# Onboard this repo');
