@@ -1,0 +1,121 @@
+import { existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { readEngine } from '../machine/index.ts';
+import type { Ctx } from './ctx.ts';
+
+export type Probe = {
+  platform: string;
+  run: (argv: string[]) => {
+    code: number;
+    out: string;
+  };
+  which: (bin: string) => string | null;
+};
+
+type Finding = {
+  fix: string;
+  isOk: boolean;
+  name: string;
+};
+
+const realProbe: Probe = {
+  platform: process.platform,
+  run: (argv) => {
+    const ran = Bun.spawnSync(argv, {
+      stderr: 'pipe',
+      stdout: 'pipe',
+    });
+    return {
+      code: ran.exitCode,
+      out: `${ran.stdout.toString()}${ran.stderr.toString()}`,
+    };
+  },
+  which: (bin) => Bun.which(bin),
+};
+
+function installer(probe: Probe, linuxName: string, macName: string): string {
+  return probe.platform === 'darwin'
+    ? `brew install ${macName}`
+    : `sudo apt install ${linuxName}`;
+}
+
+function tool(probe: Probe, bin: string, fix: string): Finding {
+  return {
+    fix,
+    isOk: probe.which(bin) !== null,
+    name: bin,
+  };
+}
+
+function isNodeNew(probe: Probe): boolean {
+  const out = probe.which('node')
+    ? probe.run([
+        'node',
+        '--version',
+      ]).out
+    : '';
+  const [major = 0, minor = 0] = out.replace(/^v/, '').split('.').map(Number);
+  return major > 22 || (major === 22 && minor >= 19);
+}
+
+function claudeFindings(probe: Probe, configDir: string): Finding[] {
+  const token = join(configDir, 'claude-token');
+  const isPrivate =
+    existsSync(token) && (statSync(token).mode & 0o777) === 0o600;
+  return [
+    tool(probe, 'claude', 'curl -fsSL https://claude.ai/install.sh | bash'),
+    {
+      fix: `claude setup-token, then save the token to ${token}, mode 600`,
+      isOk: isPrivate,
+      name: 'claude token',
+    },
+  ];
+}
+
+function piFindings(probe: Probe): Finding[] {
+  const fence =
+    probe.platform === 'darwin'
+      ? tool(probe, 'sandbox-exec', 'sandbox-exec ships with macOS')
+      : tool(probe, 'bwrap', 'sudo apt install bubblewrap');
+  return [
+    {
+      fix: installer(probe, 'nodejs (22.19 or later)', 'node'),
+      isOk: isNodeNew(probe),
+      name: 'node 22.19+',
+    },
+    tool(probe, 'pi', 'npm install -g @earendil-works/pi-coding-agent'),
+    fence,
+  ];
+}
+
+export function findings(probe: Probe, configDir: string): Finding[] {
+  const gh = probe.which('gh') !== null;
+  const engine = readEngine(configDir);
+  return [
+    tool(probe, 'git', installer(probe, 'git', 'git')),
+    tool(probe, 'tmux', installer(probe, 'tmux', 'tmux')),
+    tool(probe, 'gh', installer(probe, 'gh', 'gh')),
+    {
+      fix: 'gh auth login',
+      isOk:
+        gh
+        && probe.run([
+          'gh',
+          'auth',
+          'status',
+        ]).code === 0,
+      name: 'gh signed in',
+    },
+    ...(engine === 'pi' ? piFindings(probe) : claudeFindings(probe, configDir)),
+  ];
+}
+
+export function doctor(ctx: Ctx, probe: Probe = realProbe): number {
+  const found = findings(probe, ctx.env.configDir);
+  ctx.io.out(`engine: ${readEngine(ctx.env.configDir)}`);
+  for (const finding of found) {
+    const { fix, isOk, name } = finding;
+    ctx.io.out(isOk ? `✅ ${name}` : `❌ ${name}: ${fix}`);
+  }
+  return found.every((finding) => finding.isOk) ? 0 : 1;
+}
