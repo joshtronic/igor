@@ -7,12 +7,15 @@ type Event = Record<string, unknown>;
 
 export type Fenced = (event: Event) => unknown;
 
-function isInside(cwd: string, path: string): boolean {
-  const rel = relative(cwd, resolve(cwd, path));
+function isInside(writable: string, path: string): boolean {
+  const rel = relative(writable, resolve(process.cwd(), path));
   return !(rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel));
 }
 
-export async function startFence(allowHosts: string[]): Promise<Fenced> {
+export async function startFence(
+  allowHosts: string[],
+  writable = process.cwd(),
+): Promise<Fenced> {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), 'igor-fence-')));
   process.on('exit', () =>
     rmSync(temp, {
@@ -26,7 +29,7 @@ export async function startFence(allowHosts: string[]): Promise<Fenced> {
     socket,
     temp,
     bridge: join(import.meta.dirname, '../sandbox/bridge.ts'),
-    cwd: process.cwd(),
+    cwd: realpathSync(writable),
     node: process.execPath,
     port: proxy.port,
   };

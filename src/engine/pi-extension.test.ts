@@ -1,76 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { PiApi, PiSettings, PiTool } from './pi-extension.ts';
-import igorExtension, { settingsEnv } from './pi-extension.ts';
-
-type Handler = (event: Record<string, unknown>) => Promise<unknown>;
-
-type Loaded = {
-  handlers: Map<string, Handler>;
-  tools: PiTool[];
-};
-
-const schema = {
-  properties: {
-    summary: {
-      type: 'string',
-    },
-  },
-  required: [
-    'summary',
-  ],
-  type: 'object',
-};
-
-function folder(): string {
-  return mkdtempSync(join(tmpdir(), 'igor-pi-ext-'));
-}
-
-function hookScript(dir: string, body: string): string {
-  const path = join(dir, 'hook.sh');
-  writeFileSync(path, `#!/bin/sh\ncat > "${dir}/$1.json"\n${body}\n`, {
-    mode: 0o755,
-  });
-  return path;
-}
-
-async function load(settings: Partial<PiSettings>): Promise<Loaded> {
-  const dir = folder();
-  const file = join(dir, 'settings.json');
-  writeFileSync(
-    file,
-    JSON.stringify({
-      schema,
-      maxTurns: 5,
-      ...settings,
-    }),
-  );
-  process.env[settingsEnv] = file;
-  const loaded: Loaded = {
-    handlers: new Map(),
-    tools: [],
-  };
-  const api: PiApi = {
-    on: (event, handler) => {
-      loaded.handlers.set(event, handler);
-    },
-    registerTool: (tool) => {
-      loaded.tools.push(tool);
-    },
-  };
-  await igorExtension(api);
-  return loaded;
-}
-
-async function fire(
-  loaded: Loaded,
-  event: string,
-  payload: Record<string, unknown> = {},
-): Promise<unknown> {
-  return await loaded.handlers.get(event)?.(payload);
-}
+import { fire, folder, hookScript, load, schema } from './pi-bench.ts';
+import { settingsEnv } from './pi-extension.ts';
 
 afterEach(() => {
   delete process.env[settingsEnv];
