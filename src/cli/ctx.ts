@@ -9,6 +9,7 @@ export type Env = {
   stateDir: string;
   claudeBin?: string;
   ghBin?: string;
+  piBin?: string;
 };
 
 export type Io = {

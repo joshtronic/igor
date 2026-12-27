@@ -53,14 +53,14 @@ export function piSettings(req: RunRequest): PiSettings {
 }
 
 export function piEngine(opts: PiOpts): Engine {
+  if (opts.permissions !== 'dangerous') {
+    throw new IgorError(
+      'engine',
+      'pi has no sandbox yet, so it runs only with dangerous permissions',
+    );
+  }
   return {
     run: async (req): Promise<RunResult> => {
-      if (opts.permissions !== 'dangerous') {
-        throw new IgorError(
-          'engine',
-          'pi has no sandbox yet, so it runs only with dangerous permissions',
-        );
-      }
       guardRuns();
       using scratch = scratchDir();
       const files = runFiles(scratch.path, req.brief, piSettings(req));

@@ -44,15 +44,12 @@ test('a slicing run hands pi the cut command; others do not', () => {
   expect(piSettings(slicing).cut).toBe('igor hook --item 4 --base main');
 });
 
-test('pi refuses auto permissions before it starts', async () => {
-  const req = request();
-  const marker = join(req.cwd, 'ran');
-  const engine = piEngine({
-    permissions: 'auto',
-    piBin: bin(`touch '${marker}'`),
-  });
-  await expect(engine.run(req)).rejects.toThrow('no sandbox yet');
-  expect(existsSync(marker)).toBe(false);
+test('pi refuses auto permissions before it starts', () => {
+  expect(() =>
+    piEngine({
+      permissions: 'auto',
+    }),
+  ).toThrow('no sandbox yet');
 });
 
 test('brief by file, context by stdin, settings by env', async () => {
