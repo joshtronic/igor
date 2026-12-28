@@ -12,6 +12,7 @@ import {
   updateBranch,
 } from './update.ts';
 
+export { isRuleFile, rulesChanged, rulesRefusal } from './rules.ts';
 export { changedLines } from './size.ts';
 export type { Updated };
 export {

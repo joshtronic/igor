@@ -1,4 +1,4 @@
-import { changedLines } from '../git/index.ts';
+import { changedLines, isRuleFile, rulesRefusal } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { cutSlice } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -16,6 +16,7 @@ const cutCommand =
 type Input = {
   command: string;
   cwd: string;
+  path: string;
 };
 
 function inputOf(text: string): Input {
@@ -25,10 +26,24 @@ function inputOf(text: string): Input {
   return {
     command: typeof tool.command === 'string' ? tool.command : '',
     cwd: isRecord(parsed) && typeof parsed.cwd === 'string' ? parsed.cwd : '',
+    path: [
+      tool.file_path,
+      tool.path,
+    ]
+      .filter((p) => typeof p === 'string')
+      .join(''),
   };
 }
 
 function edit(ctx: Ctx, input: Input): number {
+  if (isRuleFile(input.path)) {
+    ctx.io.err(
+      rulesRefusal([
+        input.path,
+      ]),
+    );
+    return 2;
+  }
   const changed = changedLines(input.cwd, 'HEAD');
   if (changed <= refuseAt) {
     return 0;
