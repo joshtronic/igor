@@ -28,10 +28,8 @@ type Waiters = {
 };
 
 function heard(waiters: Waiters, text: string, url: string): void {
-  const data = parseJson(text, url);
-  if (!isRecord(data)) {
-    return;
-  }
+  const parsed = parseJson(text, url);
+  const data = isRecord(parsed) ? parsed : {};
   waiters.replies.get(Number(data.id))?.(
     isRecord(data.result) ? data.result : {},
   );
