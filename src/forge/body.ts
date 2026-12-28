@@ -138,6 +138,22 @@ function clonesRow(clones: unknown): string | undefined {
   return copies.length === 0 ? 'no copied code' : copies.join(' · ');
 }
 
+const shown = 5;
+
+function callersRow(callers: unknown): string | undefined {
+  if (!Array.isArray(callers)) {
+    return undefined;
+  }
+  const named = records(callers).map((c) => {
+    const at = Array.isArray(c.at) ? c.at.map(String) : [];
+    const more = at.length > shown ? ` +${at.length - shown} more` : '';
+    return at.length === 0
+      ? `${String(c.name)}: none`
+      : `${String(c.name)}: ${at.slice(0, shown).join(', ')}${more}`;
+  });
+  return named.length === 0 ? 'no changed functions' : named.join(' · ');
+}
+
 function gatesRow(proof: Record<string, unknown>): string {
   return records(proof.gates)
     .map((g) => `${String(g.name)} ${g.ok === true ? '✅' : '❌'}`)
@@ -169,6 +185,10 @@ function provenRows(proof: unknown): [
         [
           'Clones',
           clonesRow(proof.clones),
+        ],
+        [
+          'Callers (matching by name)',
+          callersRow(proof.callers),
         ],
       ]
     : [];
