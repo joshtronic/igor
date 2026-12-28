@@ -203,7 +203,7 @@ test("init fails when the commit-msg hook refuses Igor's merge", () => {
   expect(() => initProject(scratch.store(), repo, gates)).toThrow(
     'the commit-msg hook refuses the merge message "chore: merge main":\n'
       + 'no chores here\n'
-      + 'set "merge" in .igor/config.json to a message it accepts; '
+      + `set "merge" in ${configFile(repo)} to a message it accepts; `
       + '{base} stands for the default branch',
   );
 });

@@ -7,7 +7,7 @@ import type { ItemState } from '../item/index.ts';
 import { itemState, move, retitle, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Engines, Permissions } from '../machine/index.ts';
-import { readConfig } from '../project/index.ts';
+import { localRules, readConfig } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 import type { Opening } from './pi-session.ts';
@@ -20,6 +20,7 @@ export type SessionDeps = {
   store: Store;
   workflow: Workflow;
   bin?: string;
+  configDir?: string;
   engine?: Engines;
   piBin?: string;
 };
@@ -153,12 +154,23 @@ function opening(deps: SessionDeps, item: ItemState): Opening {
   };
 }
 
-function claudeArgs(deps: SessionDeps, item: ItemState, at: Opening): string[] {
+function claudeArgs(
+  deps: SessionDeps,
+  item: ItemState,
+  at: Opening,
+  rules: string,
+): string[] {
   return [
     at.isNew ? '--session-id' : '--resume',
     at.id,
     ...named(at.name),
     ...modeArgs(deps, item.step),
+    ...(rules === ''
+      ? []
+      : [
+          '--append-system-prompt',
+          rules,
+        ]),
     ...at.prompt,
   ];
 }
@@ -205,7 +217,9 @@ export async function openSession(
   if (!project) {
     throw new IgorError('session', `item #${itemId} has no project`);
   }
-  const base = `origin/${readConfig(project.path).defaultBranch}`;
+  const cfg = readConfig(project.path, deps.configDir);
+  const rules = localRules(cfg.rulesFile).trim();
+  const base = `origin/${cfg.defaultBranch}`;
   const { path } = createWorktree(project.path, deps.stateDir, item, base);
   ignorePlans(path);
   const at = opening(deps, item);
@@ -215,11 +229,11 @@ export async function openSession(
     isPi
       ? [
           deps.piBin ?? 'pi',
-          ...piSessionArgs(at),
+          ...piSessionArgs(at, rules),
         ]
       : [
           deps.bin ?? 'claude',
-          ...claudeArgs(deps, item, at),
+          ...claudeArgs(deps, item, at, rules),
         ],
     {
       cwd: path,
@@ -235,4 +249,6 @@ export async function openSession(
   return finish(deps, itemId, path);
 }
 
+export type { Opening } from './pi-session.ts';
+export { piSessionArgs, piSessionEnv, planBrief } from './pi-session.ts';
 export { ignorePlans, plansDir } from './plans.ts';
