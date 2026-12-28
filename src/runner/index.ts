@@ -56,7 +56,7 @@ function ctxFor(deps: RunnerDeps, itemId: number, now: Date): Ctx | undefined {
   if (!project) {
     return undefined;
   }
-  const cfg = readConfig(project.path);
+  const cfg = readConfig(project.path, deps.configDir);
   return {
     cfg,
     deps,
