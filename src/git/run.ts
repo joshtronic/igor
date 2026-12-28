@@ -61,3 +61,15 @@ export function identity(repo: string): string[] {
     'user.email=noreply@igor.bot',
   ];
 }
+
+export function diffRows(dir: string, mode: string, range: string): string[][] {
+  return run(dir, [
+    'diff',
+    mode,
+    '--no-renames',
+    range,
+  ])
+    .out.split('\n')
+    .filter(Boolean)
+    .map((row) => row.split('\t'));
+}

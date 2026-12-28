@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Ran } from './run.ts';
-import { gitOutput, identity, run, withoutGitVars } from './run.ts';
+import { diffRows, gitOutput, identity, run, withoutGitVars } from './run.ts';
 import { isTestFile } from './test-files.ts';
 import type { Updated } from './update.ts';
 import {
@@ -15,6 +15,8 @@ import {
 
 export { isRuleFile, rulesChanged, rulesRefusal } from './rules.ts';
 export { changedLines } from './size.ts';
+export type { TestFiles } from './test-files.ts';
+export { testsIn } from './test-files.ts';
 export type { Updated };
 export {
   conflictsLeft,
@@ -179,15 +181,7 @@ export function createWorktree(
 }
 
 export function diffStat(repo: string, base: string, branch: string): DiffStat {
-  const rows = run(repo, [
-    'diff',
-    '--numstat',
-    '--no-renames',
-    `${base}...${branch}`,
-  ])
-    .out.split('\n')
-    .filter(Boolean)
-    .map((r) => r.split('\t'));
+  const rows = diffRows(repo, '--numstat', `${base}...${branch}`);
   return {
     added: rows.reduce((n, r) => n + (Number(r[0]) || 0), 0),
     files: rows.length,

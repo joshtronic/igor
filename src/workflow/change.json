@@ -73,7 +73,8 @@
         "type": "proof"
       },
       "next": {
-        "success": "pr"
+        "success": "pr",
+        "fail": "build"
       },
       "artifact": "proof"
     },

@@ -37,6 +37,7 @@ test('low-tier proof copies the diff numbers and the gates', () => {
         gate('tests', true),
       ],
       diff,
+      'no new tests',
     ),
   ).toEqual({
     added: 40,
@@ -48,6 +49,7 @@ test('low-tier proof copies the diff numbers and the gates', () => {
       },
     ],
     gatesPassed: true,
+    redGreen: 'no new tests',
     removed: 2,
     testFiles: [
       'a.test.ts',
@@ -61,9 +63,11 @@ test('any failed gate means the gates did not pass', () => {
     gate('tests', true),
     gate('lint', false),
   ];
-  expect(buildProof('low', gates, diff).gatesPassed).toBe(false);
+  expect(buildProof('low', gates, diff, 'no new tests').gatesPassed).toBe(
+    false,
+  );
 });
 
 test('no gates at all is not a pass', () => {
-  expect(buildProof('low', [], diff).gatesPassed).toBe(false);
+  expect(buildProof('low', [], diff, 'no new tests').gatesPassed).toBe(false);
 });
