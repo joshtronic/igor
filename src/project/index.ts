@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { forgeNames, isForge } from '../forge/index.ts';
@@ -13,6 +13,7 @@ import type { Origin } from './detect.ts';
 import { originOf } from './detect.ts';
 import type { Where } from './home.ts';
 import { homeOf, newHomeOf, whereOf } from './home.ts';
+import { writeConfig } from './write-config.ts';
 
 export type ProjectConfig = {
   allowHosts: string[];
@@ -129,7 +130,7 @@ export function readConfig(
   if (data.gates !== undefined) {
     fail(
       `${path}: gates moved to AGENTS.md's ## Gates section; `
-        + 'remove "gates" from .igor/config.json',
+        + 'remove "gates" from it',
     );
   }
   const pair = evidenceOf(path, data);
@@ -159,24 +160,6 @@ export function readConfig(
   };
 }
 
-function defaultBranchOf(repo: string): string {
-  const origin = gitOutput(repo, [
-    'symbolic-ref',
-    '--short',
-    'refs/remotes/origin/HEAD',
-  ])?.trim();
-  if (origin) {
-    return origin.replace(/^origin\//, '');
-  }
-  return (
-    gitOutput(repo, [
-      'symbolic-ref',
-      '--short',
-      'HEAD',
-    ])?.trim() ?? 'main'
-  );
-}
-
 export function requireOrigin(repo: string): Origin {
   return (
     originOf(repo)
@@ -202,23 +185,6 @@ function forgeFor(repo: string, named: Forge | undefined): Forge {
   return checkForge(forge);
 }
 
-function writeConfig(file: string, repo: string, forge: Forge): void {
-  if (existsSync(file)) {
-    return;
-  }
-  const config: Omit<ProjectConfig, 'gates' | 'merge'> = {
-    forge,
-    allowHosts: [],
-    checks: [],
-    defaultBranch: defaultBranchOf(repo),
-    workflow: 'change',
-  };
-  mkdirSync(dirname(file), {
-    recursive: true,
-  });
-  writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
-}
-
 function checkMerge(repo: string, configDir: string): void {
   const message = mergeMessage(readConfig(repo, configDir));
   const heard = commitMsgHook(repo, message);
@@ -226,7 +192,8 @@ function checkMerge(repo: string, configDir: string): void {
     fail(
       `the commit-msg hook refuses the merge message "${message}":\n`
         + `${heard.out}\n`
-        + 'set "merge" in .igor/config.json to a message it accepts; '
+        + `set "merge" in ${homeOf(repo, configDir).configFile} `
+        + 'to a message it accepts; '
         + '{base} stands for the default branch',
     );
   }
