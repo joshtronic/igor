@@ -96,3 +96,15 @@ test('a cut with nothing new says so', () => {
     ok: false,
   });
 });
+
+test("a cut that changes the project's rules is refused", () => {
+  const world = createWorld();
+  const dir = slicing(world);
+  writeFileSync(join(dir, 'AGENTS.md'), '# Gates\n');
+  const done = cut(world, dir, 'feat: slice one');
+  expect(done.ok).toBe(false);
+  expect(done.message).toContain("Builds can't change the project's rules");
+  expect(done.message).toContain('AGENTS.md');
+  expect(existsSync(join(dir, 'AGENTS.md'))).toBe(true);
+  expect(childrenOf(world.store, workflow, world.itemId)).toEqual([]);
+});
