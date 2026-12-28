@@ -111,3 +111,22 @@ test('the pi run removes its scratch folder when it is done', async () => {
   expect(brief).toContain('igor-run-');
   expect(existsSync(brief)).toBe(false);
 });
+
+test('a pi run across repos fences in its other worktrees', () => {
+  expect(
+    piSettings(
+      request({
+        dirs: [
+          '/w/api',
+        ],
+      }),
+    ).fence,
+  ).toEqual({
+    allowHosts: [
+      'registry.npmjs.org',
+    ],
+    also: [
+      '/w/api',
+    ],
+  });
+});

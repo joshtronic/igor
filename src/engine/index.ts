@@ -17,6 +17,7 @@ export type RunRequest = {
   cut?: {
     command: string;
   };
+  dirs?: string[];
 };
 
 export type Outcome =
