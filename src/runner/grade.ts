@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { RunRequest, RunResult } from '../engine/index.ts';
+import type { Engine, RunRequest, RunResult } from '../engine/index.ts';
 import {
   branchOf,
   gitOutput,
@@ -11,7 +11,7 @@ import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import { localRules } from '../project/index.ts';
 import { isStillApproved } from './pr-step.ts';
-import { failed, moved, record, recorded, runCount } from './record.ts';
+import { failed, moved, record, recorded, runCount, runsOf } from './record.ts';
 import { contextFor } from './run-step.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import type { Ctx, Worked } from './types.ts';
@@ -66,6 +66,16 @@ function copyOf(ctx: Ctx): string {
   return dir;
 }
 
+function proofLine(proof: unknown): string {
+  const found = isRecord(proof) ? proof.redGreen : undefined;
+  if (found === 'no new tests') {
+    return 'Proof found no new tests: a code change without them is a finding.';
+  }
+  return typeof found === 'string'
+    ? `Proof: ${found}.`
+    : 'Proof: the new tests fail on the base code and pass on the head.';
+}
+
 function requestOf(ctx: Ctx, lens: string, cwd: string): RunRequest {
   const { cfg, deps, item } = ctx;
   const logDir = join(deps.stateDir, 'logs', String(item.id));
@@ -82,13 +92,23 @@ function requestOf(ctx: Ctx, lens: string, cwd: string): RunRequest {
       '',
       `Your lens: ${lenses[lens]}`,
       `The change: origin/${ctx.base}...HEAD`,
+      proofLine(item.artifacts.proof),
     ].join('\n'),
     logPath: join(logDir, `${seq}-grade-${lens}.jsonl`),
     maxTurns: reviewMaxTurns,
     schema: schemaFor('grade') ?? {},
     step: `grade-${lens}`,
     timeoutMs: reviewTimeoutMs,
+    ...(reviewModel(deps.engine) === undefined
+      ? {}
+      : {
+          model: reviewModel(deps.engine),
+        }),
   };
+}
+
+export function reviewModel(engine: Engine): string | undefined {
+  return engine.name === 'claude' ? 'opus' : undefined;
 }
 
 function gradedOf(lens: string, ran: RunResult): Graded {
@@ -112,7 +132,18 @@ function lowest(graded: Graded[]): string {
 
 function sentBack(ctx: Ctx, grade: string, graded: Graded[]): Worked {
   const notes = graded.flatMap((g) => g.notes).length;
+  const rounds =
+    runsOf(ctx.deps.store, ctx.item.id, ctx.item.step).filter(
+      (r) => r.outcome === 'fail',
+    ).length + 1;
   const reason = `graded ${grade} with ${notes} notes`;
+  if (rounds > 1) {
+    return recorded(ctx, {
+      ok: false,
+      outcome: 'no_a',
+      reason: `no A after ${rounds} rounds; ${reason}`,
+    });
+  }
   record(ctx, {
     reason,
     ok: true,
