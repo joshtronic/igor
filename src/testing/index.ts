@@ -18,7 +18,7 @@ import { createItem, move } from '../item/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
-import { fakeBin } from './fake-bin.ts';
+import { fakeBin, made } from './fake-bin.ts';
 
 export { fakeChromium } from './fake-bin.ts';
 
@@ -221,7 +221,10 @@ export function fakeGh(): FakeGh {
 }
 
 afterAll(() => {
-  for (const dir of repos.splice(0)) {
+  for (const dir of [
+    ...repos.splice(0),
+    ...made.splice(0),
+  ]) {
     rmSync(dir, {
       force: true,
       recursive: true,

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fakeChromium } from '../testing/index.ts';
 import { onPort } from './app.ts';
+import { within } from './cdp.ts';
 import { isAnswering, screenshots, startApp } from './index.ts';
 
 const server =
@@ -13,7 +14,12 @@ const serve = `"${process.execPath}" -e '${server}'`;
 
 test('the app starts on a free port and stops with its children', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'igor-app-'));
-  const app = startApp(serve, dir, 'http://localhost:3000/', join(dir, 'log'));
+  const app = await startApp(
+    serve,
+    dir,
+    'http://localhost:3000/',
+    join(dir, 'log'),
+  );
   expect(app.url).not.toBe('http://localhost:3000/');
   expect(await isAnswering(app.url)).toBe(true);
   app.stop();
@@ -23,7 +29,12 @@ test('the app starts on a free port and stops with its children', async () => {
 
 test('an app that never answers says so; stop twice is fine', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'igor-app-'));
-  const app = startApp('true', dir, 'http://localhost:3000/', join(dir, 'log'));
+  const app = await startApp(
+    'true',
+    dir,
+    'http://localhost:3000/',
+    join(dir, 'log'),
+  );
   expect(await isAnswering(app.url, 500)).toBe(false);
   app.stop();
   app.stop();
@@ -49,4 +60,10 @@ test('each page is loaded and shot through the DevTools protocol', async () => {
     'shot of http://localhost:4567/',
     'shot of http://localhost:4567/settings',
   ]);
+});
+
+test('a wait that runs long says what took too long', async () => {
+  await expect(
+    within(new Promise(() => undefined), 10, 'loading /'),
+  ).rejects.toThrow('loading / took over 0.01 s');
 });

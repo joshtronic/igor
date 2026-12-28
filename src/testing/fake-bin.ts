@@ -1,15 +1,8 @@
-import { afterAll } from 'bun:test';
-import {
-  chmodSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const made: string[] = [];
+export const made: string[] = [];
 
 export function fakeBin(
   name: string,
@@ -37,12 +30,3 @@ export function fakeBin(
 export function fakeChromium(): string {
   return fakeBin('chromium', false)[0];
 }
-
-afterAll(() => {
-  for (const dir of made.splice(0)) {
-    rmSync(dir, {
-      force: true,
-      recursive: true,
-    });
-  }
-});

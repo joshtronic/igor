@@ -33,7 +33,7 @@ async function captured(
   mkdirSync(outDir, {
     recursive: true,
   });
-  const app = startApp(cfg.run, dir, visual.url, join(outDir, 'app.log'));
+  const app = await startApp(cfg.run, dir, visual.url, join(outDir, 'app.log'));
   using stop = new DisposableStack();
   stop.defer(app.stop);
   if (!(await isAnswering(app.url, answerMs, app.hasExited))) {
