@@ -12,6 +12,7 @@ export const areas = [
   'runner',
   'session',
   'store',
+  'visual',
   'workflow',
 ] as const;
 

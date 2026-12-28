@@ -18,6 +18,10 @@ import { createItem, move } from '../item/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
+import { fakeBin } from './fake-bin.ts';
+
+export { fakeChromium } from './fake-bin.ts';
+
 import type { Outcome, Workflow } from '../workflow/index.ts';
 
 export type Scratch = {
@@ -195,15 +199,7 @@ function callOf(value: unknown): GhCall {
 }
 
 export function fakeGh(): FakeGh {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'igor-gh-')));
-  repos.push(dir);
-  const fixture = join(import.meta.dir, '../demo/fake-gh.ts');
-  const bin = join(dir, 'gh');
-  writeFileSync(
-    bin,
-    `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "${dir}" "$@"\n`,
-  );
-  chmodSync(bin, 0o755);
+  const [bin, dir] = fakeBin('gh', true);
   const log = join(dir, 'calls.jsonl');
   return {
     bin,

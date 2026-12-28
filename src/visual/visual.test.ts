@@ -1,0 +1,52 @@
+import { expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fakeChromium } from '../testing/index.ts';
+import { onPort } from './app.ts';
+import { isAnswering, screenshots, startApp } from './index.ts';
+
+const server =
+  'Bun.serve({port: Number(process.env.PORT), fetch: () => new Response("")})';
+
+const serve = `"${process.execPath}" -e '${server}'`;
+
+test('the app starts on a free port and stops with its children', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'igor-app-'));
+  const app = startApp(serve, dir, 'http://localhost:3000/', join(dir, 'log'));
+  expect(app.url).not.toBe('http://localhost:3000/');
+  expect(await isAnswering(app.url)).toBe(true);
+  app.stop();
+  await Bun.sleep(200);
+  expect(await isAnswering(app.url, 500)).toBe(false);
+});
+
+test('an app that never answers says so; stop twice is fine', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'igor-app-'));
+  const app = startApp('true', dir, 'http://localhost:3000/', join(dir, 'log'));
+  expect(await isAnswering(app.url, 500)).toBe(false);
+  app.stop();
+  app.stop();
+});
+
+test('each page is loaded and shot through the DevTools protocol', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'igor-shots-'));
+  const base = onPort('http://localhost:3000/', 4_567);
+  const shots = await screenshots(
+    fakeChromium(),
+    base,
+    [
+      '/',
+      '/settings',
+    ],
+    dir,
+  );
+  expect(shots.map((s) => s.page)).toEqual([
+    '/',
+    '/settings',
+  ]);
+  expect(shots.map((s) => readFileSync(s.file, 'utf8'))).toEqual([
+    'shot of http://localhost:4567/',
+    'shot of http://localhost:4567/settings',
+  ]);
+});
