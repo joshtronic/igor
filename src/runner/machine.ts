@@ -14,6 +14,7 @@ import { mergeMessage, readConfig } from '../project/index.ts';
 import { buildProof } from '../proof/index.ts';
 import { changedSiblings, siblingGates } from './group.ts';
 import { moved, record, recorded, runCount } from './record.ts';
+import { passedOnBase, redGreen } from './red-green.ts';
 import type { Ctx, Worked } from './types.ts';
 
 function whyGate(gate: GateResult): string {
@@ -149,11 +150,21 @@ function gatesOf(value: unknown): GateResult[] {
 export function proofStep(ctx: Ctx): Worked {
   const { deps, item, project } = ctx;
   const diff = diffStat(project.path, `origin/${ctx.base}`, branchOf(item));
-  const proof = buildProof('low', gatesOf(item.artifacts.gates), diff);
+  const seq = runCount(deps.store, item.id) + 1;
+  const logDir = join(deps.stateDir, 'logs', String(item.id), `${seq}-proof`);
+  const proven = redGreen(ctx, logDir);
+  const proof = buildProof('low', gatesOf(item.artifacts.gates), diff, proven);
   settle(deps.store, ctx.workflow, item.id, proof);
+  const reason = passedOnBase(proven);
+  const outcome = reason === undefined ? 'success' : 'fail';
   record(ctx, {
+    outcome,
     ok: true,
-    outcome: 'success',
+    ...(reason === undefined
+      ? {}
+      : {
+          reason,
+        }),
   });
-  return moved(ctx, 'success');
+  return moved(ctx, outcome, reason);
 }

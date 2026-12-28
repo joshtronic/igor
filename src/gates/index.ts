@@ -104,3 +104,15 @@ export function runFast(
     out: `${ran.stdout.toString()}${ran.stderr.toString()}`.trim(),
   };
 }
+
+export function withFiles(gate: Command, files: string[]): Command {
+  const [shell = 'sh', flag = '-c', line = ''] = gate.cmd;
+  return {
+    cmd: [
+      shell,
+      flag,
+      `${line} ${files.map(quoted).join(' ')}`,
+    ],
+    name: gate.name,
+  };
+}

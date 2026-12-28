@@ -1,6 +1,20 @@
 import type { GateResult } from '../gates/index.ts';
 import type { DiffStat } from '../git/index.ts';
 
+export type Leg = {
+  exitCode: number | null;
+  log: string;
+  name: string;
+  ok: boolean;
+};
+
+export type RedGreen = {
+  added: string[];
+  base: Leg | null;
+  head: Leg;
+  tests: string[];
+};
+
 export type Proof = {
   added: number;
   files: number;
@@ -9,6 +23,7 @@ export type Proof = {
     ok: boolean;
   }[];
   gatesPassed: boolean;
+  redGreen: RedGreen | string;
   removed: number;
   testFiles: string[];
   tier: 'low';
@@ -18,8 +33,10 @@ export function buildProof(
   tier: 'low',
   gates: GateResult[],
   diff: DiffStat,
+  redGreen: RedGreen | string,
 ): Proof {
   return {
+    redGreen,
     tier,
     added: diff.added,
     files: diff.files,
