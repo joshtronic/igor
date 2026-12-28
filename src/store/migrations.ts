@@ -1,9 +1,11 @@
 import type { Database } from 'bun:sqlite';
 import { IgorError } from '../errors/index.ts';
 import initial from './migrations/001-initial.sql' with { type: 'text' };
+import groups from './migrations/002-groups.sql' with { type: 'text' };
 
 const migrations = [
   initial,
+  groups,
 ];
 
 export function migrate(db: Database): void {
