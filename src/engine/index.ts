@@ -18,6 +18,7 @@ export type RunRequest = {
     command: string;
   };
   dirs?: string[];
+  model?: string;
 };
 
 export type Outcome =
