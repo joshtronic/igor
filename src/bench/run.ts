@@ -16,6 +16,7 @@ export type BenchDeps = {
   label: string;
   logDir: string;
   repo: string;
+  gradeTimeoutMs?: number;
   now?: () => Date;
 };
 
@@ -65,7 +66,10 @@ function didPass(deps: BenchDeps, dir: string, task: Task): boolean {
   };
   const logs = join(deps.logDir, String(task.number));
   return (
-    back !== undefined && runGates(cfg, dir, logs).every((gate) => gate.ok)
+    back !== undefined
+    && runGates(cfg, dir, logs, deps.gradeTimeoutMs ?? benchTimeoutMs).every(
+      (gate) => gate.ok,
+    )
   );
 }
 

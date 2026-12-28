@@ -37,8 +37,12 @@ function runOne(
       stderr: 'pipe',
       stdout: 'pipe',
     });
-    writeFileSync(log, `${ran.stdout.toString()}${ran.stderr.toString()}`);
     const timedOut = ran.exitedDueToTimeout === true;
+    const stopped = timedOut ? `\ntimed out after ${timeout / 1_000}s\n` : '';
+    writeFileSync(
+      log,
+      `${ran.stdout.toString()}${ran.stderr.toString()}${stopped}`,
+    );
     return {
       ...result,
       timedOut,
