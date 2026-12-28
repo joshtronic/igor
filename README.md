@@ -24,6 +24,9 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/ins
 missing; the installer runs it last. Claude is the default engine;
 `igor engine pi` switches the machine to pi, which also needs Node
 22.19+, pi itself and, on Linux, bubblewrap for its sandbox.
+`igor model <build|review|session> <provider/model>` picks the model
+for each role on the machine (`default` goes back to the engine's own);
+any model pi can reach works, local ones in Ollama included.
 
 Igor works on GitHub as `gh` is signed in, unless the machine has a
 GitHub App: download the App's private key, `chmod 600` it, and run
