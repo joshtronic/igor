@@ -1,43 +1,18 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import type { RunResult } from '../engine/index.ts';
-import { itemState, move } from '../item/index.ts';
+import { itemState } from '../item/index.ts';
 import { git, hook } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
-import type { Script, World } from './world.ts';
 import {
-  builds,
-  createWorld,
-  registered,
-  step,
-  stuck,
-  toBuild,
-  toReview,
-} from './world.ts';
-
-function grouped(): {
-  api: string;
-  world: World;
-} {
-  const world = createWorld();
-  const api = registered(world.store);
-  world.store.joinGroup(api.projectId, 1);
-  return {
-    world,
-    api: api.repo,
-  };
-}
-
-function writesApi(file: string, text: string): Script {
-  return {
-    build: (req): RunResult => {
-      const [dir = ''] = req.dirs ?? [];
-      writeFileSync(join(dir, file), text);
-      return builds(req);
-    },
-  };
-}
+  approvedAcross,
+  bouncedTo,
+  builtAcross,
+  grouped,
+  writesApi,
+} from './group-world.ts';
+import type { Script, World } from './world.ts';
+import { step, stuck, toBuild, toReview } from './world.ts';
 
 async function triedAgain(world: World, script: Script): Promise<string> {
   await toBuild(world);
@@ -91,14 +66,13 @@ function failsItsGates(repo: string): void {
 }
 
 test("a group's gates run in each repo the build changed", async () => {
-  const { api, world } = grouped();
+  const { api, world } = await builtAcross();
   failsItsGates(api);
-  await toBuild(world);
-  await world.work(writesApi('api.txt', 'endpoint\n'));
   await world.work();
-  const item = itemState(world.store, changeWorkflow, world.itemId);
-  expect(item.step).toBe('build');
-  expect(item.bounced?.reason).toBe(`${basename(api)}: tests (exit 1)`);
+  expect(bouncedTo(world)).toEqual({
+    reason: `${basename(api)}: tests (exit 1)`,
+    step: 'build',
+  });
 });
 
 test('a group item opens a linked PR in each repo it changed', async () => {
@@ -148,22 +122,6 @@ test("another repo's push failing stops the item at pr", async () => {
   expect(stuck(world)).toContain('api push says no');
 });
 
-async function approvedAcross(): Promise<{
-  api: string;
-  part: string;
-  world: World;
-}> {
-  const { api, world } = grouped();
-  await toReview(world, writesApi('api.txt', 'endpoint\n'));
-  const [part = ''] = world.seen.at(-1)?.dirs ?? [];
-  move(world.store, changeWorkflow, world.itemId, 'approve');
-  return {
-    api,
-    part,
-    world,
-  };
-}
-
 test("a group item merges each repo's PR before its own", async () => {
   const { api, part, world } = await approvedAcross();
   await world.work();
@@ -179,9 +137,9 @@ test("a group item merges each repo's PR before its own", async () => {
 
 async function sentBack(world: World): Promise<string | undefined> {
   await world.work();
-  const item = itemState(world.store, changeWorkflow, world.itemId);
-  expect(item.step).toBe('review');
-  return item.bounced?.reason;
+  const back = bouncedTo(world);
+  expect(back.step).toBe('review');
+  return back.reason;
 }
 
 test("a part's failing checks send the item back to review", async () => {
