@@ -32,6 +32,11 @@ export type Made = {
   local?: string;
 };
 
+export type Spent = {
+  seconds: number;
+  tokens: number;
+};
+
 export type Ctx = {
   base: string;
   cfg: ProjectConfig;
@@ -41,4 +46,5 @@ export type Ctx = {
   project: Project;
   workflow: Workflow;
   made?: Made;
+  spent?: Spent;
 };
