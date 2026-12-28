@@ -1,5 +1,5 @@
 import { mergePr, prChecks } from '../forge/index.ts';
-import { branchOf, headOf } from '../git/index.ts';
+import { branchOf, fetchBase, hasBase, headOf } from '../git/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Part } from './group.ts';
@@ -71,6 +71,24 @@ function prOf(ctx: Ctx): {
   };
 }
 
+function partsBehind(ctx: Ctx, parts: Part[]): Worked | undefined {
+  const branch = branchOf(ctx.item);
+  const stale = parts.find((part) => {
+    fetchBase(part.repo, part.main);
+    return !hasBase(part.repo, branch, part.main);
+  });
+  if (!stale) {
+    return undefined;
+  }
+  const reason = `${stale.name}: ${stale.main} moved; bringing it up to date`;
+  record(ctx, {
+    reason,
+    ok: true,
+    outcome: 'behind',
+  });
+  return moved(ctx, 'behind', reason);
+}
+
 function partsWaiting(
   ctx: Ctx,
   bin: string,
@@ -116,6 +134,7 @@ export function shipStep(ctx: Ctx): Worked {
   const held =
     waitOnBelow(ctx, (b) => b.step === 'done', ' to merge')
     ?? behind(ctx, branch)
+    ?? partsBehind(ctx, parts)
     ?? partsWaiting(ctx, bin, parts)
     ?? waiting(ctx, pr.number, bin)
     ?? unmerged(ctx, bin, parts);
