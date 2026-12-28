@@ -5,6 +5,7 @@ import { IgorError } from '../errors/index.ts';
 export const gateRoles = [
   'install',
   'fast',
+  'run',
   'lint',
   'types',
   'tests',
@@ -188,10 +189,15 @@ export function writeGates(repo: string, gates: Gates): void {
   writeFileSync(path, withGates(text, gates));
 }
 
+const notGates: GateRole[] = [
+  'fast',
+  'run',
+];
+
 export function gateCommands(gates: Gates): Command[] {
   return gateRoles.flatMap((role) => {
     const command = gates[role];
-    return role === 'fast' || command === undefined
+    return notGates.includes(role) || command === undefined
       ? []
       : [
           {
@@ -209,9 +215,15 @@ export function gateCommands(gates: Gates): Command[] {
 export function gatesConfig(repo: string): {
   gates: Command[];
   fast?: string;
+  run?: string;
 } {
   const gates = readGates(repo);
   return {
+    ...(gates.run === undefined
+      ? {}
+      : {
+          run: gates.run,
+        }),
     ...(gates.fast === undefined
       ? {}
       : {

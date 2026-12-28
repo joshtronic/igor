@@ -67,3 +67,55 @@ test('readConfig reads checks, and names a bad one', () => {
   );
   expect(() => readConfig(repo)).toThrow(`${configFile(repo)}: bad checks`);
 });
+
+test('readConfig takes the run gate apart from the gates', () => {
+  const repo = scratchRepo();
+  writeAgents(repo, [
+    'run: bun dev',
+    'tests: bun test',
+  ]);
+  writeConfigFile(repo, JSON.stringify(goodConfig));
+  const cfg = readConfig(repo);
+  expect(cfg.run).toBe('bun dev');
+  expect(cfg.gates.map((g) => g.name)).toEqual([
+    'tests',
+  ]);
+});
+
+test('readConfig reads visual, and names a bad one', () => {
+  const repo = scratchRepo();
+  writeAgents(repo, []);
+  const visual = {
+    pages: [
+      '/',
+    ],
+    url: 'http://localhost:3000',
+  };
+  writeConfigFile(
+    repo,
+    JSON.stringify({
+      ...goodConfig,
+      visual,
+    }),
+  );
+  expect(readConfig(repo).visual).toEqual(visual);
+  writeConfigFile(
+    repo,
+    JSON.stringify({
+      ...goodConfig,
+      visual: {
+        pages: [],
+        url: 'http://localhost:3000',
+      },
+    }),
+  );
+  expect(() => readConfig(repo)).toThrow(`${configFile(repo)}: bad visual`);
+  writeConfigFile(
+    repo,
+    JSON.stringify({
+      ...goodConfig,
+      visual: 'yes',
+    }),
+  );
+  expect(() => readConfig(repo)).toThrow(`${configFile(repo)}: bad visual`);
+});
