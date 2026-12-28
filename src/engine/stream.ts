@@ -35,11 +35,27 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function usageOf(result: Record<string, unknown>): Parsed['usage'] {
+function toolErrorsOf(all: Record<string, unknown>[]): number {
+  return all
+    .filter((e) => e.type === 'user' && isRecord(e.message))
+    .flatMap((e) => {
+      const content = isRecord(e.message) ? e.message.content : undefined;
+      return Array.isArray(content) ? content : [];
+    })
+    .filter((c) => isRecord(c) && c.type === 'tool_result' && c.is_error)
+    .length;
+}
+
+function usageOf(
+  result: Record<string, unknown>,
+  all: Record<string, unknown>[],
+): Parsed['usage'] {
   const usage = isRecord(result.usage) ? result.usage : {};
   return {
     inputTokens: Number(usage.input_tokens) || 0,
     outputTokens: Number(usage.output_tokens) || 0,
+    toolErrors: toolErrorsOf(all),
+    turns: Number(result.num_turns) || 0,
   };
 }
 
@@ -62,7 +78,7 @@ export function parseStream(lines: string[], note: Note): Parsed {
       result: 'crash',
     };
   }
-  const usage = usageOf(result);
+  const usage = usageOf(result, all);
   const reason = text(result.result);
   const retryAt = resetOf(all);
   if (retryAt) {
