@@ -5,6 +5,7 @@ import {
   commitWork,
   conflictsLeft,
   createWorktree,
+  fetchBase,
   rulesChanged,
   rulesRefusal,
 } from '../git/index.ts';
@@ -96,6 +97,7 @@ function pushbacksOf(artifact: unknown): BuildPushbacks {
 
 function workdir(ctx: Ctx): string {
   const { deps, item, project } = ctx;
+  fetchBase(project.path, ctx.base);
   return createWorktree(project.path, deps.stateDir, item, `origin/${ctx.base}`)
     .path;
 }
