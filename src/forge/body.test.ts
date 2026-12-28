@@ -165,3 +165,35 @@ test('the proof row names each other repo', () => {
       + 'api: no new tests |',
   );
 });
+
+test('the review row gives the grade and where each note is', () => {
+  const lenses = [
+    {
+      grade: 'A',
+      lens: 'fit',
+      notes: [
+        {
+          file: 'src/a.ts',
+          line: 4,
+          note: 'a nit',
+        },
+      ],
+    },
+  ];
+  expect(
+    prBody(1, {
+      grade: {
+        lenses,
+        grade: 'A',
+      },
+    }),
+  ).toContain('| Review | grade A · 1 note (src/a.ts:4) |');
+  expect(
+    prBody(1, {
+      grade: {
+        grade: 'A',
+        lenses: [],
+      },
+    }),
+  ).toContain('| Review | grade A · no notes |');
+});

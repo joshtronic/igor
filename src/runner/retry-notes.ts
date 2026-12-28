@@ -34,6 +34,34 @@ function gateNotes(item: ItemState): string[] {
   ];
 }
 
+function gradeNotes(item: ItemState): string[] {
+  const graded = isRecord(item.artifacts.grade) ? item.artifacts.grade : {};
+  const lenses = Array.isArray(graded.lenses) ? graded.lenses : [];
+  if (
+    item.step !== 'build'
+    || graded.grade === undefined
+    || graded.grade === 'A'
+  ) {
+    return [];
+  }
+  return [
+    '',
+    `The reviewers graded your last build ${String(graded.grade)}. `
+      + 'Fix what they found:',
+    ...lenses
+      .filter(isRecord)
+      .flatMap((lens) =>
+        (Array.isArray(lens.notes) ? lens.notes : [])
+          .filter(isRecord)
+          .map(
+            (n) =>
+              `- ${String(lens.lens)}, ${String(n.file)}:${String(n.line)}: `
+              + String(n.note),
+          ),
+      ),
+  ];
+}
+
 function hookNote(store: Store, item: ItemState): string[] {
   const last = runsAt(store, item).at(-1);
   if (last?.outcome !== 'hook_failed') {
@@ -66,6 +94,7 @@ function conflictNote(store: Store, item: ItemState): string[] {
 export function failureNotes(store: Store, item: ItemState): string[] {
   return [
     ...gateNotes(item),
+    ...gradeNotes(item),
     ...hookNote(store, item),
     ...conflictNote(store, item),
   ];

@@ -5,6 +5,7 @@ import type { Outcome, Workflow } from '../workflow/index.ts';
 const senders: Record<string, string> = {
   approve: 'operator',
   gates: 'gate',
+  grade: 'reviewer',
   pr: 'ci',
   review: 'operator',
   ship: 'ci',
