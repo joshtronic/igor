@@ -53,9 +53,19 @@
         "type": "feature"
       },
       "next": {
-        "success": "done"
+        "success": "done",
+        "green": "land"
       },
       "artifact": "feature"
+    },
+    {
+      "name": "land",
+      "actor": {
+        "type": "operator"
+      },
+      "next": {
+        "approve": "feature"
+      }
     },
     {
       "name": "gates",
