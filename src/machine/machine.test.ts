@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseJson } from '../json/index.ts';
-import { readPermissions, writePermissions } from './index.ts';
+import { readGithubApp, readPermissions, writePermissions } from './index.ts';
 
 function configDir(): string {
   return join(mkdtempSync(join(tmpdir(), 'igor-machine-')), 'config');
@@ -47,4 +47,18 @@ test('a config that is not an object is refused', () => {
   writePermissions(dir, 'auto');
   writeFileSync(join(dir, 'config.json'), '[]');
   expect(() => readPermissions(dir)).toThrow('must hold a JSON object');
+});
+
+test('the GitHub App is read from the config, if there is one', () => {
+  const dir = configDir();
+  expect(readGithubApp(dir)).toBeUndefined();
+  writePermissions(dir, 'auto');
+  const file = join(dir, 'config.json');
+  writeFileSync(file, '{"githubApp":{"id":"123","key":"/keys/app.pem"}}');
+  expect(readGithubApp(dir)).toEqual({
+    id: '123',
+    key: '/keys/app.pem',
+  });
+  writeFileSync(file, '{"githubApp":{"id":123}}');
+  expect(() => readGithubApp(dir)).toThrow('githubApp must be');
 });

@@ -179,3 +179,23 @@ export function forgeEnv(
     ...tokenVars(tokenOf(app, owner, now)),
   };
 }
+
+export type Signed =
+  | {
+      env: Record<string, string | undefined>;
+    }
+  | {
+      error: string;
+    };
+
+export function signedEnv(dir: string): Signed {
+  try {
+    return {
+      env: forgeEnv(dir),
+    };
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}

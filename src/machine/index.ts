@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
+import type { GithubApp } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { dirsOf } from './dirs.ts';
 
@@ -115,6 +116,23 @@ export const { read: readEngine, write: writeEngine } = machineSetting(
   checkEngine,
   'claude',
 );
+
+export function readGithubApp(configDir: string): GithubApp | undefined {
+  const app = readSetting(configDir, 'githubApp');
+  if (app === undefined) {
+    return undefined;
+  }
+  if (!isRecord(app) || typeof app.id !== 'string' || !app.key) {
+    throw new IgorError(
+      'machine',
+      'githubApp must be {"id": "<App ID>", "key": "<private key file>"}',
+    );
+  }
+  return {
+    id: app.id,
+    key: String(app.key),
+  };
+}
 
 export function configDirOf(): string {
   return dirsOf(process.env, homedir()).config;
