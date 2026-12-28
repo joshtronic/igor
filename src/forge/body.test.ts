@@ -225,3 +225,28 @@ test('the coverage row counts the changed lines covered', () => {
     '| Coverage | no coverage report set |',
   ]);
 });
+
+test('the clones row names each copy the change adds', () => {
+  const rows = [
+    [
+      {
+        at: 'a.py:3',
+        from: 'b.py:9',
+      },
+    ],
+    [],
+  ].map((clones) =>
+    prBody(1, {
+      proof: {
+        ...proof,
+        clones,
+      },
+    })
+      .split('\n')
+      .find((line) => line.startsWith('| Clones')),
+  );
+  expect(rows).toEqual([
+    '| Clones | a.py:3 copies b.py:9 |',
+    '| Clones | no copied code |',
+  ]);
+});

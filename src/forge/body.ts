@@ -128,6 +128,16 @@ function coverageRow(coverage: unknown): string | undefined {
         + `(${Math.round((covered / tracked) * 100)}%)`;
 }
 
+function clonesRow(clones: unknown): string | undefined {
+  if (!Array.isArray(clones)) {
+    return undefined;
+  }
+  const copies = records(clones).map(
+    (c) => `${String(c.at)} copies ${String(c.from)}`,
+  );
+  return copies.length === 0 ? 'no copied code' : copies.join(' · ');
+}
+
 function gatesRow(proof: Record<string, unknown>): string {
   return records(proof.gates)
     .map((g) => `${String(g.name)} ${g.ok === true ? '✅' : '❌'}`)
@@ -155,6 +165,10 @@ function provenRows(proof: unknown): [
         [
           'Coverage',
           coverageRow(proof.coverage),
+        ],
+        [
+          'Clones',
+          clonesRow(proof.clones),
         ],
       ]
     : [];
