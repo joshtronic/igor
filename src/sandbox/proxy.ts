@@ -122,6 +122,7 @@ function closer(servers: Server[], open: Set<Socket>): () => Promise<void> {
 }
 
 function listening(server: Server, where: number | string): Promise<number> {
+  server.unref();
   return new Promise((ready) => {
     function done(): void {
       const address = server.address();
