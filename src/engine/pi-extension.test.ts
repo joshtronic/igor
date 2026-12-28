@@ -182,3 +182,35 @@ test('a fenced run keeps the hook refusal over the fence', async () => {
   });
   expect(input.command).toBe('ls');
 });
+
+test('a run that stops unsubmitted is asked once to submit', async () => {
+  const loaded = await load({});
+  const asked = await fire(loaded, 'agent_before_settle', {
+    entries: [],
+  });
+  expect(asked).toMatchObject({
+    continue: true,
+    entries: [
+      {
+        content: expect.stringContaining('without calling submit_result'),
+        type: 'custom_message',
+      },
+    ],
+  });
+  expect(await fire(loaded, 'agent_before_settle')).toBeUndefined();
+});
+
+test('a run that submitted, or ran out of turns, is not asked', async () => {
+  const submitted = await load({});
+  await fire(submitted, 'tool_call', {
+    input: {},
+    toolName: 'submit_result',
+  });
+  expect(await fire(submitted, 'agent_before_settle')).toBeUndefined();
+  const spent = await load({
+    maxTurns: 1,
+  });
+  await fire(spent, 'turn_start');
+  await fire(spent, 'turn_start');
+  expect(await fire(spent, 'agent_before_settle')).toBeUndefined();
+});
