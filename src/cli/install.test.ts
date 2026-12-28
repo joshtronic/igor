@@ -92,7 +92,11 @@ type Ran = {
   out: string;
 };
 
-function install(kit: Box, version = 'v9.9.9'): Ran {
+function install(
+  kit: Box,
+  version = 'v9.9.9',
+  extra: Record<string, string> = {},
+): Ran {
   const ran = Bun.spawnSync(
     [
       '/bin/bash',
@@ -104,6 +108,7 @@ function install(kit: Box, version = 'v9.9.9'): Ran {
         IGOR_ARCHIVE: `file://${kit.archive}`,
         IGOR_VERSION: version,
         PATH: kit.bin,
+        ...extra,
       },
     },
   );
@@ -175,4 +180,29 @@ test('install says to add its folder when the PATH lacks it', () => {
   const ran = install(box());
   expect(ran.out).toContain('Add ');
   expect(ran.out).toContain('/.local/bin to your PATH');
+});
+
+test('IGOR_ENGINE=pi sets the engine and never installs Claude Code', () => {
+  const kit = box([
+    'bun',
+    'curl',
+    'gh',
+    'git',
+    'mkdir',
+    'mktemp',
+    'cp',
+    'rm',
+    'chmod',
+    'tar',
+    'tmux',
+    'gzip',
+    'sed',
+    'cat',
+  ]);
+  const ran = install(kit, 'v9.9.9', {
+    IGOR_ENGINE: 'pi',
+  });
+  expect(ran.out).toContain('igor ran: engine pi');
+  expect(ran.out).not.toContain('Installing Claude Code');
+  expect(ran.out).toContain('igor ran: doctor');
 });
