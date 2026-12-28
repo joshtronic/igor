@@ -30,7 +30,7 @@ test('a group build gets a worktree in each other repo', async () => {
   const [dir = ''] = seen?.dirs ?? [];
   expect(seen?.context).toContain(`Other repos in this project`);
   expect(seen?.context).toContain(dir);
-  expect(seen?.cut).toBeUndefined();
+  expect(seen?.cut?.command).toEndWith(' --group');
   expect(git(dir, 'log', '-1', '--format=%s')).toBe(
     'feat: add a dark mode toggle',
   );

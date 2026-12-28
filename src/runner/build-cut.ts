@@ -9,11 +9,12 @@ const buildTimeoutMs = 2 * 60 * 60 * 1_000;
 
 const buildMaxTurns = 200;
 
-export function cutRequest(ctx: Ctx): Partial<RunRequest> {
+export function cutRequest(ctx: Ctx, isGroup: boolean): Partial<RunRequest> {
   const igor = ctx.deps.self ?? 'igor';
+  const hook = `${igor} hook --item ${ctx.item.id} --base ${ctx.base}`;
   return {
     cut: {
-      command: `${igor} hook --item ${ctx.item.id} --base ${ctx.base}`,
+      command: isGroup ? `${hook} --group` : hook,
     },
     maxTurns: buildMaxTurns,
     timeoutMs: buildTimeoutMs,

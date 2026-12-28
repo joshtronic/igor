@@ -1,88 +1,8 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createItem } from '../item/index.ts';
 import { parseJson } from '../json/index.ts';
-import { initProject } from '../project/index.ts';
-import type { Store } from '../store/index.ts';
-import { openStore } from '../store/index.ts';
-import { buildWorktree, scratchRepo, withOrigin } from '../testing/index.ts';
-import { hook } from './hook.ts';
-
-type World = {
-  itemId: number;
-  repo: string;
-  stateDir: string;
-  store: Store;
-};
-
-function createWorld(): World {
-  const stateDir = mkdtempSync(join(tmpdir(), 'igor-hook-'));
-  const store = openStore(stateDir);
-  const repo = withOrigin(scratchRepo());
-  const project = initProject(store, repo, {}, 'github');
-  return {
-    repo,
-    stateDir,
-    store,
-    itemId: createItem(store, project.id, 'Add a dark mode'),
-  };
-}
-
-type Heard = {
-  code: number;
-  err: string;
-  out: string;
-};
-
-function slicing(world: World): string {
-  return buildWorktree(world.repo, world.stateDir, world.itemId);
-}
-
-function lines(count: number): string {
-  return Array.from(
-    {
-      length: count,
-    },
-    (_, i) => `line ${i}\n`,
-  ).join('');
-}
-
-async function heard(
-  world: World,
-  kind: string,
-  input: unknown,
-): Promise<Heard> {
-  const out: string[] = [];
-  const err: string[] = [];
-  const code = await hook({
-    args: [
-      '--item',
-      String(world.itemId),
-      '--base',
-      'main',
-      kind,
-    ],
-    env: {
-      configDir: world.stateDir,
-      cwd: world.repo,
-      stateDir: world.stateDir,
-    },
-    io: {
-      err: (line) => err.push(line),
-      out: (line) => out.push(line),
-      sleep: () => Promise.resolve(),
-      stdin: () => Promise.resolve(JSON.stringify(input)),
-    },
-    store: world.store,
-  });
-  return {
-    code,
-    err: err.join('\n'),
-    out: out.join('\n'),
-  };
-}
+import { createWorld, heard, lines, slicing } from './hook-world.ts';
 
 test('edit is refused past 400 lines since the last cut', async () => {
   const world = createWorld();
@@ -204,4 +124,36 @@ test("edit refuses a build's change to the project's rules", async () => {
       })
     ).code,
   ).toBe(0);
+});
+
+test("warn runs the repo's fast gate on the file just written", async () => {
+  const world = createWorld({
+    fast: 'grep -q fine {files}',
+  });
+  const cwd = slicing(world);
+  const file = join(cwd, 'a.txt');
+  writeFileSync(file, 'fine\n');
+  const quiet = await heard(world, 'warn', {
+    cwd,
+    tool_input: {
+      file_path: file,
+    },
+  });
+  expect(quiet.out).toBe('');
+  writeFileSync(file, 'bad\n');
+  const said = parseJson(
+    (
+      await heard(world, 'warn', {
+        cwd,
+        tool_input: {
+          file_path: file,
+        },
+      })
+    ).out,
+    'warn',
+  );
+  expect(said).toMatchObject({
+    decision: 'block',
+    reason: expect.stringContaining('The fast gate failed on a.txt'),
+  });
 });
