@@ -53,7 +53,7 @@ function runOne(
 }
 
 export function runGates(
-  cfg: ProjectConfig,
+  cfg: Pick<ProjectConfig, 'checks' | 'gates'>,
   worktree: string,
   logDir: string,
   timeoutMs = 600_000,
