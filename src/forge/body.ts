@@ -95,6 +95,14 @@ function proofRow(redGreen: unknown): string {
     : `${named}: ${verb(count, 'fail')} on base ❌ → ${head}`;
 }
 
+function proofRows(proof: Record<string, unknown>): string {
+  const parts = isRecord(proof.parts) ? Object.entries(proof.parts) : [];
+  return [
+    proofRow(proof.redGreen),
+    ...parts.map(([name, part]) => `${name}: ${proofRow(part)}`),
+  ].join(' · ');
+}
+
 function gatesRow(proof: Record<string, unknown>): string {
   return records(proof.gates)
     .map((g) => `${String(g.name)} ${g.ok === true ? '✅' : '❌'}`)
@@ -120,7 +128,7 @@ export function scorecard(artifacts: PrArtifacts, ci: string): string[] {
           ],
           [
             'Proof',
-            proofRow(proof.redGreen),
+            proofRows(proof),
           ],
         ]
       : []),

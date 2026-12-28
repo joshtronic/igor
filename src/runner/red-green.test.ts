@@ -6,7 +6,14 @@ import { itemState } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import { writeAgents } from '../testing/index.ts';
 import type { Script, World } from './world.ts';
-import { builds, createWorld, step, toBuild, workflow } from './world.ts';
+import {
+  builds,
+  createWorld,
+  lastMove,
+  step,
+  toBuild,
+  workflow,
+} from './world.ts';
 
 const tested: Script = {
   build: (req: RunRequest): RunResult => {
@@ -59,13 +66,7 @@ test('a new test that passes on the base code goes back to build', async () => {
     },
   });
   expect(step(world)).toBe('build');
-  const moved = world.store
-    .events({
-      itemId: world.itemId,
-    })
-    .filter((e) => e.type === 'item.moved')
-    .at(-1);
-  expect(JSON.stringify(moved?.data)).toContain(
+  expect(lastMove(world)).toContain(
     'new tests pass on the base code: a.test.txt',
   );
 });
