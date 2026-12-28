@@ -15,7 +15,7 @@ import {
 
 export { addedLines } from './added-lines.ts';
 export { isRuleFile, rulesChanged, rulesRefusal } from './rules.ts';
-export { changedLines } from './size.ts';
+export { changedLines, isLockFile } from './size.ts';
 export type { TestFiles } from './test-files.ts';
 export { testsIn } from './test-files.ts';
 export type { Updated };
