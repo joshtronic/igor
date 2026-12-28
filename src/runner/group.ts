@@ -2,14 +2,18 @@ import { join } from 'node:path';
 import type { GateResult } from '../gates/index.ts';
 import { runGates } from '../gates/index.ts';
 import {
+  branchOf,
   commitWork,
   createWorktree,
+  deleteBranch,
   fetchBase,
   gitOutput,
+  removeWorktree,
   rulesChanged,
   rulesRefusal,
   worktreeOf,
 } from '../git/index.ts';
+import { isRecord } from '../json/index.ts';
 import { groupOf, readConfig } from '../project/index.ts';
 import type { Ctx } from './types.ts';
 
@@ -20,22 +24,58 @@ export type Sibling = {
   repo: string;
 };
 
-export function siblingsOf(ctx: Ctx): Sibling[] {
+function placesOf(ctx: Ctx): Sibling[] {
   const { deps, item, project } = ctx;
   return groupOf(deps.store, project)
     .filter((other) => other.id !== project.id)
-    .map((other) => {
-      const main = readConfig(other.path, deps.configDir).defaultBranch;
-      fetchBase(other.path, main);
-      const path = `${worktreeOf(deps.stateDir, item.id)}-repo-${other.name}`;
-      createWorktree(other.path, deps.stateDir, item, `origin/${main}`, path);
-      return {
-        main,
-        path,
-        name: other.name,
-        repo: other.path,
-      };
-    });
+    .map((other) => ({
+      main: readConfig(other.path, deps.configDir).defaultBranch,
+      name: other.name,
+      path: `${worktreeOf(deps.stateDir, item.id)}-repo-${other.name}`,
+      repo: other.path,
+    }));
+}
+
+export function siblingsOf(ctx: Ctx): Sibling[] {
+  return placesOf(ctx).map((sibling) => {
+    fetchBase(sibling.repo, sibling.main);
+    createWorktree(
+      sibling.repo,
+      ctx.deps.stateDir,
+      ctx.item,
+      `origin/${sibling.main}`,
+      sibling.path,
+    );
+    return sibling;
+  });
+}
+
+export function cleanUpSiblings(ctx: Ctx): void {
+  for (const sibling of placesOf(ctx)) {
+    removeWorktree(sibling.repo, sibling.path);
+    deleteBranch(sibling.repo, branchOf(ctx.item));
+  }
+}
+
+export type Part = Sibling & {
+  number: number;
+};
+
+export function partsOf(ctx: Ctx): Part[] {
+  const pr = ctx.item.artifacts.pr;
+  const repos = isRecord(pr) && Array.isArray(pr.repos) ? pr.repos : [];
+  const listed = repos.filter(isRecord);
+  return placesOf(ctx).flatMap((sibling) => {
+    const found = listed.find((r) => r.name === sibling.name);
+    return found
+      ? [
+          {
+            ...sibling,
+            number: Number(found.number),
+          },
+        ]
+      : [];
+  });
 }
 
 export function siblingNotes(siblings: Sibling[]): string[] {

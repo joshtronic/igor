@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { RunResult } from '../engine/index.ts';
-import { itemState } from '../item/index.ts';
+import { itemState, move } from '../item/index.ts';
 import { git, hook } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Script, World } from './world.ts';
@@ -146,4 +146,60 @@ test("another repo's push failing stops the item at pr", async () => {
   await atPr(world);
   await world.work();
   expect(stuck(world)).toContain('api push says no');
+});
+
+async function approvedAcross(): Promise<{
+  api: string;
+  part: string;
+  world: World;
+}> {
+  const { api, world } = grouped();
+  await toReview(world, writesApi('api.txt', 'endpoint\n'));
+  const [part = ''] = world.seen.at(-1)?.dirs ?? [];
+  move(world.store, changeWorkflow, world.itemId, 'approve');
+  return {
+    api,
+    part,
+    world,
+  };
+}
+
+test("a group item merges each repo's PR before its own", async () => {
+  const { api, part, world } = await approvedAcross();
+  await world.work();
+  expect(step(world)).toBe('done');
+  const merged = world.gh.calls().filter((c) => c.args[1] === 'merge');
+  expect(merged.map((c) => c.cwd)).toEqual([
+    api,
+    world.repo,
+  ]);
+  expect(existsSync(part)).toBe(false);
+  expect(git(api, 'branch', '--list', 'igor/1-*')).toBe('');
+});
+
+async function sentBack(world: World): Promise<string | undefined> {
+  await world.work();
+  const item = itemState(world.store, changeWorkflow, world.itemId);
+  expect(item.step).toBe('review');
+  return item.bounced?.reason;
+}
+
+test("a part's failing checks send the item back to review", async () => {
+  const { api, world } = await approvedAcross();
+  world.gh.reply(
+    'pr checks',
+    JSON.stringify([
+      {
+        bucket: 'fail',
+        name: 'lint',
+      },
+    ]),
+  );
+  expect(await sentBack(world)).toBe(`${basename(api)}: checks failed: lint`);
+});
+
+test("a part's refused merge sends the item back to review", async () => {
+  const { api, world } = await approvedAcross();
+  world.gh.reply('pr merge', 'head moved', 1);
+  expect(await sentBack(world)).toBe(`${basename(api)}: head moved`);
 });
