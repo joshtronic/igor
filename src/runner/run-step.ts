@@ -23,6 +23,7 @@ import { withMade, withSpent } from './made.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
+import { isUntrimmed } from './trim.ts';
 import type { Ctx, Worked } from './types.ts';
 
 const summaryCap = 600;
@@ -183,6 +184,9 @@ function settled(
   settle(ctx.deps.store, ctx.workflow, ctx.item.id, trimmed(ran.artifact));
   if (artifact === 'build') {
     resolveFromBuild(ctx.deps.store, ctx.item.id, pushbacksOf(ran.artifact));
+  }
+  if (artifact === 'build' && isUntrimmed(ctx, cwd)) {
+    return finished(ctx, ran, 'nothing');
   }
   const isRevised =
     itemState(ctx.deps.store, ctx.workflow, ctx.item.id).proposed !== undefined;

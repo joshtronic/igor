@@ -12,6 +12,7 @@ export const outcomes = [
   'revise',
   'sliced',
   'go',
+  'nothing',
 ] as const;
 
 export type Outcome = (typeof outcomes)[number];

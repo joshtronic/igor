@@ -20,6 +20,7 @@ import { mergeMessage } from '../project/index.ts';
 import { openSettled } from './pr-step.ts';
 import { moved, record, recorded } from './record.ts';
 import { cleanUpItem } from './scratch.ts';
+import { hasTrim, trimChild } from './trim.ts';
 import type { Ctx, Worked } from './types.ts';
 
 const featureWaitMs = 60 * 1_000;
@@ -118,7 +119,7 @@ function syncChild(ctx: Ctx, files: string[]): Worked {
   const main = cfg.defaultBranch;
   const feature = featureBranchOf(item);
   const syncs = childrenOf(deps.store, ctx.workflow, item.id).filter(
-    (c) => c.family?.slice === null,
+    (c) => c.family?.slice === null && c.family.trim !== true,
   );
   const branch = `${branchOf(item)}-sync-${syncs.length + 1}`;
   branchAt(project.path, branch, `origin/${feature}`);
@@ -170,7 +171,8 @@ function keepCurrent(ctx: Ctx, children: ItemState[]): Worked | undefined {
   const main = cfg.defaultBranch;
   const feature = featureBranchOf(item);
   const isSyncing = children.some(
-    (c) => c.family?.slice === null && c.step !== 'done',
+    (c) =>
+      c.family?.slice === null && c.family.trim !== true && c.step !== 'done',
   );
   fetchBase(project.path, main);
   fetchBranch(project.path, feature);
@@ -208,7 +210,21 @@ export function featureStep(ctx: Ctx): Worked {
     (c) => c.step !== 'done' && c.abandoned === null,
   );
   const merged = `${children.length - open.length} of ${children.length}`;
-  return open.length > 0
-    ? wait(ctx, 'slices_open', `${merged} slices merged`)
-    : landed(ctx, children);
+  const [trim] = open.filter((c) => c.family?.trim === true);
+  if (open.length > 0) {
+    const why =
+      trim && open.length === 1
+        ? `#${trim.id} is trimming the feature`
+        : `${merged} slices merged`;
+    return wait(ctx, 'slices_open', why);
+  }
+  if (!hasTrim(ctx)) {
+    const id = trimChild(ctx);
+    return wait(
+      ctx,
+      'trimming',
+      `every slice merged; #${id} trims the feature`,
+    );
+  }
+  return landed(ctx, children);
 }

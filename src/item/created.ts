@@ -7,6 +7,7 @@ export type Family = {
   merges: string[];
   parent: number;
   slice: number | null;
+  trim?: boolean;
 };
 
 export function familyOf(value: unknown): Family | undefined {
@@ -25,6 +26,11 @@ export function familyOf(value: unknown): Family | undefined {
         merges,
         slice,
         parent: value.parent,
+        ...(value.trim === true
+          ? {
+              trim: true,
+            }
+          : {}),
       }
     : undefined;
 }
