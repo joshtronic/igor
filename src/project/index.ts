@@ -11,6 +11,8 @@ import type { Command, Gates } from './agents.ts';
 import { gatesConfig, placeGates } from './agents.ts';
 import type { Origin } from './detect.ts';
 import { originOf } from './detect.ts';
+import type { Visual } from './fields.ts';
+import { nonEmpty, optionals, strings } from './fields.ts';
 import type { Where } from './home.ts';
 import { homeOf, newHomeOf, whereOf } from './home.ts';
 import { writeConfig } from './write-config.ts';
@@ -29,7 +31,11 @@ export type ProjectConfig = {
   evidence?: string[];
   fast?: string;
   rulesFile?: string;
+  run?: string;
+  visual?: Visual;
 };
+
+export type { Visual };
 
 const defaultMerge = 'chore: merge {base}';
 
@@ -55,12 +61,6 @@ function fail(message: string): never {
   throw new IgorError('project', message);
 }
 
-function strings(value: unknown): string[] | undefined {
-  return Array.isArray(value) && value.every((x) => typeof x === 'string')
-    ? value
-    : undefined;
-}
-
 function command(value: unknown): Command | undefined {
   if (!isRecord(value) || typeof value.name !== 'string') {
     return undefined;
@@ -77,10 +77,6 @@ function command(value: unknown): Command | undefined {
 function commands(value: unknown): Command[] | undefined {
   const list = Array.isArray(value) ? value.map(command) : undefined;
   return list?.every((c) => c !== undefined) ? list : undefined;
-}
-
-function nonEmpty(value: unknown): string | undefined {
-  return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
 function parsed(path: string): Record<string, unknown> {
@@ -149,11 +145,7 @@ export function readConfig(
   const pair = evidenceOf(path, data);
   const config = {
     ...pair,
-    ...(data.coverage === undefined
-      ? {}
-      : {
-          coverage: need(nonEmpty(data.coverage), 'coverage'),
-        }),
+    ...optionals(data, need),
     allowHosts: need(strings(data.allowHosts), 'allowHosts'),
     checks: need(commands(data.checks), 'checks'),
     defaultBranch: need(nonEmpty(data.defaultBranch), 'defaultBranch'),
