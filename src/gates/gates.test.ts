@@ -163,3 +163,22 @@ test('two gates with the same name get separate logs', () => {
   const [a, b] = runGates(cfg, temp(), temp());
   expect(a?.log).not.toBe(b?.log);
 });
+
+test('a timed-out gate says so at the end of its log', () => {
+  const cfg = config({
+    gates: [
+      {
+        cmd: [
+          'sh',
+          '-c',
+          'echo started; sleep 5',
+        ],
+        name: 'slow',
+      },
+    ],
+  });
+  const [result] = runGates(cfg, temp(), temp(), 200);
+  expect(readFileSync(result?.log ?? '', 'utf8')).toBe(
+    'started\n\ntimed out after 0.2s\n',
+  );
+});
