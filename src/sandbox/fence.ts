@@ -7,6 +7,7 @@ export type Fence = {
   port: number;
   socket: string;
   temp: string;
+  also?: string[];
 };
 
 export function quoted(text: string): string {
@@ -33,6 +34,7 @@ export function seatbeltProfile(fence: Fence): string {
     '(allow file-write*',
     `  (subpath ${JSON.stringify(fence.cwd)})`,
     `  (subpath ${JSON.stringify(fence.temp)})`,
+    ...(fence.also ?? []).map((dir) => `  (subpath ${JSON.stringify(dir)})`),
     '  (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/"))',
     '(deny network*)',
     '(allow network-bind network-inbound (local ip "localhost:*"))',
@@ -82,6 +84,7 @@ export function bwrapCommand(fence: Fence, command: string): string {
     '--proc /proc',
     `--bind ${quoted(fence.cwd)} ${quoted(fence.cwd)}`,
     `--bind ${quoted(fence.temp)} ${quoted(fence.temp)}`,
+    ...(fence.also ?? []).map((dir) => `--bind ${quoted(dir)} ${quoted(dir)}`),
     '--unshare-net',
     '--die-with-parent',
     '/bin/bash -c',
@@ -96,6 +99,7 @@ export function fencedCommand(
 ): string {
   const real = {
     ...fence,
+    also: (fence.also ?? []).map((dir) => realpathSync(dir)),
     cwd: realpathSync(fence.cwd),
     temp: realpathSync(fence.temp),
   };

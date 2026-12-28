@@ -25,6 +25,7 @@ export type PiSettings = {
   cut?: string;
   fence?: {
     allowHosts: string[];
+    also?: string[];
     writable?: string;
   };
   isSession?: boolean;
@@ -58,6 +59,11 @@ function settingsOf(): PiSettings {
             ]
               .flat()
               .map(String),
+            ...(Array.isArray(fields.fence.also)
+              ? {
+                  also: fields.fence.also.map(String),
+                }
+              : {}),
             ...(typeof fields.fence.writable === 'string'
               ? {
                   writable: fields.fence.writable,
@@ -162,7 +168,11 @@ export default async function igorExtension(pi: PiApi): Promise<void> {
   const fenced =
     settings.fence === undefined
       ? undefined
-      : await startFence(settings.fence.allowHosts, settings.fence.writable);
+      : await startFence(
+          settings.fence.allowHosts,
+          settings.fence.writable,
+          settings.fence.also,
+        );
   let turns = 0;
   pi.on('turn_start', async () => {
     turns += 1;

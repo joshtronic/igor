@@ -172,3 +172,17 @@ test.skipIf(Bun.which('bwrap') !== null)(
     expect(said).toEndWith('apt install bubblewrap\nexit 127');
   },
 );
+
+test('the fence also lets the run write its other worktrees', async () => {
+  const fence = {
+    ...(await fenceFor([])),
+    also: [
+      folder('other'),
+    ],
+  };
+  const [other] = fence.also;
+  expect(seatbeltProfile(fence)).toContain(`(subpath "${other}")`);
+  expect(fencedCommand('linux', fence, 'true')).toContain(
+    `--bind '${other}' '${other}'`,
+  );
+});
