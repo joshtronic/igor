@@ -42,7 +42,9 @@ export type RunResult = {
 };
 
 export type Engine = {
+  name: string;
   run: (req: RunRequest) => Promise<RunResult>;
+  model?: string;
 };
 
 export type { PiSettings } from './pi-extension.ts';
