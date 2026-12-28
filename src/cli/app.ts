@@ -226,7 +226,9 @@ async function offerHere(store: Store): Promise<void> {
     },
     configDir: dirsOf(process.env, homedir()).config,
     cwd: process.cwd(),
+    engine: readEngine(dirsOf(process.env, homedir()).config),
     out: (line) => console.log(line),
+    piBin: process.env.IGOR_PI_BIN,
     stateDir: stateDir(),
   });
   lines.close();

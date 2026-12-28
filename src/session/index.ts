@@ -235,4 +235,6 @@ export async function openSession(
   return finish(deps, itemId, path);
 }
 
+export type { Opening } from './pi-session.ts';
+export { piSessionArgs, piSessionEnv, planBrief } from './pi-session.ts';
 export { ignorePlans, plansDir } from './plans.ts';
