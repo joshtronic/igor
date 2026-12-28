@@ -40,6 +40,12 @@ run [--engine pi] [--model <provider/model>]` builds each one again from
 its spec and grades it with the PR's own tests, and `igor bench` prints
 the scores.
 
+`igor stats [--days <n>] [--project <name>]` reads the last week (or
+`n` days) of Igor's own records: how many items merged without going
+back, who sent work back, the builds and tokens per merged item, how
+long items waited on you, how each build model did, and your latest
+push-back notes.
+
 For a change that spans repos, register each one, adding the others
 with `igor init [path] --into <project>`. An item in any of them then
 builds in all of them at once, runs each repo's gates, opens a PR in
