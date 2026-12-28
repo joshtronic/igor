@@ -1,0 +1,116 @@
+import { expect, test } from 'bun:test';
+import { chmodSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Probe } from './doctor.ts';
+import { findings } from './doctor.ts';
+import { createCli } from './world.ts';
+
+function probe(
+  platform: string,
+  has: string[],
+  node = 'v24.1.0',
+  signedIn = true,
+): Probe {
+  return {
+    platform,
+    run: (argv) => ({
+      code: signedIn ? 0 : 1,
+      out: argv[0] === 'node' ? node : '',
+    }),
+    which: (bin) => (has.includes(bin) ? `/usr/bin/${bin}` : null),
+  };
+}
+
+function tokenFix(configDir: string): string {
+  const token = join(configDir, 'claude-token');
+  return `claude setup-token, then save the token to ${token}, mode 600`;
+}
+
+function missing(found: ReturnType<typeof findings>): string[] {
+  return found.filter((f) => !f.isOk).map((f) => `${f.name}: ${f.fix}`);
+}
+
+test('a claude machine needs claude and a private token', () => {
+  const cli = createCli();
+  const all = probe('linux', [
+    'git',
+    'tmux',
+    'gh',
+    'claude',
+  ]);
+  expect(missing(findings(all, cli.configDir))).toEqual([]);
+  chmodSync(join(cli.configDir, 'claude-token'), 0o644);
+  expect(missing(findings(probe('linux', []), cli.configDir))).toEqual([
+    'git: sudo apt install git',
+    'tmux: sudo apt install tmux',
+    'gh: sudo apt install gh',
+    'gh signed in: gh auth login',
+    'claude: curl -fsSL https://claude.ai/install.sh | bash',
+    `claude token: ${tokenFix(cli.configDir)}`,
+  ]);
+});
+
+test('a Linux pi machine needs new node, pi and bubblewrap', async () => {
+  const cli = createCli();
+  await cli.run('engine', 'pi');
+  const tools = [
+    'git',
+    'tmux',
+    'gh',
+    'node',
+  ];
+  expect(
+    missing(findings(probe('linux', tools, 'v22.18.0'), cli.configDir)),
+  ).toEqual([
+    'node 22.19+: sudo apt install nodejs (22.19 or later)',
+    'pi: npm install -g @earendil-works/pi-coding-agent',
+    'bwrap: sudo apt install bubblewrap',
+  ]);
+  expect(missing(findings(probe('linux', []), cli.configDir))).toContain(
+    'node 22.19+: sudo apt install nodejs (22.19 or later)',
+  );
+  const ready = probe(
+    'linux',
+    [
+      ...tools,
+      'pi',
+      'bwrap',
+    ],
+    'v22.19.0',
+  );
+  expect(missing(findings(ready, cli.configDir))).toEqual([]);
+});
+
+test('a macOS pi machine fences with sandbox-exec', async () => {
+  const cli = createCli();
+  await cli.run('engine', 'pi');
+  const mac = probe(
+    'darwin',
+    [
+      'git',
+      'tmux',
+      'gh',
+      'node',
+      'pi',
+    ],
+    'v26.2.0',
+    false,
+  );
+  expect(missing(findings(mac, cli.configDir))).toEqual([
+    'gh signed in: gh auth login',
+    'sandbox-exec: sandbox-exec ships with macOS',
+  ]);
+});
+
+test('doctor lists each check and fails while one is missing', async () => {
+  const cli = createCli();
+  writeFileSync(join(cli.configDir, 'claude-token'), 'tok\n', {
+    mode: 0o644,
+  });
+  chmodSync(join(cli.configDir, 'claude-token'), 0o644);
+  const ran = await cli.run('doctor');
+  const lines = ran.out.split('\n');
+  expect(lines[0]).toBe('engine: claude');
+  expect(lines).toContain(`❌ claude token: ${tokenFix(cli.configDir)}`);
+  expect(ran.code).toBe(1);
+});

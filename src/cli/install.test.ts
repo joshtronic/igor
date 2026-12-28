@@ -134,6 +134,11 @@ test('install puts an igor command on the PATH that runs the release', () => {
   expect(igor(kit, 'inbox', 'now')).toBe('igor ran: inbox now\n');
 });
 
+test('install ends by checking the machine with igor doctor', () => {
+  const ran = install(box());
+  expect(ran.out).toEndWith('Checking this machine…\nigor ran: doctor\n');
+});
+
 test('installing again replaces the version before it', () => {
   const kit = box();
   install(kit, 'v9.9.8');
