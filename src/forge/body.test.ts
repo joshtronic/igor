@@ -30,6 +30,26 @@ const proof = {
     },
   ],
   gatesPassed: false,
+  redGreen: {
+    added: [
+      'theme.test.ts',
+    ],
+    base: {
+      exitCode: 1,
+      log: '/logs/base',
+      name: 'tests',
+      ok: false,
+    },
+    head: {
+      exitCode: 0,
+      log: '/logs/head',
+      name: 'tests',
+      ok: true,
+    },
+    tests: [
+      'theme.test.ts',
+    ],
+  },
   removed: 3,
   testFiles: [
     'theme.test.ts',
@@ -37,7 +57,7 @@ const proof = {
   tier: 'low',
 };
 
-test('the body carries the spec, the gates and the proof', () => {
+test('the body opens with the scorecard, then the spec', () => {
   expect(
     prBody(1, {
       proof,
@@ -45,7 +65,13 @@ test('the body carries the spec, the gates and the proof', () => {
     }),
   ).toBe(
     [
-      'A dark mode',
+      '| | |',
+      '|---|---|',
+      '| Intent | A dark mode |',
+      '| Size | 2 files, +12 −3, under the 400 cap |',
+      '| Gates | tests ✅ · lint ❌ |',
+      '| Proof | 1 new test: fails on base ❌ → passes on head ✅ |',
+      '| CI | ⏳ running |',
       '',
       'Keep the light theme the default.',
       '',
@@ -57,32 +83,70 @@ test('the body carries the spec, the gates and the proof', () => {
       '',
       '- toggle flips the theme: catches the toggle does nothing',
       '',
-      '## Gates',
-      '',
-      '- ✅ tests',
-      '- ❌ lint',
-      '',
-      '## Proof',
-      '',
-      '2 files changed, +12 −3. Test files: theme.test.ts.',
-      '',
       'Opened by Igor for item #1.',
       '',
     ].join('\n'),
   );
 });
 
-test('missing artifacts leave their sections out', () => {
-  expect(prBody(4, {})).toBe('Opened by Igor for item #4.\n');
+test('missing artifacts leave their rows out', () => {
+  expect(prBody(4, {})).toBe(
+    [
+      '| | |',
+      '|---|---|',
+      '| CI | ⏳ running |',
+      '',
+      'Opened by Igor for item #4.',
+      '',
+    ].join('\n'),
+  );
 });
 
-test('a change with no test files says so', () => {
+test('the CI row shows what CI said', () => {
+  expect(prBody(4, {}, '✅ 2 checks pass on `a1b2c3d`')).toContain(
+    '| CI | ✅ 2 checks pass on `a1b2c3d` |',
+  );
+});
+
+test('a big change is over the cap', () => {
   const body = prBody(1, {
     proof: {
       ...proof,
+      added: 398,
       files: 1,
-      testFiles: [],
     },
   });
-  expect(body).toContain('1 file changed, +12 −3. Test files: none.');
+  expect(body).toContain('| Size | 1 file, +398 −3, over the 400 cap |');
+});
+
+test('the proof row says what proof found', () => {
+  const rows = [
+    'no new tests',
+    {
+      ...proof.redGreen,
+      added: [],
+      base: null,
+    },
+    {
+      ...proof.redGreen,
+      head: {
+        ...proof.redGreen.head,
+        ok: false,
+      },
+    },
+  ].map((redGreen) =>
+    prBody(1, {
+      proof: {
+        ...proof,
+        redGreen,
+      },
+    })
+      .split('\n')
+      .find((line) => line.startsWith('| Proof')),
+  );
+  expect(rows).toEqual([
+    '| Proof | no new tests |',
+    '| Proof | 1 changed test: passes on head ✅ |',
+    '| Proof | 1 new test: fails on head ❌ |',
+  ]);
 });

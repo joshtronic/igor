@@ -33,12 +33,13 @@ function section(title: string, rows: string[]): string[] {
       ];
 }
 
+const sizeCap = 400;
+
 function specPart(spec: Record<string, unknown>): string[] {
   const tests = records(spec.tests).map(
     (t) => `- ${String(t.name)}: catches ${String(t.catches)}`,
   );
   return [
-    ...paragraph(spec.goal),
     ...paragraph(spec.notes),
     ...section(
       'Done when',
@@ -48,29 +49,104 @@ function specPart(spec: Record<string, unknown>): string[] {
   ];
 }
 
-function proofPart(proof: Record<string, unknown>): string[] {
-  const gates = records(proof.gates).map(
-    (g) => `- ${g.ok === true ? '✅' : '❌'} ${String(g.name)}`,
-  );
-  const files = Number(proof.files);
-  const tests = texts(proof.testFiles);
-  const changed = [
-    `${files} file${files === 1 ? '' : 's'} changed,`,
-    `+${Number(proof.added)} −${Number(proof.removed)}.`,
-    `Test files: ${tests.length === 0 ? 'none' : tests.join(', ')}.`,
-  ].join(' ');
+function counted(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+const singular: Record<string, string> = {
+  fail: 'fails',
+  pass: 'passes',
+};
+
+function verb(count: number, word: string): string {
+  return count === 1 ? (singular[word] ?? word) : word;
+}
+
+function sizeRow(proof: Record<string, unknown>): string {
+  const added = Number(proof.added);
+  const removed = Number(proof.removed);
+  const cap = added + removed > sizeCap ? 'over' : 'under';
   return [
-    ...section('Gates', gates),
-    ...section('Proof', [
-      changed,
-    ]),
+    `${counted(Number(proof.files), 'file')},`,
+    `+${added} −${removed},`,
+    `${cap} the ${sizeCap} cap`,
+  ].join(' ');
+}
+
+function isOk(value: unknown): boolean {
+  return isRecord(value) && value.ok === true;
+}
+
+function proofRow(redGreen: unknown): string {
+  if (!isRecord(redGreen)) {
+    return String(redGreen ?? 'not run');
+  }
+  const added = texts(redGreen.added).length;
+  const count = added > 0 ? added : texts(redGreen.tests).length;
+  const named = counted(count, added > 0 ? 'new test' : 'changed test');
+  const head = isOk(redGreen.head)
+    ? `${verb(count, 'pass')} on head ✅`
+    : `${verb(count, 'fail')} on head ❌`;
+  if (!(isOk(redGreen.head) && isRecord(redGreen.base))) {
+    return `${named}: ${head}`;
+  }
+  return isOk(redGreen.base)
+    ? `${named}: ${verb(count, 'pass')} on base ❌`
+    : `${named}: ${verb(count, 'fail')} on base ❌ → ${head}`;
+}
+
+function gatesRow(proof: Record<string, unknown>): string {
+  return records(proof.gates)
+    .map((g) => `${String(g.name)} ${g.ok === true ? '✅' : '❌'}`)
+    .join(' · ');
+}
+
+function scorecard(artifacts: PrArtifacts, ci: string): string[] {
+  const { proof, spec } = artifacts;
+  const rows = [
+    [
+      'Intent',
+      isRecord(spec) ? spec.goal : undefined,
+    ],
+    ...(isRecord(proof)
+      ? [
+          [
+            'Size',
+            sizeRow(proof),
+          ],
+          [
+            'Gates',
+            gatesRow(proof),
+          ],
+          [
+            'Proof',
+            proofRow(proof.redGreen),
+          ],
+        ]
+      : []),
+    [
+      'CI',
+      ci,
+    ],
+  ];
+  return [
+    '| | |',
+    '|---|---|',
+    ...rows
+      .filter(([, value]) => typeof value === 'string' && value !== '')
+      .map(([name, value]) => `| ${name} | ${String(value)} |`),
+    '',
   ];
 }
 
-export function prBody(itemId: number, artifacts: PrArtifacts): string {
+export function prBody(
+  itemId: number,
+  artifacts: PrArtifacts,
+  ci = '⏳ running',
+): string {
   return [
+    ...scorecard(artifacts, ci),
     ...(isRecord(artifacts.spec) ? specPart(artifacts.spec) : []),
-    ...(isRecord(artifacts.proof) ? proofPart(artifacts.proof) : []),
     `Opened by Igor for item #${itemId}.`,
     '',
   ].join('\n');
