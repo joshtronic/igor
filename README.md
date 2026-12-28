@@ -21,7 +21,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/ins
 ```
 
 `igor doctor` checks the machine and prints the command for anything
-missing; the installer runs it last. Claude is the default engine;
+missing; the installer runs it last. `IGOR_ENGINE=pi` before the
+installer sets the machine to pi and skips Claude Code. Claude is the default engine;
 `igor engine pi` switches the machine to pi, which also needs Node
 22.19+, pi itself and, on Linux, bubblewrap for its sandbox.
 `igor model <build|review|session> <provider/model>` picks the model
