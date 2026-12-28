@@ -1,12 +1,15 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { readEngine } from '../machine/index.ts';
+import type { GithubApp } from '../git/index.ts';
+import { appProblem } from '../git/index.ts';
+import { readEngine, readGithubApp } from '../machine/index.ts';
 import { findBrowser } from '../visual/index.ts';
 import type { Ctx } from './ctx.ts';
 
 export type Probe = {
   exists: (path: string) => boolean;
   platform: string;
+  problem: (app: GithubApp) => string | undefined;
   run: (argv: string[]) => {
     code: number;
     out: string;
@@ -24,6 +27,7 @@ type Finding = {
 const realProbe: Probe = {
   exists: existsSync,
   platform: process.platform,
+  problem: appProblem,
   run: (argv) => {
     const ran = Bun.spawnSync(argv, {
       stderr: 'pipe',
@@ -109,6 +113,37 @@ function visualFindings(probe: Probe): Finding[] {
   ];
 }
 
+function signInFindings(
+  probe: Probe,
+  gh: boolean,
+  app: GithubApp | undefined,
+): Finding[] {
+  const login = {
+    fix: 'gh auth login',
+    isOk:
+      gh
+      && probe.run([
+        'gh',
+        'auth',
+        'status',
+      ]).code === 0,
+    name: 'gh signed in',
+  };
+  if (!app) {
+    return [
+      login,
+    ];
+  }
+  const problem = probe.problem(app);
+  return [
+    {
+      fix: problem ?? '',
+      isOk: problem === undefined,
+      name: `GitHub App ${app.id} signs in`,
+    },
+  ];
+}
+
 export function findings(probe: Probe, configDir: string): Finding[] {
   const gh = probe.which('gh') !== null;
   const engine = readEngine(configDir);
@@ -116,17 +151,7 @@ export function findings(probe: Probe, configDir: string): Finding[] {
     tool(probe, 'git', installer(probe, 'git', 'git')),
     tool(probe, 'tmux', installer(probe, 'tmux', 'tmux')),
     tool(probe, 'gh', installer(probe, 'gh', 'gh')),
-    {
-      fix: 'gh auth login',
-      isOk:
-        gh
-        && probe.run([
-          'gh',
-          'auth',
-          'status',
-        ]).code === 0,
-      name: 'gh signed in',
-    },
+    ...signInFindings(probe, gh, readGithubApp(configDir)),
     ...(engine === 'pi' ? piFindings(probe) : claudeFindings(probe, configDir)),
     ...visualFindings(probe),
   ];

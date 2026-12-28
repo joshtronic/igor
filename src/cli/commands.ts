@@ -29,6 +29,7 @@ import { bench } from './bench.ts';
 import type { Command, Ctx, Env, Io } from './ctx.ts';
 import { idOf, onItem, refuse, textOf, usage } from './ctx.ts';
 import { doctor } from './doctor.ts';
+import { githubApp } from './github-app.ts';
 import { hook } from './hook.ts';
 import { engine, permissions, rules } from './settings.ts';
 import { showItem } from './show.ts';
@@ -44,7 +45,7 @@ const workflow = changeWorkflow;
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker |',
-  'bench | doctor | engine | permissions | rules]',
+  'bench | doctor | engine | github-app | permissions | rules]',
 ].join(' ');
 
 const initUsage =
@@ -219,6 +220,7 @@ const commands: Record<string, Command> = {
   ...stopCommands,
   after: afterCommand,
   approve: onItem('approve <id>', 'none', approve),
+  'github-app': githubApp,
   go: onItem('go <id>', 'none', (c, id) => {
     const { step } = start(c.store, workflow, id);
     return `#${id} started; now at ${step}`;

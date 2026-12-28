@@ -14,6 +14,10 @@ function probe(
   return {
     platform,
     exists: (): boolean => false,
+    problem: (app): string | undefined =>
+      app.id === '1'
+        ? '[forge] GitHub App sign-in: /app answered 401'
+        : undefined,
     run: (argv) => ({
       code: signedIn ? 0 : 1,
       out: argv[0] === 'node' ? node : '',
@@ -141,4 +145,44 @@ test('chromium and ffmpeg are asked for, but optional', () => {
     false,
     true,
   ]);
+});
+
+test('with a GitHub App, the App signs in instead of gh', async () => {
+  const cli = createCli();
+  const all = probe('linux', [
+    'git',
+    'tmux',
+    'gh',
+    'claude',
+  ]);
+  for (const [id, fix] of [
+    [
+      '123',
+      '',
+    ],
+    [
+      '1',
+      '[forge] GitHub App sign-in: /app answered 401',
+    ],
+  ]) {
+    writeFileSync(
+      join(cli.configDir, 'config.json'),
+      JSON.stringify({
+        githubApp: {
+          id,
+          key: '/keys/app.pem',
+        },
+      }),
+    );
+    const names = findings(all, cli.configDir).map((f) => f.name);
+    expect(names).toContain(`GitHub App ${id} signs in`);
+    expect(names).not.toContain('gh signed in');
+    expect(missing(findings(all, cli.configDir))).toEqual(
+      fix === ''
+        ? []
+        : [
+            `GitHub App ${id} signs in: ${fix}`,
+          ],
+    );
+  }
 });

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { evidenceBody, findOpenPr } from '../forge/index.ts';
 import { parseJson } from '../json/index.ts';
 import { fakeCurl, git, scratchRepo } from '../testing/index.ts';
-import { forgeEnv, jwtOf, useGithubApp } from './github-app.ts';
+import { appProblem, forgeEnv, jwtOf, useGithubApp } from './github-app.ts';
 import { commitWork } from './index.ts';
 import { run } from './run.ts';
 
@@ -233,4 +233,17 @@ test('a bot GitHub cannot name stops the commit', () => {
     writeFileSync(join(repo, 'new.txt'), 'new\n');
     expect(commitWork(repo, 'feat: add a file').out).toContain(why ?? '');
   }
+});
+
+test('the App check signs a JWT and asks GitHub for the App', () => {
+  const dir = signedIn();
+  const app = {
+    api: 'https://api.example.test',
+    curl: join(dir, 'curl'),
+    id: '123',
+    key: join(dir, 'app.pem'),
+  };
+  expect(appProblem(app)).toBeUndefined();
+  refuseKey(dir);
+  expect(appProblem(app)).toContain('/app answered 401');
 });
