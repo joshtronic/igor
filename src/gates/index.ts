@@ -68,3 +68,39 @@ export function runGates(
     runOne(gate, worktree, logPath(logDir, i, gate.name), timeoutMs),
   );
 }
+
+export type FastRun = {
+  ok: boolean;
+  out: string;
+};
+
+function quoted(file: string): string {
+  return `'${file.replaceAll("'", "'\\''")}'`;
+}
+
+export function runFast(
+  command: string,
+  worktree: string,
+  files: string[],
+  timeout = 60_000,
+): FastRun {
+  const line = command.replaceAll('{files}', files.map(quoted).join(' '));
+  const ran = Bun.spawnSync(
+    [
+      'sh',
+      '-c',
+      line,
+    ],
+    {
+      timeout,
+      cwd: worktree,
+      env: withoutGitVars(),
+      stderr: 'pipe',
+      stdout: 'pipe',
+    },
+  );
+  return {
+    ok: ran.exitCode === 0,
+    out: `${ran.stdout.toString()}${ran.stderr.toString()}`.trim(),
+  };
+}

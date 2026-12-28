@@ -1,5 +1,9 @@
+import { relative } from 'node:path';
+import { runFast } from '../gates/index.ts';
 import { changedLines, isRuleFile, rulesRefusal } from '../git/index.ts';
+import { itemState } from '../item/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
+import { readConfig } from '../project/index.ts';
 import { cutSlice } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Ctx } from './ctx.ts';
@@ -55,15 +59,46 @@ function edit(ctx: Ctx, input: Input): number {
   return 2;
 }
 
+function fastNote(ctx: Ctx, input: Input): string[] {
+  const item = itemState(
+    ctx.store,
+    changeWorkflow,
+    Number(flag(ctx, '--item')),
+  );
+  const project = ctx.store.projects().find((p) => p.id === item.projectId);
+  const fast = project
+    ? readConfig(project.path, ctx.env.configDir).fast
+    : undefined;
+  if (fast === undefined || input.path === '') {
+    return [];
+  }
+  const file = relative(input.cwd, input.path);
+  const ran = runFast(fast, input.cwd, [
+    file,
+  ]);
+  return ran.ok
+    ? []
+    : [
+        `The fast gate failed on ${file}; fix it before going on:\n${ran.out}`,
+      ];
+}
+
 function warn(ctx: Ctx, input: Input): number {
   const changed = changedLines(input.cwd, 'HEAD');
-  if (changed > warnAt) {
+  const notes = [
+    ...(changed > warnAt
+      ? [
+          `The slice is at ${changed} lines. Finish the piece you're on, `
+            + `then cut: ${cutLine}.`,
+        ]
+      : []),
+    ...fastNote(ctx, input),
+  ];
+  if (notes.length > 0) {
     ctx.io.out(
       JSON.stringify({
         decision: 'block',
-        reason:
-          `The slice is at ${changed} lines. Finish the piece you're on, `
-          + `then cut: ${cutLine}.`,
+        reason: notes.join('\n\n'),
       }),
     );
   }
