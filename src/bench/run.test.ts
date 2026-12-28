@@ -92,7 +92,7 @@ test('a build that fails the PR’s own tests scores a fail', async () => {
   expect((await scored('41\n')).passed).toBe(false);
 });
 
-test('the run leaves no worktree behind', async () => {
+test('the run makes its log folder and leaves no worktree', async () => {
   const { repo, task } = answerTask();
   await runTask(
     {
@@ -102,7 +102,7 @@ test('the run leaves no worktree behind', async () => {
       engine: writes('42\n'),
       gates: [],
       label: 'fake',
-      logDir: mkdtempSync(join(tmpdir(), 'igor-bench-logs-')),
+      logDir: join(mkdtempSync(join(tmpdir(), 'igor-bench-')), 'logs'),
     },
     task,
   );
