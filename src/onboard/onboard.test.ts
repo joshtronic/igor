@@ -2,6 +2,9 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { extensionPath } from '../engine/index.ts';
+import type { Engines } from '../machine/index.ts';
+import { planBrief } from '../session/index.ts';
 import {
   fakePlanner,
   gatesPlan,
@@ -17,19 +20,25 @@ type Run = {
   said: string[];
 };
 
-async function run(plans: string[], answers: string[]): Promise<Run> {
+async function run(
+  plans: string[],
+  answers: string[],
+  engine: Engines = 'claude',
+): Promise<Run> {
   const dir = mkdtempSync(join(tmpdir(), 'igor-onboard-'));
   const repo = withOrigin(scratchRepo());
   const asked: string[] = [];
   const said: string[] = [];
   const result = await onboard(
     {
+      engine,
       ask: (question) => {
         asked.push(question);
         return Promise.resolve(answers.shift());
       },
       bin: fakePlanner(dir, plans),
       out: (line) => said.push(line),
+      piBin: join(dir, 'claude'),
       stateDir: join(dir, 'state'),
     },
     repo,
@@ -150,4 +159,28 @@ test('a gates block Igor cannot read names the problem', async () => {
     ],
   );
   expect(done.said).toContain('[project] the plan: unknown gate role deploy');
+});
+
+test('a pi machine onboards in pi, planning into .igor-plans', async () => {
+  const done = await run(
+    [
+      gatesPlan('tests: echo red; exit 1'),
+      gatesPlan('tests: true'),
+    ],
+    [
+      'y',
+      'y',
+    ],
+    'pi',
+  );
+  expect(done.result).toEqual({
+    tests: 'true',
+  });
+  const [first = [], second = []] = done.calls();
+  expect(first).toContain(extensionPath);
+  expect(first.join('\n')).toContain(planBrief);
+  expect(first).not.toContain('plan');
+  const id = first[first.indexOf('--session-id') + 1];
+  expect(second[second.indexOf('--session-id') + 1]).toBe(id);
+  expect(second).toContain('❌ tests');
 });
