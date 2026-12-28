@@ -1,10 +1,10 @@
-import { relative } from 'node:path';
+import { relative, resolve, sep } from 'node:path';
 import { runFast } from '../gates/index.ts';
 import { changedLines, isRuleFile, rulesRefusal } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { readConfig } from '../project/index.ts';
-import { cutSlice } from '../runner/index.ts';
+import { cutSlice, spotsOf } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Ctx } from './ctx.ts';
 
@@ -39,6 +39,10 @@ function inputOf(text: string): Input {
   };
 }
 
+function isGrouped(ctx: Ctx): boolean {
+  return ctx.args.includes('--group');
+}
+
 function edit(ctx: Ctx, input: Input): number {
   if (isRuleFile(input.path)) {
     ctx.io.err(
@@ -47,6 +51,9 @@ function edit(ctx: Ctx, input: Input): number {
       ]),
     );
     return 2;
+  }
+  if (isGrouped(ctx)) {
+    return 0;
   }
   const changed = changedLines(input.cwd, 'HEAD');
   if (changed <= refuseAt) {
@@ -59,21 +66,43 @@ function edit(ctx: Ctx, input: Input): number {
   return 2;
 }
 
-function fastNote(ctx: Ctx, input: Input): string[] {
+type Place = {
+  path: string;
+  repo: string;
+};
+
+function placeOf(ctx: Ctx, input: Input): Place | undefined {
   const item = itemState(
     ctx.store,
     changeWorkflow,
     Number(flag(ctx, '--item')),
   );
   const project = ctx.store.projects().find((p) => p.id === item.projectId);
-  const fast = project
-    ? readConfig(project.path, ctx.env.configDir).fast
+  if (!project || input.path === '') {
+    return undefined;
+  }
+  const file = resolve(input.cwd, input.path);
+  const spots = isGrouped(ctx)
+    ? spotsOf(ctx.store, ctx.env.stateDir, item)
+    : [];
+  return (
+    spots.find((spot) => file.startsWith(`${spot.path}${sep}`)) ?? {
+      path: input.cwd,
+      repo: project.path,
+    }
+  );
+}
+
+function fastNote(ctx: Ctx, input: Input): string[] {
+  const place = placeOf(ctx, input);
+  const fast = place
+    ? readConfig(place.repo, ctx.env.configDir).fast
     : undefined;
-  if (fast === undefined || input.path === '') {
+  if (place === undefined || fast === undefined) {
     return [];
   }
-  const file = relative(input.cwd, input.path);
-  const ran = runFast(fast, input.cwd, [
+  const file = relative(place.path, resolve(input.cwd, input.path));
+  const ran = runFast(fast, place.path, [
     file,
   ]);
   return ran.ok
@@ -86,7 +115,7 @@ function fastNote(ctx: Ctx, input: Input): string[] {
 function warn(ctx: Ctx, input: Input): number {
   const changed = changedLines(input.cwd, 'HEAD');
   const notes = [
-    ...(changed > warnAt
+    ...(changed > warnAt && !isGrouped(ctx)
       ? [
           `The slice is at ${changed} lines. Finish the piece you're on, `
             + `then cut: ${cutLine}.`,
@@ -108,6 +137,10 @@ function warn(ctx: Ctx, input: Input): number {
 function bash(ctx: Ctx, input: Input): number {
   if (!/^\s*igor\s+cut\b/.test(input.command)) {
     return 0;
+  }
+  if (isGrouped(ctx)) {
+    ctx.io.err("A build across repos can't be cut. Finish it as one change.");
+    return 2;
   }
   const match = cutCommand.exec(input.command);
   if (!match) {
