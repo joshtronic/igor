@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
-import { isTestFile } from './test-files.ts';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { git, scratchRepo } from '../testing/index.ts';
+import { isTestFile, testsIn } from './test-files.ts';
 
 test('test files are named the way each language names them', () => {
   const named = [
@@ -26,4 +29,28 @@ test('code that only mentions a test is not a test file', () => {
       'src/Testament.java',
     ].filter(isTestFile),
   ).toEqual([]);
+});
+
+test('testsIn splits added tests from changed ones and skips deleted', () => {
+  const repo = scratchRepo();
+  writeFileSync(join(repo, 'old.test.ts'), 'old\n');
+  writeFileSync(join(repo, 'gone.test.ts'), 'gone\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-qm', 'base');
+  git(repo, 'checkout', '-qb', 'feature');
+  writeFileSync(join(repo, 'old.test.ts'), 'changed\n');
+  writeFileSync(join(repo, 'new.test.ts'), 'new\n');
+  writeFileSync(join(repo, 'code.ts'), 'code\n');
+  rmSync(join(repo, 'gone.test.ts'));
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'feature');
+  expect(testsIn(repo, 'main', 'feature')).toEqual({
+    added: [
+      'new.test.ts',
+    ],
+    touched: [
+      'new.test.ts',
+      'old.test.ts',
+    ],
+  });
 });
