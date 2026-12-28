@@ -34,3 +34,10 @@ export function fakeChromium(): string {
 export function fakeFfmpeg(): string {
   return fakeBin('ffmpeg', false)[0];
 }
+
+export function fakeCurl(): [
+  string,
+  string,
+] {
+  return fakeBin('curl', true);
+}
