@@ -17,6 +17,7 @@ appendFileSync(
   `${JSON.stringify({
     args,
     stdin,
+    cwd: process.cwd(),
   })}\n`,
 );
 
@@ -45,6 +46,10 @@ function urlOf(prNumber: number): string {
 
 function flag(name: string): string {
   return args[args.indexOf(name) + 1] ?? '';
+}
+
+function keyOf(branch: string): string {
+  return `${process.cwd()} ${branch}`;
 }
 
 const [noun, verb] = args;
@@ -98,7 +103,7 @@ if (verb === 'view') {
 }
 
 if (verb === 'list') {
-  const prNumber = prs[flag('--head')];
+  const prNumber = prs[keyOf(flag('--head'))];
   const found =
     prNumber === undefined
       ? []
@@ -113,7 +118,7 @@ if (verb === 'list') {
 
 if (verb === 'create') {
   const prNumber = Object.keys(prs).length + 1;
-  prs[flag('--head')] = prNumber;
+  prs[keyOf(flag('--head'))] = prNumber;
   writeFileSync(store, JSON.stringify(prs));
   console.log(urlOf(prNumber));
 }

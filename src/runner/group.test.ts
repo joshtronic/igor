@@ -6,7 +6,15 @@ import { itemState } from '../item/index.ts';
 import { git, hook } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Script, World } from './world.ts';
-import { builds, createWorld, registered, step, toBuild } from './world.ts';
+import {
+  builds,
+  createWorld,
+  registered,
+  step,
+  stuck,
+  toBuild,
+  toReview,
+} from './world.ts';
 
 function grouped(): {
   api: string;
@@ -91,4 +99,51 @@ test("a group's gates run in each repo the build changed", async () => {
   const item = itemState(world.store, changeWorkflow, world.itemId);
   expect(item.step).toBe('build');
   expect(item.bounced?.reason).toBe(`${basename(api)}: tests (exit 1)`);
+});
+
+test('a group item opens a linked PR in each repo it changed', async () => {
+  const { api, world } = grouped();
+  await toReview(world, writesApi('api.txt', 'endpoint\n'));
+  const made = world.gh.calls().filter((c) => c.args[1] === 'create');
+  expect(made.map((c) => c.cwd)).toEqual([
+    api,
+    world.repo,
+  ]);
+  const [part, lead] = made;
+  expect(part?.stdin).toContain('item #1');
+  expect(lead?.stdin).toContain(
+    `- ${basename(api)}: https://github.com/someone/repo/pull/1`,
+  );
+  const pr = itemState(world.store, changeWorkflow, world.itemId).artifacts.pr;
+  expect(pr).toMatchObject({
+    repos: [
+      {
+        name: basename(api),
+        number: 1,
+      },
+    ],
+  });
+});
+
+async function atPr(world: World): Promise<void> {
+  await toBuild(world);
+  await world.work(writesApi('api.txt', 'endpoint\n'));
+  await world.work();
+  await world.work();
+}
+
+test("another repo's PR failing to open stops the item at pr", async () => {
+  const { api, world } = grouped();
+  await atPr(world);
+  world.gh.fail('HTTP 401: Bad credentials');
+  await world.work();
+  expect(stuck(world)).toContain(`${basename(api)}: HTTP 401`);
+});
+
+test("another repo's push failing stops the item at pr", async () => {
+  const { api, world } = grouped();
+  hook(api, 'pre-push', 'echo api push says no >&2\nexit 1');
+  await atPr(world);
+  await world.work();
+  expect(stuck(world)).toContain('api push says no');
 });
