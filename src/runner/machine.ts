@@ -9,9 +9,10 @@ import {
 } from '../git/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
-import { mergeMessage } from '../project/index.ts';
+import type { ProjectConfig } from '../project/index.ts';
+import { mergeMessage, readConfig } from '../project/index.ts';
 import { buildProof } from '../proof/index.ts';
-import { siblingGates } from './group.ts';
+import { changedSiblings, siblingGates } from './group.ts';
 import { moved, record, recorded, runCount } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
 
@@ -20,12 +21,19 @@ function whyGate(gate: GateResult): string {
   return `${gate.name} (${why})`;
 }
 
-function behind(ctx: Ctx, path: string): Worked | undefined {
-  for (const base of [
-    ctx.base,
-    ...(ctx.item.family?.merges ?? []),
-  ]) {
-    const stopped = behindOn(ctx, path, base);
+type Place = {
+  cfg: ProjectConfig;
+  path: string;
+  repo: string;
+  name?: string;
+};
+
+function partsBehind(ctx: Ctx): Worked | undefined {
+  for (const sibling of changedSiblings(ctx)) {
+    const stopped = behindOn(ctx, sibling.main, {
+      ...sibling,
+      cfg: readConfig(sibling.repo, ctx.deps.configDir),
+    });
     if (stopped) {
       return stopped;
     }
@@ -33,15 +41,34 @@ function behind(ctx: Ctx, path: string): Worked | undefined {
   return undefined;
 }
 
-function behindOn(ctx: Ctx, path: string, base: string): Worked | undefined {
-  const message = mergeMessage(ctx.cfg, base);
-  const updated = updateBranch(ctx.project.path, path, base, message);
+function behind(ctx: Ctx, path: string): Worked | undefined {
+  const here = {
+    path,
+    cfg: ctx.cfg,
+    repo: ctx.project.path,
+  };
+  for (const base of [
+    ctx.base,
+    ...(ctx.item.family?.merges ?? []),
+  ]) {
+    const stopped = behindOn(ctx, base, here);
+    if (stopped) {
+      return stopped;
+    }
+  }
+  return partsBehind(ctx);
+}
+
+function behindOn(ctx: Ctx, base: string, at: Place): Worked | undefined {
+  const who = at.name ? `${at.name}: ` : '';
+  const message = mergeMessage(at.cfg, base);
+  const updated = updateBranch(at.repo, at.path, base, message);
   if (updated.state === 'refused') {
     return recorded(ctx, {
       ok: false,
       outcome: 'merge_refused',
       reason:
-        `the commit hooks refused the merge message "${message}": `
+        `${who}the commit hooks refused the merge message "${message}": `
         + `${updated.out}; edit "merge" in .igor/config.json`,
     });
   }
@@ -49,18 +76,20 @@ function behindOn(ctx: Ctx, path: string, base: string): Worked | undefined {
     return recorded(ctx, {
       ok: false,
       outcome: 'update_failed',
-      reason: `bringing the branch up to date failed: ${updated.out}`,
+      reason: `${who}bringing the branch up to date failed: ${updated.out}`,
     });
   }
   if (updated.state !== 'conflicts') {
     return undefined;
   }
-  const reason = `conflicts with ${base} in ${updated.files.join(', ')}`;
+  const reason = `${who}conflicts with ${base} in ${updated.files.join(', ')}`;
   record(ctx, {
     reason,
     conflicts: {
       base,
-      files: updated.files,
+      files: at.name
+        ? updated.files.map((file) => join(at.path, file))
+        : updated.files,
     },
     ok: true,
     outcome: 'fail',
