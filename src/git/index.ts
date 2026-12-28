@@ -145,12 +145,12 @@ export function createWorktree(
   stateDir: string,
   item: Titled,
   base: string,
+  path = worktreeOf(stateDir, item.id),
 ): {
   branch: string;
   path: string;
 } {
   const branch = branchOf(item);
-  const path = worktreeOf(stateDir, item.id);
   if (!existsSync(path)) {
     const remote = `refs/remotes/origin/${branch}`;
     const add = hasRef(repo, branch)
