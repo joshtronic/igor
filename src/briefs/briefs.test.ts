@@ -14,3 +14,10 @@ test('the build brief asks for tests that fail before the change', () => {
 test("the build brief keeps the agent out of the project's rules", () => {
   expect(briefs().build).toContain('Do not change AGENTS.md or CLAUDE.md');
 });
+
+test('the review brief grades A to F, with a file and line per note', () => {
+  const review = briefs().review ?? '';
+  expect(review).toContain('- A: ready to merge.');
+  expect(review).toContain('- F: the change is broken or unsafe.');
+  expect(review).toContain('Each note names a file and line');
+});
