@@ -1,7 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunResult } from '../engine/index.ts';
-import { commitWork, conflictsLeft, createWorktree } from '../git/index.ts';
+import {
+  commitWork,
+  conflictsLeft,
+  createWorktree,
+  rulesChanged,
+  rulesRefusal,
+} from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { itemState, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
@@ -109,6 +115,10 @@ function committed(
   }
   if (sliced) {
     return undefined;
+  }
+  const rules = rulesChanged(cwd);
+  if (rules.length > 0) {
+    return hookFailed(ctx, ran, rulesRefusal(rules));
   }
   const message = isRecord(ran.artifact) ? String(ran.artifact.commit) : '';
   const commit = commitWork(cwd, message);
