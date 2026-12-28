@@ -14,6 +14,8 @@ import {
 } from './update.ts';
 
 export { addedLines } from './added-lines.ts';
+export type { Callers } from './callers.ts';
+export { callersIn, changedFunctions } from './callers.ts';
 export { isRuleFile, rulesChanged, rulesRefusal } from './rules.ts';
 export { changedLines, isLockFile } from './size.ts';
 export type { TestFiles } from './test-files.ts';
