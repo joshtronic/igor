@@ -11,6 +11,7 @@ export type RunnerDeps = {
   store: Store;
   browserBin?: string;
   configDir?: string;
+  ffmpegBin?: string;
   ghBin?: string;
   now?: () => Date;
   projectId?: number;

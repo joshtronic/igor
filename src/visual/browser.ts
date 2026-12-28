@@ -5,10 +5,12 @@ import { IgorError } from '../errors/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import type { Cdp } from './cdp.ts';
 import { connect, within } from './cdp.ts';
+import { startRecording } from './record.ts';
 
 export type Shot = {
   file: string;
   page: string;
+  gif?: string;
 };
 
 const width = 1_280;
@@ -42,7 +44,16 @@ async function pageSocket(browserUrl: string): Promise<string> {
   return isRecord(page) ? String(page.webSocketDebuggerUrl) : '';
 }
 
-async function shoot(cdp: Cdp, url: string, file: string): Promise<void> {
+async function shoot(
+  cdp: Cdp,
+  url: string,
+  file: string,
+  ffmpeg?: string,
+): Promise<string | undefined> {
+  const recording =
+    ffmpeg === undefined
+      ? undefined
+      : await startRecording(cdp, ffmpeg, file.replace(/\.png$/, '.gif'));
   await Promise.all([
     within(cdp.next('Page.loadEventFired'), pageMs, `loading ${url}`),
     cdp.send('Page.navigate', {
@@ -53,16 +64,14 @@ async function shoot(cdp: Cdp, url: string, file: string): Promise<void> {
     format: 'png',
   });
   writeFileSync(file, Buffer.from(String(shot.data), 'base64'));
+  return recording?.stop();
 }
 
-export async function screenshots(
+function launched(
   bin: string,
-  base: string,
-  pages: string[],
-  outDir: string,
-): Promise<Shot[]> {
-  const profile = mkdtempSync(join(tmpdir(), 'igor-browser-'));
-  const browser = Bun.spawn(
+  profile: string,
+): Bun.Subprocess<'ignore', 'ignore', 'pipe'> {
+  return Bun.spawn(
     [
       bin,
       '--headless=new',
@@ -77,6 +86,17 @@ export async function screenshots(
       stdout: 'ignore',
     },
   );
+}
+
+export async function screenshots(
+  bin: string,
+  base: string,
+  pages: string[],
+  outDir: string,
+  ffmpeg?: string,
+): Promise<Shot[]> {
+  const profile = mkdtempSync(join(tmpdir(), 'igor-browser-'));
+  const browser = launched(bin, profile);
   using cleanup = new DisposableStack();
   cleanup.defer(() => {
     browser.kill();
@@ -99,10 +119,15 @@ export async function screenshots(
   const shots: Shot[] = [];
   for (const [index, page] of pages.entries()) {
     const file = join(outDir, `${index + 1}.png`);
-    await shoot(cdp, new URL(page, base).href, file);
+    const gif = await shoot(cdp, new URL(page, base).href, file, ffmpeg);
     shots.push({
       file,
       page,
+      ...(gif === undefined
+        ? {}
+        : {
+            gif,
+          }),
     });
   }
   cdp.close();
