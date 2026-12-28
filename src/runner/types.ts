@@ -35,6 +35,8 @@ export type Made = {
 export type Spent = {
   seconds: number;
   tokens: number;
+  toolErrors: number;
+  turns: number;
 };
 
 export type Ctx = {
