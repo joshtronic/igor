@@ -2,6 +2,7 @@ import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { IgorError } from '../errors/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
+import { forgetBot } from './github-bot.ts';
 
 export type GithubApp = {
   id: string;
@@ -29,6 +30,7 @@ const state: {
 export function useGithubApp(app: GithubApp | undefined): void {
   state.app = app;
   state.tokens.clear();
+  forgetBot();
 }
 
 export function withoutGitVars(): Record<string, string | undefined> {
@@ -57,11 +59,11 @@ export function jwtOf(id: string, pem: string, now: Date): string {
   return `${head}.${claims}.${signer.sign(pem, 'base64url')}`;
 }
 
-function fail(message: string): never {
+export function fail(message: string): never {
   throw new IgorError('forge', `GitHub App sign-in: ${message}`);
 }
 
-function call(app: GithubApp, jwt: string, path: string): unknown {
+export function call(app: GithubApp, auth: string, path: string): unknown {
   const ran = Bun.spawnSync(
     [
       app.curl ?? 'curl',
@@ -82,7 +84,7 @@ function call(app: GithubApp, jwt: string, path: string): unknown {
       env: withoutGitVars(),
       stderr: 'pipe',
       stdin: Buffer.from(
-        `Authorization: Bearer ${jwt}\nAccept: application/vnd.github+json\n`,
+        `Authorization: Bearer ${auth}\nAccept: application/vnd.github+json\n`,
       ),
       stdout: 'pipe',
     },
@@ -108,7 +110,7 @@ function installationOf(app: GithubApp, jwt: string, owner: string): number {
   return found ? Number(found.id) : fail(`the App isn't installed on ${owner}`);
 }
 
-function tokenOf(app: GithubApp, owner: string, now: Date): string {
+export function tokenOf(app: GithubApp, owner: string, now: Date): string {
   const held = state.tokens.get(owner);
   if (held && held.expires - now.getTime() > refreshMs) {
     return held.token;
@@ -164,9 +166,9 @@ function tokenVars(token: string): Record<string, string> {
   };
 }
 
-export function forgeEnv(
+export function appEnv(
   dir: string,
-  now = new Date(),
+  vars: (app: GithubApp, owner: string) => Record<string, string>,
 ): Record<string, string | undefined> {
   const env = withoutGitVars();
   const { app } = state;
@@ -176,8 +178,15 @@ export function forgeEnv(
   }
   return {
     ...env,
-    ...tokenVars(tokenOf(app, owner, now)),
+    ...vars(app, owner),
   };
+}
+
+export function forgeEnv(
+  dir: string,
+  now = new Date(),
+): Record<string, string | undefined> {
+  return appEnv(dir, (app, owner) => tokenVars(tokenOf(app, owner, now)));
 }
 
 export type Signed =
@@ -188,10 +197,10 @@ export type Signed =
       error: string;
     };
 
-export function signedEnv(dir: string): Signed {
+export function signedEnv(dir: string, make = forgeEnv): Signed {
   try {
     return {
-      env: forgeEnv(dir),
+      env: make(dir),
     };
   } catch (error) {
     return {
