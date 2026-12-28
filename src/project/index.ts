@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { forgeNames, isForge } from '../forge/index.ts';
@@ -13,6 +13,7 @@ import type { Origin } from './detect.ts';
 import { originOf } from './detect.ts';
 import type { Where } from './home.ts';
 import { homeOf, newHomeOf, whereOf } from './home.ts';
+import { writeConfig } from './write-config.ts';
 
 export type ProjectConfig = {
   allowHosts: string[];
@@ -159,24 +160,6 @@ export function readConfig(
   };
 }
 
-function defaultBranchOf(repo: string): string {
-  const origin = gitOutput(repo, [
-    'symbolic-ref',
-    '--short',
-    'refs/remotes/origin/HEAD',
-  ])?.trim();
-  if (origin) {
-    return origin.replace(/^origin\//, '');
-  }
-  return (
-    gitOutput(repo, [
-      'symbolic-ref',
-      '--short',
-      'HEAD',
-    ])?.trim() ?? 'main'
-  );
-}
-
 export function requireOrigin(repo: string): Origin {
   return (
     originOf(repo)
@@ -200,31 +183,6 @@ function forgeFor(repo: string, named: Forge | undefined): Forge {
     );
   }
   return checkForge(forge);
-}
-
-function writeConfig(file: string, repo: string, forge: Forge): void {
-  if (existsSync(file)) {
-    return;
-  }
-  const isLocal = !file.startsWith(join(repo, '.igor'));
-  const config: Omit<ProjectConfig, 'gates' | 'merge'> & {
-    repo?: string;
-  } = {
-    forge,
-    allowHosts: [],
-    checks: [],
-    defaultBranch: defaultBranchOf(repo),
-    workflow: 'change',
-    ...(isLocal
-      ? {
-          repo,
-        }
-      : {}),
-  };
-  mkdirSync(dirname(file), {
-    recursive: true,
-  });
-  writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
 }
 
 function checkMerge(repo: string, configDir: string): void {
