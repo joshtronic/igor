@@ -150,3 +150,18 @@ test('the proof row says what proof found', () => {
     '| Proof | 1 new test: fails on head ❌ |',
   ]);
 });
+
+test('the proof row names each other repo', () => {
+  const body = prBody(1, {
+    proof: {
+      ...proof,
+      parts: {
+        api: 'no new tests',
+      },
+    },
+  });
+  expect(body).toContain(
+    '| Proof | 1 new test: fails on base ❌ → passes on head ✅ · '
+      + 'api: no new tests |',
+  );
+});
