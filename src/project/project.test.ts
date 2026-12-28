@@ -52,6 +52,7 @@ test('init writes the config and registers the repo by folder name', () => {
     forge: 'github',
     gates: commands,
     merge: 'chore: merge {base}',
+    waitingCap: 10,
     workflow: 'change',
   });
   const config = readFileSync(configFile(repo), 'utf8');
