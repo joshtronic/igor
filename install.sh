@@ -56,3 +56,6 @@ case ":$PATH:" in
 *":$bin:"*) ;;
 *) echo "Add $bin to your PATH." ;;
 esac
+
+echo 'Checking this machine…'
+"$bin/igor" doctor || echo 'Fix each ❌ line above, then run igor doctor again.'

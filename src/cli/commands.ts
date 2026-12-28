@@ -27,6 +27,7 @@ import { changeWorkflow } from '../workflow/index.ts';
 import { afterCommand } from './after.ts';
 import type { Command, Ctx, Env, Io } from './ctx.ts';
 import { idOf, onItem, refuse, textOf, usage } from './ctx.ts';
+import { doctor } from './doctor.ts';
 import { hook } from './hook.ts';
 import { engine, permissions, rules } from './settings.ts';
 import { showItem } from './show.ts';
@@ -42,7 +43,7 @@ const workflow = changeWorkflow;
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker |',
-  'engine | permissions | rules]',
+  'doctor | engine | permissions | rules]',
 ].join(' ');
 
 const initUsage =
@@ -187,6 +188,7 @@ function approve(ctx: Ctx, id: number): string {
 }
 
 const commands: Record<string, Command> = {
+  doctor,
   engine,
   hook,
   idea,
