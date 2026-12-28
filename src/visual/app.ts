@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { openSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { killGroup } from '../engine/index.ts';
 import { withoutGitVars } from '../git/index.ts';
 
@@ -10,14 +11,16 @@ export type App = {
 
 const answerMs = 60_000;
 
-export function freePort(): number {
-  const server = Bun.serve({
-    fetch: () => new Response(''),
-    port: 0,
-  });
-  const port = server.port ?? 0;
-  server.stop(true);
-  return port;
+export function freePort(): Promise<number> {
+  const server = createServer();
+  return new Promise((done) =>
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      server.close(() =>
+        done(typeof address === 'object' && address ? address.port : 0),
+      );
+    }),
+  );
 }
 
 export function onPort(url: string, port: number): string {
@@ -26,13 +29,13 @@ export function onPort(url: string, port: number): string {
   return moved.href;
 }
 
-export function startApp(
+export async function startApp(
   command: string,
   cwd: string,
   url: string,
   log: string,
-): App {
-  const port = freePort();
+): Promise<App> {
+  const port = await freePort();
   const out = openSync(log, 'w');
   const child = spawn(
     'sh',
