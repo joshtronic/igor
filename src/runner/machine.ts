@@ -19,6 +19,7 @@ import { changedSiblings, siblingGates } from './group.ts';
 import { moved, record, recorded, runCount } from './record.ts';
 import { partsRedGreen, passedOnBase, redGreen } from './red-green.ts';
 import type { Ctx, Worked } from './types.ts';
+import { visualOf } from './visual-proof.ts';
 
 function whyGate(gate: GateResult): string {
   const why = gate.timedOut ? 'timed out' : `exit ${gate.exitCode}`;
@@ -150,7 +151,7 @@ function gatesOf(value: unknown): GateResult[] {
   }));
 }
 
-export function proofStep(ctx: Ctx): Worked {
+export async function proofStep(ctx: Ctx): Promise<Worked> {
   const { deps, item, project } = ctx;
   const diff = diffStat(project.path, `origin/${ctx.base}`, branchOf(item));
   const seq = runCount(deps.store, item.id) + 1;
@@ -158,8 +159,14 @@ export function proofStep(ctx: Ctx): Worked {
   const proven = redGreen(ctx, logDir);
   const parts = partsRedGreen(ctx, logDir);
   const proof = buildProof('low', gatesOf(item.artifacts.gates), diff, proven);
+  const visual = await visualOf(ctx, logDir);
   settle(deps.store, ctx.workflow, item.id, {
     ...proof,
+    ...(visual === undefined
+      ? {}
+      : {
+          visual,
+        }),
     callers: changedCallersOf(ctx),
     clones: changedClonesOf(ctx),
     coverage: changedCoverageOf(ctx),

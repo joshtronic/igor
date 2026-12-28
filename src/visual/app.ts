@@ -5,6 +5,7 @@ import { killGroup } from '../engine/index.ts';
 import { withoutGitVars } from '../git/index.ts';
 
 export type App = {
+  hasExited: () => boolean;
   stop: () => void;
   url: string;
 };
@@ -58,6 +59,7 @@ export async function startApp(
     },
   );
   return {
+    hasExited: (): boolean => child.exitCode !== null,
     stop: (): void => killGroup(child.pid ?? 0),
     url: onPort(url, port),
   };
@@ -66,9 +68,10 @@ export async function startApp(
 export async function isAnswering(
   url: string,
   ms = answerMs,
+  hasExited = (): boolean => false,
 ): Promise<boolean> {
   const until = Date.now() + ms;
-  while (Date.now() < until) {
+  while (Date.now() < until && !hasExited()) {
     const isUp = await fetch(url).then(
       () => true,
       () => false,

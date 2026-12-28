@@ -43,11 +43,12 @@ async function pageSocket(browserUrl: string): Promise<string> {
 }
 
 async function shoot(cdp: Cdp, url: string, file: string): Promise<void> {
-  const loaded = cdp.next('Page.loadEventFired');
-  await cdp.send('Page.navigate', {
-    url,
-  });
-  await within(loaded, pageMs, `loading ${url}`);
+  await Promise.all([
+    within(cdp.next('Page.loadEventFired'), pageMs, `loading ${url}`),
+    cdp.send('Page.navigate', {
+      url,
+    }),
+  ]);
   const shot = await cdp.send('Page.captureScreenshot', {
     format: 'png',
   });
