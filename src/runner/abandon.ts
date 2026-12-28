@@ -5,6 +5,8 @@ import type { ItemState } from '../item/index.ts';
 import { abandon, checkAbandon, childrenOf } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
+import type { Spot } from './group.ts';
+import { cleanUpSpots, spotsOf } from './group.ts';
 import { cleanUpItem } from './scratch.ts';
 
 export type AbandonDeps = {
@@ -46,6 +48,17 @@ function closeOpenPr(
   const closed = closePr(bin, repo, found.pr.number, comment);
   if (!closed.ok) {
     refuse(closed.out);
+  }
+}
+
+function closeParts(
+  bin: string,
+  spots: Spot[],
+  branch: string,
+  reason: string,
+): void {
+  for (const spot of spots) {
+    closeOpenPr(bin, spot.repo, branch, reason);
   }
 }
 
@@ -95,6 +108,16 @@ export function abandonItem(
     closeOpenPr(deps.ghBin ?? 'gh', repo, branch, reason.trim());
   }
   cleanUpItem(repo, deps.stateDir, item);
+  const spots = spotsOf(deps.store, deps.stateDir, item);
+  if (hasPr) {
+    closeParts(deps.ghBin ?? 'gh', spots, branch, reason.trim());
+  }
+  cleanUpSpots(spots, item);
+  if (deleteBranch) {
+    for (const spot of spots.filter((on) => hasRemoteBranch(on.repo, branch))) {
+      deleteRemoteBranch(spot.repo, branch);
+    }
+  }
   const remote = remoteNote(repo, branch, deleteBranch);
   abandon(deps.store, itemId, {
     deleteBranch,
