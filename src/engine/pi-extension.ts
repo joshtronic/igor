@@ -162,6 +162,40 @@ function submit(settings: PiSettings): PiTool {
   };
 }
 
+const nudge = [
+  `You stopped without calling ${submitTool}.`,
+  `Call ${submitTool} now with your result: it is the only thing Igor`,
+  'reads from this run.',
+].join(' ');
+
+function nudged(
+  run: {
+    isNudged: boolean;
+    isSubmitted: boolean;
+    turns: number;
+  },
+  settings: PiSettings,
+  event: Event,
+): unknown {
+  if (run.isSubmitted || run.isNudged || run.turns > settings.maxTurns) {
+    return undefined;
+  }
+  run.isNudged = true;
+  const entries = Array.isArray(event.entries) ? event.entries : [];
+  return {
+    continue: true,
+    entries: [
+      ...entries,
+      {
+        content: nudge,
+        customType: 'igor-submit',
+        display: false,
+        type: 'custom_message',
+      },
+    ],
+  };
+}
+
 export default async function igorExtension(pi: PiApi): Promise<void> {
   const settings = settingsOf();
   const cut = settings.cut;
@@ -173,12 +207,17 @@ export default async function igorExtension(pi: PiApi): Promise<void> {
           settings.fence.writable,
           settings.fence.also,
         );
-  let turns = 0;
+  const run = {
+    isNudged: false,
+    isSubmitted: false,
+    turns: 0,
+  };
   pi.on('turn_start', async () => {
-    turns += 1;
+    run.turns += 1;
   });
   pi.on('tool_call', async (event) => {
-    if (!settings.isSession && turns > settings.maxTurns) {
+    run.isSubmitted ||= event.toolName === submitTool;
+    if (!settings.isSession && run.turns > settings.maxTurns) {
       return {
         block: true,
         reason: `Igor's limit of ${settings.maxTurns} turns is reached.`,
@@ -193,5 +232,6 @@ export default async function igorExtension(pi: PiApi): Promise<void> {
   );
   if (!settings.isSession) {
     pi.registerTool(submit(settings));
+    pi.on('agent_before_settle', async (event) => nudged(run, settings, event));
   }
 }
