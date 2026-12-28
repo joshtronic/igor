@@ -1,4 +1,4 @@
-import { withoutGitVars } from '../git/index.ts';
+import { signedEnv } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 
 export type PrRequest = {
@@ -28,6 +28,13 @@ type Ran = {
 };
 
 export function gh(bin: string, repo: string, args: string[], stdin = ''): Ran {
+  const signed = signedEnv(repo);
+  if ('error' in signed) {
+    return {
+      ok: false,
+      out: signed.error,
+    };
+  }
   try {
     const ran = Bun.spawnSync(
       [
@@ -36,7 +43,7 @@ export function gh(bin: string, repo: string, args: string[], stdin = ''): Ran {
       ],
       {
         cwd: repo,
-        env: withoutGitVars(),
+        env: signed.env,
         stderr: 'pipe',
         stdin: Buffer.from(stdin),
         stdout: 'pipe',

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Ran } from './run.ts';
-import { identity, run, withoutGitVars } from './run.ts';
+import { identity, run } from './run.ts';
 
 export type Kept = {
   from: string;
@@ -15,7 +15,6 @@ const remote = `refs/remotes/origin/${evidenceBranch}`;
 
 function indexed(repo: string, index: string, args: string[]): Ran {
   return run(repo, args, {
-    ...withoutGitVars(),
     GIT_INDEX_FILE: index,
   });
 }
