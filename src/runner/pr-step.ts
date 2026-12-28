@@ -41,13 +41,17 @@ export function behind(ctx: Ctx, branch: string): Worked | undefined {
   return moved(ctx, 'behind', reason);
 }
 
-export function isStillApproved(ctx: Ctx): boolean {
-  const moves = ctx.deps.store
+export function movesOf(ctx: Ctx): Record<string, unknown>[] {
+  return ctx.deps.store
     .events({
       itemId: ctx.item.id,
     })
     .filter((e) => e.type === 'item.moved')
     .map((e) => (isRecord(e.data) ? e.data : {}));
+}
+
+export function isStillApproved(ctx: Ctx): boolean {
+  const moves = movesOf(ctx);
   const approval = moves.findLastIndex(
     (m) => m.from === 'review' && m.outcome === 'approve',
   );
