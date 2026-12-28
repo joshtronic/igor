@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
 import { fakeEngine } from '../engine/index.ts';
 import { createItem, itemState, move, settle } from '../item/index.ts';
+import type { Where } from '../project/index.ts';
 import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -64,7 +65,10 @@ export const happy: Script = {
   build: builds,
 };
 
-export function registered(store: Store): {
+export function registered(
+  store: Store,
+  where?: Partial<Where>,
+): {
   projectId: number;
   repo: string;
 } {
@@ -74,14 +78,14 @@ export function registered(store: Store): {
   };
   return {
     repo,
-    projectId: initProject(store, repo, gates, 'github').id,
+    projectId: initProject(store, repo, gates, 'github', where).id,
   };
 }
 
-export function createWorld(): World {
+export function createWorld(where?: Partial<Where>): World {
   const stateDir = mkdtempSync(join(tmpdir(), 'igor-runner-'));
   const store = openStore(stateDir);
-  const { projectId, repo } = registered(store);
+  const { projectId, repo } = registered(store, where);
   git(repo, 'checkout', '-q', '-b', 'operator');
   const itemId = createItem(store, projectId, 'Add a dark mode');
   const seen: RunRequest[] = [];
@@ -105,6 +109,7 @@ export function createWorld(): World {
         briefs: {
           build: 'You build.',
         },
+        configDir: where?.configDir,
         engine: fakeEngine(
           Object.fromEntries(
             Object.entries(script).map(([name, play]) => [
