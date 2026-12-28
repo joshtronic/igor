@@ -3,7 +3,12 @@ import { join } from 'node:path';
 import { runGates } from '../gates/index.ts';
 import { gitOutput, removeWorktree, worktreeOf } from '../git/index.ts';
 import type { Shot } from '../visual/index.ts';
-import { isAnswering, screenshots, startApp } from '../visual/index.ts';
+import {
+  findBrowser,
+  isAnswering,
+  screenshots,
+  startApp,
+} from '../visual/index.ts';
 import type { Ctx } from './types.ts';
 
 const answerMs = 60_000;
@@ -42,7 +47,7 @@ async function captured(
       : `the run gate didn't answer on ${visual.url} in 60 s`;
   }
   return screenshots(
-    deps.browserBin ?? 'chromium',
+    deps.browserBin ?? findBrowser(Bun.which, existsSync) ?? 'chromium',
     app.url,
     visual.pages,
     outDir,
