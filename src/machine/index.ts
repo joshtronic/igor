@@ -122,3 +122,4 @@ export function configDirOf(): string {
 
 export type { Dirs } from './dirs.ts';
 export { dirsOf } from './dirs.ts';
+export { igorVersion } from './version.ts';
