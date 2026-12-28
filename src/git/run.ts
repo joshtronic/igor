@@ -1,4 +1,6 @@
+import type { Signed } from './github-app.ts';
 import { signedEnv, withoutGitVars } from './github-app.ts';
+import { botEnv } from './github-bot.ts';
 
 export type Ran = {
   ok: boolean;
@@ -15,16 +17,31 @@ const remoteVerbs = [
   'push',
 ];
 
+const commitVerbs = [
+  'commit',
+  'commit-tree',
+  'merge',
+];
+
+function signedFor(dir: string, args: string[]): Signed {
+  const verb =
+    args.find((arg, at) => !arg.startsWith('-') && args[at - 1] !== '-c') ?? '';
+  if (remoteVerbs.includes(verb)) {
+    return signedEnv(dir);
+  }
+  return commitVerbs.includes(verb)
+    ? signedEnv(dir, botEnv)
+    : {
+        env: withoutGitVars(),
+      };
+}
+
 export function run(
   dir: string,
   args: string[],
   extra: Record<string, string> = {},
 ): Ran {
-  const signed = remoteVerbs.includes(args[0] ?? '')
-    ? signedEnv(dir)
-    : {
-        env: withoutGitVars(),
-      };
+  const signed = signedFor(dir, args);
   if ('error' in signed) {
     return {
       ok: false,

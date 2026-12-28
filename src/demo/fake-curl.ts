@@ -29,8 +29,33 @@ const isPost = args.includes('POST');
 
 appendFileSync(join(dir, 'calls'), `${isPost ? 'POST' : 'GET'} ${url}\n`);
 
-if (!isSigned(await Bun.stdin.text())) {
+const headers = await Bun.stdin.text();
+
+if (url.includes('/users/')) {
+  const name = decodeURIComponent(url.slice(url.lastIndexOf('/') + 1));
+  const isToken = headers.includes('Bearer token-');
+  answer(
+    isToken && name === 'igor-test[bot]' ? '{"id":99}' : '{}',
+    isToken ? 200 : 401,
+  );
+}
+
+if (!isSigned(headers)) {
   answer('{"message":"A JSON web token could not be decoded"}', 401);
+}
+
+if (url.endsWith('/app')) {
+  const slug = read('slug').trim();
+  answer(
+    JSON.stringify(
+      slug === ''
+        ? {}
+        : {
+            slug,
+          },
+    ),
+    200,
+  );
 }
 
 if (isPost && existsSync(join(dir, 'no-token'))) {
