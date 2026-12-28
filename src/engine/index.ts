@@ -38,6 +38,8 @@ export type RunResult = {
   usage?: {
     inputTokens: number;
     outputTokens: number;
+    toolErrors: number;
+    turns: number;
   };
 };
 

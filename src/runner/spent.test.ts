@@ -22,12 +22,16 @@ test('a build run records how long it took and its tokens', async () => {
       usage: {
         inputTokens: 1_200,
         outputTokens: 300,
+        toolErrors: 1,
+        turns: 7,
       },
     }),
   });
   expect(lastOf(world, 'run.recorded').spent).toEqual({
     seconds: expect.any(Number),
     tokens: 1_500,
+    toolErrors: 1,
+    turns: 7,
   });
 });
 

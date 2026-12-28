@@ -46,6 +46,8 @@ function writes(answer: string): ReturnType<typeof fakeEngine> {
         usage: {
           inputTokens: 900,
           outputTokens: 100,
+          toolErrors: 0,
+          turns: 3,
         },
       };
     },
