@@ -22,6 +22,7 @@ export type ProjectConfig = {
   forge: Forge;
   gates: Command[];
   merge: string;
+  waitingCap: number;
   workflow: 'change';
   bodyCheck?: string[];
   evidence?: string[];
@@ -30,6 +31,17 @@ export type ProjectConfig = {
 };
 
 const defaultMerge = 'chore: merge {base}';
+
+const defaultCap = 10;
+
+function capOf(value: unknown): number | undefined {
+  if (value === undefined) {
+    return defaultCap;
+  }
+  return Number.isInteger(value) && Number(value) > 0
+    ? Number(value)
+    : undefined;
+}
 
 export function mergeMessage(
   cfg: ProjectConfig,
@@ -144,6 +156,7 @@ export function readConfig(
       data.merge === undefined
         ? defaultMerge
         : need(nonEmpty(data.merge), 'merge'),
+    waitingCap: need(capOf(data.waitingCap), 'waitingCap'),
     workflow: need<'change'>(
       data.workflow === 'change' ? 'change' : undefined,
       'workflow',

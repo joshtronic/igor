@@ -1,3 +1,4 @@
+import type { ItemState } from '../item/index.ts';
 import { baseOf, isHeld, itemState, noteInterrupted } from '../item/index.ts';
 import { readConfig } from '../project/index.ts';
 import { changeWorkflow, isForWorker } from '../workflow/index.ts';
@@ -6,7 +7,7 @@ import { gradeStep } from './grade.ts';
 import { withLock } from './lock.ts';
 import { gatesStep, proofStep } from './machine.ts';
 import { prStep } from './pr-step.ts';
-import { isWaiting } from './record.ts';
+import { isWaiting, runsOf } from './record.ts';
 import { runStep } from './run-step.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { shipStep } from './ship-step.ts';
@@ -47,6 +48,19 @@ function stepFor(ctx: Ctx): Promise<Worked> | Worked {
   return actor?.type === 'proof' ? proofStep(ctx) : shipStep(ctx);
 }
 
+function isCapped(deps: RunnerDeps, item: ItemState, cap: number): boolean {
+  if (item.step !== 'build' || runsOf(deps.store, item.id, 'build').length) {
+    return false;
+  }
+  const waiting = deps.store
+    .items()
+    .filter((i) => i.projectId === item.projectId)
+    .filter(
+      (i) => itemState(deps.store, changeWorkflow, i.id).step === 'review',
+    );
+  return waiting.length >= cap;
+}
+
 function ctxFor(deps: RunnerDeps, itemId: number, now: Date): Ctx | undefined {
   const workflow = changeWorkflow;
   const item = itemState(deps.store, workflow, itemId);
@@ -63,6 +77,9 @@ function ctxFor(deps: RunnerDeps, itemId: number, now: Date): Ctx | undefined {
     return undefined;
   }
   const cfg = readConfig(project.path, deps.configDir);
+  if (isCapped(deps, item, cfg.waitingCap)) {
+    return undefined;
+  }
   return {
     cfg,
     deps,
