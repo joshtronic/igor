@@ -17,6 +17,7 @@ import { resolveFromBuild } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { cutNotes, cutRequest, cutRest, isSliced } from './build-cut.ts';
+import { commitSiblings, siblingNotes, siblingsOf } from './group.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
@@ -123,7 +124,11 @@ function committed(
   }
   const message = isRecord(ran.artifact) ? String(ran.artifact.commit) : '';
   const commit = commitWork(cwd, message);
-  return commit.ok ? undefined : hookFailed(ctx, ran, commit.out);
+  if (!commit.ok) {
+    return hookFailed(ctx, ran, commit.out);
+  }
+  const refused = commitSiblings(siblingsOf(ctx), message);
+  return refused === undefined ? undefined : hookFailed(ctx, ran, refused);
 }
 
 function finished(ctx: Ctx, ran: RunResult, outcome: Outcome): Worked {
@@ -191,6 +196,7 @@ export async function runStep(
   mkdirSync(logDir, {
     recursive: true,
   });
+  const siblings = artifact === 'build' ? siblingsOf(ctx) : [];
   const ran = await deps.engine.run({
     cwd,
     step,
@@ -199,12 +205,18 @@ export async function runStep(
     context: [
       contextFor(deps.store, item),
       ...(artifact === 'build' ? cutNotes(ctx) : []),
+      ...siblingNotes(siblings),
     ].join('\n'),
     logPath: join(logDir, `${seq}-${step}.jsonl`),
     maxTurns: runMaxTurns,
     schema: schemaFor(artifact) ?? {},
     timeoutMs: runTimeoutMs,
-    ...(artifact === 'build' ? cutRequest(ctx) : {}),
+    ...(artifact === 'build' && siblings.length === 0 ? cutRequest(ctx) : {}),
+    ...(siblings.length === 0
+      ? {}
+      : {
+          dirs: siblings.map((s) => s.path),
+        }),
   });
   if (itemState(deps.store, ctx.workflow, item.id).abandoned !== null) {
     return {
