@@ -1,6 +1,7 @@
 import type { Store } from '../store/index.ts';
 import type { Outcome, Workflow } from '../workflow/index.ts';
 import { nextStep } from '../workflow/index.ts';
+import { backOf, isBack } from './back.ts';
 import type { Failure, Family, Pushback } from './history.ts';
 import { fail, replay } from './history.ts';
 import type { ItemState } from './state.ts';
@@ -126,6 +127,7 @@ export function move(
   workflow: Workflow,
   itemId: number,
   outcome: Outcome,
+  why = '',
 ): ItemState {
   return store.transaction(() => {
     const state = itemState(store, workflow, itemId);
@@ -144,6 +146,11 @@ export function move(
       outcome,
       to,
       from: state.step,
+      ...(isBack(outcome)
+        ? {
+            back: backOf(store, itemId, state.step, why),
+          }
+        : {}),
     };
     store.append({
       data,

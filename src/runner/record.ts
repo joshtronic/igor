@@ -88,7 +88,7 @@ function outagesInRow(store: Store, item: ItemState): number {
 }
 
 export function moved(ctx: Ctx, outcome: Outcome, reason?: string): Worked {
-  move(ctx.deps.store, ctx.workflow, ctx.item.id, outcome);
+  move(ctx.deps.store, ctx.workflow, ctx.item.id, outcome, reason);
   return {
     outcome,
     itemId: ctx.item.id,

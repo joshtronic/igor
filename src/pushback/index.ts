@@ -66,7 +66,7 @@ export function pushBack(
       },
       type: 'pushback.opened',
     });
-    move(store, workflow, itemId, 'pushback');
+    move(store, workflow, itemId, 'pushback', note);
     return pushbackId;
   });
 }
