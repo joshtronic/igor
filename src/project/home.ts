@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { isRecord, parseJson } from '../json/index.ts';
 import type { Rules } from '../machine/index.ts';
 import { configDirOf, readRules } from '../machine/index.ts';
 
@@ -13,12 +14,39 @@ export type Home = {
   configFile: string;
 };
 
-function machineDirOf(repo: string, configDir: string): string {
-  return join(configDir, 'projects', basename(repo));
+function repoIn(dir: string): string | undefined {
+  const file = join(dir, 'config.json');
+  if (!existsSync(file)) {
+    return undefined;
+  }
+  const data = parseJson(readFileSync(file, 'utf8'), file);
+  return isRecord(data) && typeof data.repo === 'string' ? data.repo : '';
+}
+
+function claimedDirOf(repo: string, configDir: string): string | undefined {
+  const projects = join(configDir, 'projects');
+  const dirs = existsSync(projects) ? readdirSync(projects) : [];
+  const claimed = dirs
+    .map((name) => join(projects, name))
+    .find((dir) => repoIn(dir) === repo);
+  const legacy = join(projects, basename(repo));
+  return claimed ?? (repoIn(legacy) === '' ? legacy : undefined);
+}
+
+function numbered(configDir: string, name: string, count: number): string {
+  return join(configDir, 'projects', count === 1 ? name : `${name}-${count}`);
+}
+
+function freeDirOf(repo: string, configDir: string): string {
+  let count = 1;
+  while (repoIn(numbered(configDir, basename(repo), count)) !== undefined) {
+    count += 1;
+  }
+  return numbered(configDir, basename(repo), count);
 }
 
 function homeFor(repo: string, configDir: string, rules: Rules): Home {
-  const machine = machineDirOf(repo, configDir);
+  const machine = claimedDirOf(repo, configDir) ?? freeDirOf(repo, configDir);
   return rules === 'local'
     ? {
         agentsDir: machine,
@@ -31,9 +59,7 @@ function homeFor(repo: string, configDir: string, rules: Rules): Home {
 }
 
 export function homeOf(repo: string, configDir: string): Home {
-  const isLocal = existsSync(
-    join(machineDirOf(repo, configDir), 'config.json'),
-  );
+  const isLocal = claimedDirOf(repo, configDir) !== undefined;
   return homeFor(repo, configDir, isLocal ? 'local' : 'repo');
 }
 

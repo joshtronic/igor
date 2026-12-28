@@ -27,7 +27,7 @@ test('readConfig refuses gates left in the config file', () => {
   writeAgents(repo, []);
   expect(() => readConfig(repo)).toThrow(
     `${configFile(repo)}: gates moved to AGENTS.md's ## Gates section; `
-      + 'remove "gates" from .igor/config.json',
+      + 'remove "gates" from it',
   );
 });
 
