@@ -242,3 +242,18 @@ test('a run across repos adds each other worktree as a dir', () => {
   );
   expect(args.join(' ')).toContain('--add-dir /w/api --add-dir /w/site');
 });
+
+test('claudeArgs asks for a model only when the request names one', () => {
+  expect(
+    after(
+      claudeArgs(
+        request({
+          model: 'opus',
+        }),
+        files,
+      ),
+      '--model',
+    ),
+  ).toBe('opus');
+  expect(claudeArgs(request(), files)).not.toContain('--model');
+});
