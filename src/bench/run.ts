@@ -29,6 +29,20 @@ export type Score = {
   tokens: number;
 };
 
+const outcomes: Outcome[] = [
+  'api_unavailable',
+  'crash',
+  'refusal',
+  'success',
+  'timeout',
+  'turn_limit',
+  'usage_limit',
+];
+
+export function isOutcome(value: unknown): value is Outcome {
+  return outcomes.some((outcome) => outcome === value);
+}
+
 const benchTimeoutMs = 60 * 60 * 1_000;
 
 const benchMaxTurns = 200;
