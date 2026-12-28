@@ -30,6 +30,7 @@ function config(over: Partial<ProjectConfig>): ProjectConfig {
     forge: 'github',
     gates: [],
     merge: 'chore: merge {base}',
+    waitingCap: 10,
     workflow: 'change',
     ...over,
   };
