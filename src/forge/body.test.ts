@@ -197,3 +197,31 @@ test('the review row gives the grade and where each note is', () => {
     }),
   ).toContain('| Review | grade A · no notes |');
 });
+
+test('the coverage row counts the changed lines covered', () => {
+  const rows = [
+    {
+      covered: 42,
+      tracked: 45,
+    },
+    {
+      covered: 0,
+      tracked: 0,
+    },
+    'no coverage report set',
+  ].map((coverage) =>
+    prBody(1, {
+      proof: {
+        ...proof,
+        coverage,
+      },
+    })
+      .split('\n')
+      .find((line) => line.startsWith('| Coverage')),
+  );
+  expect(rows).toEqual([
+    '| Coverage | 42 of 45 changed lines (93%) |',
+    '| Coverage | no changed lines in the report |',
+    '| Coverage | no coverage report set |',
+  ]);
+});

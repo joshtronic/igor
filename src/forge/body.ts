@@ -116,10 +116,48 @@ function reviewRow(grade: unknown): string | undefined {
         + `(${at.join(', ')})`;
 }
 
+function coverageRow(coverage: unknown): string | undefined {
+  if (!isRecord(coverage)) {
+    return typeof coverage === 'string' ? coverage : undefined;
+  }
+  const covered = Number(coverage.covered);
+  const tracked = Number(coverage.tracked);
+  return tracked === 0
+    ? 'no changed lines in the report'
+    : `${covered} of ${counted(tracked, 'changed line')} `
+        + `(${Math.round((covered / tracked) * 100)}%)`;
+}
+
 function gatesRow(proof: Record<string, unknown>): string {
   return records(proof.gates)
     .map((g) => `${String(g.name)} ${g.ok === true ? '✅' : '❌'}`)
     .join(' · ');
+}
+
+function provenRows(proof: unknown): [
+  string,
+  unknown,
+][] {
+  return isRecord(proof)
+    ? [
+        [
+          'Size',
+          sizeRow(proof),
+        ],
+        [
+          'Gates',
+          gatesRow(proof),
+        ],
+        [
+          'Proof',
+          proofRows(proof),
+        ],
+        [
+          'Coverage',
+          coverageRow(proof.coverage),
+        ],
+      ]
+    : [];
 }
 
 export function scorecard(artifacts: PrArtifacts, ci: string): string[] {
@@ -129,22 +167,7 @@ export function scorecard(artifacts: PrArtifacts, ci: string): string[] {
       'Intent',
       isRecord(spec) ? spec.goal : undefined,
     ],
-    ...(isRecord(proof)
-      ? [
-          [
-            'Size',
-            sizeRow(proof),
-          ],
-          [
-            'Gates',
-            gatesRow(proof),
-          ],
-          [
-            'Proof',
-            proofRows(proof),
-          ],
-        ]
-      : []),
+    ...provenRows(proof),
     [
       'CI',
       ci,
