@@ -130,3 +130,9 @@ test('a pi run across repos fences in its other worktrees', () => {
     ],
   });
 });
+
+test("a request's model wins over the engine's", () => {
+  expect(after(piArgs('/tmp/brief.md', 'fake/m', 'big/m'), '--model')).toBe(
+    'big/m',
+  );
+});
