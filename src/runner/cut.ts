@@ -5,6 +5,8 @@ import {
   commitWork,
   hasRemoteBranch,
   pushRef,
+  rulesChanged,
+  rulesRefusal,
 } from '../git/index.ts';
 import {
   childrenOf,
@@ -35,9 +37,18 @@ function refused(message: string): Cut {
   };
 }
 
-export function cutSlice(deps: CutDeps, title: string, summary: string): Cut {
-  if (changedLines(deps.cwd, 'HEAD') === 0) {
+function unready(cwd: string): Cut | undefined {
+  if (changedLines(cwd, 'HEAD') === 0) {
     return refused('Nothing to cut: no changes since the last slice.');
+  }
+  const rules = rulesChanged(cwd);
+  return rules.length > 0 ? refused(rulesRefusal(rules)) : undefined;
+}
+
+export function cutSlice(deps: CutDeps, title: string, summary: string): Cut {
+  const blocked = unready(deps.cwd);
+  if (blocked) {
+    return blocked;
   }
   const parent = itemState(deps.store, deps.workflow, deps.parent);
   const feature = featureBranchOf(parent);

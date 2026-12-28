@@ -175,3 +175,33 @@ test('other Bash commands pass through', async () => {
     out: '',
   });
 });
+
+test("edit refuses a build's change to the project's rules", async () => {
+  const world = createWorld();
+  const cwd = slicing(world);
+  for (const tool of [
+    {
+      file_path: join(cwd, 'AGENTS.md'),
+    },
+    {
+      path: 'docs/CLAUDE.md',
+    },
+  ]) {
+    const done = await heard(world, 'edit', {
+      cwd,
+      tool_input: tool,
+    });
+    expect(done.code).toBe(2);
+    expect(done.err).toContain("Builds can't change the project's rules");
+  }
+  expect(
+    (
+      await heard(world, 'edit', {
+        cwd,
+        tool_input: {
+          file_path: join(cwd, 'src', 'agents.ts'),
+        },
+      })
+    ).code,
+  ).toBe(0);
+});
