@@ -73,10 +73,21 @@
         "type": "proof"
       },
       "next": {
-        "success": "pr",
+        "success": "grade",
         "fail": "build"
       },
       "artifact": "proof"
+    },
+    {
+      "name": "grade",
+      "actor": {
+        "type": "grade"
+      },
+      "next": {
+        "success": "pr",
+        "fail": "build"
+      },
+      "artifact": "grade"
     },
     {
       "name": "pr",

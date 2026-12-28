@@ -57,14 +57,17 @@ test('the change workflow loads, in order', () => {
     'feature',
     'gates',
     'proof',
+    'grade',
     'pr',
     'review',
     'ship',
   ]);
 });
 
-test('proof goes on to pr, and an opened PR waits at review', () => {
-  expect(nextStep(workflow, 'proof', 'success')).toBe('pr');
+test('proof goes on to grade, grade to pr, and a PR waits at review', () => {
+  expect(nextStep(workflow, 'proof', 'success')).toBe('grade');
+  expect(nextStep(workflow, 'grade', 'success')).toBe('pr');
+  expect(nextStep(workflow, 'grade', 'fail')).toBe('build');
   expect(nextStep(workflow, 'pr', 'success')).toBe('review');
 });
 
@@ -106,6 +109,7 @@ test('every actor in the change workflow has a type', () => {
     'feature',
     'gates',
     'proof',
+    'grade',
     'pr',
     'operator',
     'ship',
@@ -245,7 +249,7 @@ test('asking about a step that does not exist throws', () => {
   expect(() => nextStep(workflow, 'nowhere', 'success')).toThrow(/nowhere/);
 });
 
-test('feature, gates, proof, pr and ship each leave an artifact', () => {
+test('feature, gates, proof, grade, pr and ship leave artifacts', () => {
   const made = workflow.steps
     .filter((s) => isForWorker(s.actor) && s.actor.type !== 'igor')
     .map((s) => [
@@ -264,6 +268,10 @@ test('feature, gates, proof, pr and ship each leave an artifact', () => {
     [
       'proof',
       'proof',
+    ],
+    [
+      'grade',
+      'grade',
     ],
     [
       'pr',

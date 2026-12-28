@@ -15,6 +15,8 @@ const context = await Bun.stdin.text();
 
 const isBuild = prompt.startsWith('This run builds');
 
+const isReview = prompt.startsWith('This run reviews');
+
 const opened = [
   ...context.matchAll(/^- #(\d+) at /gm),
 ].map((m) => Number(m[1]));
@@ -57,7 +59,14 @@ for (const line of readFileSync(recorded, 'utf8').split('\n')) {
       event.type === 'result'
         ? {
             ...event,
-            structured_output: isBuild ? build : spec,
+            structured_output: isReview
+              ? {
+                  grade: 'A',
+                  notes: [],
+                }
+              : isBuild
+                ? build
+                : spec,
           }
         : event;
     console.log(JSON.stringify(out));

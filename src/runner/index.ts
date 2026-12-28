@@ -2,6 +2,7 @@ import { baseOf, isHeld, itemState, noteInterrupted } from '../item/index.ts';
 import { readConfig } from '../project/index.ts';
 import { changeWorkflow, isForWorker } from '../workflow/index.ts';
 import { featureStep } from './feature-step.ts';
+import { gradeStep } from './grade.ts';
 import { withLock } from './lock.ts';
 import { gatesStep, proofStep } from './machine.ts';
 import { prStep } from './pr-step.ts';
@@ -39,6 +40,9 @@ function stepFor(ctx: Ctx): Promise<Worked> | Worked {
   }
   if (actor?.type === 'feature') {
     return featureStep(ctx);
+  }
+  if (actor?.type === 'grade') {
+    return gradeStep(ctx);
   }
   return actor?.type === 'proof' ? proofStep(ctx) : shipStep(ctx);
 }

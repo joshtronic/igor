@@ -61,6 +61,18 @@ export function builds(req: RunRequest): RunResult {
   })(req);
 }
 
+export function graded(grade: string, notes: unknown[] = []): Script {
+  const play = ok({
+    grade,
+    notes,
+  });
+  return {
+    'grade-correctness': play,
+    'grade-fit': play,
+    'grade-security': play,
+  };
+}
+
 export const happy: Script = {
   build: builds,
 };
@@ -112,7 +124,10 @@ export function createWorld(where?: Partial<Where>): World {
         configDir: where?.configDir,
         engine: fakeEngine(
           Object.fromEntries(
-            Object.entries(script).map(([name, play]) => [
+            Object.entries({
+              ...graded('A'),
+              ...script,
+            }).map(([name, play]) => [
               name,
               (req: RunRequest): RunResult => {
                 seen.push(req);
@@ -181,7 +196,7 @@ export function toBuild(world: World): Promise<void> {
 export async function toReview(world: World, build = happy): Promise<void> {
   await toBuild(world);
   await world.work(build);
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < 4; i += 1) {
     await world.work();
   }
 }

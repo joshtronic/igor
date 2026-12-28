@@ -57,7 +57,7 @@ async function toChildPr(world: World): Promise<number> {
     move(world.store, workflow, world.itemId, outcome);
   }
   await world.work();
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < 4; i += 1) {
     await world.work();
   }
   return id;
