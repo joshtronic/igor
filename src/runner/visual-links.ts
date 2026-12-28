@@ -5,37 +5,33 @@ import type { Ctx } from './types.ts';
 
 type Pic = {
   file: string;
+  gif: string | undefined;
   page: string;
-  gif?: string;
 };
 
 function picsOf(side: unknown): Pic[] {
   return (Array.isArray(side) ? side : []).filter(isRecord).map((pic) => ({
     file: String(pic.file),
+    gif: typeof pic.gif === 'string' ? pic.gif : undefined,
     page: String(pic.page),
-    ...(typeof pic.gif === 'string'
-      ? {
-          gif: pic.gif,
-        }
-      : {}),
   }));
 }
 
 function keptAs(pics: Pic[], at: string): Kept[] {
-  return pics.flatMap((pic, index) => [
-    {
+  return pics.flatMap((pic, index) => {
+    const png = {
       from: pic.file,
       path: `${at}/${index + 1}.png`,
-    },
-    ...(pic.gif === undefined
-      ? []
-      : [
-          {
-            from: pic.gif,
-            path: `${at}/${index + 1}.gif`,
-          },
-        ]),
-  ]);
+    };
+    const gif = {
+      from: pic.gif ?? '',
+      path: `${at}/${index + 1}.gif`,
+    };
+    return [
+      png,
+      gif,
+    ].filter((kept) => kept.from !== '');
+  });
 }
 
 function cell(pics: Pic[], page: string, link: string, kind = 'png'): string {
