@@ -4,6 +4,8 @@ import { evidenceBody, openPr, prChecks } from '../forge/index.ts';
 import { headOf, pushBranch } from '../git/index.ts';
 import { itemState, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
+import type { Linked } from './group-pr.ts';
+import { partsList } from './group-pr.ts';
 import { isStillApproved, openSettled, prTitle } from './pr-step.ts';
 import { moved, record, recorded } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
@@ -52,17 +54,26 @@ function prOf(ctx: Ctx): unknown {
   return itemState(ctx.deps.store, ctx.workflow, ctx.item.id).artifacts.pr;
 }
 
-function opened(ctx: Ctx, branch: string, head: string): number | Worked {
+function opened(
+  ctx: Ctx,
+  branch: string,
+  head: string,
+  parts: Linked[],
+): number | Worked {
   const known = ctx.item.artifacts.pr;
   if (isRecord(known) && known.head === head) {
     return Number(known.number);
   }
-  const prNumber = openSettled(ctx, {
-    branch,
-    base: ctx.base,
-    body: placeholder,
-    title: prTitle(ctx),
-  });
+  const prNumber = openSettled(
+    ctx,
+    {
+      branch,
+      base: ctx.base,
+      body: placeholder,
+      title: prTitle(ctx),
+    },
+    parts,
+  );
   if (typeof prNumber === 'number') {
     const pr = prOf(ctx);
     settle(ctx.deps.store, ctx.workflow, ctx.item.id, {
@@ -74,7 +85,12 @@ function opened(ctx: Ctx, branch: string, head: string): number | Worked {
   return prNumber;
 }
 
-function published(ctx: Ctx, branch: string, names: string[]): Worked {
+function published(
+  ctx: Ctx,
+  branch: string,
+  names: string[],
+  parts: Linked[],
+): Worked {
   const { cfg, deps, project } = ctx;
   const sha = headOf(project.path, branch).slice(0, 7);
   const pr = prOf(ctx);
@@ -89,7 +105,7 @@ function published(ctx: Ctx, branch: string, names: string[]): Worked {
       base: ctx.base,
       ci: ciLines(names, sha, url),
       head: branch,
-      intro: introOf(ctx),
+      intro: `${partsList(parts)}${introOf(ctx)}`,
       repo: project.path,
       scratch: scratchFor(ctx),
       tooling: cfg.defaultBranch,
@@ -115,13 +131,14 @@ function published(ctx: Ctx, branch: string, names: string[]): Worked {
   return moved(ctx, outcome);
 }
 
-export function evidencePr(ctx: Ctx, branch: string): Worked {
+export function evidencePr(ctx: Ctx, branch: string, parts: Linked[]): Worked {
   const { deps, project } = ctx;
   const pushed = pushBranch(project.path, branch);
   if (!pushed.ok) {
     return stopped(ctx, 'push_failed', pushed.out);
   }
-  const prNumber = opened(ctx, branch, headOf(project.path, branch));
+  const head = headOf(project.path, branch);
+  const prNumber = opened(ctx, branch, head, parts);
   if (typeof prNumber !== 'number') {
     return prNumber;
   }
@@ -146,5 +163,5 @@ export function evidencePr(ctx: Ctx, branch: string): Worked {
   }
   return checks.state === 'unknown'
     ? stopped(ctx, 'checks_unknown', checks.out)
-    : published(ctx, branch, checks.names);
+    : published(ctx, branch, checks.names, parts);
 }
