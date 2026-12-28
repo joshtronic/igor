@@ -2,8 +2,9 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { useGithubApp } from '../git/index.ts';
 import { logError } from '../log/index.ts';
-import { dirsOf } from '../machine/index.ts';
+import { dirsOf, readGithubApp } from '../machine/index.ts';
 import { stopServer } from '../tmux/index.ts';
 import { attach, board, mend, session, sidebar, stateDir } from './app.ts';
 import { stopWorker } from './background.ts';
@@ -23,6 +24,8 @@ process.on('uncaughtException', fail);
 process.on('unhandledRejection', fail);
 
 const [command, arg] = process.argv.slice(2);
+
+useGithubApp(readGithubApp(dirsOf(process.env, homedir()).config));
 
 if (command === 'demo') {
   if (process.env.TMUX) {

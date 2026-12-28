@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gitOutput, removeWorktree, withoutGitVars } from '../git/index.ts';
+import { gitOutput, removeWorktree, signedEnv } from '../git/index.ts';
 
 export type EvidenceCommands = {
   bodyCheck: string[];
@@ -43,9 +43,17 @@ function filled(cmd: string[], values: Record<string, string>): string[] {
 }
 
 function ran(cmd: string[], cwd: string): Ran {
+  const signed = signedEnv(cwd);
+  if ('error' in signed) {
+    return {
+      code: 1,
+      err: signed.error,
+      out: '',
+    };
+  }
   const done = Bun.spawnSync(cmd, {
     cwd,
-    env: withoutGitVars(),
+    env: signed.env,
     stderr: 'pipe',
     stdout: 'pipe',
     timeout: evidenceTimeoutMs,
