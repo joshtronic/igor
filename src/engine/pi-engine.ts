@@ -41,6 +41,11 @@ export function piSettings(req: RunRequest): PiSettings {
   return {
     fence: {
       allowHosts: req.allowHosts,
+      ...(req.dirs === undefined
+        ? {}
+        : {
+            also: req.dirs,
+          }),
     },
     maxTurns: req.maxTurns,
     schema: req.schema,

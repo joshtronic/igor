@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startFence } from './pi-fence.ts';
@@ -128,4 +134,19 @@ test('a fence on a plans folder blocks the rest of the worktree', async () => {
   rmSync(plans, {
     recursive: true,
   });
+});
+
+test('a fence with other worktrees lets writes into them', async () => {
+  const other = realpathSync(mkdtempSync(join(tmpdir(), 'igor-other-')));
+  const fenced = await startFence([], process.cwd(), [
+    other,
+  ]);
+  expect(
+    fenced({
+      input: {
+        path: join(other, 'api.ts'),
+      },
+      toolName: 'write',
+    }),
+  ).toBeUndefined();
 });
