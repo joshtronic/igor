@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { forgeNames, isForge } from '../forge/index.ts';
@@ -128,7 +128,7 @@ export function readConfig(
   if (data.gates !== undefined) {
     fail(
       `${path}: gates moved to AGENTS.md's ## Gates section; `
-        + 'remove "gates" from .igor/config.json',
+        + 'remove "gates" from it',
     );
   }
   const pair = evidenceOf(path, data);
@@ -200,12 +200,20 @@ function writeConfig(file: string, repo: string, forge: Forge): void {
   if (existsSync(file)) {
     return;
   }
-  const config: Omit<ProjectConfig, 'gates' | 'merge'> = {
+  const isLocal = !file.startsWith(join(repo, '.igor'));
+  const config: Omit<ProjectConfig, 'gates' | 'merge'> & {
+    repo?: string;
+  } = {
     forge,
     allowHosts: [],
     checks: [],
     defaultBranch: defaultBranchOf(repo),
     workflow: 'change',
+    ...(isLocal
+      ? {
+          repo,
+        }
+      : {}),
   };
   mkdirSync(dirname(file), {
     recursive: true,
@@ -220,7 +228,8 @@ function checkMerge(repo: string, configDir: string): void {
     fail(
       `the commit-msg hook refuses the merge message "${message}":\n`
         + `${heard.out}\n`
-        + 'set "merge" in .igor/config.json to a message it accepts; '
+        + `set "merge" in ${homeOf(repo, configDir).configFile} `
+        + 'to a message it accepts; '
         + '{base} stands for the default branch',
     );
   }

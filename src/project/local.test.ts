@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  git,
+  hook,
   scratchRepo,
   scratchStore,
   withOrigin,
@@ -52,4 +54,65 @@ test('a repo project ignores rules for another machine folder', () => {
   });
   expect(readConfig(repo, where.configDir).gates).toEqual([]);
   expect(() => readConfig(repo, local().configDir)).not.toThrow();
+});
+
+function named(name: string): string {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'igor-named-')));
+  const repo = join(parent, name);
+  mkdirSync(repo);
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'start');
+  return withOrigin(repo);
+}
+
+test('two repos with the same folder name keep their own rules', () => {
+  const where = local();
+  const [first, second] = [
+    named('api'),
+    named('api'),
+  ];
+  for (const [repo, lint] of [
+    [
+      first,
+      'first',
+    ],
+    [
+      second,
+      'second',
+    ],
+  ] as const) {
+    initProject(
+      scratch.store(),
+      repo,
+      {
+        lint,
+      },
+      'github',
+      where,
+    );
+  }
+  const lints = [
+    first,
+    second,
+  ].map((repo) =>
+    readConfig(repo, where.configDir).gates.map((gate) => gate.cmd.at(-1)),
+  );
+  expect(lints).toEqual([
+    [
+      'first',
+    ],
+    [
+      'second',
+    ],
+  ]);
+  expect(existsSync(join(where.configDir, 'projects', 'api-2'))).toBe(true);
+});
+
+test("a local project's merge refusal names the machine's config", () => {
+  const repo = withOrigin(scratchRepo());
+  const where = local();
+  hook(repo, 'commit-msg', 'exit 1');
+  expect(() => initProject(scratch.store(), repo, {}, 'github', where)).toThrow(
+    `set "merge" in ${join(where.configDir, 'projects')}`,
+  );
 });
