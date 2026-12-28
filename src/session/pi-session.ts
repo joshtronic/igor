@@ -19,7 +19,13 @@ export const planBrief = [
   'exits.',
 ].join(' ');
 
-export function piSessionArgs(opening: Opening): string[] {
+export function piSessionArgs(opening: Opening, rules = ''): string[] {
+  const prompt = [
+    opening.isSpec ? planBrief : '',
+    rules,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   return [
     '--session-id',
     opening.id,
@@ -27,12 +33,12 @@ export function piSessionArgs(opening: Opening): string[] {
     opening.name,
     '-e',
     extensionPath,
-    ...(opening.isSpec
-      ? [
+    ...(prompt === ''
+      ? []
+      : [
           '--append-system-prompt',
-          planBrief,
-        ]
-      : []),
+          prompt,
+        ]),
     ...opening.prompt,
   ];
 }
