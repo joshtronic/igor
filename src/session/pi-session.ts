@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PiSettings } from '../engine/index.ts';
 import { extensionPath, settingsEnv } from '../engine/index.ts';
+import { readModels } from '../machine/index.ts';
 
 export type Opening = {
   id: string;
@@ -69,4 +70,15 @@ export function piSessionEnv(
     ...process.env,
     [settingsEnv]: file,
   };
+}
+
+export function sessionModel(configDir: string | undefined): string[] {
+  const model =
+    configDir === undefined ? undefined : readModels(configDir).session;
+  return model === undefined
+    ? []
+    : [
+        '--model',
+        model,
+      ];
 }

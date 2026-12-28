@@ -31,6 +31,7 @@ import { idOf, onItem, refuse, textOf, usage } from './ctx.ts';
 import { doctor } from './doctor.ts';
 import { githubApp } from './github-app.ts';
 import { hook } from './hook.ts';
+import { model } from './model.ts';
 import { engine, permissions, rules } from './settings.ts';
 import { showItem } from './show.ts';
 import { stopCommands } from './stop.ts';
@@ -45,7 +46,7 @@ const workflow = changeWorkflow;
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker |',
-  'bench | doctor | engine | github-app | permissions | rules]',
+  'bench | doctor | engine | github-app | model | permissions | rules]',
 ].join(' ');
 
 const initUsage =
@@ -213,6 +214,7 @@ const commands: Record<string, Command> = {
   idea,
   inbox,
   init,
+  model,
   permissions,
   rules,
   watch,
