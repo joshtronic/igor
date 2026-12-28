@@ -47,13 +47,29 @@ function verbs(world: World): string[] {
   return world.gh.calls().map((c) => c.args.slice(0, 2).join(' '));
 }
 
-test('once every slice is done the feature PR merges on green', async () => {
+async function landApproved(world: World): Promise<void> {
+  await world.work();
+  move(world.store, workflow, world.itemId, 'approve');
+  await world.work();
+}
+
+test('a green feature PR waits for you at land', async () => {
+  const world = createWorld();
+  atFeature(world);
+  doneSlice(world, 1);
+  trimmed(world);
+  await world.work();
+  expect(step(world)).toBe('land');
+  expect(verbs(world)).not.toContain('pr merge');
+});
+
+test('once you approve it the feature PR merges on green', async () => {
   const world = createWorld();
   atFeature(world);
   doneSlice(world, 1);
   doneSlice(world, 2);
   trimmed(world);
-  await world.work();
+  await landApproved(world);
   const create = world.gh.calls().find((c) => c.args[1] === 'create');
   expect(create?.args.slice(2, 6)).toEqual([
     '--base',
@@ -130,7 +146,7 @@ test('a refused merge, failed open or unreadable checks stop it', async () => {
     doneSlice(world, 1);
     trimmed(world);
     world.gh.reply(command, out, 1);
-    await world.work();
+    await (command === 'pr merge' ? landApproved(world) : world.work());
     expect(itemState(world.store, workflow, world.itemId).stuck).toContain(out);
   }
 });
