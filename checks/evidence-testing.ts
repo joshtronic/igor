@@ -164,9 +164,10 @@ export function fullSuite(root: string, added: Added, ran: TestRun): Part {
   const skipped = ran.cases.filter((c) => c.skipped).length;
   const passed = ran.cases.length - failed - skipped;
   const counts = `${passed} passed, ${failed} failed, ${skipped} skipped`;
+  const exited = failed === 0 && ran.code !== 0 ? `; exit ${ran.code}` : '';
   const count =
     ran.timedOutAfter === undefined
-      ? `${mark(failed)} ${counts}`
+      ? `${mark(failed + (exited ? 1 : 0))} ${counts}${exited}`
       : `❌ timed out after ${ran.timedOutAfter / 1_000}s: ${counts}`;
   const all = `<details><summary>All tests</summary>\n\n${byFile(ran.cases)}`;
   return {

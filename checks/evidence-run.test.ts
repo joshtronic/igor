@@ -126,3 +126,13 @@ test("a test may run past bun's 5-second default", () => {
     },
   ]);
 }, 30_000);
+
+test('a suite that exits non-zero with every test passing is a ❌', () => {
+  const part = fullSuite('/', new Map(), {
+    cases: [],
+    code: 1,
+    lcov: '',
+    out: '',
+  });
+  expect(part.summary).toBe('❌ 0 passed, 0 failed, 0 skipped; exit 1');
+});
