@@ -58,4 +58,4 @@ case ":$PATH:" in
 esac
 
 echo 'Checking this machine…'
-"$bin/igor" doctor || echo 'Fix each ❌ line above, then run igor doctor again.'
+PATH="$bin:$PATH" "$bin/igor" doctor || echo 'Fix each ❌ line above, then run igor doctor again.'
