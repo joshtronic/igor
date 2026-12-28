@@ -1,6 +1,8 @@
 import type { GateResult } from '../gates/index.ts';
 import type { DiffStat } from '../git/index.ts';
 
+export type { Copy } from './clones.ts';
+export { copiesIn } from './clones.ts';
 export type { Covered, Hits } from './coverage.ts';
 export { changedCoverage, hitsOf } from './coverage.ts';
 
