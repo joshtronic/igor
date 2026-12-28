@@ -48,7 +48,8 @@ const usageLine = [
 ].join(' ');
 
 const initUsage =
-  'init [path] [--forge <name>] [--rules repo|local] --gate <role>=<command>';
+  'init [path] [--forge <name>] [--rules repo|local] [--into <project>] '
+  + '--gate <role>=<command>';
 
 function didAddGate(gates: Gates, arg: string): boolean {
   const at = arg.indexOf('=');
@@ -65,6 +66,7 @@ type InitArgs = {
   gates: Gates;
   paths: string[];
   forge?: Forge;
+  into?: string;
   rules?: Rules;
 };
 
@@ -75,6 +77,10 @@ function didTakeFlag(found: InitArgs, flag: string, value: string): boolean {
   }
   if (flag === '--rules' && isRules(value)) {
     found.rules = value;
+    return true;
+  }
+  if (flag === '--into' && value !== '') {
+    found.into = value;
     return true;
   }
   return flag === '--gate' && didAddGate(found.gates, value);
@@ -104,7 +110,12 @@ function init(ctx: Ctx): number {
   if (!found) {
     return usage(ctx, initUsage);
   }
-  const { forge, gates, paths, rules } = found;
+  const { forge, gates, into, paths, rules } = found;
+  const target =
+    into === undefined
+      ? undefined
+      : (ctx.store.projects().find((p) => p.name === into)
+        ?? refuse(`no project named ${into}; nothing was registered`));
   const path = paths[0] ?? ctx.env.cwd;
   const repo = gitOutput(path, [
     'rev-parse',
@@ -125,7 +136,12 @@ function init(ctx: Ctx): number {
         }
       : {}),
   });
-  ctx.io.out(`registered ${project.name} (${project.path})`);
+  const lead = target?.leadId ?? target?.id;
+  if (target && lead !== undefined && lead !== project.id) {
+    ctx.store.joinGroup(project.id, lead);
+  }
+  const grouped = target ? `, grouped with ${target.name}` : '';
+  ctx.io.out(`registered ${project.name} (${project.path})${grouped}`);
   return 0;
 }
 
