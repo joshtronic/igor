@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { RunResult } from '../engine/index.ts';
+import type { RunRequest, RunResult } from '../engine/index.ts';
 import {
   commitWork,
   conflictsLeft,
@@ -19,7 +19,7 @@ import type { Store } from '../store/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { cutNotes, cutRequest, cutRest, isSliced } from './build-cut.ts';
 import { commitSiblings, siblingNotes, siblingsOf } from './group.ts';
-import { withMade } from './made.ts';
+import { withMade, withSpent } from './made.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
@@ -193,22 +193,21 @@ function settled(
   return finished(ctx, ran, isRevised ? 'revise' : 'success');
 }
 
-export async function runStep(
+function requestFor(
   ctx: Ctx,
   step: string,
   artifact: string,
-): Promise<Worked> {
+  cwd: string,
+  brief: string,
+): RunRequest {
   const { cfg, deps, item } = ctx;
   const seq = runCount(deps.store, item.id) + 1;
-  const cwd = workdir(ctx);
   const logDir = join(deps.stateDir, 'logs', String(item.id));
   mkdirSync(logDir, {
     recursive: true,
   });
   const siblings = artifact === 'build' ? siblingsOf(ctx) : [];
-  const brief = `${deps.briefs[step] ?? ''}${localRules(cfg.rulesFile)}`;
-  const run = withMade(ctx, brief, cwd);
-  const ran = await deps.engine.run({
+  return {
     brief,
     cwd,
     step,
@@ -228,7 +227,22 @@ export async function runStep(
       : {
           dirs: siblings.map((s) => s.path),
         }),
-  });
+  };
+}
+
+export async function runStep(
+  ctx: Ctx,
+  step: string,
+  artifact: string,
+): Promise<Worked> {
+  const { cfg, deps, item } = ctx;
+  const cwd = workdir(ctx);
+  const brief = `${deps.briefs[step] ?? ''}${localRules(cfg.rulesFile)}`;
+  const run = withMade(ctx, brief, cwd);
+  const started = Date.now();
+  const ran = await deps.engine.run(
+    requestFor(ctx, step, artifact, cwd, brief),
+  );
   if (itemState(deps.store, ctx.workflow, item.id).abandoned !== null) {
     return {
       step,
@@ -236,7 +250,8 @@ export async function runStep(
       outcome: 'recorded',
     };
   }
+  const done = withSpent(run, started, ran);
   return ran.result === 'success'
-    ? settled(run, ran, artifact, cwd)
-    : failed(run, ran);
+    ? settled(done, ran, artifact, cwd)
+    : failed(done, ran);
 }

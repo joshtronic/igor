@@ -1,7 +1,7 @@
 import type { Store } from '../store/index.ts';
 import type { Outcome, Workflow } from '../workflow/index.ts';
 import { nextStep } from '../workflow/index.ts';
-import { backOf, isBack } from './back.ts';
+import { backOf, isBack, waitedOf } from './back.ts';
 import type { Failure, Family, Pushback } from './history.ts';
 import { fail, replay } from './history.ts';
 import type { ItemState } from './state.ts';
@@ -151,6 +151,7 @@ export function move(
             back: backOf(store, itemId, state.step, why),
           }
         : {}),
+      ...waitedOf(store, workflow, itemId, state.step),
     };
     store.append({
       data,
