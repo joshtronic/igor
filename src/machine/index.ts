@@ -73,7 +73,7 @@ function readSetting(configDir: string, key: string): unknown {
   return readMachine(join(configDir, 'config.json'))[key];
 }
 
-function writeSetting(configDir: string, key: string, value: string): void {
+function writeSetting(configDir: string, key: string, value: unknown): void {
   const file = join(configDir, 'config.json');
   const data = {
     ...readMachine(file),
@@ -132,6 +132,13 @@ export function readGithubApp(configDir: string): GithubApp | undefined {
     id: app.id,
     key: String(app.key),
   };
+}
+
+export function writeGithubApp(configDir: string, app: GithubApp): void {
+  writeSetting(configDir, 'githubApp', {
+    id: app.id,
+    key: app.key,
+  });
 }
 
 export function configDirOf(): string {
