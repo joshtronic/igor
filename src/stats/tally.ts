@@ -121,6 +121,14 @@ export function isSentBack(events: Event[], itemId: number): boolean {
   );
 }
 
+export function builtBy(events: Event[], itemId: number): string | undefined {
+  const last = events
+    .filter((e) => e.itemId === itemId && e.type === 'run.recorded')
+    .map(dataOf)
+    .findLast((data) => data.step === 'build');
+  return last ? modelOf(last) : undefined;
+}
+
 export function spentOn(
   events: Event[],
   itemId: number,

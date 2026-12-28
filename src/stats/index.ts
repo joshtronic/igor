@@ -1,30 +1,11 @@
 import type { Event } from '../store/index.ts';
+import { count, dayMs, duration, percent, plural } from './format.ts';
 import type { ModelTally, Tally, Wait } from './tally.ts';
 import { isSentBack, spentOn, tallyOf } from './tally.ts';
+import type { FirstPass } from './weeks.ts';
+import { firstPassBy, weekLines } from './weeks.ts';
 
-const dayMs = 24 * 60 * 60 * 1_000;
-
-function count(value: number): string {
-  return Math.round(value).toLocaleString('en-US');
-}
-
-function plural(value: number, word: string): string {
-  return `${count(value)} ${word}${value === 1 ? '' : 's'}`;
-}
-
-function percent(part: number, whole: number): string {
-  return `${Math.round((part / whole) * 100)}%`;
-}
-
-export function duration(seconds: number): string {
-  if (seconds < 60) {
-    return `${Math.round(seconds)}s`;
-  }
-  const minutes = Math.round(seconds / 60);
-  return minutes < 60
-    ? `${minutes}m`
-    : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
+export { duration };
 
 function averageOf(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -74,20 +55,22 @@ function waitLine(waits: Wait[]): string {
 }
 
 function modelLine(
-  entry: [
-    string,
-    ModelTally,
-  ],
+  passes: Record<string, FirstPass>,
+  key: string,
+  model: ModelTally,
 ): string {
-  const [key, model] = entry;
+  const pass = passes[key];
+  const first = pass
+    ? `${pass.first} of ${pass.merged} merged first pass, `
+    : '';
   return (
     `  ${key}: ${plural(model.runs, 'run')}, ${model.succeeded} succeeded, `
-    + `${count(model.tokens / model.runs)} tokens and `
+    + `${first}${count(model.tokens / model.runs)} tokens and `
     + `${count(model.turns / model.runs)} turns on average`
   );
 }
 
-function listLines(tally: Tally): string[] {
+function listLines(tally: Tally, passes: Record<string, FirstPass>): string[] {
   const models = Object.entries(tally.models).toSorted(
     ([, a], [, b]) => b.runs - a.runs,
   );
@@ -98,7 +81,7 @@ function listLines(tally: Tally): string[] {
         ]
       : [
           'Builds by model:',
-          ...models.map(modelLine),
+          ...models.map(([key, model]) => modelLine(passes, key, model)),
         ]),
     ...(tally.notes.length === 0
       ? [
@@ -125,6 +108,7 @@ export function statsReport(all: Event[], now: Date, days: number): string[] {
     ...mergedLines(all, merged),
     backLine(tally.backs),
     waitLine(tally.waits),
-    ...listLines(tally),
+    ...listLines(tally, firstPassBy(all, merged)),
+    ...weekLines(all, now, days),
   ];
 }
