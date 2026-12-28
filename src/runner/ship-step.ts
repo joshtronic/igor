@@ -3,7 +3,7 @@ import { branchOf, fetchBase, hasBase, headOf } from '../git/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Part } from './group.ts';
-import { cleanUpSiblings, partsOf } from './group.ts';
+import { cleanUpSpots, partsOf, spotsOf } from './group.ts';
 import { behind } from './pr-step.ts';
 import { moved, record, recorded, waitOnBelow } from './record.ts';
 import { cleanUpItem } from './scratch.ts';
@@ -151,7 +151,7 @@ export function shipStep(ctx: Ctx): Worked {
     return failedMerge(ctx, merged.refused, merged.out);
   }
   cleanUpItem(project.path, deps.stateDir, item);
-  cleanUpSiblings(ctx);
+  cleanUpSpots(spotsOf(deps.store, deps.stateDir, item), item);
   settle(deps.store, ctx.workflow, item.id, {
     ...pr,
     ...(merged.sha === undefined
