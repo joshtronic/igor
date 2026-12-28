@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Engine, Outcome } from '../engine/index.ts';
@@ -55,8 +55,7 @@ function didPass(deps: BenchDeps, dir: string, task: Task): boolean {
   );
 }
 
-export async function runTask(deps: BenchDeps, task: Task): Promise<Score> {
-  const now = deps.now ?? ((): Date => new Date());
+function openWorktree(deps: BenchDeps, base: string): string {
   const dir = join(mkdtempSync(join(tmpdir(), 'igor-bench-')), 'work');
   gitOutput(deps.repo, [
     'worktree',
@@ -64,8 +63,30 @@ export async function runTask(deps: BenchDeps, task: Task): Promise<Score> {
     '-q',
     '--detach',
     dir,
-    task.base,
+    base,
   ]);
+  mkdirSync(deps.logDir, {
+    recursive: true,
+  });
+  return dir;
+}
+
+function closeWorktree(repo: string, dir: string): void {
+  gitOutput(repo, [
+    'worktree',
+    'remove',
+    '--force',
+    dir,
+  ]);
+  rmSync(dir, {
+    force: true,
+    recursive: true,
+  });
+}
+
+export async function runTask(deps: BenchDeps, task: Task): Promise<Score> {
+  const now = deps.now ?? ((): Date => new Date());
+  const dir = openWorktree(deps, task.base);
   const started = now();
   const ran = await deps.engine.run({
     allowHosts: deps.allowHosts,
@@ -79,16 +100,7 @@ export async function runTask(deps: BenchDeps, task: Task): Promise<Score> {
     timeoutMs: benchTimeoutMs,
   });
   const passed = ran.result === 'success' && didPass(deps, dir, task);
-  gitOutput(deps.repo, [
-    'worktree',
-    'remove',
-    '--force',
-    dir,
-  ]);
-  rmSync(dir, {
-    force: true,
-    recursive: true,
-  });
+  closeWorktree(deps.repo, dir);
   return {
     passed,
     at: started.toISOString(),
