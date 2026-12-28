@@ -183,6 +183,7 @@ export async function session(itemId: number): Promise<void> {
     {
       store,
       workflow,
+      configDir: dirsOf(process.env, homedir()).config,
       engine: readEngine(dirsOf(process.env, homedir()).config),
       permissions: readPermissions(dirsOf(process.env, homedir()).config),
       piBin: process.env.IGOR_PI_BIN,
