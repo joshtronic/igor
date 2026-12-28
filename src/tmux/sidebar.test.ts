@@ -16,8 +16,11 @@ const server = `igor-sidebar-${process.pid}`;
 
 const tmux = tmuxOn(server);
 
+const alone = `${server}-alone`;
+
 afterAll(() => {
   stopServer(server);
+  stopServer(alone);
 });
 
 function item(id: number): Shown {
@@ -30,12 +33,12 @@ function item(id: number): Shown {
   };
 }
 
-function opened(session: string, shown: Shown): void {
-  ensureSession(tmux, session, {
+function opened(session: string, shown: Shown, on = tmux): void {
+  ensureSession(on, session, {
     board: 'sleep 63',
     cwd: '/',
   });
-  openItem(tmux, session, shown);
+  openItem(on, session, shown);
 }
 
 function panes(session: string): string[] {
@@ -49,9 +52,9 @@ function panes(session: string): string[] {
   ]).out.split('\n');
 }
 
-function paneWith(session: string, role: string): string {
+function paneWith(session: string, role: string, on = tmux): string {
   return (
-    tmux([
+    on([
       'list-panes',
       '-s',
       '-t',
@@ -65,8 +68,8 @@ function paneWith(session: string, role: string): string {
   );
 }
 
-function kill(pane: string): void {
-  tmux([
+function kill(pane: string, on = tmux): void {
+  on([
     'kill-pane',
     '-t',
     pane,
@@ -129,8 +132,9 @@ test('a window left with only its sidebar closes', () => {
 
 test('killing a pane runs the mend command', async () => {
   const file = join(mkdtempSync(join(tmpdir(), 'igor-mend-')), 'ran');
-  opened('three', item(9));
-  installMend(tmux, 'three', `touch ${file}`);
-  kill(paneWith('three', 'sidebar'));
+  const only = tmuxOn(alone);
+  opened('three', item(9), only);
+  installMend(only, 'three', `touch ${file}`);
+  kill(paneWith('three', 'sidebar', only), only);
   expect(await didAppear(file)).toBe(true);
 });
