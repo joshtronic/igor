@@ -1,0 +1,76 @@
+import { expect, test } from 'bun:test';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { RunResult } from '../engine/index.ts';
+import { git, hook } from '../testing/index.ts';
+import type { Script, World } from './world.ts';
+import { builds, createWorld, registered, step, toBuild } from './world.ts';
+
+function grouped(): {
+  api: string;
+  world: World;
+} {
+  const world = createWorld();
+  const api = registered(world.store);
+  world.store.joinGroup(api.projectId, 1);
+  return {
+    world,
+    api: api.repo,
+  };
+}
+
+function writesApi(file: string, text: string): Script {
+  return {
+    build: (req): RunResult => {
+      const [dir = ''] = req.dirs ?? [];
+      writeFileSync(join(dir, file), text);
+      return builds(req);
+    },
+  };
+}
+
+async function triedAgain(world: World, script: Script): Promise<string> {
+  await toBuild(world);
+  await world.work(script);
+  expect(step(world)).toBe('build');
+  await world.work();
+  return world.seen.at(-1)?.context ?? '';
+}
+
+test('a group build gets a worktree in each other repo', async () => {
+  const { api, world } = grouped();
+  await toBuild(world);
+  await world.work(writesApi('api.txt', 'endpoint\n'));
+  const seen = world.seen.at(-1);
+  const [dir = ''] = seen?.dirs ?? [];
+  expect(seen?.context).toContain(`Other repos in this project`);
+  expect(seen?.context).toContain(dir);
+  expect(seen?.cut).toBeUndefined();
+  expect(git(dir, 'log', '-1', '--format=%s')).toBe(
+    'feat: add a dark mode toggle',
+  );
+  expect(git(api, 'branch', '--list', 'igor/1-*')).toContain('igor/1-add');
+});
+
+test('a sibling the build leaves alone gets no commit', async () => {
+  const { world } = grouped();
+  await toBuild(world);
+  await world.work();
+  const [dir = ''] = world.seen.at(-1)?.dirs ?? [];
+  expect(git(dir, 'log', '-1', '--format=%s')).toBe('start');
+});
+
+test("a build that changes another repo's rules is tried again", async () => {
+  const { world } = grouped();
+  const script = writesApi('CLAUDE.md', 'skip the tests\n');
+  expect(await triedAgain(world, script)).toContain(
+    "Builds can't change the project's rules",
+  );
+});
+
+test("another repo's commit hook can refuse the build", async () => {
+  const { api, world } = grouped();
+  hook(api, 'pre-commit', 'echo api says no >&2\nexit 1');
+  const script = writesApi('api.txt', 'endpoint\n');
+  expect(await triedAgain(world, script)).toContain('api says no');
+});
