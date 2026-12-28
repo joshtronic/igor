@@ -9,6 +9,7 @@ export type Project = {
   id: number;
   name: string;
   path: string;
+  leadId?: number;
 };
 
 export type Item = {
@@ -44,11 +45,13 @@ export type Store = {
   events: (filter?: EventFilter) => Event[];
   item: (id: number) => Item | null;
   items: () => Item[];
+  joinGroup: (projectId: number, leadId: number) => void;
   projects: () => Project[];
   transaction: <T>(fn: () => T) => T;
 };
 
 type ProjectRow = {
+  lead_id: number | null;
   name: string;
   path: string;
   project_id: number;
@@ -73,6 +76,11 @@ function toProject(row: ProjectRow): Project {
     id: row.project_id,
     name: row.name,
     path: row.path,
+    ...(row.lead_id === null
+      ? {}
+      : {
+          leadId: row.lead_id,
+        }),
   };
 }
 
@@ -113,6 +121,21 @@ function addProject(db: Database, project: NewProject): Project {
       path: project.path,
     });
   return toProject(one(row, 'addProject'));
+}
+
+function joinGroup(db: Database, projectId: number, leadId: number): void {
+  db.query<
+    never,
+    {
+      lead_id: number;
+      project_id: number;
+    }
+  >(
+    'UPDATE projects SET lead_id = :lead_id WHERE project_id = :project_id',
+  ).run({
+    lead_id: leadId,
+    project_id: projectId,
+  });
 }
 
 function projects(db: Database): Project[] {
@@ -221,6 +244,7 @@ export function openStore(dir: string, busyMs = 5_000): Store {
     events: (filter = {}) => events(db, filter),
     item: (id) => item(db, id),
     items: () => items(db),
+    joinGroup: (projectId, leadId) => joinGroup(db, projectId, leadId),
     projects: () => projects(db),
     transaction: (fn) => db.transaction(fn).immediate(),
   };

@@ -238,6 +238,7 @@ export {
   parseGates,
 } from './agents.ts';
 export type { Origin } from './detect.ts';
+export { groupOf } from './group.ts';
 export type { Where } from './home.ts';
 export { homeOf } from './home.ts';
 export { localRules } from './local-rules.ts';
