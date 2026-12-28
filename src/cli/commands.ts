@@ -3,7 +3,6 @@ import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { isForge } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
-import { operatorInbox } from '../inbox/index.ts';
 import {
   createItem,
   itemState,
@@ -31,9 +30,11 @@ import { idOf, onItem, refuse, textOf, usage } from './ctx.ts';
 import { doctor } from './doctor.ts';
 import { githubApp } from './github-app.ts';
 import { hook } from './hook.ts';
+import { inbox } from './inbox.ts';
 import { model } from './model.ts';
 import { engine, permissions, rules } from './settings.ts';
 import { showItem } from './show.ts';
+import { stats } from './stats.ts';
 import { stopCommands } from './stop.ts';
 import { watch } from './watch.ts';
 import { work } from './work.ts';
@@ -45,8 +46,8 @@ const workflow = changeWorkflow;
 
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
-  'shelve | resume | abandon | restore | go | watch | work | worker |',
-  'bench | doctor | engine | github-app | model | permissions | rules]',
+  'shelve | resume | abandon | restore | go | watch | work | worker | bench |',
+  'doctor | engine | github-app | model | permissions | rules | stats]',
 ].join(' ');
 
 const initUsage =
@@ -174,29 +175,6 @@ async function idea(ctx: Ctx): Promise<number> {
   return 0;
 }
 
-function inbox(ctx: Ctx): number {
-  const at = ctx.args.indexOf('-p');
-  const projects = at < 0 ? undefined : (ctx.args[at + 1] ?? '').split(',');
-  const names = new Map(
-    ctx.store.projects().map((p) => [
-      p.id,
-      p.name,
-    ]),
-  );
-  const items = operatorInbox(ctx.store, workflow, {
-    projects,
-  });
-  for (const item of items) {
-    const stuck = item.stuck ? `  (stuck: ${item.stuck})` : '';
-    const where = `${names.get(item.projectId)}  ${item.step}`;
-    ctx.io.out(`#${item.id}  ${where}  ${item.title}${stuck}`);
-  }
-  if (items.length === 0) {
-    ctx.io.out('nothing needs you');
-  }
-  return 0;
-}
-
 function approve(ctx: Ctx, id: number): string {
   const { step, with: actor } = itemState(ctx.store, workflow, id);
   if (actor?.type !== 'operator') {
@@ -217,6 +195,7 @@ const commands: Record<string, Command> = {
   model,
   permissions,
   rules,
+  stats,
   watch,
   work,
   ...stopCommands,
