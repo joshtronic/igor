@@ -34,6 +34,7 @@ function testBlock(parts: string[], ran: TestRun, shown: Listed): string {
 type Tested = {
   green: Part;
   red: Part;
+  rule: Part[];
   tests: Part;
 };
 
@@ -52,6 +53,7 @@ function noTests(): Tested {
       summary: none,
       text: '',
     },
+    rule: [],
     tests: {
       id: 'tests',
       label: 'Tests',
@@ -75,12 +77,16 @@ function testsPart(changes: TestChanges): Part {
   };
 }
 
-function redPart(
-  heading: string,
-  block: string,
-  shown: Listed,
-  broke?: Breach,
-): Part {
+function rulePart(broke: Breach): Part {
+  return {
+    id: 'test-rule',
+    label: 'Test rule',
+    summary: broke.summary,
+    text: `#### 🚫 Test rule\n\n${broke.text}`,
+  };
+}
+
+function redPart(heading: string, block: string, shown: Listed): Part {
   const failed = shown.failed;
   const warning =
     failed === 0
@@ -92,17 +98,8 @@ function redPart(
   return {
     id: 'red',
     label: 'Red',
-    summary:
-      broke?.summary ?? `${mark} ${of} fail before the change, ${skipped}`,
-    text: `${heading}
-
-${block}${
-  broke
-    ? `
-
-${broke.text}`
-    : warning
-}`,
+    summary: `${mark} ${of} fail before the change, ${skipped}`,
+    text: `${heading}\n\n${block}${warning}`,
   };
 }
 
@@ -143,7 +140,12 @@ export function redGreen(
   const broke = breach(commitRule(root, base), changes, red);
   return {
     green: greenPart(testBlock(parts, green, greenShown), greenShown),
-    red: redPart(heading, testBlock(parts, red, redShown), redShown, broke),
+    red: redPart(heading, testBlock(parts, red, redShown), redShown),
+    rule: broke
+      ? [
+          rulePart(broke),
+        ]
+      : [],
     tests: testsPart(changes),
   };
 }
