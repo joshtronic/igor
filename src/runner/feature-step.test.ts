@@ -9,23 +9,10 @@ import {
   settle,
 } from '../item/index.ts';
 import { git } from '../testing/index.ts';
+import { atFeature, feature, trimAt } from './feature-world.ts';
 import { runsOf } from './record.ts';
 import type { World } from './world.ts';
 import { createWorld, step, workflow } from './world.ts';
-
-const feature = 'igor/1-add-a-dark-mode-feature';
-
-function atFeature(world: World): void {
-  for (const outcome of [
-    'success',
-    'approve',
-    'go',
-    'sliced',
-  ] as const) {
-    move(world.store, workflow, world.itemId, outcome);
-  }
-  git(world.repo, 'push', '-q', 'origin', `main:refs/heads/${feature}`);
-}
 
 function doneSlice(world: World, sliceNumber: number): number {
   const id = createChild(world.store, workflow, {
@@ -52,6 +39,10 @@ function doneSlice(world: World, sliceNumber: number): number {
   return id;
 }
 
+function trimmed(world: World): void {
+  move(world.store, workflow, trimAt(world, 'build'), 'nothing');
+}
+
 function verbs(world: World): string[] {
   return world.gh.calls().map((c) => c.args.slice(0, 2).join(' '));
 }
@@ -61,6 +52,7 @@ test('once every slice is done the feature PR merges on green', async () => {
   atFeature(world);
   doneSlice(world, 1);
   doneSlice(world, 2);
+  trimmed(world);
   await world.work();
   const create = world.gh.calls().find((c) => c.args[1] === 'create');
   expect(create?.args.slice(2, 6)).toEqual([
@@ -79,6 +71,7 @@ test('pending checks on the feature PR wait', async () => {
   const world = createWorld();
   atFeature(world);
   doneSlice(world, 1);
+  trimmed(world);
   world.gh.reply(
     'pr checks',
     JSON.stringify([
@@ -101,6 +94,7 @@ test('failed checks on the feature PR stop it with their names', async () => {
   const world = createWorld();
   atFeature(world);
   doneSlice(world, 1);
+  trimmed(world);
   world.gh.reply(
     'pr checks',
     JSON.stringify([
@@ -134,6 +128,7 @@ test('a refused merge, failed open or unreadable checks stop it', async () => {
     const world = createWorld();
     atFeature(world);
     doneSlice(world, 1);
+    trimmed(world);
     world.gh.reply(command, out, 1);
     await world.work();
     expect(itemState(world.store, workflow, world.itemId).stuck).toContain(out);

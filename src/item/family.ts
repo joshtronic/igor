@@ -28,6 +28,11 @@ export function createChild(
           merges: child.merges,
           parent: child.parent,
           slice: child.slice,
+          ...(child.trim
+            ? {
+                trim: true,
+              }
+            : {}),
         },
         idea: child.summary,
         step: child.step,
@@ -65,6 +70,9 @@ export function belowOf(
 }
 
 export function partOf(family: Family): string {
+  if (family.trim) {
+    return 'trim';
+  }
   return family.slice === null ? 'sync' : `slice ${family.slice}`;
 }
 

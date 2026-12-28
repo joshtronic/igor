@@ -43,7 +43,8 @@
       "next": {
         "success": "gates",
         "revise": "approve",
-        "sliced": "feature"
+        "sliced": "feature",
+        "nothing": "done"
       }
     },
     {
