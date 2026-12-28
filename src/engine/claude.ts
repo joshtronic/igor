@@ -88,6 +88,12 @@ export function claudeArgs(
       '--add-dir',
       dir,
     ]),
+    ...(req.model === undefined
+      ? []
+      : [
+          '--model',
+          req.model,
+        ]),
   ];
 }
 

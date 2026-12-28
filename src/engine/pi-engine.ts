@@ -15,7 +15,12 @@ export const extensionPath = fileURLToPath(
   new URL('./pi-extension.ts', import.meta.url),
 );
 
-export function piArgs(brief: string, model?: string): string[] {
+export function piArgs(
+  brief: string,
+  model?: string,
+  asked?: string,
+): string[] {
+  const chosen = asked ?? model;
   return [
     '--mode',
     'json',
@@ -28,11 +33,11 @@ export function piArgs(brief: string, model?: string): string[] {
     extensionPath,
     '--append-system-prompt',
     brief,
-    ...(model === undefined
+    ...(chosen === undefined
       ? []
       : [
           '--model',
-          model,
+          chosen,
         ]),
   ];
 }
@@ -68,7 +73,7 @@ export function piEngine(opts: PiOpts): Engine {
       return await spawnRun(req, {
         argv: [
           opts.piBin ?? 'pi',
-          ...piArgs(files.brief, opts.model),
+          ...piArgs(files.brief, opts.model, req.model),
         ],
         env: {
           ...process.env,
