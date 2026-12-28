@@ -9,6 +9,7 @@ export type RunnerDeps = {
   engine: Engine;
   stateDir: string;
   store: Store;
+  configDir?: string;
   ghBin?: string;
   now?: () => Date;
   projectId?: number;
