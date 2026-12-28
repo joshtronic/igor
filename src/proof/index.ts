@@ -1,6 +1,9 @@
 import type { GateResult } from '../gates/index.ts';
 import type { DiffStat } from '../git/index.ts';
 
+export type { Covered, Hits } from './coverage.ts';
+export { changedCoverage, hitsOf } from './coverage.ts';
+
 export type Leg = {
   exitCode: number | null;
   log: string;
