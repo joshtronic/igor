@@ -12,7 +12,7 @@ import type { Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 import { isNeedingYou, needsYouPrompt } from './needs-you.ts';
 import type { Opening } from './pi-session.ts';
-import { piSessionArgs, piSessionEnv } from './pi-session.ts';
+import { piSessionArgs, piSessionEnv, sessionModel } from './pi-session.ts';
 import { ignorePlans, plansDir } from './plans.ts';
 
 export type SessionDeps = {
@@ -240,10 +240,12 @@ export async function openSession(
     isPi
       ? [
           deps.piBin ?? 'pi',
+          ...sessionModel(deps.configDir),
           ...piSessionArgs(at, rules),
         ]
       : [
           deps.bin ?? 'claude',
+          ...sessionModel(deps.configDir),
           ...claudeArgs(deps, item, at, rules),
         ],
     {
@@ -261,5 +263,10 @@ export async function openSession(
 }
 
 export type { Opening } from './pi-session.ts';
-export { piSessionArgs, piSessionEnv, planBrief } from './pi-session.ts';
+export {
+  piSessionArgs,
+  piSessionEnv,
+  planBrief,
+  sessionModel,
+} from './pi-session.ts';
 export { ignorePlans, plansDir } from './plans.ts';

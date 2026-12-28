@@ -3,9 +3,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Engine, RunResult } from '../engine/index.ts';
 import { isRecord } from '../json/index.ts';
-import { igorVersion } from '../machine/index.ts';
+import type { Role } from '../machine/index.ts';
+import { igorVersion, readModels } from '../machine/index.ts';
 import type { Store } from '../store/index.ts';
-import type { Ctx, Made } from './types.ts';
+import type { Ctx, Made, RunnerDeps } from './types.ts';
 
 function hashOf(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 12);
@@ -40,8 +41,26 @@ function keepRules(
   return hash;
 }
 
+export function modelFor(
+  deps: RunnerDeps,
+  role: Role,
+  fallback?: string,
+): {
+  model?: string;
+} {
+  const set =
+    deps.configDir === undefined ? undefined : readModels(deps.configDir)[role];
+  const model = set ?? fallback;
+  return model === undefined
+    ? {}
+    : {
+        model,
+      };
+}
+
 function madeBy(
   engine: Engine,
+  model: string | undefined,
   brief: string,
   cwd: string,
   local?: string,
@@ -51,7 +70,7 @@ function madeBy(
     brief: hashOf(brief),
     engine: engine.name,
     igor: igorVersion(),
-    model: engine.model ?? 'default',
+    model: model ?? engine.model ?? 'default',
     rules: existsSync(rules) ? hashOf(readFileSync(rules, 'utf8')) : 'none',
     ...(local
       ? {
@@ -68,7 +87,7 @@ export function withMade(ctx: Ctx, brief: string, cwd: string): Ctx {
     : undefined;
   return {
     ...ctx,
-    made: madeBy(deps.engine, brief, cwd, local),
+    made: madeBy(deps.engine, modelFor(deps, 'build').model, brief, cwd, local),
   };
 }
 

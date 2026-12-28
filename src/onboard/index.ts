@@ -13,6 +13,7 @@ import {
   piSessionEnv,
   planMode,
   plansDir,
+  sessionModel,
 } from '../session/index.ts';
 
 export type OnboardDeps = {
@@ -20,6 +21,7 @@ export type OnboardDeps = {
   out: (line: string) => void;
   stateDir: string;
   bin?: string;
+  configDir?: string;
   engine?: Engines;
   piBin?: string;
 };
@@ -93,10 +95,12 @@ function argvOf(deps: OnboardDeps, at: Opening): string[] {
   return deps.engine === 'pi'
     ? [
         deps.piBin ?? 'pi',
+        ...sessionModel(deps.configDir),
         ...piSessionArgs(at),
       ]
     : [
         deps.bin ?? 'claude',
+        ...sessionModel(deps.configDir),
         at.isNew ? '--session-id' : '--resume',
         at.id,
         '-n',

@@ -5,6 +5,8 @@ import { IgorError } from '../errors/index.ts';
 import type { GithubApp } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { dirsOf } from './dirs.ts';
+import type { Models, Role } from './models.ts';
+import { checkModels } from './models.ts';
 
 export type Permissions = 'auto' | 'dangerous';
 
@@ -141,10 +143,34 @@ export function writeGithubApp(configDir: string, app: GithubApp): void {
   });
 }
 
+export function readModels(configDir: string): Models {
+  return checkModels(readSetting(configDir, 'models'));
+}
+
+export function writeModel(
+  configDir: string,
+  role: Role,
+  model: string | undefined,
+): void {
+  const models = readModels(configDir);
+  writeSetting(
+    configDir,
+    'models',
+    Object.fromEntries(
+      Object.entries({
+        ...models,
+        [role]: model,
+      }).filter(([, m]) => m !== undefined),
+    ),
+  );
+}
+
 export function configDirOf(): string {
   return dirsOf(process.env, homedir()).config;
 }
 
 export type { Dirs } from './dirs.ts';
 export { dirsOf } from './dirs.ts';
+export type { Models, Role } from './models.ts';
+export { isRole, roles } from './models.ts';
 export { igorVersion } from './version.ts';
