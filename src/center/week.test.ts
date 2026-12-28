@@ -24,6 +24,7 @@ function shipped(store: Store): void {
     'success',
     'success',
     'success',
+    'success',
     'approve',
     'success',
   ] as const) {

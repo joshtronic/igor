@@ -50,6 +50,7 @@ const atReview: Outcome[] = [
   'success',
   'success',
   'success',
+  'success',
 ];
 
 test('a shelved item keeps its step and says why it is shelved', () => {

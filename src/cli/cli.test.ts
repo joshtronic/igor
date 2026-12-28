@@ -17,7 +17,7 @@ test('an item goes from idea to ship, with a pushback on the way', async () => {
   const cli = await started();
   specced(cli);
   expect((await cli.run('go', '1')).code).toBe(0);
-  await work(cli, 4);
+  await work(cli, 5);
   expect((await cli.run('show', '1')).out).toContain('at review');
   expect((await cli.run('show', '1')).out).toContain(
     'https://github.com/someone/repo/pull/1',
@@ -27,7 +27,7 @@ test('an item goes from idea to ship, with a pushback on the way', async () => {
   );
   await work(cli, 1);
   expect((await cli.run('show', '1')).out).not.toContain('open pushback');
-  await work(cli, 3);
+  await work(cli, 4);
   expect((await cli.run('approve', '1')).code).toBe(0);
   await work(cli, 1);
   const shown = (await cli.run('show', '1')).out;

@@ -172,7 +172,7 @@ test('main moving after approval reruns the gates, then ships', async () => {
   mainMoves(world.repo, 'other.txt', 'other\n');
   await world.work();
   expect(step(world)).toBe('gates');
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < 4; i += 1) {
     await world.work();
   }
   expect(step(world)).toBe('ship');
@@ -186,7 +186,7 @@ test('a conflict after approval needs a fresh review', async () => {
   await world.work();
   await world.work();
   expect(step(world)).toBe('build');
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 5; i += 1) {
     await world.work();
   }
   expect(step(world)).toBe('review');

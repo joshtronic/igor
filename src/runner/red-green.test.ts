@@ -53,7 +53,7 @@ test('a new test fails on the base code and passes on the head', async () => {
       ok: true,
     },
   });
-  expect(step(world)).toBe('pr');
+  expect(step(world)).toBe('grade');
   expect(existsSync(join(world.stateDir, 'worktrees', '1-base'))).toBe(false);
 });
 

@@ -52,7 +52,7 @@ test("another repo's new tests are proven red then green", async () => {
       },
     },
   ]);
-  expect(step(world)).toBe('pr');
+  expect(step(world)).toBe('grade');
 });
 
 test("another repo's new test passing on its base goes back", async () => {
