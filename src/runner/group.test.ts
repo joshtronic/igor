@@ -102,8 +102,9 @@ test('a group item opens a linked PR in each repo it changed', async () => {
 async function atPr(world: World): Promise<void> {
   await toBuild(world);
   await world.work(writesApi('api.txt', 'endpoint\n'));
-  await world.work();
-  await world.work();
+  for (let i = 0; i < 3; i += 1) {
+    await world.work();
+  }
 }
 
 test("another repo's PR failing to open stops the item at pr", async () => {

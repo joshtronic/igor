@@ -56,6 +56,10 @@ const everyEdge: [
   ],
   [
     'success',
+    'grade',
+  ],
+  [
+    'success',
     'pr',
   ],
   [
@@ -76,6 +80,10 @@ const everyEdge: [
   ],
   [
     'success',
+    'grade',
+  ],
+  [
+    'success',
     'pr',
   ],
   [
@@ -85,6 +93,10 @@ const everyEdge: [
   [
     'success',
     'proof',
+  ],
+  [
+    'success',
+    'grade',
   ],
   [
     'success',

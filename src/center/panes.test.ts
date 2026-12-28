@@ -41,6 +41,7 @@ test('the item the worker started is working, while the worker runs', () => {
     'success',
     'success',
     'success',
+    'success',
   );
   started(id, 'pr');
   expect(cards()[0]).toMatchObject({

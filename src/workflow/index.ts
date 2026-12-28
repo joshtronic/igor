@@ -24,6 +24,7 @@ const actorTypes = [
   'pr',
   'ship',
   'feature',
+  'grade',
   'ready',
 ] as const;
 

@@ -44,6 +44,7 @@ test('an item after another is held until that one is done', () => {
     'success',
     'success',
     'success',
+    'success',
     'approve',
     'success',
   ] as const) {
