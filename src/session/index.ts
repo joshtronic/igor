@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import { createWorktree } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
-import { itemState, move, retitle, settle } from '../item/index.ts';
+import { baseOf, itemState, move, retitle, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Engines, Permissions } from '../machine/index.ts';
 import { localRules, readConfig } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
+import { isNeedingYou, needsYouPrompt } from './needs-you.ts';
 import type { Opening } from './pi-session.ts';
 import { piSessionArgs, piSessionEnv } from './pi-session.ts';
 import { ignorePlans, plansDir } from './plans.ts';
@@ -119,7 +120,20 @@ function named(name: string): string[] {
   ];
 }
 
-function opening(deps: SessionDeps, item: ItemState): Opening {
+function promptFor(deps: SessionDeps, item: ItemState, base: string): string[] {
+  if (isSpecStep(deps.workflow, item.step)) {
+    return [
+      brainstormPrompt(deps.store, item),
+    ];
+  }
+  return isNeedingYou(item)
+    ? [
+        needsYouPrompt(item, base),
+      ]
+    : [];
+}
+
+function opening(deps: SessionDeps, item: ItemState, base: string): Opening {
   const known = sessionOf(deps.store, item.id);
   const name = sessionLabel(deps.store, item);
   const isSpec = isSpecStep(deps.workflow, item.step);
@@ -146,11 +160,7 @@ function opening(deps: SessionDeps, item: ItemState): Opening {
     isSpec,
     name,
     isNew: true,
-    prompt: isSpec
-      ? [
-          brainstormPrompt(deps.store, item),
-        ]
-      : [],
+    prompt: promptFor(deps, item, base),
   };
 }
 
@@ -222,7 +232,8 @@ export async function openSession(
   const base = `origin/${cfg.defaultBranch}`;
   const { path } = createWorktree(project.path, deps.stateDir, item, base);
   ignorePlans(path);
-  const at = opening(deps, item);
+  const branch = baseOf(deps.store, deps.workflow, item, cfg.defaultBranch);
+  const at = opening(deps, item, `origin/${branch}`);
   const isPi = deps.engine === 'pi';
   const plans = at.isSpec ? join(path, plansDir) : undefined;
   const claude = Bun.spawn(
