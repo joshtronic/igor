@@ -20,7 +20,7 @@ import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import { fakeBin, made } from './fake-bin.ts';
 
-export { fakeChromium, fakeFfmpeg } from './fake-bin.ts';
+export { fakeChromium, fakeCurl, fakeFfmpeg } from './fake-bin.ts';
 
 import type { Outcome, Workflow } from '../workflow/index.ts';
 

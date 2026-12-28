@@ -1,13 +1,11 @@
+import { withoutGitVars } from './github-app.ts';
+
 export type Ran = {
   ok: boolean;
   out: string;
 };
 
-export function withoutGitVars(): Record<string, string | undefined> {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
-  );
-}
+export { withoutGitVars };
 
 export function run(dir: string, args: string[], env = withoutGitVars()): Ran {
   const ran = Bun.spawnSync(

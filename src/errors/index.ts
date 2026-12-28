@@ -4,6 +4,7 @@ export const areas = [
   'checks',
   'cli',
   'engine',
+  'forge',
   'item',
   'json',
   'machine',

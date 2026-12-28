@@ -1,0 +1,135 @@
+import { afterEach, expect, test } from 'bun:test';
+import { generateKeyPairSync, verify } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseJson } from '../json/index.ts';
+import { fakeCurl, git, scratchRepo } from '../testing/index.ts';
+import { forgeEnv, jwtOf, useGithubApp } from './github-app.ts';
+
+const keys = generateKeyPairSync('rsa', {
+  modulusLength: 2_048,
+  privateKeyEncoding: {
+    format: 'pem',
+    type: 'pkcs1',
+  },
+  publicKeyEncoding: {
+    format: 'pem',
+    type: 'spki',
+  },
+});
+
+const now = new Date('2026-12-28T12:00:00Z');
+
+afterEach(() => {
+  useGithubApp(undefined);
+});
+
+function decoded(part: string): unknown {
+  return parseJson(Buffer.from(part, 'base64url').toString(), 'jwt');
+}
+
+function signedIn(installed = 'Acme'): string {
+  const [curl, dir] = fakeCurl();
+  const key = join(dir, 'app.pem');
+  writeFileSync(key, keys.privateKey);
+  writeFileSync(join(dir, 'public.pem'), keys.publicKey);
+  writeFileSync(join(dir, 'expires'), '2026-12-28T13:00:00Z');
+  writeFileSync(
+    join(dir, 'installations.json'),
+    JSON.stringify([
+      {
+        account: {
+          login: installed,
+        },
+        id: 7,
+      },
+    ]),
+  );
+  useGithubApp({
+    curl,
+    key,
+    api: 'https://api.example.test',
+    id: '123',
+  });
+  return dir;
+}
+
+function githubRepo(url = 'https://github.com/Acme/widgets.git'): string {
+  const repo = scratchRepo();
+  git(repo, 'remote', 'add', 'origin', url);
+  return repo;
+}
+
+function calls(dir: string): string[] {
+  return readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n');
+}
+
+test('the JWT names the App and lasts nine minutes', () => {
+  const [head = '', claims = '', signature = ''] = jwtOf(
+    '123',
+    keys.privateKey,
+    now,
+  ).split('.');
+  const seconds = now.getTime() / 1_000;
+  expect(decoded(head)).toEqual({
+    alg: 'RS256',
+    typ: 'JWT',
+  });
+  expect(decoded(claims)).toEqual({
+    exp: seconds + 540,
+    iat: seconds - 60,
+    iss: '123',
+  });
+  const isValid = verify(
+    'RSA-SHA256',
+    Buffer.from(`${head}.${claims}`),
+    keys.publicKey,
+    Buffer.from(signature, 'base64url'),
+  );
+  expect(isValid).toBe(true);
+});
+
+test('gh and git get the token for the repo owner', () => {
+  const dir = signedIn();
+  const env = forgeEnv(githubRepo(), now);
+  expect(env.GH_TOKEN).toBe('token-7-1');
+  const basic = Buffer.from('x-access-token:token-7-1').toString('base64');
+  expect(env.GIT_CONFIG_VALUE_0).toBe(`AUTHORIZATION: basic ${basic}`);
+  expect(env.GIT_CONFIG_KEY_0).toBe('http.https://github.com/.extraheader');
+  expect(calls(dir)).toEqual([
+    'GET https://api.example.test/app/installations?per_page=100',
+    'POST https://api.example.test/app/installations/7/access_tokens',
+  ]);
+});
+
+test('a token is kept until ten minutes before it expires', () => {
+  const dir = signedIn();
+  const repo = githubRepo('git@github.com:acme/widgets.git');
+  forgeEnv(repo, now);
+  expect(forgeEnv(repo, new Date('2026-12-28T12:49:00Z')).GH_TOKEN).toBe(
+    'token-7-1',
+  );
+  expect(calls(dir)).toHaveLength(2);
+  expect(forgeEnv(repo, new Date('2026-12-28T12:51:00Z')).GH_TOKEN).toBe(
+    'token-7-2',
+  );
+});
+
+test('no App, or a repo off GitHub, gets no token', () => {
+  expect(forgeEnv(githubRepo(), now).GH_TOKEN).toBe(process.env.GH_TOKEN);
+  signedIn();
+  const offGithub = githubRepo('https://example.com/acme/widgets.git');
+  expect(forgeEnv(offGithub, now).GIT_CONFIG_COUNT).toBeUndefined();
+});
+
+test('an App not installed on the owner says so', () => {
+  signedIn('someone-else');
+  expect(() => forgeEnv(githubRepo())).toThrow(
+    "GitHub App sign-in: the App isn't installed on acme",
+  );
+});
+
+test('an answer with no token is refused', () => {
+  writeFileSync(join(signedIn(), 'no-token'), '');
+  expect(() => forgeEnv(githubRepo())).toThrow('GitHub sent no token');
+});
