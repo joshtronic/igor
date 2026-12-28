@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Ran } from './run.ts';
 import { gitOutput, identity, run, withoutGitVars } from './run.ts';
+import { isTestFile } from './test-files.ts';
 import type { Updated } from './update.ts';
 import {
   conflictsLeft,
@@ -175,10 +176,6 @@ export function createWorktree(
     branch,
     path,
   };
-}
-
-function isTestFile(file: string): boolean {
-  return /\.test\./.test(file) || /(^|\/)tests?\//.test(file);
 }
 
 export function diffStat(repo: string, base: string, branch: string): DiffStat {
