@@ -1,6 +1,7 @@
 import { isRecord } from '../json/index.ts';
 
 export type PrArtifacts = {
+  grade?: unknown;
   proof?: unknown;
   spec?: unknown;
 };
@@ -103,6 +104,18 @@ function proofRows(proof: Record<string, unknown>): string {
   ].join(' · ');
 }
 
+function reviewRow(grade: unknown): string | undefined {
+  if (!isRecord(grade)) {
+    return undefined;
+  }
+  const notes = records(grade.lenses).flatMap((lens) => records(lens.notes));
+  const at = notes.map((n) => `${String(n.file)}:${String(n.line)}`);
+  return notes.length === 0
+    ? `grade ${String(grade.grade)} · no notes`
+    : `grade ${String(grade.grade)} · ${counted(notes.length, 'note')} `
+        + `(${at.join(', ')})`;
+}
+
 function gatesRow(proof: Record<string, unknown>): string {
   return records(proof.gates)
     .map((g) => `${String(g.name)} ${g.ok === true ? '✅' : '❌'}`)
@@ -135,6 +148,10 @@ export function scorecard(artifacts: PrArtifacts, ci: string): string[] {
     [
       'CI',
       ci,
+    ],
+    [
+      'Review',
+      reviewRow(artifacts.grade),
     ],
   ];
   return [
