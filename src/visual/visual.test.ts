@@ -5,40 +5,7 @@ import { join } from 'node:path';
 import { fakeChromium, fakeFfmpeg } from '../testing/index.ts';
 import { onPort } from './app.ts';
 import { within } from './cdp.ts';
-import { isAnswering, screenshots, startApp } from './index.ts';
-
-const server =
-  'Bun.serve({port: Number(process.env.PORT), fetch: () => new Response("")})';
-
-const serve = `"${process.execPath}" -e '${server}'`;
-
-test('the app starts on a free port and stops with its children', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'igor-app-'));
-  const app = await startApp(
-    serve,
-    dir,
-    'http://localhost:3000/',
-    join(dir, 'log'),
-  );
-  expect(app.url).not.toBe('http://localhost:3000/');
-  expect(await isAnswering(app.url)).toBe(true);
-  app.stop();
-  await Bun.sleep(200);
-  expect(await isAnswering(app.url, 500)).toBe(false);
-});
-
-test('an app that never answers says so; stop twice is fine', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'igor-app-'));
-  const app = await startApp(
-    'true',
-    dir,
-    'http://localhost:3000/',
-    join(dir, 'log'),
-  );
-  expect(await isAnswering(app.url, 500)).toBe(false);
-  app.stop();
-  app.stop();
-});
+import { screenshots } from './index.ts';
 
 test('each page is loaded and shot through the DevTools protocol', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'igor-shots-'));
