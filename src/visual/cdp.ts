@@ -6,6 +6,8 @@ type Reply = Record<string, unknown>;
 export type Cdp = {
   close: () => void;
   next: (event: string) => Promise<void>;
+  notify: (method: string, params?: Reply) => number;
+  on: (event: string, heard: (params: Reply) => void) => unknown;
   send: (method: string, params?: Reply) => Promise<Reply>;
 };
 
@@ -24,6 +26,7 @@ export function within<T>(
 
 type Waiters = {
   events: Map<string, (() => void)[]>;
+  listeners: Map<string, (params: Reply) => void>;
   replies: Map<number, (reply: Reply) => void>;
 };
 
@@ -34,6 +37,7 @@ function heard(waiters: Waiters, text: string, url: string): void {
     isRecord(data.result) ? data.result : {},
   );
   const method = String(data.method);
+  waiters.listeners.get(method)?.(isRecord(data.params) ? data.params : {});
   const woken = waiters.events.get(method) ?? [];
   waiters.events.delete(method);
   for (const wake of woken) {
@@ -51,10 +55,28 @@ function closedOn(socket: WebSocket): Promise<never> {
   return closed;
 }
 
+function eventOf(
+  waiters: Waiters,
+  closed: Promise<never>,
+  event: string,
+): Promise<void> {
+  const woken = new Promise<void>((wake) =>
+    waiters.events.set(event, [
+      ...(waiters.events.get(event) ?? []),
+      (): void => wake(),
+    ]),
+  );
+  return Promise.race([
+    woken,
+    closed,
+  ]);
+}
+
 export async function connect(url: string): Promise<Cdp> {
   const socket = new WebSocket(url);
   const waiters: Waiters = {
     events: new Map(),
+    listeners: new Map(),
     replies: new Map(),
   };
   let lastId = 0;
@@ -63,36 +85,29 @@ export async function connect(url: string): Promise<Cdp> {
   );
   const closed = closedOn(socket);
   await new Promise((open) => socket.addEventListener('open', open));
-  function next(event: string): Promise<void> {
-    const woken = new Promise<void>((wake) =>
-      waiters.events.set(event, [
-        ...(waiters.events.get(event) ?? []),
-        (): void => wake(),
-      ]),
-    );
-    return Promise.race([
-      woken,
-      closed,
-    ]);
-  }
-  function send(method: string, params: Reply = {}): Promise<Reply> {
+  function notify(method: string, params: Reply = {}): number {
     lastId += 1;
-    const id = lastId;
     socket.send(
       JSON.stringify({
-        id,
         method,
         params,
+        id: lastId,
       }),
     );
+    return lastId;
+  }
+  function send(method: string, params: Reply = {}): Promise<Reply> {
+    const id = notify(method, params);
     return Promise.race([
       new Promise<Reply>((done) => waiters.replies.set(id, done)),
       closed,
     ]);
   }
   return {
-    next,
+    notify,
     send,
     close: (): void => socket.close(),
+    next: (event): Promise<void> => eventOf(waiters, closed, event),
+    on: (event, listener): unknown => waiters.listeners.set(event, listener),
   };
 }

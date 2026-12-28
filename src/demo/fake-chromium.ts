@@ -46,12 +46,25 @@ const server = Bun.serve({
           id: asked.id,
         }),
       );
-      if (asked.method === 'Page.navigate') {
-        socket.send(
-          JSON.stringify({
+      const events: Record<string, unknown[]> = {
+        'Page.navigate': [
+          {
             method: 'Page.loadEventFired',
-          }),
-        );
+          },
+        ],
+        'Page.startScreencast': [
+          1,
+          2,
+        ].map((frame) => ({
+          method: 'Page.screencastFrame',
+          params: {
+            data: Buffer.from(`frame ${frame}`).toString('base64'),
+            sessionId: frame,
+          },
+        })),
+      };
+      for (const event of events[String(asked.method)] ?? []) {
+        socket.send(JSON.stringify(event));
       }
     },
   },

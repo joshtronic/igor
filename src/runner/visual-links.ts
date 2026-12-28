@@ -5,28 +5,41 @@ import type { Ctx } from './types.ts';
 
 type Pic = {
   file: string;
+  gif: string | undefined;
   page: string;
 };
 
 function picsOf(side: unknown): Pic[] {
   return (Array.isArray(side) ? side : []).filter(isRecord).map((pic) => ({
     file: String(pic.file),
+    gif: typeof pic.gif === 'string' ? pic.gif : undefined,
     page: String(pic.page),
   }));
 }
 
 function keptAs(pics: Pic[], at: string): Kept[] {
-  return pics.map((pic, index) => ({
-    from: pic.file,
-    path: `${at}/${index + 1}.png`,
-  }));
+  return pics.flatMap((pic, index) => {
+    const png = {
+      from: pic.file,
+      path: `${at}/${index + 1}.png`,
+    };
+    const gif = {
+      from: pic.gif ?? '',
+      path: `${at}/${index + 1}.gif`,
+    };
+    return [
+      png,
+      gif,
+    ].filter((kept) => kept.from !== '');
+  });
 }
 
-function cell(pics: Pic[], page: string, link: string): string {
+function cell(pics: Pic[], page: string, link: string, kind = 'png'): string {
   const index = pics.findIndex((pic) => pic.page === page);
-  return index < 0
+  const pic = pics[index];
+  return pic === undefined || (kind === 'gif' && pic.gif === undefined)
     ? '—'
-    : `<img src="${link}/${index + 1}.png?raw=true" width="400">`;
+    : `<img src="${link}/${index + 1}.${kind}?raw=true" width="400">`;
 }
 
 export function visualSection(ctx: Ctx, prUrl: string, sha: string): string {
@@ -57,12 +70,13 @@ export function visualSection(ctx: Ctx, prUrl: string, sha: string): string {
   return [
     '## Visual',
     '',
-    '| Page | Before | After |',
-    '|---|---|---|',
+    '| Page | Before | After | Recording |',
+    '|---|---|---|---|',
     ...pages.map(
       (page) =>
         `| \`${page}\` | ${cell(before, page, `${link}/before`)} | `
-        + `${cell(after, page, `${link}/after`)} |`,
+        + `${cell(after, page, `${link}/after`)} | `
+        + `${cell(after, page, `${link}/after`, 'gif')} |`,
     ),
     '',
     '',
