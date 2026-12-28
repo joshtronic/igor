@@ -84,6 +84,10 @@ export function claudeArgs(
     '--disable-slash-commands',
     '--max-turns',
     String(req.maxTurns),
+    ...(req.dirs ?? []).flatMap((dir) => [
+      '--add-dir',
+      dir,
+    ]),
   ];
 }
 
