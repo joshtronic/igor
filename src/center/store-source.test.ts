@@ -17,6 +17,16 @@ function create(...outcomes: Outcome[]): number {
   return itemAt(scratch, workflow, outcomes);
 }
 
+const toPr: Outcome[] = [
+  'success',
+  'approve',
+  'go',
+  'success',
+  'success',
+  'success',
+  'success',
+];
+
 function createSource(): ReturnType<typeof storeSource> {
   return storeSource(scratch.store(), workflow, {
     now,
@@ -46,17 +56,8 @@ test('each item becomes a card with its project, step and title', () => {
 test('status follows who has the item, done and stuck', () => {
   create();
   create('success', 'approve', 'go', 'success', 'fail', 'success', 'fail');
-  create('success', 'approve', 'go', 'success', 'success', 'success');
-  create(
-    'success',
-    'approve',
-    'go',
-    'success',
-    'success',
-    'success',
-    'success',
-    'approve',
-  );
+  create(...toPr);
+  create(...toPr, 'success', 'approve');
   const all = cards().map((c) => [
     c.status,
     c.note,
@@ -199,6 +200,7 @@ test('a done item reads as done', () => {
     'success',
     'success',
     'success',
+    'success',
     'approve',
     'success',
   );
@@ -218,6 +220,7 @@ test('an item sent back by a failure says why, in one line', () => {
     'success',
     'approve',
     'go',
+    'success',
     'success',
     'success',
     'success',
@@ -247,6 +250,7 @@ test('a run waiting with a note is checking, with that note', () => {
     'success',
     'approve',
     'go',
+    'success',
     'success',
     'success',
     'success',
