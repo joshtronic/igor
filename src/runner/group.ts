@@ -13,8 +13,10 @@ import {
   rulesRefusal,
   worktreeOf,
 } from '../git/index.ts';
+import type { ItemState } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import { groupOf, readConfig } from '../project/index.ts';
+import type { Store } from '../store/index.ts';
 import type { Ctx } from './types.ts';
 
 export type Sibling = {
@@ -24,16 +26,35 @@ export type Sibling = {
   repo: string;
 };
 
+export type Spot = {
+  name: string;
+  path: string;
+  repo: string;
+};
+
+export function spotsOf(
+  store: Store,
+  stateDir: string,
+  item: ItemState,
+): Spot[] {
+  const project = store.projects().find((p) => p.id === item.projectId);
+  return project
+    ? groupOf(store, project)
+        .filter((other) => other.id !== project.id)
+        .map((other) => ({
+          name: other.name,
+          path: `${worktreeOf(stateDir, item.id)}-repo-${other.name}`,
+          repo: other.path,
+        }))
+    : [];
+}
+
 function placesOf(ctx: Ctx): Sibling[] {
-  const { deps, item, project } = ctx;
-  return groupOf(deps.store, project)
-    .filter((other) => other.id !== project.id)
-    .map((other) => ({
-      main: readConfig(other.path, deps.configDir).defaultBranch,
-      name: other.name,
-      path: `${worktreeOf(deps.stateDir, item.id)}-repo-${other.name}`,
-      repo: other.path,
-    }));
+  const { deps, item } = ctx;
+  return spotsOf(deps.store, deps.stateDir, item).map((spot) => ({
+    ...spot,
+    main: readConfig(spot.repo, deps.configDir).defaultBranch,
+  }));
 }
 
 export function siblingsOf(ctx: Ctx): Sibling[] {
@@ -50,10 +71,10 @@ export function siblingsOf(ctx: Ctx): Sibling[] {
   });
 }
 
-export function cleanUpSiblings(ctx: Ctx): void {
-  for (const sibling of placesOf(ctx)) {
-    removeWorktree(sibling.repo, sibling.path);
-    deleteBranch(sibling.repo, branchOf(ctx.item));
+export function cleanUpSpots(spots: Spot[], item: ItemState): void {
+  for (const spot of spots) {
+    removeWorktree(spot.repo, spot.path);
+    deleteBranch(spot.repo, branchOf(item));
   }
 }
 
