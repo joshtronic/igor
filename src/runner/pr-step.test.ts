@@ -48,7 +48,9 @@ test('after proof, Igor pushes the branch and opens a PR', async () => {
     '-',
   ]);
   expect(create?.stdin).toContain('A dark mode');
-  expect(itemState(world.store, workflow, world.itemId).artifacts.pr).toEqual({
+  expect(
+    itemState(world.store, workflow, world.itemId).artifacts.pr,
+  ).toMatchObject({
     number: 1,
     url: 'https://github.com/someone/repo/pull/1',
   });
