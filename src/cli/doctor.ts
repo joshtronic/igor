@@ -1,9 +1,11 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { readEngine } from '../machine/index.ts';
+import { findBrowser } from '../visual/index.ts';
 import type { Ctx } from './ctx.ts';
 
 export type Probe = {
+  exists: (path: string) => boolean;
   platform: string;
   run: (argv: string[]) => {
     code: number;
@@ -16,9 +18,11 @@ type Finding = {
   fix: string;
   isOk: boolean;
   name: string;
+  isOptional?: boolean;
 };
 
 const realProbe: Probe = {
+  exists: existsSync,
   platform: process.platform,
   run: (argv) => {
     const ran = Bun.spawnSync(argv, {
@@ -88,6 +92,23 @@ function piFindings(probe: Probe): Finding[] {
   ];
 }
 
+function visualFindings(probe: Probe): Finding[] {
+  const browser = probe.platform === 'darwin' ? 'google-chrome' : 'chromium';
+  return [
+    {
+      fix: installer(probe, 'chromium', `--cask ${browser}`),
+      isOk: findBrowser(probe.which, probe.exists) !== undefined,
+      isOptional: true,
+      name: 'chromium, for visual evidence',
+    },
+    {
+      ...tool(probe, 'ffmpeg', installer(probe, 'ffmpeg', 'ffmpeg')),
+      isOptional: true,
+      name: 'ffmpeg, for visual evidence',
+    },
+  ];
+}
+
 export function findings(probe: Probe, configDir: string): Finding[] {
   const gh = probe.which('gh') !== null;
   const engine = readEngine(configDir);
@@ -107,6 +128,7 @@ export function findings(probe: Probe, configDir: string): Finding[] {
       name: 'gh signed in',
     },
     ...(engine === 'pi' ? piFindings(probe) : claudeFindings(probe, configDir)),
+    ...visualFindings(probe),
   ];
 }
 
@@ -115,7 +137,8 @@ export function doctor(ctx: Ctx, probe: Probe = realProbe): number {
   ctx.io.out(`engine: ${readEngine(ctx.env.configDir)}`);
   for (const finding of found) {
     const { fix, isOk, name } = finding;
-    ctx.io.out(isOk ? `✅ ${name}` : `❌ ${name}: ${fix}`);
+    const miss = finding.isOptional ? '➖' : '❌';
+    ctx.io.out(isOk ? `✅ ${name}` : `${miss} ${name}: ${fix}`);
   }
-  return found.every((finding) => finding.isOk) ? 0 : 1;
+  return found.every((finding) => finding.isOk || finding.isOptional) ? 0 : 1;
 }
