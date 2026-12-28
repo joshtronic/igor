@@ -29,6 +29,7 @@ export type Made = {
   igor: string;
   model: string;
   rules: string;
+  local?: string;
 };
 
 export type Ctx = {

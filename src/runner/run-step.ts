@@ -19,7 +19,7 @@ import type { Store } from '../store/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { cutNotes, cutRequest, cutRest, isSliced } from './build-cut.ts';
 import { commitSiblings, siblingNotes, siblingsOf } from './group.ts';
-import { madeBy } from './made.ts';
+import { withMade } from './made.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
@@ -207,10 +207,7 @@ export async function runStep(
   });
   const siblings = artifact === 'build' ? siblingsOf(ctx) : [];
   const brief = `${deps.briefs[step] ?? ''}${localRules(cfg.rulesFile)}`;
-  const run = {
-    ...ctx,
-    made: madeBy(deps.engine, brief, cwd),
-  };
+  const run = withMade(ctx, brief, cwd);
   const ran = await deps.engine.run({
     brief,
     cwd,
