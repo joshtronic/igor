@@ -41,6 +41,11 @@ function build(
 }
 
 const week: Event[] = [
+  at(10, 4, 'item.created'),
+  at(10, 4, 'item.moved', {
+    from: 'feature',
+    to: 'done',
+  }),
   at(30, 9, 'item.created'),
   build(30, 9, 'old', true),
   at(3, 1, 'item.created'),
@@ -97,7 +102,8 @@ test('stats count a week of items, send-backs, waits and models', () => {
     'Sent back 2 times: gate 1, operator 1',
     'Waiting on you: 2 waits, median 40s, longest 1h 30m (#1 at approve)',
     'Builds by model:',
-    '  pi/qwen3:8b: 3 runs, 2 succeeded, 1,500 tokens and 4 turns on average',
+    '  pi/qwen3:8b: 3 runs, 2 succeeded, 1 of 2 merged first pass, '
+      + '1,500 tokens and 4 turns on average',
     '  pi/gemma3: 1 run, 0 succeeded, 1,500 tokens and 4 turns on average',
     'Your latest notes:',
     '  #1 approve: Name the flag for what it does',
@@ -116,4 +122,12 @@ test('a quiet day says so on each line', () => {
   ]);
   expect(duration(59)).toBe('59s');
   expect(duration(600)).toBe('10m');
+});
+
+test('a window past a week adds a line per week', () => {
+  expect(statsReport(week, now, 14).slice(-3)).toEqual([
+    'By week:',
+    '  2026-12-14: 1 merged, 1 first pass, 0 sent back, 0 builds',
+    '  2026-12-21: 2 merged, 1 first pass, 2 sent back, 4 builds',
+  ]);
 });
