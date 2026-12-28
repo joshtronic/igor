@@ -221,7 +221,7 @@ function requestFor(
     maxTurns: runMaxTurns,
     schema: schemaFor(artifact) ?? {},
     timeoutMs: runTimeoutMs,
-    ...(artifact === 'build' && siblings.length === 0 ? cutRequest(ctx) : {}),
+    ...(artifact === 'build' ? cutRequest(ctx, siblings.length > 0) : {}),
     ...(siblings.length === 0
       ? {}
       : {
