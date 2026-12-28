@@ -5,6 +5,7 @@ import type { Engine } from '../engine/index.ts';
 import { claudeEngine, piEngine } from '../engine/index.ts';
 import { IgorError } from '../errors/index.ts';
 import { waitingLine } from '../inbox/index.ts';
+import type { Engines } from '../machine/index.ts';
 import { readEngine, readPermissions } from '../machine/index.ts';
 import type { Locked, Worked } from '../runner/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
@@ -34,9 +35,14 @@ function projectsOf(ctx: Ctx): Locked[] {
   ];
 }
 
-function engineOf(ctx: Ctx): Engine {
-  if (readEngine(ctx.env.configDir) === 'pi') {
+export function engineOf(
+  ctx: Ctx,
+  choice: Engines = readEngine(ctx.env.configDir),
+  model?: string,
+): Engine {
+  if (choice === 'pi') {
     return piEngine({
+      model,
       piBin: ctx.env.piBin,
     });
   }
