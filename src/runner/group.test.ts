@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import type { RunResult } from '../engine/index.ts';
+import { itemState } from '../item/index.ts';
 import { git, hook } from '../testing/index.ts';
+import { changeWorkflow } from '../workflow/index.ts';
 import type { Script, World } from './world.ts';
 import { builds, createWorld, registered, step, toBuild } from './world.ts';
 
@@ -73,4 +75,20 @@ test("another repo's commit hook can refuse the build", async () => {
   hook(api, 'pre-commit', 'echo api says no >&2\nexit 1');
   const script = writesApi('api.txt', 'endpoint\n');
   expect(await triedAgain(world, script)).toContain('api says no');
+});
+
+function failsItsGates(repo: string): void {
+  const file = join(repo, 'AGENTS.md');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('true', 'false'));
+}
+
+test("a group's gates run in each repo the build changed", async () => {
+  const { api, world } = grouped();
+  failsItsGates(api);
+  await toBuild(world);
+  await world.work(writesApi('api.txt', 'endpoint\n'));
+  await world.work();
+  const item = itemState(world.store, changeWorkflow, world.itemId);
+  expect(item.step).toBe('build');
+  expect(item.bounced?.reason).toBe(`${basename(api)}: tests (exit 1)`);
 });

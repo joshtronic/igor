@@ -11,6 +11,7 @@ import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import { mergeMessage } from '../project/index.ts';
 import { buildProof } from '../proof/index.ts';
+import { siblingGates } from './group.ts';
 import { moved, record, recorded, runCount } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
 
@@ -81,7 +82,10 @@ export function gatesStep(ctx: Ctx): Worked {
   }
   const seq = runCount(deps.store, item.id) + 1;
   const logDir = join(deps.stateDir, 'logs', String(item.id), `${seq}-gates`);
-  const results = runGates(cfg, path, logDir);
+  const results = [
+    ...runGates(cfg, path, logDir),
+    ...siblingGates(ctx, logDir),
+  ];
   settle(deps.store, ctx.workflow, item.id, results);
   const passed = results.length > 0 && results.every((g) => g.ok);
   if (passed) {
