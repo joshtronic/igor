@@ -7,7 +7,8 @@ Do the work the spec asks for, and only that:
 
 1. Read the code the spec touches.
 2. Write the tests the spec lists first, and run them: they should fail
-   for the reason the spec gives.
+   for the reason the spec gives. A new test that already passes before
+   your change proves nothing: fix it until it fails, then write the code.
 3. Implement until those tests and the project's existing tests pass.
 4. Leave your changes in the worktree; Igor commits them for you.
 
@@ -57,6 +58,10 @@ Return a build with these fields:
   spec, in the same shape as the one you were given. Igor keeps your
   code, shows the operator the change and waits for approval before the
   build goes on. Leave it out otherwise.
+
+Do not change AGENTS.md or CLAUDE.md: they hold the project's rules and
+gates, and Igor refuses a build that changes them. If a rule is wrong,
+say so in summary.
 
 Do not change unrelated code, do not weaken or delete existing tests,
 and do not ask questions: nobody is there to answer. If the spec cannot
