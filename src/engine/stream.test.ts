@@ -27,8 +27,34 @@ test('a recorded success carries the structured artifact and usage', () => {
     usage: {
       inputTokens: 2,
       outputTokens: 52,
+      toolErrors: 0,
+      turns: 2,
     },
   });
+});
+
+test('a tool call the hooks refused counts as a tool error', () => {
+  const refused = JSON.stringify({
+    message: {
+      content: [
+        {
+          content: 'Builds can not change the rules',
+          is_error: true,
+          type: 'tool_result',
+        },
+      ],
+      role: 'user',
+    },
+    type: 'user',
+  });
+  const lines = fixture('success');
+  expect(
+    streamOf([
+      refused,
+      refused,
+      ...lines,
+    ]).usage?.toolErrors,
+  ).toBe(2);
 });
 
 test('a recorded turn limit is turn_limit with its reason', () => {
