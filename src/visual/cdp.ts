@@ -43,6 +43,16 @@ function heard(waiters: Waiters, text: string, url: string): void {
   }
 }
 
+function closedOn(socket: WebSocket): Promise<never> {
+  const closed = new Promise<never>((_, fail) =>
+    socket.addEventListener('close', () =>
+      fail(new IgorError('visual', 'the browser closed its connection')),
+    ),
+  );
+  closed.then(undefined, (error: unknown) => error);
+  return closed;
+}
+
 export async function connect(url: string): Promise<Cdp> {
   const socket = new WebSocket(url);
   const waiters: Waiters = {
@@ -53,14 +63,19 @@ export async function connect(url: string): Promise<Cdp> {
   socket.addEventListener('message', (message) =>
     heard(waiters, String(message.data), url),
   );
+  const closed = closedOn(socket);
   await new Promise((open) => socket.addEventListener('open', open));
   function next(event: string): Promise<void> {
-    return new Promise((wake) =>
+    const woken = new Promise<void>((wake) =>
       waiters.events.set(event, [
         ...(waiters.events.get(event) ?? []),
         (): void => wake(),
       ]),
     );
+    return Promise.race([
+      woken,
+      closed,
+    ]);
   }
   function send(method: string, params: Reply = {}): Promise<Reply> {
     lastId += 1;
@@ -72,7 +87,10 @@ export async function connect(url: string): Promise<Cdp> {
         params,
       }),
     );
-    return new Promise((done) => waiters.replies.set(id, done));
+    return Promise.race([
+      new Promise<Reply>((done) => waiters.replies.set(id, done)),
+      closed,
+    ]);
   }
   return {
     next,

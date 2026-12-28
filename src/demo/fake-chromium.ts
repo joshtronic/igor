@@ -31,6 +31,9 @@ const server = Bun.serve({
       if (asked.method === 'Page.navigate') {
         current = String(params.url);
       }
+      if (current.endsWith('/crash')) {
+        process.exit(1);
+      }
       const result =
         asked.method === 'Page.captureScreenshot'
           ? {

@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RunRequest, RunResult } from '../engine/index.ts';
+import type { Engine, RunRequest, RunResult } from '../engine/index.ts';
 import { fakeEngine } from '../engine/index.ts';
 import { createItem, itemState, move, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
@@ -10,7 +10,13 @@ import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import type { FakeGh } from '../testing/index.ts';
-import { fakeGh, git, scratchRepo, withOrigin } from '../testing/index.ts';
+import {
+  fakeChromium,
+  fakeGh,
+  git,
+  scratchRepo,
+  withOrigin,
+} from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { workOnce } from './index.ts';
 
@@ -95,6 +101,23 @@ export function registered(
   };
 }
 
+function scripted(script: Script, seen: RunRequest[]): Engine {
+  return fakeEngine(
+    Object.fromEntries(
+      Object.entries({
+        ...graded('A'),
+        ...script,
+      }).map(([name, play]) => [
+        name,
+        (req: RunRequest): RunResult => {
+          seen.push(req);
+          return play(req);
+        },
+      ]),
+    ),
+  );
+}
+
 export function createWorld(where?: Partial<Where>): World {
   const stateDir = mkdtempSync(join(tmpdir(), 'igor-runner-'));
   const store = openStore(stateDir);
@@ -103,6 +126,7 @@ export function createWorld(where?: Partial<Where>): World {
   const itemId = createItem(store, projectId, 'Add a dark mode');
   const seen: RunRequest[] = [];
   const gh = fakeGh();
+  const browserBin = fakeChromium();
   const clock = {
     now: new Date('2026-12-04T08:00:00.000Z'),
   };
@@ -116,6 +140,7 @@ export function createWorld(where?: Partial<Where>): World {
     store,
     work: (script = happy, projectId = undefined) =>
       workOnce({
+        browserBin,
         projectId,
         stateDir,
         store,
@@ -123,20 +148,7 @@ export function createWorld(where?: Partial<Where>): World {
           build: 'You build.',
         },
         configDir: where?.configDir,
-        engine: fakeEngine(
-          Object.fromEntries(
-            Object.entries({
-              ...graded('A'),
-              ...script,
-            }).map(([name, play]) => [
-              name,
-              (req: RunRequest): RunResult => {
-                seen.push(req);
-                return play(req);
-              },
-            ]),
-          ),
-        ),
+        engine: scripted(script, seen),
         ghBin: gh.bin,
         now: () => clock.now,
       }),
