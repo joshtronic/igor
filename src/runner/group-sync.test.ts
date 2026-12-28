@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { basename } from 'node:path';
 import { git, mainMoves } from '../testing/index.ts';
 import { approvedAcross, bouncedTo, builtAcross } from './group-world.ts';
-import { step } from './world.ts';
+import { step, stuck } from './world.ts';
 
 test("gates bring another repo's branch up to date first", async () => {
   const { api, part, world } = await builtAcross();
@@ -22,6 +22,16 @@ test("another repo's conflicts send the build to resolve them", async () => {
   });
   await world.work();
   expect(world.seen.at(-1)?.context).toContain(`${part}/api.txt`);
+});
+
+test('markers left in another repo send the build back', async () => {
+  const { api, world } = await builtAcross();
+  mainMoves(api, 'api.txt', 'clashing\n');
+  await world.work();
+  await world.work();
+  expect(stuck(world)).toContain(
+    `conflict markers left in ${basename(api)}/api.txt`,
+  );
 });
 
 test("another repo's main moving after approval reruns the gates", async () => {
