@@ -19,7 +19,7 @@ import type { Store } from '../store/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { cutNotes, cutRequest, cutRest, isSliced } from './build-cut.ts';
 import { commitSiblings, siblingNotes, siblingsOf } from './group.ts';
-import { withMade, withSpent } from './made.ts';
+import { modelFor, withMade, withSpent } from './made.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
@@ -225,6 +225,7 @@ function requestFor(
     maxTurns: runMaxTurns,
     schema: schemaFor(artifact) ?? {},
     timeoutMs: runTimeoutMs,
+    ...modelFor(deps, 'build'),
     ...(artifact === 'build' ? cutRequest(ctx, siblings.length > 0) : {}),
     ...(siblings.length === 0
       ? {}
