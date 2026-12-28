@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { GithubApp } from '../git/index.ts';
 import { appProblem } from '../git/index.ts';
-import { readEngine, readGithubApp } from '../machine/index.ts';
+import { readEngine, readGithubApp, readModels } from '../machine/index.ts';
 import { findBrowser } from '../visual/index.ts';
 import type { Ctx } from './ctx.ts';
 
@@ -80,7 +80,41 @@ function claudeFindings(probe: Probe, configDir: string): Finding[] {
   ];
 }
 
-function piFindings(probe: Probe): Finding[] {
+const modelFix =
+  'run pi and /login to a provider, or add a local one to '
+  + '~/.pi/agent/models.json';
+
+function piModels(probe: Probe, configDir: string): Finding[] {
+  if (probe.which('pi') === null) {
+    return [];
+  }
+  const listed = probe.run([
+    'env',
+    'PI_OFFLINE=1',
+    'pi',
+    '--list-models',
+  ]);
+  const known = listed.out
+    .split('\n')
+    .slice(1)
+    .map((row) => row.trim().split(/\s+/).slice(0, 2).join('/'));
+  const isListed = listed.code === 0 && listed.out.startsWith('provider');
+  const chosen = Object.entries(readModels(configDir));
+  return [
+    {
+      fix: modelFix,
+      isOk: isListed,
+      name: 'pi has a model',
+    },
+    ...chosen.map(([role, model]) => ({
+      fix: `pi --list-models has no ${model}; igor model ${role} <another>`,
+      isOk: known.includes(model),
+      name: `${role} model ${model}`,
+    })),
+  ];
+}
+
+function piFindings(probe: Probe, configDir: string): Finding[] {
   const fence =
     probe.platform === 'darwin'
       ? tool(probe, 'sandbox-exec', 'sandbox-exec ships with macOS')
@@ -92,6 +126,7 @@ function piFindings(probe: Probe): Finding[] {
       name: 'node 22.19+',
     },
     tool(probe, 'pi', 'npm install -g @earendil-works/pi-coding-agent'),
+    ...piModels(probe, configDir),
     fence,
   ];
 }
@@ -152,7 +187,9 @@ export function findings(probe: Probe, configDir: string): Finding[] {
     tool(probe, 'tmux', installer(probe, 'tmux', 'tmux')),
     tool(probe, 'gh', installer(probe, 'gh', 'gh')),
     ...signInFindings(probe, gh, readGithubApp(configDir)),
-    ...(engine === 'pi' ? piFindings(probe) : claudeFindings(probe, configDir)),
+    ...(engine === 'pi'
+      ? piFindings(probe, configDir)
+      : claudeFindings(probe, configDir)),
     ...visualFindings(probe),
   ];
 }
