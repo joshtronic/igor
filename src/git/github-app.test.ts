@@ -7,6 +7,7 @@ import { evidenceBody, findOpenPr } from '../forge/index.ts';
 import { parseJson } from '../json/index.ts';
 import { fakeCurl, git, scratchRepo } from '../testing/index.ts';
 import { forgeEnv, jwtOf, useGithubApp } from './github-app.ts';
+import { commitWork } from './index.ts';
 import { run } from './run.ts';
 
 const keys = generateKeyPairSync('rsa', {
@@ -37,6 +38,7 @@ function signedIn(installed = 'Acme'): string {
   writeFileSync(key, keys.privateKey);
   writeFileSync(join(dir, 'public.pem'), keys.publicKey);
   writeFileSync(join(dir, 'expires'), '2026-12-28T13:00:00Z');
+  writeFileSync(join(dir, 'slug'), 'igor-test');
   writeFileSync(
     join(dir, 'installations.json'),
     JSON.stringify([
@@ -195,4 +197,40 @@ test('evidence commands stop when the App cannot sign in', () => {
   );
   expect(done.ok).toBe(false);
   expect(done.ok ? '' : done.out).toContain('answered 401');
+});
+
+test("Igor's commits are the App's bot's, unsigned", () => {
+  const dir = signedIn();
+  const repo = githubRepo();
+  git(repo, 'config', 'commit.gpgsign', 'true');
+  for (const name of [
+    'one.txt',
+    'two.txt',
+  ]) {
+    writeFileSync(join(repo, name), 'new\n');
+    expect(commitWork(repo, `feat: add ${name}`).ok).toBe(true);
+  }
+  expect(calls(dir).filter((c) => c.includes('/users/'))).toHaveLength(1);
+  expect(git(repo, 'log', '-1', '--format=%an <%ae> %cn %G?')).toBe(
+    'igor-test[bot] <99+igor-test[bot]@users.noreply.github.com> '
+      + 'igor-test[bot] N',
+  );
+});
+
+test('a bot GitHub cannot name stops the commit', () => {
+  for (const [slug, why] of [
+    [
+      '',
+      'GitHub sent no App name',
+    ],
+    [
+      'other',
+      'GitHub has no user other[bot]',
+    ],
+  ]) {
+    writeFileSync(join(signedIn(), 'slug'), slug ?? '');
+    const repo = githubRepo();
+    writeFileSync(join(repo, 'new.txt'), 'new\n');
+    expect(commitWork(repo, 'feat: add a file').out).toContain(why ?? '');
+  }
 });
