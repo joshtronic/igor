@@ -46,8 +46,14 @@ test('a submitted result is the artifact, with the tokens summed', () => {
     usage: {
       inputTokens: 200,
       outputTokens: 14,
+      toolErrors: 0,
+      turns: 2,
     },
   });
+});
+
+test("a blocked run counts pi's failed tool calls", () => {
+  expect(parsed(recorded('pi-blocked')).usage?.toolErrors).toBe(1);
 });
 
 test('a rate limit pi gave up on is a usage limit', () => {
