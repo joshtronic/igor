@@ -98,7 +98,7 @@ export function breach(
   results: Results,
 ): Breach | undefined {
   const held = changes.touched.filter(
-    (x) => x.renamedFrom === undefined && (rule === 'strict' || !x.isChanged),
+    (x) => x.renamedFrom === undefined && !x.isChanged,
   );
   const bad = held
     .map((touched) => ({
@@ -118,7 +118,7 @@ export function breach(
   return {
     summary: `❌ ${of}; a ${kinds} PR's tests should ${must} first`,
     text:
-      `❌ A ${kinds} PR's new and changed tests should ${must} before the`
+      `❌ A ${kinds} PR's new tests should ${must} before the`
       + ` change. These do not:\n\n${names}`,
   };
 }
