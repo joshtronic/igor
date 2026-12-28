@@ -1,10 +1,10 @@
 import type { PrRequest } from '../forge/index.ts';
-import { forgeNames, openPr, prBody } from '../forge/index.ts';
-import { branchOf, fetchBase, hasBase, pushBranch } from '../git/index.ts';
+import { forgeNames, openPr } from '../forge/index.ts';
+import { branchOf, fetchBase, hasBase } from '../git/index.ts';
 import { childrenOf, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Linked } from './group-pr.ts';
-import { openParts, partsList } from './group-pr.ts';
+import { openParts } from './group-pr.ts';
 import { evidencePr } from './pr-evidence.ts';
 import {
   moved,
@@ -91,7 +91,7 @@ export function openSettled(
 }
 
 export function prStep(ctx: Ctx): Worked {
-  const { cfg, item, project } = ctx;
+  const { cfg, item } = ctx;
   if (cfg.forge !== 'github') {
     const name = forgeNames[cfg.forge];
     return stopped(ctx, 'refused', `${name} isn't supported yet`);
@@ -108,30 +108,5 @@ export function prStep(ctx: Ctx): Worked {
   if (!Array.isArray(parts)) {
     return parts;
   }
-  if (cfg.evidence && cfg.bodyCheck) {
-    return evidencePr(ctx, branch, parts);
-  }
-  const pushed = pushBranch(project.path, branch);
-  if (!pushed.ok) {
-    return stopped(ctx, 'push_failed', pushed.out);
-  }
-  const pr = openSettled(
-    ctx,
-    {
-      branch,
-      base: ctx.base,
-      body: `${partsList(parts)}${prBody(item.id, item.artifacts)}`,
-      title: prTitle(ctx),
-    },
-    parts,
-  );
-  if (typeof pr !== 'number') {
-    return pr;
-  }
-  const outcome = isStillApproved(ctx) ? 'approved' : 'success';
-  record(ctx, {
-    outcome,
-    ok: true,
-  });
-  return moved(ctx, outcome);
+  return evidencePr(ctx, branch, parts);
 }

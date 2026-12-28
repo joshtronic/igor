@@ -101,7 +101,7 @@ function gatesRow(proof: Record<string, unknown>): string {
     .join(' · ');
 }
 
-function scorecard(artifacts: PrArtifacts, ci: string): string[] {
+export function scorecard(artifacts: PrArtifacts, ci: string): string[] {
   const { proof, spec } = artifacts;
   const rows = [
     [
@@ -139,10 +139,12 @@ function scorecard(artifacts: PrArtifacts, ci: string): string[] {
   ];
 }
 
+const ciRunning = '⏳ running';
+
 export function prBody(
   itemId: number,
   artifacts: PrArtifacts,
-  ci = '⏳ running',
+  ci = ciRunning,
 ): string {
   return [
     ...scorecard(artifacts, ci),

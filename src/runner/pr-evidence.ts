@@ -1,6 +1,13 @@
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
-import { evidenceBody, openPr, prChecks } from '../forge/index.ts';
+import type { Body } from '../forge/index.ts';
+import {
+  evidenceBody,
+  openPr,
+  prBody,
+  prChecks,
+  scorecard,
+} from '../forge/index.ts';
 import { headOf, pushBranch } from '../git/index.ts';
 import { itemState, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
@@ -9,8 +16,6 @@ import { partsList } from './group-pr.ts';
 import { isStillApproved, openSettled, prTitle } from './pr-step.ts';
 import { moved, record, recorded } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
-
-const placeholder = '⏳ Evidence and CI are running.';
 
 const ciWaitMs = 60 * 1_000;
 
@@ -32,6 +37,13 @@ function introOf(ctx: Ctx): string {
   ]
     .filter((x): x is string => typeof x === 'string')
     .join('\n\n');
+}
+
+function ciRow(names: string[], sha: string): string {
+  const count = names.length;
+  return count === 0
+    ? `no checks reported on \`${sha}\``
+    : `✅ ${count} check${count === 1 ? ' passes' : 's pass'} on \`${sha}\``;
 }
 
 function ciLines(names: string[], sha: string, url: string): string {
@@ -69,7 +81,7 @@ function opened(
     {
       branch,
       base: ctx.base,
-      body: placeholder,
+      body: `${partsList(parts)}${prBody(ctx.item.id, ctx.item.artifacts)}`,
       title: prTitle(ctx),
     },
     parts,
@@ -85,36 +97,53 @@ function opened(
   return prNumber;
 }
 
-function published(
+function bodyOf(
   ctx: Ctx,
   branch: string,
   names: string[],
   parts: Linked[],
-): Worked {
-  const { cfg, deps, project } = ctx;
+): Body {
+  const { cfg, item, project } = ctx;
   const sha = headOf(project.path, branch).slice(0, 7);
+  const ci = ciRow(names, sha);
+  if (!(cfg.evidence && cfg.bodyCheck)) {
+    return {
+      body: `${partsList(parts)}${prBody(item.id, item.artifacts, ci)}`,
+      ok: true,
+    };
+  }
   const pr = prOf(ctx);
   const url = isRecord(pr) ? String(pr.url) : '';
-  const made = evidenceBody(
+  const card = scorecard(item.artifacts, ci).join('\n');
+  return evidenceBody(
     {
-      bodyCheck: cfg.bodyCheck ?? [],
-      evidence: cfg.evidence ?? [],
+      bodyCheck: cfg.bodyCheck,
+      evidence: cfg.evidence,
     },
     {
       sha,
       base: ctx.base,
       ci: ciLines(names, sha, url),
       head: branch,
-      intro: `${partsList(parts)}${introOf(ctx)}`,
+      intro: `${partsList(parts)}${card}\n${introOf(ctx)}`,
       repo: project.path,
       scratch: scratchFor(ctx),
       tooling: cfg.defaultBranch,
     },
   );
+}
+
+function published(
+  ctx: Ctx,
+  branch: string,
+  names: string[],
+  parts: Linked[],
+): Worked {
+  const made = bodyOf(ctx, branch, names, parts);
   if (!made.ok) {
     return stopped(ctx, 'body_refused', made.out);
   }
-  const edited = openPr(deps.ghBin ?? 'gh', project.path, {
+  const edited = openPr(ctx.deps.ghBin ?? 'gh', ctx.project.path, {
     branch,
     base: ctx.base,
     body: made.body,
