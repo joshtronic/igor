@@ -1,3 +1,5 @@
+export { killGroup } from './runs.ts';
+
 import { claudeEngine } from './claude.ts';
 import { fakeEngine } from './fake.ts';
 import { extensionPath, piEngine } from './pi-engine.ts';
