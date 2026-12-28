@@ -31,4 +31,9 @@ run [--engine pi] [--model <provider/model>]` builds each one again from
 its spec and grades it with the PR's own tests, and `igor bench` prints
 the scores.
 
+For a change that spans repos, register each one, adding the others
+with `igor init [path] --into <project>`. An item in any of them then
+builds in all of them at once, runs each repo's gates, opens a PR in
+each repo it changed, and ships those PRs together once you approve.
+
 GPL-3.0.
