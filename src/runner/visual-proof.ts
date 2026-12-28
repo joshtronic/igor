@@ -46,6 +46,7 @@ async function captured(
     app.url,
     visual.pages,
     outDir,
+    deps.ffmpegBin ?? 'ffmpeg',
   ).catch(messageOf);
 }
 

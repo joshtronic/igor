@@ -12,6 +12,7 @@ import { openStore } from '../store/index.ts';
 import type { FakeGh } from '../testing/index.ts';
 import {
   fakeChromium,
+  fakeFfmpeg,
   fakeGh,
   git,
   scratchRepo,
@@ -127,6 +128,7 @@ export function createWorld(where?: Partial<Where>): World {
   const seen: RunRequest[] = [];
   const gh = fakeGh();
   const browserBin = fakeChromium();
+  const ffmpegBin = fakeFfmpeg();
   const clock = {
     now: new Date('2026-12-04T08:00:00.000Z'),
   };
@@ -141,6 +143,7 @@ export function createWorld(where?: Partial<Where>): World {
     work: (script = happy, projectId = undefined) =>
       workOnce({
         browserBin,
+        ffmpegBin,
         projectId,
         stateDir,
         store,

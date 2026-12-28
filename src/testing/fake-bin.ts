@@ -30,3 +30,7 @@ export function fakeBin(
 export function fakeChromium(): string {
   return fakeBin('chromium', false)[0];
 }
+
+export function fakeFfmpeg(): string {
+  return fakeBin('ffmpeg', false)[0];
+}
