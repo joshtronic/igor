@@ -25,6 +25,12 @@ missing; the installer runs it last. Claude is the default engine;
 `igor engine pi` switches the machine to pi, which also needs Node
 22.19+, pi itself and, on Linux, bubblewrap for its sandbox.
 
+Igor works on GitHub as `gh` is signed in, unless the machine has a
+GitHub App: download the App's private key, `chmod 600` it, and run
+`igor github-app <App ID> <key file>`. Igor then makes the App's
+1-hour tokens itself, for whichever owner the App is installed on, and
+commits as `<app>[bot]`.
+
 To compare engines and models on a registered repo, `igor bench mine`
 picks its latest merged feat and fix PRs that have tests, `igor bench
 run [--engine pi] [--model <provider/model>]` builds each one again from

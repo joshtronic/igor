@@ -19,7 +19,7 @@ export { callersIn, changedFunctions } from './callers.ts';
 export type { Kept } from './evidence-branch.ts';
 export { keepFiles } from './evidence-branch.ts';
 export type { GithubApp, Signed } from './github-app.ts';
-export { signedEnv, useGithubApp } from './github-app.ts';
+export { appProblem, signedEnv, useGithubApp } from './github-app.ts';
 export { isRuleFile, rulesChanged, rulesRefusal } from './rules.ts';
 export { changedLines, isLockFile } from './size.ts';
 export type { TestFiles } from './test-files.ts';

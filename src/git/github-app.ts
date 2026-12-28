@@ -208,3 +208,15 @@ export function signedEnv(dir: string, make = forgeEnv): Signed {
     };
   }
 }
+
+export function appProblem(
+  app: GithubApp,
+  now = new Date(),
+): string | undefined {
+  try {
+    call(app, jwtOf(app.id, readFileSync(app.key, 'utf8'), now), '/app');
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
