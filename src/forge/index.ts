@@ -36,7 +36,7 @@ export function isForge(value: unknown): value is Forge {
 
 export type { PrArtifacts } from './body.ts';
 
-export { prBody } from './body.ts';
+export { prBody, scorecard } from './body.ts';
 export type { Body, BodyRequest, EvidenceCommands } from './evidence.ts';
 export { evidenceBody } from './evidence.ts';
 export type { Found, Opened, PrRequest, PrResult } from './github.ts';

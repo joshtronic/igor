@@ -1,85 +1,29 @@
 import { expect, test } from 'bun:test';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { itemState } from '../item/index.ts';
-import { isRecord, parseJson } from '../json/index.ts';
-import { git } from '../testing/index.ts';
-import type { World } from './world.ts';
-import { createWorld, started, step, workflow } from './world.ts';
+import {
+  checksSay,
+  edits,
+  opened,
+  shaOf,
+  toPr,
+  withEvidence,
+} from './pr-world.ts';
+import { createWorld, step, workflow } from './world.ts';
 
-function withEvidence(
-  world: World,
-  check = 'grep -q "on \\`$1\\`" "$0"',
-): void {
-  const file = join(world.repo, '.igor', 'config.json');
-  const cfg = parseJson(readFileSync(file, 'utf8'), file);
-  writeFileSync(
-    file,
-    JSON.stringify({
-      ...(isRecord(cfg) ? cfg : {}),
-      bodyCheck: [
-        'sh',
-        '-c',
-        check,
-        '{file}',
-        '{sha}',
-      ],
-      evidence: [
-        'sh',
-        '-c',
-        'echo "## Evidence $0..$1"',
-        '{base}',
-        '{head}',
-      ],
-    }),
-  );
-}
-
-async function toPr(world: World): Promise<void> {
-  started(world);
-  for (let i = 0; i < 3; i += 1) {
-    await world.work();
-  }
-}
-
-function checksSay(world: World, bucket: string): void {
-  world.gh.reply(
-    'pr checks',
-    JSON.stringify([
-      {
-        bucket,
-        name: 'check',
-      },
-    ]),
-  );
-}
-
-function edits(world: World): string[] {
-  return world.gh
-    .calls()
-    .filter((c) => c.args[1] === 'edit')
-    .map((c) => c.stdin);
-}
-
-test('with evidence, the PR body is the evidence once CI passes', async () => {
+test('with evidence, the body is scorecard then evidence', async () => {
   const world = createWorld();
   withEvidence(world);
-  await toPr(world);
-  await world.work();
-  const create = world.gh.calls().find((c) => c.args[1] === 'create');
-  expect(create?.stdin).toBe('⏳ Evidence and CI are running.');
-  const sha = git(
-    world.repo,
-    'rev-parse',
-    '--short=7',
-    'igor/1-add-a-dark-mode',
-  );
+  expect(await opened(world)).toContain('| CI | ⏳ running |');
+  const sha = shaOf(world);
   const body = edits(world).at(-1) ?? '';
   expect(body).toContain(
     '## Evidence origin/main..origin/igor/1-add-a-dark-mode',
   );
   const checks = 'https://github.com/someone/repo/pull/1/checks';
   expect(body).toContain(`✅ \`check\` pass on \`${sha}\`: ${checks}`);
+  expect(body.indexOf('| Gates | tests ✅ |')).toBeLessThan(
+    body.indexOf('## Evidence'),
+  );
   expect(step(world)).toBe('review');
 });
 
@@ -137,4 +81,22 @@ test('checks Igor cannot read stop the item at pr', async () => {
   expect(itemState(world.store, workflow, world.itemId).stuck).toBe(
     'pr run failed: HTTP 502: bad gateway',
   );
+});
+
+test('the scorecard fills its CI row once CI passes', async () => {
+  const world = createWorld();
+  expect(await opened(world)).toContain('| CI | ⏳ running |');
+  expect(edits(world).at(-1)).toContain(
+    `| CI | ✅ 1 check passes on \`${shaOf(world)}\` |`,
+  );
+  expect(step(world)).toBe('review');
+});
+
+test('without evidence the PR still waits on CI', async () => {
+  const world = createWorld();
+  await toPr(world);
+  checksSay(world, 'pending');
+  await world.work();
+  expect(step(world)).toBe('pr');
+  expect(edits(world)).toEqual([]);
 });
