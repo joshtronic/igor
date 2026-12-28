@@ -1,4 +1,5 @@
 export const areas = [
+  'bench',
   'center',
   'checks',
   'cli',
