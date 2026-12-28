@@ -106,7 +106,13 @@ function committed(
   cwd: string,
   sliced: boolean,
 ): Worked | undefined {
-  const left = conflictsLeft(cwd);
+  const siblings = siblingsOf(ctx);
+  const left = [
+    ...conflictsLeft(cwd),
+    ...siblings.flatMap((sibling) =>
+      conflictsLeft(sibling.path).map((file) => `${sibling.name}/${file}`),
+    ),
+  ];
   if (left.length > 0) {
     return recorded(ctx, {
       log: ran.log,
@@ -127,7 +133,7 @@ function committed(
   if (!commit.ok) {
     return hookFailed(ctx, ran, commit.out);
   }
-  const refused = commitSiblings(siblingsOf(ctx), message);
+  const refused = commitSiblings(siblings, message);
   return refused === undefined ? undefined : hookFailed(ctx, ran, refused);
 }
 
