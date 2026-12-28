@@ -87,7 +87,13 @@ test("a slice's PR is opened against its base", async () => {
     '--title',
     'Slice one (1/2)',
   ]);
-  expect(itemState(world.store, workflow, id).step).toBe('review');
+  expect(itemState(world.store, workflow, id).artifacts.pr).toBeDefined();
+});
+
+test('a slice graded A ships to its base without your review', async () => {
+  const world = createWorld();
+  const id = await toChildPr(world);
+  expect(itemState(world.store, workflow, id).step).toBe('ship');
 });
 
 test('abandoning a parent abandons its open children', () => {
