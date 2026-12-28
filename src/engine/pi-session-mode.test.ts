@@ -34,3 +34,26 @@ test('a session has no result tool and no turn limit', async () => {
     block: true,
   });
 });
+
+test('the extension passes the other worktrees to the fence', async () => {
+  const other = folder();
+  const loaded = await load({
+    fence: {
+      allowHosts: [],
+      also: [
+        other,
+      ],
+      writable: folder(),
+    },
+    isSession: true,
+    maxTurns: 0,
+  });
+  expect(
+    await fire(loaded, 'tool_call', {
+      input: {
+        path: `${other}/api.ts`,
+      },
+      toolName: 'write',
+    }),
+  ).toBeUndefined();
+});
