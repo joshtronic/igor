@@ -1,4 +1,4 @@
-import { withoutGitVars } from './github-app.ts';
+import { signedEnv, withoutGitVars } from './github-app.ts';
 
 export type Ran = {
   ok: boolean;
@@ -7,7 +7,34 @@ export type Ran = {
 
 export { withoutGitVars };
 
-export function run(dir: string, args: string[], env = withoutGitVars()): Ran {
+const remoteVerbs = [
+  'clone',
+  'fetch',
+  'ls-remote',
+  'pull',
+  'push',
+];
+
+export function run(
+  dir: string,
+  args: string[],
+  extra: Record<string, string> = {},
+): Ran {
+  const signed = remoteVerbs.includes(args[0] ?? '')
+    ? signedEnv(dir)
+    : {
+        env: withoutGitVars(),
+      };
+  if ('error' in signed) {
+    return {
+      ok: false,
+      out: signed.error,
+    };
+  }
+  const env = {
+    ...signed.env,
+    ...extra,
+  };
   const ran = Bun.spawnSync(
     [
       'git',

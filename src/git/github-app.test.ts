@@ -1,10 +1,13 @@
 import { afterEach, expect, test } from 'bun:test';
 import { generateKeyPairSync, verify } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { evidenceBody, findOpenPr } from '../forge/index.ts';
 import { parseJson } from '../json/index.ts';
 import { fakeCurl, git, scratchRepo } from '../testing/index.ts';
 import { forgeEnv, jwtOf, useGithubApp } from './github-app.ts';
+import { run } from './run.ts';
 
 const keys = generateKeyPairSync('rsa', {
   modulusLength: 2_048,
@@ -132,4 +135,64 @@ test('an App not installed on the owner says so', () => {
 test('an answer with no token is refused', () => {
   writeFileSync(join(signedIn(), 'no-token'), '');
   expect(() => forgeEnv(githubRepo())).toThrow('GitHub sent no token');
+});
+
+function refuseKey(dir: string): void {
+  writeFileSync(
+    join(dir, 'public.pem'),
+    generateKeyPairSync('rsa', {
+      modulusLength: 2_048,
+      publicKeyEncoding: {
+        format: 'pem',
+        type: 'spki',
+      },
+    }).publicKey,
+  );
+}
+
+test('a key GitHub refuses stops the push and gh', () => {
+  refuseKey(signedIn());
+  const repo = githubRepo();
+  const pushed = run(repo, [
+    'push',
+    'origin',
+    'main',
+  ]);
+  expect(pushed.ok).toBe(false);
+  expect(pushed.out).toContain('answered 401');
+  const found = findOpenPr('gh', repo, 'topic');
+  expect(found.ok ? '' : found.out).toContain('answered 401');
+  expect(
+    run(repo, [
+      'status',
+    ]).ok,
+  ).toBe(true);
+});
+
+test('evidence commands stop when the App cannot sign in', () => {
+  refuseKey(signedIn());
+  const repo = githubRepo();
+  git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const done = evidenceBody(
+    {
+      bodyCheck: [
+        'true',
+      ],
+      evidence: [
+        'true',
+      ],
+    },
+    {
+      repo,
+      base: 'main',
+      ci: '',
+      head: 'topic',
+      intro: '',
+      scratch: mkdtempSync(join(tmpdir(), 'igor-app-')),
+      sha: 'abc1234',
+      tooling: 'main',
+    },
+  );
+  expect(done.ok).toBe(false);
+  expect(done.ok ? '' : done.out).toContain('answered 401');
 });
