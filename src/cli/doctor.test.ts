@@ -13,6 +13,7 @@ function probe(
 ): Probe {
   return {
     platform,
+    exists: (): boolean => false,
     run: (argv) => ({
       code: signedIn ? 0 : 1,
       out: argv[0] === 'node' ? node : '',
@@ -27,7 +28,9 @@ function tokenFix(configDir: string): string {
 }
 
 function missing(found: ReturnType<typeof findings>): string[] {
-  return found.filter((f) => !f.isOk).map((f) => `${f.name}: ${f.fix}`);
+  return found
+    .filter((f) => !(f.isOk || f.isOptional))
+    .map((f) => `${f.name}: ${f.fix}`);
 }
 
 test('a claude machine needs claude and a private token', () => {
@@ -113,4 +116,29 @@ test('doctor lists each check and fails while one is missing', async () => {
   expect(lines[0]).toBe('engine: claude');
   expect(lines).toContain(`❌ claude token: ${tokenFix(cli.configDir)}`);
   expect(ran.code).toBe(1);
+});
+
+test('chromium and ffmpeg are asked for, but optional', () => {
+  const cli = createCli();
+  const optional = findings(probe('linux', []), cli.configDir)
+    .filter((f) => f.isOptional)
+    .map((f) => `${f.isOk} ${f.name}: ${f.fix}`);
+  expect(optional).toEqual([
+    'false chromium, for visual evidence: sudo apt install chromium',
+    'false ffmpeg, for visual evidence: sudo apt install ffmpeg',
+  ]);
+  const mac = findings(
+    probe('darwin', [
+      'ffmpeg',
+    ]),
+    cli.configDir,
+  ).filter((f) => f.isOptional);
+  expect(mac.map((f) => f.fix)).toEqual([
+    'brew install --cask google-chrome',
+    'brew install ffmpeg',
+  ]);
+  expect(mac.map((f) => f.isOk)).toEqual([
+    false,
+    true,
+  ]);
 });
