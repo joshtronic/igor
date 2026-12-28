@@ -1,4 +1,12 @@
 import { isRecord } from '../json/index.ts';
+import {
+  callersRow,
+  clonesRow,
+  counted,
+  coverageRow,
+  records,
+  visualRow,
+} from './rows.ts';
 
 export type PrArtifacts = {
   grade?: unknown;
@@ -8,10 +16,6 @@ export type PrArtifacts = {
 
 function texts(value: unknown): string[] {
   return Array.isArray(value) ? value.map(String) : [];
-}
-
-function records(value: unknown): Record<string, unknown>[] {
-  return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
 function paragraph(value: unknown): string[] {
@@ -48,10 +52,6 @@ function specPart(spec: Record<string, unknown>): string[] {
     ),
     ...section('Tests', tests),
   ];
-}
-
-function counted(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 const singular: Record<string, string> = {
@@ -116,44 +116,6 @@ function reviewRow(grade: unknown): string | undefined {
         + `(${at.join(', ')})`;
 }
 
-function coverageRow(coverage: unknown): string | undefined {
-  if (!isRecord(coverage)) {
-    return typeof coverage === 'string' ? coverage : undefined;
-  }
-  const covered = Number(coverage.covered);
-  const tracked = Number(coverage.tracked);
-  return tracked === 0
-    ? 'no changed lines in the report'
-    : `${covered} of ${counted(tracked, 'changed line')} `
-        + `(${Math.round((covered / tracked) * 100)}%)`;
-}
-
-function clonesRow(clones: unknown): string | undefined {
-  if (!Array.isArray(clones)) {
-    return undefined;
-  }
-  const copies = records(clones).map(
-    (c) => `${String(c.at)} copies ${String(c.from)}`,
-  );
-  return copies.length === 0 ? 'no copied code' : copies.join(' · ');
-}
-
-const shown = 5;
-
-function callersRow(callers: unknown): string | undefined {
-  if (!Array.isArray(callers)) {
-    return undefined;
-  }
-  const named = records(callers).map((c) => {
-    const at = Array.isArray(c.at) ? c.at.map(String) : [];
-    const more = at.length > shown ? ` +${at.length - shown} more` : '';
-    return at.length === 0
-      ? `${String(c.name)}: none`
-      : `${String(c.name)}: ${at.slice(0, shown).join(', ')}${more}`;
-  });
-  return named.length === 0 ? 'no changed functions' : named.join(' · ');
-}
-
 function gatesRow(proof: Record<string, unknown>): string {
   return records(proof.gates)
     .map((g) => `${String(g.name)} ${g.ok === true ? '✅' : '❌'}`)
@@ -185,6 +147,10 @@ function provenRows(proof: unknown): [
         [
           'Clones',
           clonesRow(proof.clones),
+        ],
+        [
+          'Visual',
+          visualRow(proof.visual),
         ],
         [
           'Callers (matching by name)',
@@ -227,9 +193,15 @@ export function prBody(
   itemId: number,
   artifacts: PrArtifacts,
   ci = ciRunning,
+  pictures = '',
 ): string {
   return [
     ...scorecard(artifacts, ci),
+    ...(pictures === ''
+      ? []
+      : [
+          pictures,
+        ]),
     ...(isRecord(artifacts.spec) ? specPart(artifacts.spec) : []),
     `Opened by Igor for item #${itemId}.`,
     '',
