@@ -47,3 +47,9 @@ test('bench outside a registered repo says so', async () => {
   expect(ran.code).not.toBe(0);
   expect(ran.err).toContain('not registered');
 });
+
+test('bench mines the default branch, wherever the checkout is', async () => {
+  const cli = await withTask();
+  git(cli.repo, 'checkout', '-q', '-b', 'older', 'HEAD~1');
+  expect((await cli.run('bench', 'mine')).out).toBe('1 task: #4');
+});

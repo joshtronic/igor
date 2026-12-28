@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { Score } from '../bench/index.ts';
 import { benchTable, isOutcome, mineTasks, runTask } from '../bench/index.ts';
 import { briefs } from '../briefs/index.ts';
-import { gitOutput } from '../git/index.ts';
+import { fetchBase, gitOutput } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { checkEngine, readEngine } from '../machine/index.ts';
 import { localRules, readConfig } from '../project/index.ts';
@@ -43,15 +43,24 @@ function benchDir(ctx: Ctx, project: Project): string {
   return dir;
 }
 
+function mainOf(ctx: Ctx, project: Project): string {
+  const main = readConfig(project.path, ctx.env.configDir).defaultBranch;
+  fetchBase(project.path, main);
+  return (
+    gitOutput(project.path, [
+      'rev-parse',
+      `origin/${main}`,
+    ])?.trim() ?? 'HEAD'
+  );
+}
+
 function mine(ctx: Ctx, project: Project): number {
   const count = Number(flag(ctx, '--count') ?? 10);
-  const tasks = mineTasks(project.path, count);
+  const ref = mainOf(ctx, project);
+  const tasks = mineTasks(project.path, count, ref);
   const pin = {
     count,
-    ref: gitOutput(project.path, [
-      'rev-parse',
-      'HEAD',
-    ])?.trim(),
+    ref,
   };
   writeFileSync(
     join(benchDir(ctx, project), 'tasks.json'),
@@ -69,7 +78,10 @@ function pinned(ctx: Ctx, project: Project): ReturnType<typeof mineTasks> {
   const pin = existsSync(file)
     ? parseJson(readFileSync(file, 'utf8'), file)
     : {};
-  const ref = isRecord(pin) && typeof pin.ref === 'string' ? pin.ref : 'HEAD';
+  const ref =
+    isRecord(pin) && typeof pin.ref === 'string'
+      ? pin.ref
+      : mainOf(ctx, project);
   const count = isRecord(pin) && typeof pin.count === 'number' ? pin.count : 10;
   return mineTasks(project.path, count, ref);
 }
