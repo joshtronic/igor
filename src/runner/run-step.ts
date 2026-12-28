@@ -11,6 +11,7 @@ import {
 import type { ItemState } from '../item/index.ts';
 import { itemState, settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
+import { localRules } from '../project/index.ts';
 import type { BuildPushbacks } from '../pushback/index.ts';
 import { resolveFromBuild } from '../pushback/index.ts';
 import type { Store } from '../store/index.ts';
@@ -194,7 +195,7 @@ export async function runStep(
     cwd,
     step,
     allowHosts: cfg.allowHosts,
-    brief: deps.briefs[step] ?? '',
+    brief: `${deps.briefs[step] ?? ''}${localRules(cfg.rulesFile)}`,
     context: [
       contextFor(deps.store, item),
       ...(artifact === 'build' ? cutNotes(ctx) : []),
