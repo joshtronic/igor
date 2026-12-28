@@ -28,6 +28,7 @@ export type Made = {
   engine: string;
   igor: string;
   rules: string;
+  local?: string;
   model?: string;
 };
 
