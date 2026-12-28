@@ -178,9 +178,10 @@ export function toBuild(world: World): Promise<void> {
   return Promise.resolve();
 }
 
-export async function toReview(world: World): Promise<void> {
+export async function toReview(world: World, build = happy): Promise<void> {
   await toBuild(world);
-  for (let i = 0; i < 4; i += 1) {
+  await world.work(build);
+  for (let i = 0; i < 3; i += 1) {
     await world.work();
   }
 }
