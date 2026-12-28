@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { claudeEngine, fakeEngine } from '../engine/index.ts';
 import { itemState } from '../item/index.ts';
+import { reviewModel } from './grade.ts';
 import type { Script, World } from './world.ts';
 import {
   createWorld,
@@ -48,6 +50,9 @@ test('three reviewers grade a copy of the branch, one lens each', async () => {
   ]);
   expect(asked[0]?.cwd).toBe(join(world.stateDir, 'worktrees', '1-review'));
   expect(asked[0]?.context).toContain('Your lens: correctness.');
+  expect(asked[0]?.context).toContain(
+    'Proof found no new tests: a code change without them is a finding.',
+  );
   expect(step(world)).toBe('pr');
   expect(
     itemState(world.store, workflow, world.itemId).artifacts.grade,
@@ -56,12 +61,29 @@ test('three reviewers grade a copy of the branch, one lens each', async () => {
   });
 });
 
-test('the lowest grade wins, and a B goes back to build', async () => {
+test('the lowest grade wins, and a B goes back with its notes', async () => {
   const world = createWorld();
   await toGrade(world);
   await world.work(leaky);
   expect(step(world)).toBe('build');
-  expect(lastMove(world)).toContain('graded B with 1 notes');
+  expect(lastMove(world)).toContain('"by":"reviewer"');
+  await world.work();
+  expect(world.seen.at(-1)?.context).toContain(
+    '- security, feature.txt:1: it leaks the theme',
+  );
+});
+
+test('a second round without an A needs you', async () => {
+  const world = createWorld();
+  await toGrade(world);
+  await world.work(leaky);
+  for (let i = 0; i < 4; i += 1) {
+    await world.work(leaky);
+  }
+  expect(step(world)).toBe('grade');
+  expect(stuck(world)).toBe(
+    'grade run failed: no A after 2 rounds; graded B with 1 notes',
+  );
 });
 
 test('a reviewer that crashes stops the grade', async () => {
@@ -84,4 +106,16 @@ test('a grade outside A to F stops the grade', async () => {
     ...graded('E'),
   });
   expect(stuck(world)).toContain('grade.grade should be one of A, B');
+});
+
+test('Claude reviews on Opus; other engines use their own model', () => {
+  expect(
+    reviewModel(
+      claudeEngine({
+        permissions: 'auto',
+        tokenFile: '/nowhere',
+      }),
+    ),
+  ).toBe('opus');
+  expect(reviewModel(fakeEngine({}))).toBeUndefined();
 });
