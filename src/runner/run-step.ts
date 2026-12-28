@@ -19,6 +19,7 @@ import type { Store } from '../store/index.ts';
 import type { Outcome } from '../workflow/index.ts';
 import { cutNotes, cutRequest, cutRest, isSliced } from './build-cut.ts';
 import { commitSiblings, siblingNotes, siblingsOf } from './group.ts';
+import { madeBy } from './made.ts';
 import { failed, moved, record, recorded, runCount } from './record.ts';
 import { failureNotes, hookFailed } from './retry-notes.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
@@ -205,11 +206,16 @@ export async function runStep(
     recursive: true,
   });
   const siblings = artifact === 'build' ? siblingsOf(ctx) : [];
+  const brief = `${deps.briefs[step] ?? ''}${localRules(cfg.rulesFile)}`;
+  const run = {
+    ...ctx,
+    made: madeBy(deps.engine, brief, cwd),
+  };
   const ran = await deps.engine.run({
+    brief,
     cwd,
     step,
     allowHosts: cfg.allowHosts,
-    brief: `${deps.briefs[step] ?? ''}${localRules(cfg.rulesFile)}`,
     context: [
       contextFor(deps.store, item),
       ...(artifact === 'build' ? cutNotes(ctx) : []),
@@ -234,6 +240,6 @@ export async function runStep(
     };
   }
   return ran.result === 'success'
-    ? settled(ctx, ran, artifact, cwd)
-    : failed(ctx, ran);
+    ? settled(run, ran, artifact, cwd)
+    : failed(run, ran);
 }

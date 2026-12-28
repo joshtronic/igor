@@ -23,6 +23,14 @@ export type Worked = {
   reason?: string;
 };
 
+export type Made = {
+  brief: string;
+  engine: string;
+  igor: string;
+  model: string;
+  rules: string;
+};
+
 export type Ctx = {
   base: string;
   cfg: ProjectConfig;
@@ -31,4 +39,5 @@ export type Ctx = {
   now: Date;
   project: Project;
   workflow: Workflow;
+  made?: Made;
 };
