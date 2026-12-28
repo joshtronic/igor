@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createItem } from '../item/index.ts';
 import { parseJson } from '../json/index.ts';
+import type { Gates } from '../project/index.ts';
 import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
@@ -17,11 +18,11 @@ type World = {
   store: Store;
 };
 
-function createWorld(): World {
+function createWorld(gates: Gates = {}): World {
   const stateDir = mkdtempSync(join(tmpdir(), 'igor-hook-'));
   const store = openStore(stateDir);
   const repo = withOrigin(scratchRepo());
-  const project = initProject(store, repo, {}, 'github');
+  const project = initProject(store, repo, gates, 'github');
   return {
     repo,
     stateDir,
@@ -204,4 +205,36 @@ test("edit refuses a build's change to the project's rules", async () => {
       })
     ).code,
   ).toBe(0);
+});
+
+test("warn runs the repo's fast gate on the file just written", async () => {
+  const world = createWorld({
+    fast: 'grep -q fine {files}',
+  });
+  const cwd = slicing(world);
+  const file = join(cwd, 'a.txt');
+  writeFileSync(file, 'fine\n');
+  const quiet = await heard(world, 'warn', {
+    cwd,
+    tool_input: {
+      file_path: file,
+    },
+  });
+  expect(quiet.out).toBe('');
+  writeFileSync(file, 'bad\n');
+  const said = parseJson(
+    (
+      await heard(world, 'warn', {
+        cwd,
+        tool_input: {
+          file_path: file,
+        },
+      })
+    ).out,
+    'warn',
+  );
+  expect(said).toMatchObject({
+    decision: 'block',
+    reason: expect.stringContaining('The fast gate failed on a.txt'),
+  });
 });
