@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs Igor, or upgrades it to the latest release:
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)"
-# IGOR_VERSION picks a release tag; IGOR_ARCHIVE a source archive URL.
+# IGOR_VERSION picks a release tag; IGOR_ARCHIVE a source archive URL;
+# IGOR_ENGINE=pi sets the machine to pi and skips installing Claude Code.
 set -euo pipefail
 
 repo=joshtronic/igor
@@ -25,11 +26,6 @@ if ! command -v bun >/dev/null && [ ! -x "$HOME/.bun/bin/bun" ]; then
 fi
 bun_bin=$(command -v bun || echo "$HOME/.bun/bin/bun")
 
-if ! command -v claude >/dev/null && [ ! -x "$bin/claude" ]; then
-  echo 'Installing Claude Code…'
-  curl -fsSL https://claude.ai/install.sh | bash >/dev/null
-fi
-
 version=${IGOR_VERSION:-$(
   curl -fsSL "https://api.github.com/repos/$repo/releases/latest" |
     sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p'
@@ -52,6 +48,14 @@ EOF
 chmod 755 "$bin/igor"
 
 echo "Installed Igor $version at $bin/igor"
+
+[ -z "${IGOR_ENGINE:-}" ] || "$bin/igor" engine "$IGOR_ENGINE"
+engine=${IGOR_ENGINE:-$("$bin/igor" engine 2>/dev/null || echo claude)}
+if [ "$engine" != pi ] && ! command -v claude >/dev/null &&
+  [ ! -x "$bin/claude" ]; then
+  echo 'Installing Claude Code…'
+  curl -fsSL https://claude.ai/install.sh | bash >/dev/null
+fi
 case ":$PATH:" in
 *":$bin:"*) ;;
 *) echo "Add $bin to your PATH." ;;
