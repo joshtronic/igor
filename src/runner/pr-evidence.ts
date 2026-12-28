@@ -16,6 +16,7 @@ import { partsList } from './group-pr.ts';
 import { isStillApproved, openSettled, prTitle } from './pr-step.ts';
 import { moved, record, recorded } from './record.ts';
 import type { Ctx, Worked } from './types.ts';
+import { visualSection } from './visual-links.ts';
 
 const ciWaitMs = 60 * 1_000;
 
@@ -106,14 +107,16 @@ function bodyOf(
   const { cfg, item, project } = ctx;
   const sha = headOf(project.path, branch).slice(0, 7);
   const ci = ciRow(names, sha);
+  const pr = prOf(ctx);
+  const url = isRecord(pr) ? String(pr.url) : '';
+  const pictures = visualSection(ctx, url, sha);
   if (!(cfg.evidence && cfg.bodyCheck)) {
+    const body = prBody(item.id, item.artifacts, ci, pictures);
     return {
-      body: `${partsList(parts)}${prBody(item.id, item.artifacts, ci)}`,
+      body: `${partsList(parts)}${body}`,
       ok: true,
     };
   }
-  const pr = prOf(ctx);
-  const url = isRecord(pr) ? String(pr.url) : '';
   const card = scorecard(item.artifacts, ci).join('\n');
   return evidenceBody(
     {
@@ -125,7 +128,7 @@ function bodyOf(
       base: ctx.base,
       ci: ciLines(names, sha, url),
       head: branch,
-      intro: `${partsList(parts)}${card}\n${introOf(ctx)}`,
+      intro: `${partsList(parts)}${card}\n${pictures}${introOf(ctx)}`,
       repo: project.path,
       scratch: scratchFor(ctx),
       tooling: cfg.defaultBranch,
