@@ -229,3 +229,16 @@ test('a slicing run carries the cut hooks; others carry none', () => {
   });
   expect(engineSettings(request(), 'auto').hooks).toBeUndefined();
 });
+
+test('a run across repos adds each other worktree as a dir', () => {
+  const args = claudeArgs(
+    request({
+      dirs: [
+        '/w/api',
+        '/w/site',
+      ],
+    }),
+    files,
+  );
+  expect(args.join(' ')).toContain('--add-dir /w/api --add-dir /w/site');
+});
