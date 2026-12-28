@@ -185,3 +185,13 @@ export async function toReview(world: World, build = happy): Promise<void> {
     await world.work();
   }
 }
+
+export function lastMove(world: World): string {
+  const moved = world.store
+    .events({
+      itemId: world.itemId,
+    })
+    .filter((e) => e.type === 'item.moved')
+    .at(-1);
+  return JSON.stringify(moved?.data);
+}
