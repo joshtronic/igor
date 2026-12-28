@@ -40,6 +40,11 @@ export function record(ctx: Ctx, note: RunNote): void {
             made: ctx.made,
           }
         : {}),
+      ...(ctx.spent
+        ? {
+            spent: ctx.spent,
+          }
+        : {}),
     },
     itemId: ctx.item.id,
     type: 'run.recorded',
