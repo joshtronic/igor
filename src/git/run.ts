@@ -9,7 +9,7 @@ export function withoutGitVars(): Record<string, string | undefined> {
   );
 }
 
-export function run(dir: string, args: string[]): Ran {
+export function run(dir: string, args: string[], env = withoutGitVars()): Ran {
   const ran = Bun.spawnSync(
     [
       'git',
@@ -18,7 +18,7 @@ export function run(dir: string, args: string[]): Ran {
       ...args,
     ],
     {
-      env: withoutGitVars(),
+      env,
       stderr: 'pipe',
       stdout: 'pipe',
     },
