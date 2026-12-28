@@ -92,6 +92,18 @@ const schemas: Record<string, Schema> = {
       'surprises',
     ],
   ),
+  grade: shape({
+    grade: choice('A', 'B', 'C', 'D', 'F'),
+    notes: list(
+      shape({
+        file: text,
+        line: {
+          type: 'number',
+        },
+        note: text,
+      }),
+    ),
+  }),
   spec: specSchema,
 };
 

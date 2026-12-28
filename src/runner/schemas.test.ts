@@ -107,3 +107,35 @@ test('an artifact with no schema has no problem', () => {
     type: 'object',
   });
 });
+
+test('a grade is A to F, and each note has a file, line and note', () => {
+  expect(
+    formatProblem('grade', {
+      grade: 'A',
+      notes: [
+        {
+          file: 'a.ts',
+          line: 4,
+          note: 'off by one',
+        },
+      ],
+    }),
+  ).toBeUndefined();
+  expect(
+    formatProblem('grade', {
+      grade: 'E',
+      notes: [],
+    }),
+  ).toBe('grade.grade should be one of A, B, C, D, F');
+  expect(
+    formatProblem('grade', {
+      grade: 'B',
+      notes: [
+        {
+          file: 'a.ts',
+          note: 'no line',
+        },
+      ],
+    }),
+  ).toBe('grade.notes[0].line is missing');
+});
