@@ -6,7 +6,7 @@ import type { RunRequest } from '../engine/index.ts';
 import { fakeEngine } from '../engine/index.ts';
 import { IgorError } from '../errors/index.ts';
 import { git, scratchRepo } from '../testing/index.ts';
-import type { Task } from './index.ts';
+import type { BenchDeps, Task } from './index.ts';
 import { benchTable, mineTasks, runTask } from './index.ts';
 
 function answerTask(): {
@@ -54,7 +54,10 @@ function writes(answer: string): ReturnType<typeof fakeEngine> {
   });
 }
 
-async function scored(answer: string): ReturnType<typeof runTask> {
+async function scored(
+  answer: string,
+  more: Partial<BenchDeps> = {},
+): ReturnType<typeof runTask> {
   const { repo, task } = answerTask();
   return await runTask(
     {
@@ -74,6 +77,7 @@ async function scored(answer: string): ReturnType<typeof runTask> {
       label: 'fake',
       logDir: mkdtempSync(join(tmpdir(), 'igor-bench-logs-')),
       now: () => new Date('2026-12-27T12:00:00.000Z'),
+      ...more,
     },
     task,
   );
@@ -92,6 +96,23 @@ test('a build that passes the PR’s own tests scores a pass', async () => {
 
 test('a build that fails the PR’s own tests scores a fail', async () => {
   expect((await scored('41\n')).passed).toBe(false);
+});
+
+test('grading runs under the bench grade limit', async () => {
+  const score = await scored('42\n', {
+    gates: [
+      {
+        cmd: [
+          'sh',
+          '-c',
+          'sleep 2; sh answer.test.sh',
+        ],
+        name: 'tests',
+      },
+    ],
+    gradeTimeoutMs: 300,
+  });
+  expect(score.passed).toBe(false);
 });
 
 test('the run makes its log folder and leaves no worktree', async () => {
