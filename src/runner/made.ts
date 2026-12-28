@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Engine } from '../engine/index.ts';
+import type { Engine, RunResult } from '../engine/index.ts';
 import { isRecord } from '../json/index.ts';
 import { igorVersion } from '../machine/index.ts';
 import type { Store } from '../store/index.ts';
@@ -69,5 +69,18 @@ export function withMade(ctx: Ctx, brief: string, cwd: string): Ctx {
   return {
     ...ctx,
     made: madeBy(deps.engine, brief, cwd, local),
+  };
+}
+
+export function withSpent(ctx: Ctx, started: number, ran: RunResult): Ctx {
+  const usage = ran.usage;
+  return {
+    ...ctx,
+    spent: {
+      seconds: Math.round((Date.now() - started) / 1_000),
+      tokens: usage ? usage.inputTokens + usage.outputTokens : 0,
+      toolErrors: usage?.toolErrors ?? 0,
+      turns: usage?.turns ?? 0,
+    },
   };
 }

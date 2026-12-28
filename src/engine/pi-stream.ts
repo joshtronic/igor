@@ -27,6 +27,10 @@ function usageOf(all: Event[]): Parsed['usage'] {
   return {
     inputTokens: usages.reduce((sum, u) => sum + (Number(u.input) || 0), 0),
     outputTokens: usages.reduce((sum, u) => sum + (Number(u.output) || 0), 0),
+    toolErrors: all.filter(
+      (e) => e.type === 'tool_execution_end' && e.isError === true,
+    ).length,
+    turns: all.filter((e) => e.type === 'turn_start').length,
   };
 }
 

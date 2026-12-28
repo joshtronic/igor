@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IgorError } from '../src/errors/index.ts';
 import { isRecord, parseJson } from '../src/json/index.ts';
+import { floorNote } from './coverage-floor.ts';
 import { briefChanges } from './evidence-briefs.ts';
 import { callers } from './evidence-callers.ts';
 import type { Added } from './evidence-diff.ts';
@@ -71,6 +72,12 @@ function afterSuite(root: string, suite: TestRun): Ran {
   ]);
 }
 
+function failureOf(root: string, step: string[], out: string): string {
+  const tail = out.trimEnd().split('\n').slice(-40).join('\n');
+  const floor = floorNote(root, out);
+  return `**${command(step)}**\n\n${floor}${fence}\n${tail}\n${fence}`;
+}
+
 function gate(root: string, steps: string[][], suite: TestRun): Part {
   const rows: string[] = [];
   const failures: string[] = [];
@@ -81,8 +88,7 @@ function gate(root: string, steps: string[][], suite: TestRun): Part {
       `| ${command(step)} | ${ran.code === 0 ? '✅' : `❌ exit ${ran.code}`} |`,
     );
     if (ran.code !== 0) {
-      const tail = ran.out.trimEnd().split('\n').slice(-40).join('\n');
-      failures.push(`**${command(step)}**\n\n${fence}\n${tail}\n${fence}`);
+      failures.push(failureOf(root, step, ran.out));
     }
   }
   const table = [
