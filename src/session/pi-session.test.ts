@@ -1,13 +1,15 @@
 import { expect, test } from 'bun:test';
-import { readFileSync, realpathSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { extensionPath } from '../engine/index.ts';
 import { parseJson } from '../json/index.ts';
+import { writeModel } from '../machine/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Setup } from './bench.ts';
 import { createSetup } from './bench.ts';
 import { openSession } from './index.ts';
-import { piSessionSettings, planBrief } from './pi-session.ts';
+import { piSessionSettings, planBrief, sessionModel } from './pi-session.ts';
 
 function openPi(setup: Setup): Promise<string> {
   return openSession(
@@ -86,4 +88,15 @@ test('a pi session past shaping may write the whole worktree', async () => {
   expect(parseJson(seen, 'seen')).toEqual(
     piSessionSettings(join(setup.stateDir, 'worktrees', String(setup.itemId))),
   );
+});
+
+test("a session runs on the machine's session model, if it names one", () => {
+  const configDir = mkdtempSync(join(tmpdir(), 'igor-models-'));
+  expect(sessionModel(configDir)).toEqual([]);
+  writeModel(configDir, 'session', 'github-copilot/gpt-5');
+  expect(sessionModel(configDir)).toEqual([
+    '--model',
+    'github-copilot/gpt-5',
+  ]);
+  expect(sessionModel(undefined)).toEqual([]);
 });

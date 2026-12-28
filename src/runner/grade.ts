@@ -10,6 +10,7 @@ import {
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import { localRules } from '../project/index.ts';
+import { modelFor } from './made.ts';
 import { isStillApproved } from './pr-step.ts';
 import { failed, moved, record, recorded, runCount, runsOf } from './record.ts';
 import { contextFor } from './run-step.ts';
@@ -99,11 +100,7 @@ function requestOf(ctx: Ctx, lens: string, cwd: string): RunRequest {
     schema: schemaFor('grade') ?? {},
     step: `grade-${lens}`,
     timeoutMs: reviewTimeoutMs,
-    ...(reviewModel(deps.engine) === undefined
-      ? {}
-      : {
-          model: reviewModel(deps.engine),
-        }),
+    ...modelFor(deps, 'review', reviewModel(deps.engine)),
   };
 }
 

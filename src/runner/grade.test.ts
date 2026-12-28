@@ -1,7 +1,11 @@
 import { expect, test } from 'bun:test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claudeEngine, fakeEngine } from '../engine/index.ts';
 import { itemState } from '../item/index.ts';
+import { isRecord } from '../json/index.ts';
+import { writeModel } from '../machine/index.ts';
 import { reviewModel } from './grade.ts';
 import type { Script, World } from './world.ts';
 import {
@@ -118,4 +122,26 @@ test('Claude reviews on Opus; other engines use their own model', () => {
     ),
   ).toBe('opus');
   expect(reviewModel(fakeEngine({}))).toBeUndefined();
+});
+
+test("the machine's models build, review and are recorded", async () => {
+  const configDir = mkdtempSync(join(tmpdir(), 'igor-models-'));
+  writeModel(configDir, 'build', 'ollama/qwen3:8b');
+  writeModel(configDir, 'review', 'github-copilot/gpt-5');
+  const world = createWorld({
+    configDir,
+  });
+  await toGrade(world);
+  await world.work();
+  const models = world.seen.map((req) => `${req.step} ${req.model}`);
+  expect(models).toContain('build ollama/qwen3:8b');
+  expect(models).toContain('grade-fit github-copilot/gpt-5');
+  const run = world.store
+    .events({
+      itemId: world.itemId,
+    })
+    .find((e) => e.type === 'run.recorded');
+  const made =
+    isRecord(run?.data) && isRecord(run.data.made) ? run.data.made : {};
+  expect(made.model).toBe('ollama/qwen3:8b');
 });
