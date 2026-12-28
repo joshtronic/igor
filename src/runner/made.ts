@@ -51,12 +51,8 @@ function madeBy(
     brief: hashOf(brief),
     engine: engine.name,
     igor: igorVersion(),
+    model: engine.model ?? 'default',
     rules: existsSync(rules) ? hashOf(readFileSync(rules, 'utf8')) : 'none',
-    ...(engine.model
-      ? {
-          model: engine.model,
-        }
-      : {}),
     ...(local
       ? {
           local,

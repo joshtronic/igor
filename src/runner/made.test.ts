@@ -24,6 +24,7 @@ test('a build run records what made it', async () => {
     brief: hashOf('You build.'),
     engine: 'fake',
     igor: expect.stringMatching(/^0\.2\.0/),
+    model: 'default',
     rules: hashOf('# Rules\n'),
   });
 });
