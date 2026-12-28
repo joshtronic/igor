@@ -12,6 +12,7 @@ import { isRecord } from '../json/index.ts';
 import type { ProjectConfig } from '../project/index.ts';
 import { mergeMessage, readConfig } from '../project/index.ts';
 import { buildProof } from '../proof/index.ts';
+import { changedCallersOf } from './changed-callers.ts';
 import { changedClonesOf } from './changed-clones.ts';
 import { changedCoverageOf } from './changed-coverage.ts';
 import { changedSiblings, siblingGates } from './group.ts';
@@ -159,6 +160,7 @@ export function proofStep(ctx: Ctx): Worked {
   const proof = buildProof('low', gatesOf(item.artifacts.gates), diff, proven);
   settle(deps.store, ctx.workflow, item.id, {
     ...proof,
+    callers: changedCallersOf(ctx),
     clones: changedClonesOf(ctx),
     coverage: changedCoverageOf(ctx),
     ...(Object.keys(parts).length === 0
