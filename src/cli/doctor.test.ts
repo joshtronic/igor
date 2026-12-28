@@ -5,6 +5,13 @@ import type { Probe } from './doctor.ts';
 import { findings } from './doctor.ts';
 import { createCli } from './world.ts';
 
+function outOf(argv: string[], node: string): string {
+  if (argv.includes('--list-models')) {
+    return 'provider  model     context\nollama    qwen3:8b  32.8K\n';
+  }
+  return argv[0] === 'node' ? node : '';
+}
+
 function probe(
   platform: string,
   has: string[],
@@ -20,7 +27,7 @@ function probe(
         : undefined,
     run: (argv) => ({
       code: signedIn ? 0 : 1,
-      out: argv[0] === 'node' ? node : '',
+      out: outOf(argv, node),
     }),
     which: (bin) => (has.includes(bin) ? `/usr/bin/${bin}` : null),
   };
@@ -105,6 +112,8 @@ test('a macOS pi machine fences with sandbox-exec', async () => {
   );
   expect(missing(findings(mac, cli.configDir))).toEqual([
     'gh signed in: gh auth login',
+    'pi has a model: run pi and /login to a provider, or add a local one '
+      + 'to ~/.pi/agent/models.json',
     'sandbox-exec: sandbox-exec ships with macOS',
   ]);
 });
@@ -185,4 +194,29 @@ test('with a GitHub App, the App signs in instead of gh', async () => {
           ],
     );
   }
+});
+
+test("a pi machine's chosen models must be ones pi lists", async () => {
+  const cli = createCli();
+  await cli.run('engine', 'pi');
+  await cli.run('model', 'build', 'ollama/qwen3:8b');
+  await cli.run('model', 'review', 'github-copilot/gpt-5');
+  const ready = probe(
+    'linux',
+    [
+      'git',
+      'tmux',
+      'gh',
+      'node',
+      'pi',
+      'bwrap',
+    ],
+    'v22.19.0',
+  );
+  const found = findings(ready, cli.configDir);
+  expect(found.map((f) => f.name)).toContain('build model ollama/qwen3:8b');
+  expect(missing(found)).toEqual([
+    'review model github-copilot/gpt-5: pi --list-models has no '
+      + 'github-copilot/gpt-5; igor model review <another>',
+  ]);
 });
