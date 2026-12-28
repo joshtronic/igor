@@ -143,6 +143,7 @@ function childEnv(token: string): Record<string, string | undefined> {
 
 export function claudeEngine(opts: EngineOpts): Engine {
   return {
+    name: 'claude',
     run: async (req): Promise<RunResult> => {
       const token = readToken(opts.tokenFile);
       guardRuns();

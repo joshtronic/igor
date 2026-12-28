@@ -35,6 +35,11 @@ export function record(ctx: Ctx, note: RunNote): void {
     data: {
       result: note,
       step: ctx.item.step,
+      ...(ctx.made
+        ? {
+            made: ctx.made,
+          }
+        : {}),
     },
     itemId: ctx.item.id,
     type: 'run.recorded',
