@@ -59,6 +59,8 @@ export function piSettings(req: RunRequest): PiSettings {
 
 export function piEngine(opts: PiOpts): Engine {
   return {
+    model: opts.model,
+    name: 'pi',
     run: async (req): Promise<RunResult> => {
       guardRuns();
       using scratch = scratchDir();
