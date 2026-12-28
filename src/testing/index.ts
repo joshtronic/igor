@@ -174,6 +174,7 @@ export function mainMoves(repo: string, file: string, text: string): void {
 
 export type GhCall = {
   args: string[];
+  cwd: string;
   stdin: string;
 };
 
@@ -188,6 +189,7 @@ function callOf(value: unknown): GhCall {
   const args = isRecord(value) && Array.isArray(value.args) ? value.args : [];
   return {
     args: args.map(String),
+    cwd: isRecord(value) ? String(value.cwd ?? '') : '',
     stdin: isRecord(value) ? String(value.stdin ?? '') : '',
   };
 }
