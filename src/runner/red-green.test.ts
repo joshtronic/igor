@@ -10,6 +10,7 @@ import {
   builds,
   createWorld,
   lastMove,
+  provedOf,
   step,
   toBuild,
   workflow,
@@ -72,13 +73,7 @@ test('a new test that passes on the base code goes back to build', async () => {
 });
 
 test('a change with no new tests says so', async () => {
-  const world = createWorld();
-  await toBuild(world);
-  for (let i = 0; i < 3; i += 1) {
-    await world.work();
-  }
-  const proof = itemState(world.store, workflow, world.itemId).artifacts.proof;
-  expect(isRecord(proof) ? proof.redGreen : undefined).toBe('no new tests');
+  expect((await provedOf(createWorld())).redGreen).toBe('no new tests');
 });
 
 test('a repo with no tests gate says so', async () => {

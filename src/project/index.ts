@@ -25,6 +25,7 @@ export type ProjectConfig = {
   waitingCap: number;
   workflow: 'change';
   bodyCheck?: string[];
+  coverage?: string;
   evidence?: string[];
   fast?: string;
   rulesFile?: string;
@@ -148,6 +149,11 @@ export function readConfig(
   const pair = evidenceOf(path, data);
   const config = {
     ...pair,
+    ...(data.coverage === undefined
+      ? {}
+      : {
+          coverage: need(nonEmpty(data.coverage), 'coverage'),
+        }),
     allowHosts: need(strings(data.allowHosts), 'allowHosts'),
     checks: need(commands(data.checks), 'checks'),
     defaultBranch: need(nonEmpty(data.defaultBranch), 'defaultBranch'),

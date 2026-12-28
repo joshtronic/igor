@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
 import { fakeEngine } from '../engine/index.ts';
 import { createItem, itemState, move, settle } from '../item/index.ts';
+import { isRecord } from '../json/index.ts';
 import type { Where } from '../project/index.ts';
 import { initProject } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
@@ -209,4 +210,17 @@ export function lastMove(world: World): string {
     .filter((e) => e.type === 'item.moved')
     .at(-1);
   return JSON.stringify(moved?.data);
+}
+
+export async function provedOf(
+  world: World,
+  build = happy,
+): Promise<Record<string, unknown>> {
+  await toBuild(world);
+  await world.work(build);
+  for (let i = 0; i < 2; i += 1) {
+    await world.work();
+  }
+  const proof = itemState(world.store, workflow, world.itemId).artifacts.proof;
+  return isRecord(proof) ? proof : {};
 }
