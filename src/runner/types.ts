@@ -27,8 +27,8 @@ export type Made = {
   brief: string;
   engine: string;
   igor: string;
+  model: string;
   rules: string;
-  model?: string;
 };
 
 export type Ctx = {
