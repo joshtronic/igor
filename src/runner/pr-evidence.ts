@@ -152,7 +152,8 @@ function published(
   if (!edited.ok) {
     return stopped(ctx, 'pr_failed', edited.out);
   }
-  const outcome = isStillApproved(ctx) ? 'approved' : 'success';
+  const isSlice = typeof ctx.item.family?.slice === 'number';
+  const outcome = isStillApproved(ctx) || isSlice ? 'approved' : 'success';
   record(ctx, {
     outcome,
     ok: true,
