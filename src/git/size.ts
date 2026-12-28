@@ -3,10 +3,20 @@ import { run } from './run.ts';
 const lockFiles = [
   'bun.lock',
   'bun.lockb',
+  'Cargo.lock',
+  'composer.lock',
+  'Gemfile.lock',
+  'go.sum',
   'package-lock.json',
   'pnpm-lock.yaml',
+  'poetry.lock',
+  'uv.lock',
   'yarn.lock',
 ];
+
+export function isLockFile(path: string): boolean {
+  return lockFiles.includes(path.split('/').at(-1) ?? '');
+}
 
 type Changed = {
   lines: number;
@@ -34,7 +44,7 @@ function changes(dir: string, base: string): Changed[] {
         lines: (Number(plus) || 0) + (Number(minus) || 0),
       };
     })
-    .filter((c) => !lockFiles.includes(c.path.split('/').at(-1) ?? ''));
+    .filter((c) => !isLockFile(c.path));
 }
 
 export function changedLines(dir: string, base: string): number {
