@@ -25,4 +25,10 @@ missing; the installer runs it last. Claude is the default engine;
 `igor engine pi` switches the machine to pi, which also needs Node
 22.19+, pi itself and, on Linux, bubblewrap for its sandbox.
 
+To compare engines and models on a registered repo, `igor bench mine`
+picks its latest merged feat and fix PRs that have tests, `igor bench
+run [--engine pi] [--model <provider/model>]` builds each one again from
+its spec and grades it with the PR's own tests, and `igor bench` prints
+the scores.
+
 GPL-3.0.
