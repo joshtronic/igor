@@ -108,8 +108,6 @@ export async function onboard(
 ): Promise<Gates | undefined> {
   const name = `${basename(repo)} · onboarding`;
   const names = [
-    '--remote-control',
-    name,
     '-n',
     name,
     ...planMode,

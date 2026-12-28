@@ -1,58 +1,13 @@
 import { expect, test } from 'bun:test';
-import {
-  chmodSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { createItem, itemState } from '../item/index.ts';
 import type { Permissions } from '../machine/index.ts';
-import { initProject } from '../project/index.ts';
-import type { Store } from '../store/index.ts';
-import { openStore } from '../store/index.ts';
-import { git, scratchRepo, withOrigin } from '../testing/index.ts';
+import { git } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
+import type { Setup } from './bench.ts';
+import { createSetup } from './bench.ts';
 import { openSession } from './index.ts';
-
-type Setup = {
-  bin: string;
-  calls: () => string[][];
-  itemId: number;
-  stateDir: string;
-  store: Store;
-};
-
-function callsIn(log: string): string[][] {
-  return readFileSync(log, 'utf8')
-    .split('--\n')
-    .filter(Boolean)
-    .map((c) => c.trimEnd().split('\n'));
-}
-
-function createSetup(script: string): Setup {
-  const dir = mkdtempSync(join(tmpdir(), 'igor-session-'));
-  const stateDir = join(dir, 'state');
-  const store = openStore(stateDir);
-  const project = initProject(store, withOrigin(scratchRepo()), {}, 'github');
-  const itemId = createItem(store, project.id, 'Reminders\n\nNudge me later.');
-  const log = join(dir, 'calls');
-  const bin = join(dir, 'claude');
-  writeFileSync(
-    bin,
-    `#!/bin/sh\nprintf '%s\\n' "$(pwd -P)" "$@" "--" >> '${log}'\n${script}\n`,
-  );
-  chmodSync(bin, 0o755);
-  return {
-    bin,
-    itemId,
-    stateDir,
-    store,
-    calls: (): string[][] => callsIn(log),
-  };
-}
 
 function open(
   setup: Setup,
@@ -80,14 +35,11 @@ const planMode = [
   '{"plansDirectory":".igor-plans"}',
 ];
 
-function remoteControl(setup: Setup): string[] {
+function named(setup: Setup): string[] {
   const project = setup.store.projects()[0]?.name ?? '';
-  const name = `${project} · #${setup.itemId} Reminders`;
   return [
-    '--remote-control',
-    name,
     '-n',
-    name,
+    `${project} · #${setup.itemId} Reminders`,
   ];
 }
 
@@ -101,9 +53,10 @@ test('a first session opens claude in the item worktree', async () => {
   );
   expect(flag).toBe('--session-id');
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
-  expect(rest.slice(0, 4)).toEqual(remoteControl(setup));
-  expect(rest.slice(4, 8)).toEqual(planMode);
-  expect(rest[8]).toContain('Reminders');
+  expect(rest.slice(0, 2)).toEqual(named(setup));
+  expect(rest.slice(2, 6)).toEqual(planMode);
+  expect(rest[6]).toContain('Reminders');
+  expect(call).not.toContain('--remote-control');
 });
 
 test('a new idea with no text is brainstormed from scratch', async () => {
@@ -156,7 +109,7 @@ test('a second session resumes the first', async () => {
   expect(second?.slice(1)).toEqual([
     '--resume',
     first?.[2] ?? '',
-    ...remoteControl(setup),
+    ...named(setup),
     ...planMode,
   ]);
 });

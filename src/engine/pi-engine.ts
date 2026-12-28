@@ -1,6 +1,4 @@
 import { fileURLToPath } from 'node:url';
-import { IgorError } from '../errors/index.ts';
-import type { Permissions } from '../machine/index.ts';
 import type { Engine, RunRequest, RunResult } from './index.ts';
 import type { PiSettings } from './pi-extension.ts';
 import { settingsEnv } from './pi-extension.ts';
@@ -9,7 +7,6 @@ import { guardRuns } from './runs.ts';
 import { runFiles, scratchDir, spawnRun } from './spawn.ts';
 
 type PiOpts = {
-  permissions: Permissions;
   model?: string;
   piBin?: string;
 };
@@ -42,6 +39,9 @@ export function piArgs(brief: string, model?: string): string[] {
 
 export function piSettings(req: RunRequest): PiSettings {
   return {
+    fence: {
+      allowHosts: req.allowHosts,
+    },
     maxTurns: req.maxTurns,
     schema: req.schema,
     ...(req.cut === undefined
@@ -53,12 +53,6 @@ export function piSettings(req: RunRequest): PiSettings {
 }
 
 export function piEngine(opts: PiOpts): Engine {
-  if (opts.permissions !== 'dangerous') {
-    throw new IgorError(
-      'engine',
-      'pi has no sandbox yet, so it runs only with dangerous permissions',
-    );
-  }
   return {
     run: async (req): Promise<RunResult> => {
       guardRuns();
