@@ -65,6 +65,7 @@ export async function work(ctx: Ctx): Promise<number> {
   const projects = projectsOf(ctx);
   const deps = {
     briefs: briefs(),
+    configDir: ctx.env.configDir,
     engine: engineOf(ctx),
     ghBin: ctx.env.ghBin,
     projectId: ctx.args.includes('--project') ? projects[0]?.id : undefined,

@@ -25,6 +25,7 @@ export type ProjectConfig = {
   bodyCheck?: string[];
   evidence?: string[];
   fast?: string;
+  rulesFile?: string;
 };
 
 const defaultMerge = 'chore: merge {base}';
@@ -150,6 +151,11 @@ export function readConfig(
   return {
     ...config,
     ...gatesConfig(home.agentsDir),
+    ...(home.agentsDir === repo
+      ? {}
+      : {
+          rulesFile: join(home.agentsDir, 'AGENTS.md'),
+        }),
   };
 }
 
@@ -274,6 +280,8 @@ export {
   parseGates,
 } from './agents.ts';
 export type { Origin } from './detect.ts';
+export type { Where } from './home.ts';
 export { homeOf } from './home.ts';
+export { localRules } from './local-rules.ts';
 export type { Verified } from './verify.ts';
 export { verifiedLines, verifyGates } from './verify.ts';
