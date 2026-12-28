@@ -3,15 +3,25 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { briefs } from '../briefs/index.ts';
 import { IgorError } from '../errors/index.ts';
+import type { Engines } from '../machine/index.ts';
 import type { Gates } from '../project/index.ts';
 import { parseGates, verifiedLines, verifyGates } from '../project/index.ts';
-import { ignorePlans, planMode, plansDir } from '../session/index.ts';
+import type { Opening } from '../session/index.ts';
+import {
+  ignorePlans,
+  piSessionArgs,
+  piSessionEnv,
+  planMode,
+  plansDir,
+} from '../session/index.ts';
 
 export type OnboardDeps = {
   ask: (question: string) => Promise<string | undefined>;
   out: (line: string) => void;
   stateDir: string;
   bin?: string;
+  engine?: Engines;
+  piBin?: string;
 };
 
 type Settled =
@@ -79,26 +89,41 @@ function settle(deps: OnboardDeps, repo: string): Settled {
       };
 }
 
+function argvOf(deps: OnboardDeps, at: Opening): string[] {
+  return deps.engine === 'pi'
+    ? [
+        deps.piBin ?? 'pi',
+        ...piSessionArgs(at),
+      ]
+    : [
+        deps.bin ?? 'claude',
+        at.isNew ? '--session-id' : '--resume',
+        at.id,
+        '-n',
+        at.name,
+        ...planMode,
+        ...at.prompt,
+      ];
+}
+
 async function round(
   deps: OnboardDeps,
   repo: string,
-  args: string[],
+  at: Opening,
 ): Promise<Settled> {
-  const claude = Bun.spawn(
-    [
-      deps.bin ?? 'claude',
-      ...args,
+  const session = Bun.spawn(argvOf(deps, at), {
+    cwd: repo,
+    env:
+      deps.engine === 'pi'
+        ? piSessionEnv(repo, join(repo, plansDir))
+        : process.env,
+    stdio: [
+      'inherit',
+      'inherit',
+      'inherit',
     ],
-    {
-      cwd: repo,
-      stdio: [
-        'inherit',
-        'inherit',
-        'inherit',
-      ],
-    },
-  );
-  await claude.exited;
+  });
+  await session.exited;
   return settle(deps, repo);
 }
 
@@ -106,20 +131,17 @@ export async function onboard(
   deps: OnboardDeps,
   repo: string,
 ): Promise<Gates | undefined> {
-  const name = `${basename(repo)} · onboarding`;
-  const names = [
-    '-n',
-    name,
-    ...planMode,
-  ];
-  const sessionId = randomUUID();
+  const at: Opening = {
+    id: randomUUID(),
+    isNew: true,
+    isSpec: true,
+    name: `${basename(repo)} · onboarding`,
+    prompt: [
+      briefs().onboard ?? '',
+    ],
+  };
   ignorePlans(repo);
-  let settled = await round(deps, repo, [
-    '--session-id',
-    sessionId,
-    ...names,
-    briefs().onboard ?? '',
-  ]);
+  let settled = await round(deps, repo, at);
   while ('problem' in settled) {
     const again = await deps.ask(
       'Reopen the session with the failures? [Y/n] ',
@@ -127,12 +149,13 @@ export async function onboard(
     if (!isYes(again)) {
       return undefined;
     }
-    settled = await round(deps, repo, [
-      '--resume',
-      sessionId,
-      ...names,
-      settled.problem,
-    ]);
+    settled = await round(deps, repo, {
+      ...at,
+      isNew: false,
+      prompt: [
+        settled.problem,
+      ],
+    });
   }
   const write = await deps.ask('Write these gates to AGENTS.md? [Y/n] ');
   return isYes(write) ? settled.gates : undefined;
