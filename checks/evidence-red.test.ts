@@ -125,11 +125,11 @@ test('a feat PR whose new test passes at the base is flagged', async () => {
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'docs: note');
   const out = await evidence(dir, base, gate);
   expect(out).toContain(
-    "| ⚠️ 1 of 1 pass before the change; a feat/fix PR's tests"
-      + ' should fail first |',
+    '| [Test rule](#evidence-test-rule) | ❌ 1 of 1 pass before the change;'
+      + " a feat/fix PR's tests should fail first |",
   );
-  expect(section(out, '🔴 Red')).toContain(
-    "A feat/fix PR's new and changed tests should fail before the change. "
+  expect(section(out, '🚫 Test rule')).toContain(
+    "A feat/fix PR's new tests should fail before the change. "
       + 'These do not:\n\n- same',
   );
 });
@@ -139,10 +139,10 @@ test('a refactor PR whose new test fails at the base is flagged', async () => {
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'perf: b');
   const out = await evidence(dir, base, gate);
   expect(out).toContain(
-    "| ⚠️ 1 of 1 fail before the change; a refactor/style/perf PR's tests"
-      + ' should pass first |',
+    '| [Test rule](#evidence-test-rule) | ❌ 1 of 1 fail before the change;'
+      + " a refactor/style/perf PR's tests should pass first |",
   );
-  expect(section(out, '🔴 Red')).toContain('These do not:\n\n- b');
+  expect(section(out, '🚫 Test rule')).toContain('These do not:\n\n- b');
 });
 
 test('a refactor PR passing at the base renders as before', async () => {
@@ -150,30 +150,53 @@ test('a refactor PR passing at the base renders as before', async () => {
   const out = await evidence(dir, base, gate);
   expect(out).toContain('| ⚠️ 0 of 1 fail before the change, 0 skipped |');
   expect(out).not.toContain('These do not');
+  expect(out).not.toContain('Test rule');
 });
 
-test('a refactor PR may change a test to follow a rename', async () => {
+function oneTest(name: string, check: string): string {
+  return (
+    `import { ${name} } from './lib.ts';\n`
+    + "import { expect, test } from 'bun:test';\n"
+    + `test('one', () => ${check});\n`
+  );
+}
+
+async function editedTest(
+  files: Record<string, string>,
+  message: string,
+): Promise<string> {
   const dir = scratchRepo();
   await stage(dir, {
-    'lib.test.ts':
-      "import { a } from './lib.ts';\n"
-      + "import { expect, test } from 'bun:test';\n"
-      + "test('one', () => expect(a).toBe(1));\n",
+    'lib.test.ts': oneTest('a', 'expect(a).toBe(1)'),
     'lib.ts': 'export const a = 1;\n',
   });
   git(dir, 'commit', '-q', '-m', 'feat: lib');
   const base = git(dir, 'rev-parse', 'HEAD');
-  await stage(dir, {
-    'lib.test.ts':
-      "import { one } from './lib.ts';\n"
-      + "import { expect, test } from 'bun:test';\n"
-      + "test('one', () => expect(one).toBe(1));\n",
-    'lib.ts': 'export const one = 1;\n',
-  });
-  git(dir, 'commit', '-q', '-m', 'refactor: name one');
-  const out = await evidence(dir, base, gate);
+  await stage(dir, files);
+  git(dir, 'commit', '-q', '-m', message);
+  return evidence(dir, base, gate);
+}
+
+test('a refactor PR may change a test to follow a rename', async () => {
+  const out = await editedTest(
+    {
+      'lib.test.ts': oneTest('one', 'expect(one).toBe(1)'),
+      'lib.ts': 'export const one = 1;\n',
+    },
+    'refactor: name one',
+  );
   expect(out).toContain('| ❌ 1 of 1 fail before the change, 0 skipped |');
   expect(out).not.toContain('These do not');
+});
+
+test('a feat PR may edit a test that still passes at the base', async () => {
+  const out = await editedTest(
+    {
+      'lib.test.ts': oneTest('a', 'expect(a).toEqual(1)'),
+    },
+    'feat: wire one',
+  );
+  expect(out).not.toContain('Test rule');
 });
 
 test('the strictest commit type picks the rule', () => {

@@ -110,10 +110,14 @@ test('a size over 400 without merged PRs is refused', () => {
   ]);
 });
 
-test('a Red row that breaks its commit-type rule is not refused', () => {
-  const rule = "a feat/fix PR's tests must fail first";
+test('a PR that breaks its commit-type test rule is refused', () => {
+  const rule = "a feat/fix PR's tests should fail first";
   const flagged = withRows([
-    `| [Red](#evidence-red) | ❌ 1 of 5 pass before the change; ${rule} |`,
+    '| [Red](#evidence-red) | ⚠️ 0 of 1 fail before the change, 0 skipped |',
+    '| [Test rule](#evidence-test-rule) | ❌ 1 of 1 pass before the change; '
+      + `${rule} |`,
   ]);
-  expect(bodyProblems(flagged, sha)).toEqual([]);
+  expect(bodyProblems(flagged, sha)).toEqual([
+    'the evidence shows Test rule failed',
+  ]);
 });

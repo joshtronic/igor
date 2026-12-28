@@ -63,7 +63,8 @@ function box(
   });
   writeFileSync(
     join(source, 'src', 'cli', 'main.ts'),
-    'console.log("igor ran: " + process.argv.slice(2).join(" "));\n',
+    'console.log("igor ran: " + process.argv.slice(2).join(" "));\n'
+      + 'console.error("PATH=" + process.env.PATH);\n',
   );
   writeFileSync(join(source, 'package.json'), '{}\n');
   writeFileSync(join(source, 'tsconfig.json'), '{}\n');
@@ -137,6 +138,12 @@ test('install puts an igor command on the PATH that runs the release', () => {
 test('install ends by checking the machine with igor doctor', () => {
   const ran = install(box());
   expect(ran.out).toEndWith('Checking this machine…\nigor ran: doctor\n');
+});
+
+test('igor doctor finds the tools the installer just put in its folder', () => {
+  const kit = box();
+  const ran = install(kit);
+  expect(ran.err).toContain(`PATH=${join(kit.home, '.local', 'bin')}:`);
 });
 
 test('installing again replaces the version before it', () => {

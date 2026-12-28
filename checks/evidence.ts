@@ -186,13 +186,18 @@ export async function evidence(
   steps: string[][],
 ): Promise<string> {
   const added = addedLines(root, base);
-  const { green, red, tests } = redGreen(root, base, testChanges(root, base));
+  const { green, red, rule, tests } = redGreen(
+    root,
+    base,
+    testChanges(root, base),
+  );
   const suite = runTests(root, [], true);
   const parts = [
     commits(root, base),
     ...(await changes(root, base, added)),
     tests,
     red,
+    ...rule,
     green,
     fullSuite(root, added, suite),
     gate(root, steps, suite),
