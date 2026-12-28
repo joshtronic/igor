@@ -1,7 +1,11 @@
+import { join } from 'node:path';
+import type { GateResult } from '../gates/index.ts';
+import { runGates } from '../gates/index.ts';
 import {
   commitWork,
   createWorktree,
   fetchBase,
+  gitOutput,
   rulesChanged,
   rulesRefusal,
   worktreeOf,
@@ -10,6 +14,7 @@ import { groupOf, readConfig } from '../project/index.ts';
 import type { Ctx } from './types.ts';
 
 export type Sibling = {
+  main: string;
   name: string;
   path: string;
   repo: string;
@@ -25,6 +30,7 @@ export function siblingsOf(ctx: Ctx): Sibling[] {
       const path = `${worktreeOf(deps.stateDir, item.id)}-repo-${other.name}`;
       createWorktree(other.path, deps.stateDir, item, `origin/${main}`, path);
       return {
+        main,
         path,
         name: other.name,
         repo: other.path,
@@ -57,4 +63,29 @@ export function commitSiblings(
     }
   }
   return undefined;
+}
+
+function hasCommits(sibling: Sibling): boolean {
+  const count = gitOutput(sibling.path, [
+    'rev-list',
+    '--count',
+    `origin/${sibling.main}..HEAD`,
+  ]);
+  return Number(count) > 0;
+}
+
+export function changedSiblings(ctx: Ctx): Sibling[] {
+  return siblingsOf(ctx).filter(hasCommits);
+}
+
+export function siblingGates(ctx: Ctx, logDir: string): GateResult[] {
+  return changedSiblings(ctx).flatMap((sibling) => {
+    const cfg = readConfig(sibling.repo, ctx.deps.configDir);
+    return runGates(cfg, sibling.path, join(logDir, sibling.name)).map(
+      (gate) => ({
+        ...gate,
+        name: `${sibling.name}: ${gate.name}`,
+      }),
+    );
+  });
 }
