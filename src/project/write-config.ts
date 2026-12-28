@@ -27,7 +27,7 @@ export function writeConfig(file: string, repo: string, forge: Forge): void {
     return;
   }
   const isLocal = !file.startsWith(join(repo, '.igor'));
-  const config: Omit<ProjectConfig, 'gates' | 'merge'> & {
+  const config: Omit<ProjectConfig, 'gates' | 'merge' | 'waitingCap'> & {
     repo?: string;
   } = {
     forge,
