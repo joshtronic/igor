@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { isRecord } from '../json/index.ts';
+import { igorVersion } from '../machine/index.ts';
 import { git, mainMoves } from '../testing/index.ts';
 import { createWorld, toBuild } from './world.ts';
 
@@ -23,7 +24,7 @@ test('a build run records what made it', async () => {
   expect(made).toEqual({
     brief: hashOf('You build.'),
     engine: 'fake',
-    igor: expect.stringMatching(/^0\.3\.0/),
+    igor: igorVersion(),
     model: 'default',
     rules: hashOf('# Rules\n'),
   });
