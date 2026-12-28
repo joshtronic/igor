@@ -15,6 +15,7 @@ function isInside(writable: string, path: string): boolean {
 export async function startFence(
   allowHosts: string[],
   writable = process.cwd(),
+  also: string[] = [],
 ): Promise<Fenced> {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), 'igor-fence-')));
   process.on('exit', () =>
@@ -28,6 +29,7 @@ export async function startFence(
   const fence = {
     socket,
     temp,
+    also: also.map((dir) => realpathSync(dir)),
     bridge: join(import.meta.dirname, '../sandbox/bridge.ts'),
     cwd: realpathSync(writable),
     node: process.execPath,
@@ -46,7 +48,13 @@ export async function startFence(
       return undefined;
     }
     const path = 'path' in input ? String(input.path) : undefined;
-    return path !== undefined && !isInside(fence.cwd, path)
+    const dirs = [
+      writable,
+      fence.cwd,
+      ...also,
+      ...fence.also,
+    ];
+    return path !== undefined && !dirs.some((dir) => isInside(dir, path))
       ? {
           block: true,
           reason: `Igor's sandbox lets you write only inside ${fence.cwd}.`,
