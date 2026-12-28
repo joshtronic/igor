@@ -8,6 +8,7 @@ import type { Card, Status } from './view.ts';
 const notes: Record<string, string> = {
   approve: 'Spec ready to approve',
   brainstorm: '⏎ to brainstorm it',
+  land: 'Feature PR ready for your review',
   pr: 'Igor is opening the PR',
   ready: 'Approved · g to start',
   review: 'Ready for your review',

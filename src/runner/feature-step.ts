@@ -17,7 +17,7 @@ import type { ItemState } from '../item/index.ts';
 import { childrenOf, createChild, featureBranchOf } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import { mergeMessage } from '../project/index.ts';
-import { openSettled } from './pr-step.ts';
+import { movesOf, openSettled } from './pr-step.ts';
 import { moved, record, recorded } from './record.ts';
 import { cleanUpItem } from './scratch.ts';
 import { hasTrim, trimChild } from './trim.ts';
@@ -83,6 +83,18 @@ function merged(ctx: Ctx, prNumber: number, branch: string): Worked {
   return moved(ctx, 'success');
 }
 
+function isLandApproved(ctx: Ctx): boolean {
+  return movesOf(ctx).some((m) => m.from === 'land' && m.outcome === 'approve');
+}
+
+function green(ctx: Ctx): Worked {
+  record(ctx, {
+    ok: true,
+    outcome: 'green',
+  });
+  return moved(ctx, 'green');
+}
+
 function landed(ctx: Ctx, children: ItemState[]): Worked {
   const { cfg, deps, item, project } = ctx;
   const bin = deps.ghBin ?? 'gh';
@@ -111,7 +123,7 @@ function landed(ctx: Ctx, children: ItemState[]): Worked {
   if (checks.state === 'unknown') {
     return stop(ctx, 'checks_unknown', checks.out);
   }
-  return merged(ctx, pr, branch);
+  return isLandApproved(ctx) ? merged(ctx, pr, branch) : green(ctx);
 }
 
 function syncChild(ctx: Ctx, files: string[]): Worked {
