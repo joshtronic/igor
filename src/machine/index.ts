@@ -116,7 +116,7 @@ export const { read: readRules, write: writeRules } = machineSetting(
 export const { read: readEngine, write: writeEngine } = machineSetting(
   'engine',
   checkEngine,
-  'claude',
+  'pi',
 );
 
 export function readGithubApp(configDir: string): GithubApp | undefined {

@@ -96,14 +96,11 @@ function prepared(root: string): Env {
   mkdirSync(configDir, {
     recursive: true,
   });
-  writeFileSync(join(configDir, 'claude-token'), 'demo\n', {
-    mode: 0o600,
-  });
   return {
     configDir,
-    claudeBin: join(demoDir, 'fake-claude.ts'),
     cwd: root,
     ghBin: fakeGh(join(root, 'gh')),
+    piBin: join(demoDir, 'fake-pi.ts'),
     stateDir: join(root, 'state'),
   };
 }
@@ -206,10 +203,10 @@ export async function seedDemo(root: string): Promise<Record<string, string>> {
   }
   specFirsts(env.stateDir);
   return {
-    IGOR_CLAUDE_BIN: env.claudeBin ?? '',
     IGOR_CONFIG_DIR: env.configDir,
     IGOR_FAKE_DELAY: '4000',
     IGOR_GH_BIN: env.ghBin ?? '',
+    IGOR_PI_BIN: env.piBin ?? '',
     IGOR_STATE_DIR: env.stateDir,
     IGOR_TMUX_SOCKET: 'igor-demo',
   };

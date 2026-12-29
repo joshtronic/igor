@@ -222,6 +222,7 @@ test('work without a token says where to put one', async () => {
   const cli = createCli();
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
   const root = mkdtempSync(join(tmpdir(), 'igor-notoken-'));
+  writeFileSync(join(root, 'config.json'), '{"engine": "claude"}\n');
   const ran = await runCommand(
     [
       'work',
