@@ -3,8 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
-import { bin, request, token } from './bench.ts';
-import { claudeEngine } from './claude.ts';
+import { bin, request } from './bench.ts';
+import { piEngine } from './pi-engine.ts';
 import { killGroup, killRuns, leave } from './runs.ts';
 
 const spawned: number[] = [];
@@ -62,12 +62,10 @@ function pidFile(): string {
   return join(mkdtempSync(join(tmpdir(), 'igor-pids-')), 'pids');
 }
 
-test('killing the runs ends each claude and what it started', async () => {
+test('killing the runs ends each pi and what it started', async () => {
   const file = pidFile();
-  const run = claudeEngine({
-    claudeBin: lingers(file),
-    permissions: 'auto',
-    tokenFile: token(),
+  const run = piEngine({
+    piBin: lingers(file),
   }).run(request());
   const pids = await pidsIn(file);
   killRuns();
@@ -112,10 +110,9 @@ function workerScript(): string {
   const here = import.meta.dir;
   const lines = [
     `import { request } from '${join(here, 'bench.ts')}';`,
-    `import { claudeEngine } from '${join(here, 'claude.ts')}';`,
-    'const [claudeBin, tokenFile] = process.argv.slice(2);',
-    "const permissions = 'auto';",
-    'const engine = claudeEngine({ claudeBin, permissions, tokenFile });',
+    `import { piEngine } from '${join(here, 'pi-engine.ts')}';`,
+    'const [piBin] = process.argv.slice(2);',
+    'const engine = piEngine({ piBin });',
     'engine.run(request({ timeoutMs: 60_000 }));',
     "process.stdin.on('end', () => process.exit(0));",
     'process.stdin.resume();',
@@ -146,7 +143,6 @@ test.each(endings)('a worker ended by %s leaves no run', async (how, code) => {
       process.execPath,
       workerScript(),
       lingers(file),
-      token(),
     ],
     {
       stdin: 'pipe',
