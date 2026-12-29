@@ -141,5 +141,5 @@ export function configDirOf(): string {
 export type { Dirs } from './dirs.ts';
 export { dirsOf } from './dirs.ts';
 export type { Models, Role } from './models.ts';
-export { isRole, roles } from './models.ts';
+export { isRole, roles, workRoles } from './models.ts';
 export { igorVersion } from './version.ts';

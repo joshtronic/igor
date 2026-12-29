@@ -1,16 +1,18 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { piModelsConfig, routingFix, routingProblem } from '../advise/index.ts';
 import type { GithubApp } from '../git/index.ts';
 import { appProblem } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
-import { readGithubApp, readModels, roles } from '../machine/index.ts';
+import { readGithubApp, readModels, workRoles } from '../machine/index.ts';
 import { findBrowser } from '../visual/index.ts';
 import type { Ctx } from './ctx.ts';
 
 export type Probe = {
   exists: (path: string) => boolean;
   piDefault: () => string | undefined;
+  piModels: () => unknown;
   platform: string;
   problem: (app: GithubApp) => string | undefined;
   run: (argv: string[]) => {
@@ -44,6 +46,7 @@ export function piDefault(
 const realProbe: Probe = {
   piDefault,
   exists: existsSync,
+  piModels: () => piModelsConfig(),
   platform: process.platform,
   problem: appProblem,
   run: (argv) => {
@@ -103,11 +106,12 @@ function piModels(probe: Probe, configDir: string): Finding[] {
     .slice(1)
     .map((row) => row.trim().split(/\s+/).slice(0, 2).join('/'));
   const isListed = listed.code === 0 && listed.out.startsWith('provider');
-  const chosen = Object.entries(readModels(configDir));
+  const models = readModels(configDir);
+  const chosen = Object.entries(models);
   const fallback = probe.piDefault();
   const used = [
     ...chosen.map(([, model]) => model),
-    ...(fallback && chosen.length < roles.length
+    ...(fallback && workRoles.some((role) => !models[role])
       ? [
           fallback,
         ]
@@ -145,6 +149,21 @@ function piSignIns(probe: Probe, models: string[]): Finding[] {
   }));
 }
 
+function advisorFindings(probe: Probe, configDir: string): Finding[] {
+  const model = readModels(configDir).advise;
+  if (model === undefined) {
+    return [];
+  }
+  const problem = routingProblem(probe.piModels(), model);
+  return [
+    {
+      fix: `${problem}; pi's models.json needs ${routingFix}`,
+      isOk: problem === undefined,
+      name: 'advisor stays in the US, kept by no one',
+    },
+  ];
+}
+
 function piFindings(probe: Probe, configDir: string): Finding[] {
   const fence =
     probe.platform === 'darwin'
@@ -162,6 +181,7 @@ function piFindings(probe: Probe, configDir: string): Finding[] {
       'npm install -g --prefix ~/.local @earendil-works/pi-coding-agent',
     ),
     ...piModels(probe, configDir),
+    ...advisorFindings(probe, configDir),
     fence,
   ];
 }
