@@ -59,6 +59,17 @@ function errorOutcome(message: string): Outcome {
     : 'crash';
 }
 
+function resetAt(message: string): string | undefined {
+  const found = /resets in (?:(\d+)d)? ?(?:(\d+)h)? ?(?:(\d+)m)?/i.exec(
+    message,
+  );
+  const [days = 0, hours = 0, minutes = 0] = (found ?? [])
+    .slice(1)
+    .map((part) => Number(part ?? 0));
+  const ms = ((days * 24 + hours) * 60 + minutes) * 60_000;
+  return ms > 0 ? new Date(Date.now() + ms).toISOString() : undefined;
+}
+
 export function parsePiStream(
   lines: string[],
   note: Note,
@@ -84,10 +95,17 @@ export function parsePiStream(
   }
   const error = errorOf(all);
   if (error !== undefined) {
+    const result = errorOutcome(error);
+    const retryAt = result === 'usage_limit' ? resetAt(error) : undefined;
     return {
+      result,
       usage,
       reason: error,
-      result: errorOutcome(error),
+      ...(retryAt
+        ? {
+            retryAt,
+          }
+        : {}),
     };
   }
   return {
