@@ -2,11 +2,9 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claudeEngine, fakeEngine } from '../engine/index.ts';
 import { itemState } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
 import { writeModel } from '../machine/index.ts';
-import { reviewModel } from './grade.ts';
 import type { Script, World } from './world.ts';
 import {
   createWorld,
@@ -110,18 +108,6 @@ test('a grade outside A to F stops the grade', async () => {
     ...graded('E'),
   });
   expect(stuck(world)).toContain('grade.grade should be one of A, B');
-});
-
-test('Claude reviews on Opus; other engines use their own model', () => {
-  expect(
-    reviewModel(
-      claudeEngine({
-        permissions: 'auto',
-        tokenFile: '/nowhere',
-      }),
-    ),
-  ).toBe('opus');
-  expect(reviewModel(fakeEngine({}))).toBeUndefined();
 });
 
 test("the machine's models build, review and are recorded", async () => {

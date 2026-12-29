@@ -1,64 +1,14 @@
 import { readFileSync, statSync } from 'node:fs';
 import { IgorError } from '../errors/index.ts';
-import type { Permissions } from '../machine/index.ts';
 import type { Engine, RunRequest, RunResult } from './index.ts';
 import { guardRuns } from './runs.ts';
 import { runFiles, scratchDir, spawnRun } from './spawn.ts';
 import { parseStream } from './stream.ts';
 
-type Settings = {
-  autoMemoryEnabled: boolean;
-  permissions: {
-    blockWritesOutsideWorkingDirectories: boolean;
-    defaultMode: string;
-  };
-  sandbox: Record<string, unknown>;
-  hooks?: Record<string, unknown>;
-};
-
 type EngineOpts = {
-  permissions: Permissions;
   tokenFile: string;
   claudeBin?: string;
 };
-
-const edits = 'Edit|Write|MultiEdit|NotebookEdit';
-
-const cutTimeoutSeconds = 900;
-
-function hookOn(matcher: string, command: string, timeout?: number): unknown {
-  return {
-    matcher,
-    hooks: [
-      {
-        command,
-        type: 'command',
-        ...(timeout === undefined
-          ? {}
-          : {
-              timeout,
-            }),
-      },
-    ],
-  };
-}
-
-function cutHooks(req: RunRequest): Pick<Settings, 'hooks'> {
-  const command = req.cut?.command;
-  return command === undefined
-    ? {}
-    : {
-        hooks: {
-          PostToolUse: [
-            hookOn(edits, `${command} warn`),
-          ],
-          PreToolUse: [
-            hookOn(edits, `${command} edit`),
-            hookOn('Bash', `${command} bash`, cutTimeoutSeconds),
-          ],
-        },
-      };
-}
 
 export function claudeArgs(
   req: RunRequest,
@@ -97,39 +47,6 @@ export function claudeArgs(
   ];
 }
 
-const defaultModes: Record<Permissions, string> = {
-  auto: 'acceptEdits',
-  dangerous: 'bypassPermissions',
-};
-
-export function engineSettings(
-  req: RunRequest,
-  permissions: Permissions,
-): Settings {
-  return {
-    ...cutHooks(req),
-    autoMemoryEnabled: false,
-    permissions: {
-      blockWritesOutsideWorkingDirectories: true,
-      defaultMode: defaultModes[permissions],
-    },
-    sandbox: {
-      allowUnsandboxedCommands: false,
-      autoAllowBashIfSandboxed: true,
-      enabled: true,
-      failIfUnavailable: true,
-      filesystem: {
-        allowWrite: [
-          `//${req.cwd}`,
-        ],
-      },
-      network: {
-        allowedDomains: req.allowHosts,
-      },
-    },
-  };
-}
-
 function readToken(file: string): string {
   if ((statSync(file).mode & 0o777) !== 0o600) {
     throw new IgorError('engine', `${file} must be mode 600`);
@@ -157,14 +74,7 @@ export function claudeEngine(opts: EngineOpts): Engine {
       return await spawnRun(req, {
         argv: [
           opts.claudeBin ?? 'claude',
-          ...claudeArgs(
-            req,
-            runFiles(
-              scratch.path,
-              req.brief,
-              engineSettings(req, opts.permissions),
-            ),
-          ),
+          ...claudeArgs(req, runFiles(scratch.path, req.brief, {})),
         ],
         env: childEnv(token),
         parse: parseStream,

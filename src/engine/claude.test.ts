@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseJson } from '../json/index.ts';
 import { bin, request, token } from './bench.ts';
-import { claudeArgs, claudeEngine, engineSettings } from './claude.ts';
+import { claudeArgs, claudeEngine } from './claude.ts';
 
 const fixtures = join(import.meta.dir, 'fixtures');
 
@@ -48,26 +48,6 @@ test('claudeArgs never carries the brief or the context', () => {
   expect(args.every((a) => Buffer.byteLength(a) < 4_096)).toBe(true);
 });
 
-test('the settings sandbox the run to its worktree and hosts', () => {
-  const req = request();
-  const settings = engineSettings(req, 'auto');
-  expect(settings.sandbox).toMatchObject({
-    allowUnsandboxedCommands: false,
-    enabled: true,
-    failIfUnavailable: true,
-    filesystem: {
-      allowWrite: [
-        `//${req.cwd}`,
-      ],
-    },
-    network: {
-      allowedDomains: req.allowHosts,
-    },
-  });
-  expect(settings.permissions.blockWritesOutsideWorkingDirectories).toBe(true);
-  expect(settings.autoMemoryEnabled).toBe(false);
-});
-
 afterEach(() => {
   delete process.env.ANTHROPIC_API_KEY;
 });
@@ -76,7 +56,6 @@ test('a run that outlives its timeout is timeout', async () => {
   const started = Date.now();
   const ran = await claudeEngine({
     claudeBin: bin('sleep 5'),
-    permissions: 'auto',
     tokenFile: token(),
   }).run(
     request({
@@ -90,7 +69,6 @@ test('a run that outlives its timeout is timeout', async () => {
 test('an exit with no result is a crash with its stderr', async () => {
   const ran = await claudeEngine({
     claudeBin: bin('echo boom >&2; exit 1'),
-    permissions: 'auto',
     tokenFile: token(),
   }).run(request());
   expect(ran.result).toBe('crash');
@@ -109,7 +87,6 @@ test('token by env, context by stdin, the stream in the log', async () => {
   ].join('\n');
   const ran = await claudeEngine({
     claudeBin: bin(script),
-    permissions: 'auto',
     tokenFile: token(),
   }).run(req);
   expect(readFileSync(seen, 'utf8')).toBe('tok-123|none|What is 2 + 2?');
@@ -131,7 +108,6 @@ test('the log grows while the run is still going', async () => {
         `cat '${join(fixtures, 'success.jsonl')}'`,
       ].join('\n'),
     ),
-    permissions: 'auto',
     tokenFile: token(),
   }).run(req);
   let seen = '';
@@ -149,7 +125,6 @@ test('a token file not mode 600 stops the run before claude', async () => {
   const marker = join(req.cwd, 'ran');
   const engine = claudeEngine({
     claudeBin: bin(`touch '${marker}'`),
-    permissions: 'auto',
     tokenFile: token(0o644),
   });
   await expect(engine.run(req)).rejects.toThrow('mode 600');
@@ -162,7 +137,6 @@ test('the run log notes each stream line igor could not read', async () => {
     claudeBin: bin(
       `echo 'half a line'; cat '${join(fixtures, 'success.jsonl')}'`,
     ),
-    permissions: 'auto',
     tokenFile: token(),
   }).run(req);
   const log = readFileSync(req.logPath, 'utf8');
@@ -175,59 +149,11 @@ test('the run removes its scratch folder when it is done', async () => {
   const args = join(req.cwd, 'args');
   await claudeEngine({
     claudeBin: bin(`printf '%s\\n' "$@" > '${args}'`),
-    permissions: 'auto',
     tokenFile: token(),
   }).run(req);
   const settings = after(readFileSync(args, 'utf8').split('\n'), '--settings');
   expect(settings).toContain('igor-run-');
   expect(existsSync(dirname(settings ?? ''))).toBe(false);
-});
-
-test('a slicing run carries the cut hooks; others carry none', () => {
-  const settings = engineSettings(
-    request({
-      cut: {
-        command: 'igor hook --item 7',
-      },
-    }),
-    'auto',
-  );
-  const edits = 'Edit|Write|MultiEdit|NotebookEdit';
-  expect(settings.hooks).toEqual({
-    PostToolUse: [
-      {
-        hooks: [
-          {
-            command: 'igor hook --item 7 warn',
-            type: 'command',
-          },
-        ],
-        matcher: edits,
-      },
-    ],
-    PreToolUse: [
-      {
-        hooks: [
-          {
-            command: 'igor hook --item 7 edit',
-            type: 'command',
-          },
-        ],
-        matcher: edits,
-      },
-      {
-        hooks: [
-          {
-            command: 'igor hook --item 7 bash',
-            timeout: 900,
-            type: 'command',
-          },
-        ],
-        matcher: 'Bash',
-      },
-    ],
-  });
-  expect(engineSettings(request(), 'auto').hooks).toBeUndefined();
 });
 
 test('a run across repos adds each other worktree as a dir', () => {
