@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseJson } from '../json/index.ts';
 import { bin, request } from './bench.ts';
@@ -135,4 +135,40 @@ test("a request's model wins over the engine's", () => {
   expect(after(piArgs('/tmp/brief.md', 'fake/m', 'big/m'), '--model')).toBe(
     'big/m',
   );
+});
+
+test('the pi log grows while the run is still going', async () => {
+  const req = request();
+  const go = join(req.cwd, 'go');
+  const running = piEngine({
+    piBin: bin(
+      [
+        `echo '{"type":"session"}'`,
+        `while [ ! -f '${go}' ]; do sleep 0.05; done`,
+        `cat '${join(fixtures, 'pi-success.jsonl')}'`,
+      ].join('\n'),
+    ),
+  }).run(req);
+  let seen = '';
+  for (let i = 0; i < 100 && seen === ''; i += 1) {
+    await Bun.sleep(20);
+    seen = existsSync(req.logPath) ? readFileSync(req.logPath, 'utf8') : '';
+  }
+  writeFileSync(go, '');
+  expect(seen).toBe('{"type":"session"}\n');
+  expect((await running).result).toBe('success');
+  const log = readFileSync(req.logPath, 'utf8');
+  expect(log).not.toContain('is not JSON');
+});
+
+test('the pi log notes each stream line igor could not read', async () => {
+  const req = request();
+  await piEngine({
+    piBin: bin(
+      `echo 'half a line'; cat '${join(fixtures, 'pi-success.jsonl')}'`,
+    ),
+  }).run(req);
+  const log = readFileSync(req.logPath, 'utf8');
+  expect(log).toStartWith('half a line\n');
+  expect(log).toContain('igor: stream line 1 is not JSON');
 });
