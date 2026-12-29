@@ -25,7 +25,9 @@ export type RunRequest = {
 
 export type Outcome =
   | 'api_unavailable'
+  | 'auth_failed'
   | 'crash'
+  | 'model_unavailable'
   | 'refusal'
   | 'success'
   | 'timeout'

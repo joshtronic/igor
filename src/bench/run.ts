@@ -32,7 +32,9 @@ export type Score = {
 
 const outcomes: Outcome[] = [
   'api_unavailable',
+  'auth_failed',
   'crash',
+  'model_unavailable',
   'refusal',
   'success',
   'timeout',
