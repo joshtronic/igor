@@ -1,6 +1,5 @@
 export { killGroup } from './runs.ts';
 
-import { claudeEngine } from './claude.ts';
 import { fakeEngine } from './fake.ts';
 import { extensionPath, piEngine } from './pi-engine.ts';
 import { settingsEnv } from './pi-extension.ts';
@@ -55,7 +54,6 @@ export type Engine = {
 
 export type { PiSettings } from './pi-extension.ts';
 export {
-  claudeEngine,
   extensionPath,
   fakeEngine,
   parsePiStream,
