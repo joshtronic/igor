@@ -1,12 +1,8 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { briefs } from '../briefs/index.ts';
 import type { Engine } from '../engine/index.ts';
-import { claudeEngine, piEngine } from '../engine/index.ts';
+import { piEngine } from '../engine/index.ts';
 import { IgorError } from '../errors/index.ts';
 import { waitingLine } from '../inbox/index.ts';
-import type { Engines } from '../machine/index.ts';
-import { readEngine, readPermissions } from '../machine/index.ts';
 import type { Locked, Worked } from '../runner/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -35,31 +31,10 @@ function projectsOf(ctx: Ctx): Locked[] {
   ];
 }
 
-export function engineOf(
-  ctx: Ctx,
-  choice: Engines = readEngine(ctx.env.configDir),
-  model?: string,
-): Engine {
-  if (choice === 'pi') {
-    return piEngine({
-      model,
-      piBin: ctx.env.piBin,
-    });
-  }
-  const tokenFile = join(ctx.env.configDir, 'claude-token');
-  if (!existsSync(tokenFile)) {
-    throw new IgorError(
-      'cli',
-      [
-        `no token at ${tokenFile};`,
-        'save one from claude setup-token there, mode 600',
-      ].join(' '),
-    );
-  }
-  return claudeEngine({
-    tokenFile,
-    claudeBin: ctx.env.claudeBin,
-    permissions: readPermissions(ctx.env.configDir),
+export function engineOf(ctx: Ctx, model?: string): Engine {
+  return piEngine({
+    model,
+    piBin: ctx.env.piBin,
   });
 }
 
