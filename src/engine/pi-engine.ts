@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import type { Engine, RunRequest, RunResult } from './index.ts';
 import type { PiSettings } from './pi-extension.ts';
 import { settingsEnv } from './pi-extension.ts';
+import { classified } from './pi-failure.ts';
 import { parsePiStream } from './pi-stream.ts';
 import { guardRuns } from './runs.ts';
 import { runFiles, scratchDir, spawnRun } from './spawn.ts';
@@ -70,7 +71,7 @@ export function piEngine(opts: PiOpts): Engine {
       guardRuns();
       using scratch = scratchDir();
       const files = runFiles(scratch.path, req.brief, piSettings(req));
-      return await spawnRun(req, {
+      const ran = await spawnRun(req, {
         argv: [
           opts.piBin ?? 'pi',
           ...piArgs(files.brief, opts.model, req.model),
@@ -81,6 +82,7 @@ export function piEngine(opts: PiOpts): Engine {
         },
         parse: (lines, note) => parsePiStream(lines, note, req.maxTurns),
       });
+      return classified(ran, req.model ?? opts.model);
     },
   };
 }
