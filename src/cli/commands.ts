@@ -36,6 +36,7 @@ import { engine, permissions, rules } from './settings.ts';
 import { showItem } from './show.ts';
 import { stats } from './stats.ts';
 import { stopCommands } from './stop.ts';
+import { versionCommands } from './version.ts';
 import { watch } from './watch.ts';
 import { work } from './work.ts';
 import { workerCommand } from './worker.ts';
@@ -47,7 +48,8 @@ const workflow = changeWorkflow;
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker | bench |',
-  'doctor | engine | github-app | model | permissions | rules | stats]',
+  'doctor | engine | github-app | model | permissions | rules | stats |',
+  'version]',
 ].join(' ');
 
 const initUsage =
@@ -199,6 +201,7 @@ const commands: Record<string, Command> = {
   watch,
   work,
   ...stopCommands,
+  ...versionCommands,
   after: afterCommand,
   approve: onItem('approve <id>', 'none', approve),
   'github-app': githubApp,
@@ -218,7 +221,9 @@ const commands: Record<string, Command> = {
   worker: workerCommand,
 };
 
-export const commandNames = Object.keys(commands);
+export const commandNames = Object.keys(commands).filter(
+  (name) => !name.startsWith('-'),
+);
 
 export async function runCommand(
   argv: string[],
