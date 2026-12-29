@@ -44,13 +44,11 @@ function keepRules(
 export function modelFor(
   deps: RunnerDeps,
   role: Role,
-  fallback?: string,
 ): {
   model?: string;
 } {
-  const set =
+  const model =
     deps.configDir === undefined ? undefined : readModels(deps.configDir)[role];
-  const model = set ?? fallback;
   return model === undefined
     ? {}
     : {
