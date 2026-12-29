@@ -32,7 +32,7 @@ test('igor bench mines, runs and scores the merged PRs', async () => {
   const ran = await cli.run('bench', 'run');
   expect(ran.code).toBe(0);
   expect(ran.out).toContain('#4 ✅ success');
-  expect((await cli.run('bench')).out).toContain('| claude | 1 of 1 |');
+  expect((await cli.run('bench')).out).toContain('| pi | 1 of 1 |');
 });
 
 test('a pi bench run is labelled with its model', async () => {
