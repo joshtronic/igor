@@ -94,6 +94,7 @@ export function withSpent(ctx: Ctx, started: number, ran: RunResult): Ctx {
   return {
     ...ctx,
     spent: {
+      cost: usage?.cost ?? 0,
       seconds: Math.round((Date.now() - started) / 1_000),
       tokens: usage ? usage.inputTokens + usage.outputTokens : 0,
       toolErrors: usage?.toolErrors ?? 0,

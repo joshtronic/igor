@@ -44,12 +44,34 @@ test('a submitted result is the artifact, with the tokens summed', () => {
     },
     result: 'success',
     usage: {
+      cost: 0,
       inputTokens: 200,
       outputTokens: 14,
       toolErrors: 0,
       turns: 2,
     },
   });
+});
+
+test('the cost pi counts is summed over the messages', () => {
+  const costing = JSON.stringify({
+    message: {
+      role: 'assistant',
+      usage: {
+        cost: {
+          total: 0.012_5,
+        },
+      },
+    },
+    type: 'message_end',
+  });
+  expect(
+    parsed([
+      costing,
+      costing,
+      settled,
+    ]).usage?.cost,
+  ).toBe(0.025);
 });
 
 test("a blocked run counts pi's failed tool calls", () => {
