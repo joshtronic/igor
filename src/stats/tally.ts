@@ -8,6 +8,7 @@ export type Tally = {
   models: Record<string, ModelTally>;
   notes: string[];
   started: number[];
+  stops: Record<string, number>;
   waits: Wait[];
 };
 
@@ -38,11 +39,22 @@ function modelOf(data: Record<string, unknown>): string {
   return `${engine}/${String(made.model ?? 'default')}`;
 }
 
+export const stopKinds = [
+  'usage_limit',
+  'auth_failed',
+  'model_unavailable',
+  'api_unavailable',
+];
+
 function countRun(tally: Tally, data: Record<string, unknown>): void {
+  const result = isRecord(data.result) ? data.result : {};
+  const outcome = String(result.outcome);
+  if (stopKinds.includes(outcome)) {
+    tally.stops[outcome] = (tally.stops[outcome] ?? 0) + 1;
+  }
   if (data.step !== 'build') {
     return;
   }
-  const result = isRecord(data.result) ? data.result : {};
   const spent = isRecord(data.spent) ? data.spent : {};
   const key = modelOf(data);
   const seen = tally.models[key] ?? {
@@ -93,6 +105,7 @@ export function tallyOf(events: Event[]): Tally {
     models: {},
     notes: [],
     started: [],
+    stops: {},
     waits: [],
   };
   for (const event of events) {
