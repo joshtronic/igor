@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Engine, RunRequest, RunResult } from '../engine/index.ts';
+import type { RunRequest, RunResult } from '../engine/index.ts';
 import {
   branchOf,
   gitOutput,
@@ -100,12 +100,8 @@ function requestOf(ctx: Ctx, lens: string, cwd: string): RunRequest {
     schema: schemaFor('grade') ?? {},
     step: `grade-${lens}`,
     timeoutMs: reviewTimeoutMs,
-    ...modelFor(deps, 'review', reviewModel(deps.engine)),
+    ...modelFor(deps, 'review'),
   };
-}
-
-export function reviewModel(engine: Engine): string | undefined {
-  return engine.name === 'claude' ? 'opus' : undefined;
 }
 
 function gradedOf(lens: string, ran: RunResult): Graded {
