@@ -45,9 +45,10 @@ the scores.
 `igor stats [--days <n>] [--project <name>]` reads the last week (or
 `n` days) of Igor's own records: how many items merged without going
 back, who sent work back, the builds and tokens per merged item, how
-long items waited on you, how each build model did (its runs and how
-many of the items it last built merged first time), and your latest
-push-back notes. Past 7 days it adds a line per week.
+long items waited on you, which runs stopped on a usage limit, a
+sign-in, a missing model or an outage, how each build model did (its
+runs and how many of the items it last built merged first time), and
+your latest push-back notes. Past 7 days it adds a line per week.
 
 For a change that spans repos, register each one, adding the others
 with `igor init [path] --into <project>`. An item in any of them then

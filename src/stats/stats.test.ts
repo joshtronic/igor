@@ -40,6 +40,15 @@ function build(
   });
 }
 
+function stop(itemId: number, outcome: string): Event {
+  return at(1, itemId, 'run.recorded', {
+    result: {
+      outcome,
+    },
+    step: 'grade-correctness',
+  });
+}
+
 const week: Event[] = [
   at(10, 4, 'item.created'),
   at(10, 4, 'item.moved', {
@@ -90,6 +99,10 @@ const week: Event[] = [
     step: 'gates',
   }),
   build(1, 3, 'gemma3', false),
+  stop(3, 'usage_limit'),
+  stop(3, 'usage_limit'),
+  stop(3, 'auth_failed'),
+  stop(3, 'api_unavailable'),
   at(1, 3, 'item.abandoned'),
 ];
 
@@ -101,6 +114,7 @@ test('stats count a week of items, send-backs, waits and models', () => {
     'Per merged item: 1.5 builds · 2,250 tokens · 3m of runs',
     'Sent back 2 times: gate 1, operator 1',
     'Waiting on you: 2 waits, median 40s, longest 1h 30m (#1 at approve)',
+    'Stops: 2 usage limits, 1 sign-in, 1 outage',
     'Builds by model:',
     '  pi/qwen3:8b: 3 runs, 2 succeeded, 1 of 2 merged first pass, '
       + '1,500 tokens and 4 turns on average',
@@ -117,6 +131,7 @@ test('a quiet day says so on each line', () => {
     'Nothing merged',
     'Nothing sent back',
     'Nothing waited on you',
+    'No stops',
     'No builds',
     'No notes from you',
   ]);
