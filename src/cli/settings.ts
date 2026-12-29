@@ -1,14 +1,4 @@
-import {
-  checkEngine,
-  checkPermissions,
-  checkRules,
-  readEngine,
-  readPermissions,
-  readRules,
-  writeEngine,
-  writePermissions,
-  writeRules,
-} from '../machine/index.ts';
+import { checkRules, readRules, writeRules } from '../machine/index.ts';
 import type { Ctx } from './ctx.ts';
 import { usage } from './ctx.ts';
 
@@ -38,17 +28,6 @@ function settingCommand<T extends string>(
   };
 }
 
-export const permissions = settingCommand({
-  check: checkPermissions,
-  choices: [
-    'auto',
-    'dangerous',
-  ],
-  name: 'permissions',
-  read: readPermissions,
-  write: writePermissions,
-});
-
 export const rules = settingCommand({
   check: checkRules,
   choices: [
@@ -58,15 +37,4 @@ export const rules = settingCommand({
   name: 'rules',
   read: readRules,
   write: writeRules,
-});
-
-export const engine = settingCommand({
-  check: checkEngine,
-  choices: [
-    'claude',
-    'pi',
-  ],
-  name: 'engine',
-  read: readEngine,
-  write: writeEngine,
 });

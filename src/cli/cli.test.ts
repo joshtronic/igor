@@ -188,7 +188,7 @@ test('an idea needs text', async () => {
 
 test('a stuck item shows why, in the inbox and in show', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'igor-crash-'));
-  const crash = join(dir, 'claude');
+  const crash = join(dir, 'pi');
   writeFileSync(crash, '#!/bin/sh\necho boom >&2\nexit 1\n');
   chmodSync(crash, 0o755);
   const cli = createCli(crash);
