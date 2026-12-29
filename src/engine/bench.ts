@@ -24,15 +24,8 @@ export function request(over: Partial<RunRequest> = {}): RunRequest {
 }
 
 export function bin(script: string): string {
-  const path = join(mkdtempSync(join(tmpdir(), 'igor-bin-')), 'claude');
+  const path = join(mkdtempSync(join(tmpdir(), 'igor-bin-')), 'pi');
   writeFileSync(path, `#!/bin/sh\n${script}\n`);
   chmodSync(path, 0o755);
-  return path;
-}
-
-export function token(mode = 0o600): string {
-  const path = join(mkdtempSync(join(tmpdir(), 'igor-token-')), 'token');
-  writeFileSync(path, 'tok-123\n');
-  chmodSync(path, mode);
   return path;
 }
