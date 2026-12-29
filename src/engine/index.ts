@@ -4,6 +4,7 @@ import { claudeEngine } from './claude.ts';
 import { fakeEngine } from './fake.ts';
 import { extensionPath, piEngine } from './pi-engine.ts';
 import { settingsEnv } from './pi-extension.ts';
+import { parsePiStream } from './pi-stream.ts';
 import { parseStream, streamEvents } from './stream.ts';
 
 export type RunRequest = {
@@ -57,6 +58,7 @@ export {
   claudeEngine,
   extensionPath,
   fakeEngine,
+  parsePiStream,
   parseStream,
   piEngine,
   settingsEnv,
