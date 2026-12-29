@@ -46,7 +46,8 @@ the scores.
 `n` days) of Igor's own records: how many items merged without going
 back, who sent work back, the builds and tokens per merged item, how
 long items waited on you, which runs stopped on a usage limit, a
-sign-in, a missing model or an outage, how each build model did (its
+sign-in, a missing model or an outage, what the runs cost by provider
+(as pi counts it), how each build model did (its
 runs and how many of the items it last built merged first time), and
 your latest push-back notes. Past 7 days it adds a line per week.
 

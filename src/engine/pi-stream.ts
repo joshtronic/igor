@@ -25,6 +25,10 @@ function usageOf(all: Event[]): Parsed['usage'] {
     isRecord(m.usage) ? m.usage : {},
   );
   return {
+    cost: usages.reduce(
+      (sum, u) => sum + (Number(isRecord(u.cost) ? u.cost.total : 0) || 0),
+      0,
+    ),
     inputTokens: usages.reduce((sum, u) => sum + (Number(u.input) || 0), 0),
     outputTokens: usages.reduce((sum, u) => sum + (Number(u.output) || 0), 0),
     toolErrors: all.filter(

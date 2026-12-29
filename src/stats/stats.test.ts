@@ -40,10 +40,17 @@ function build(
   });
 }
 
-function stop(itemId: number, outcome: string): Event {
+function stop(itemId: number, outcome: string, cost = 0): Event {
   return at(1, itemId, 'run.recorded', {
+    made: {
+      engine: 'pi',
+      model: 'openrouter/deepseek/deepseek-v4.1-flash',
+    },
     result: {
       outcome,
+    },
+    spent: {
+      cost,
     },
     step: 'grade-correctness',
   });
@@ -102,7 +109,17 @@ const week: Event[] = [
   stop(3, 'usage_limit'),
   stop(3, 'usage_limit'),
   stop(3, 'auth_failed'),
-  stop(3, 'api_unavailable'),
+  stop(3, 'api_unavailable', 1.5),
+  at(1, 3, 'run.recorded', {
+    made: {
+      engine: 'pi',
+      model: 'github-copilot/gpt-5',
+    },
+    spent: {
+      cost: 0.004,
+    },
+    step: 'grade-security',
+  }),
   at(1, 3, 'item.abandoned'),
 ];
 
@@ -115,6 +132,7 @@ test('stats count a week of items, send-backs, waits and models', () => {
     'Sent back 2 times: gate 1, operator 1',
     'Waiting on you: 2 waits, median 40s, longest 1h 30m (#1 at approve)',
     'Stops: 2 usage limits, 1 sign-in, 1 outage',
+    'Cost pi counted: openrouter $1.50, github-copilot <$0.01',
     'Builds by model:',
     '  pi/qwen3:8b: 3 runs, 2 succeeded, 1 of 2 merged first pass, '
       + '1,500 tokens and 4 turns on average',
@@ -132,6 +150,7 @@ test('a quiet day says so on each line', () => {
     'Nothing sent back',
     'Nothing waited on you',
     'No stops',
+    'No cost counted',
     'No builds',
     'No notes from you',
   ]);
