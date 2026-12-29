@@ -1,92 +1,65 @@
-import { parseStream, streamEvents } from '../engine/index.ts';
+import { parsePiStream } from '../engine/index.ts';
 import { isRecord } from '../json/index.ts';
 import type { Render } from './lines.ts';
+
+export type { Render };
+
 import {
   blockLines,
   closingLine,
   errorText,
   oneLine,
-  plain,
   quiet,
   streamRender,
 } from './lines.ts';
-import { createPiRender } from './pi-render.ts';
-
-export type { Render };
 
 type Event = Record<string, unknown>;
 
 const tool = {
-  input: 'input',
-  type: 'tool_use',
+  input: 'arguments',
+  type: 'toolCall',
 };
 
-function blocksOf(event: Event): Event[] {
+function said(event: Event, cwd: string): string[] {
   const message = isRecord(event.message) ? event.message : {};
-  return Array.isArray(message.content) ? message.content.filter(isRecord) : [];
+  const isSaid = event.type === 'message_end' && message.role === 'assistant';
+  if (!isSaid || !Array.isArray(message.content)) {
+    return [];
+  }
+  return message.content
+    .filter(isRecord)
+    .flatMap((block) => blockLines(block, cwd, tool));
 }
 
-function failures(event: Event): string[] {
-  return blocksOf(event)
-    .filter((b) => b.type === 'tool_result' && b.is_error === true)
-    .map((b) => oneLine(`✗ ${errorText(b.content)}`));
+function failed(event: Event): string[] {
+  const result = isRecord(event.result) ? event.result : {};
+  return event.isError === true
+    ? [
+        oneLine(`✗ ${errorText(result.content)}`),
+      ]
+    : [];
 }
 
-function createClaudeRender(): Render {
+export function createRender(): Render {
   let cwd = '';
   return streamRender({
     closing: (seen): string => {
-      const parsed = parseStream(seen, quiet);
-      return closingLine(
-        parsed.result,
-        'reason' in parsed ? parsed.reason : '',
-      );
+      const parsed = parsePiStream(seen, quiet, Number.MAX_SAFE_INTEGER);
+      return closingLine(parsed.result, parsed.reason);
     },
-    isEnd: (event): boolean => event.type === 'result',
+    isEnd: (event): boolean => event.type === 'agent_settled',
     lines: (event): string[] => {
-      if (event.type === 'system' && event.subtype === 'init') {
+      if (event.type === 'session') {
         cwd = String(event.cwd ?? '');
       }
-      if (event.type === 'system' && event.subtype === 'api_retry') {
+      if (event.type === 'auto_retry_start') {
         return [
-          `… API retry ${event.attempt}/${event.max_retries}`,
+          `… retry ${event.attempt}/${event.maxAttempts}`,
         ];
       }
-      if (event.type === 'user') {
-        return failures(event);
-      }
-      return event.type === 'assistant'
-        ? blocksOf(event).flatMap((b) => blockLines(b, cwd, tool))
-        : [];
+      return event.type === 'tool_execution_end'
+        ? failed(event)
+        : said(event, cwd);
     },
   });
-}
-
-const piFirst = new Set([
-  'session',
-  'agent_start',
-]);
-
-export function createRender(): Render {
-  let chosen: Render | undefined;
-  return {
-    isDone: (): boolean => chosen?.isDone() ?? false,
-    line: (line): string[] => {
-      if (!chosen) {
-        const [event] = streamEvents(
-          [
-            line,
-          ],
-          quiet,
-        );
-        if (!event) {
-          return plain(line);
-        }
-        chosen = piFirst.has(String(event.type))
-          ? createPiRender()
-          : createClaudeRender();
-      }
-      return chosen.line(line);
-    },
-  };
 }

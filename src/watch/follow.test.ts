@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { followLog } from './follow.ts';
 
 const recorded = readFileSync(
-  join(import.meta.dir, '../engine/fixtures/turn-limit.jsonl'),
+  join(import.meta.dir, '../engine/fixtures/pi-blocked.jsonl'),
   'utf8',
 )
   .split('\n')
@@ -32,15 +32,17 @@ test('follows a growing log, half lines too, until its result', async () => {
     },
   });
   expect(out).toEqual([
-    '→ Write a.txt',
-    '■ turn_limit: Reached maximum number of turns (1)',
+    '→ bash echo blockme',
+    '✗ nope',
+    'ok',
+    '■ crash: pi finished without calling submit_result',
   ]);
   expect(polls).toBe(recorded.length);
 });
 
 test('a run that stops without a result says so', async () => {
   const path = logPath();
-  appendFileSync(path, `${recorded[1]}\n`);
+  appendFileSync(path, `${recorded[8]}\n`);
   const out: string[] = [];
   await followLog(path, {
     isLive: () => false,
@@ -48,7 +50,7 @@ test('a run that stops without a result says so', async () => {
     sleep: () => Promise.reject('should not wait'),
   });
   expect(out).toEqual([
-    '→ Write /tmp/igor-fixture/work/a.txt',
+    '→ bash echo blockme',
     '■ the run ended without a result',
   ]);
 });
