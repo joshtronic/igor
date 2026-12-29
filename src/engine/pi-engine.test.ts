@@ -7,6 +7,16 @@ import { extensionPath, piArgs, piEngine, piSettings } from './pi-engine.ts';
 
 const fixtures = join(import.meta.dir, 'fixtures');
 
+const signedOut = {
+  message: {
+    content: [],
+    errorMessage: '401 Your sign-in ended. Please sign in again.',
+    role: 'assistant',
+    stopReason: 'error',
+  },
+  type: 'message_end',
+};
+
 function after(args: string[], flag: string): string | undefined {
   return args[args.indexOf(flag) + 1];
 }
@@ -171,4 +181,34 @@ test('the pi log notes each stream line igor could not read', async () => {
   const log = readFileSync(req.logPath, 'utf8');
   expect(log).toStartWith('half a line\n');
   expect(log).toContain('igor: stream line 1 is not JSON');
+});
+
+test('a pi that is not signed in stops with how to sign in', async () => {
+  const ran = await piEngine({
+    model: 'openai-codex/gpt-5.5',
+    piBin: bin('echo "No API key found for openai-codex." >&2; exit 1'),
+  }).run(request());
+  expect(ran.result).toBe('auth_failed');
+  expect(ran.reason).toEndWith(
+    'sign in with pi auth login openai-codex --no-browser',
+  );
+  const expired = await piEngine({
+    piBin: bin(
+      `echo '${JSON.stringify(signedOut)}'; echo '{"type":"agent_settled"}'`,
+    ),
+  }).run(
+    request({
+      model: 'google-ai-ultra/gemini-neon',
+    }),
+  );
+  expect(expired.result).toBe('auth_failed');
+  expect(expired.reason).toContain('pi auth login google-ai-ultra');
+});
+
+test('a model pi cannot find stops with how to pick another', async () => {
+  const ran = await piEngine({
+    piBin: bin(`echo 'Error: Model "nobody/none" not found.' >&2; exit 1`),
+  }).run(request());
+  expect(ran.result).toBe('model_unavailable');
+  expect(ran.reason).toContain('igor model <role> <provider/model>');
 });
