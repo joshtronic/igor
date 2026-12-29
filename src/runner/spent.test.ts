@@ -13,13 +13,14 @@ function lastOf(world: World, type: string): Record<string, unknown> {
   return isRecord(event?.data) ? event.data : {};
 }
 
-test('a build run records how long it took and its tokens', async () => {
+test('a build run records how long it took, its tokens and cost', async () => {
   const world = createWorld();
   await toBuild(world);
   await world.work({
     build: (req) => ({
       ...builds(req),
       usage: {
+        cost: 0.042,
         inputTokens: 1_200,
         outputTokens: 300,
         toolErrors: 1,
@@ -28,6 +29,7 @@ test('a build run records how long it took and its tokens', async () => {
     }),
   });
   expect(lastOf(world, 'run.recorded').spent).toEqual({
+    cost: 0.042,
     seconds: expect.any(Number),
     tokens: 1_500,
     toolErrors: 1,

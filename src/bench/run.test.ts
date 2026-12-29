@@ -44,6 +44,7 @@ function writes(answer: string): ReturnType<typeof fakeEngine> {
         log: req.logPath,
         result: 'success',
         usage: {
+          cost: 0,
           inputTokens: 900,
           outputTokens: 100,
           toolErrors: 0,

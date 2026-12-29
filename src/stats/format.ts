@@ -21,3 +21,10 @@ export function duration(seconds: number): string {
     ? `${minutes}m`
     : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
+
+export function largestFirst(counts: Record<string, number>): [
+  string,
+  number,
+][] {
+  return Object.entries(counts).toSorted(([, a], [, b]) => b - a);
+}

@@ -41,6 +41,7 @@ export type RunResult = {
   reason?: string;
   retryAt?: string;
   usage?: {
+    cost: number;
     inputTokens: number;
     outputTokens: number;
     toolErrors: number;
