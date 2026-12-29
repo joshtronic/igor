@@ -5,7 +5,14 @@ export const roles = [
   'build',
   'review',
   'session',
+  'advise',
 ] as const;
+
+export const workRoles: Role[] = [
+  'build',
+  'review',
+  'session',
+];
 
 export type Role = (typeof roles)[number];
 
