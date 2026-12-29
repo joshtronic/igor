@@ -1,7 +1,7 @@
 import type { Event } from '../store/index.ts';
 import { count, dayMs, duration, percent, plural } from './format.ts';
 import type { ModelTally, Tally, Wait } from './tally.ts';
-import { isSentBack, spentOn, tallyOf } from './tally.ts';
+import { isSentBack, spentOn, stopKinds, tallyOf } from './tally.ts';
 import type { FirstPass } from './weeks.ts';
 import { firstPassBy, weekLines } from './weeks.ts';
 
@@ -52,6 +52,20 @@ function waitLine(waits: Wait[]): string {
     + `median ${duration(median.seconds)}, longest ${duration(longest.seconds)}`
     + ` (#${longest.itemId} at ${longest.from})`
   );
+}
+
+const stopNames: Record<string, string> = {
+  api_unavailable: 'outage',
+  auth_failed: 'sign-in',
+  model_unavailable: 'missing model',
+  usage_limit: 'usage limit',
+};
+
+function stopLine(stops: Record<string, number>): string {
+  const parts = stopKinds
+    .filter((kind) => (stops[kind] ?? 0) > 0)
+    .map((kind) => plural(stops[kind] ?? 0, stopNames[kind] ?? kind));
+  return parts.length === 0 ? 'No stops' : `Stops: ${parts.join(', ')}`;
 }
 
 function modelLine(
@@ -108,6 +122,7 @@ export function statsReport(all: Event[], now: Date, days: number): string[] {
     ...mergedLines(all, merged),
     backLine(tally.backs),
     waitLine(tally.waits),
+    stopLine(tally.stops),
     ...listLines(tally, firstPassBy(all, merged)),
     ...weekLines(all, now, days),
   ];
