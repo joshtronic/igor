@@ -13,25 +13,22 @@ brew install joshtronic/tap/igor
 ```
 
 Linux or macOS, without it (needs `curl`, `gh`, `git`, `tar` and `tmux`;
-installs Bun and Claude Code when they're missing). Run it again to
-upgrade:
+installs Bun, and pi with npm into `~/.local`, when they're missing).
+Run it again to upgrade:
 
 ```sh
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)"
 ```
 
 `igor doctor` checks the machine and prints the command for anything
-missing; the installer runs it last. `IGOR_ENGINE=pi` before the
-installer sets the machine to pi and installs pi (with npm, into
-`~/.local`) instead of Claude Code. Claude is the default engine;
-`igor engine pi` switches the machine to pi, which also needs Node
-22.19+, pi itself and, on Linux, bubblewrap for its sandbox.
-`igor model <build|review|session> <provider/model>` picks the model
-for each role on the machine (`default` goes back to the engine's own);
-any model pi can reach works, local ones in Ollama included.
-On pi, `igor doctor` checks that pi is signed in for each model Igor
-uses (`pi auth login <provider> --no-browser` signs in on a server), and
-a subscription allowance that runs out holds items until it resets.
+missing; the installer runs it last. Igor runs its agents through
+[pi](https://pi.dev), which needs Node 22.19+ and, on Linux, bubblewrap
+for its sandbox. `igor model <build|review|session> <provider/model>`
+picks the model for each role on the machine (`default` goes back to
+pi's own); any model pi can reach works. `igor doctor` checks that pi
+is signed in for each model Igor uses (`pi auth login <provider>
+--no-browser` signs in on a server), and a subscription allowance that
+runs out holds items until it resets.
 
 Igor works on GitHub as `gh` is signed in, unless the machine has a
 GitHub App: download the App's private key, `chmod 600` it, and run
@@ -39,9 +36,9 @@ GitHub App: download the App's private key, `chmod 600` it, and run
 1-hour tokens itself, for whichever owner the App is installed on, and
 commits as `<app>[bot]`.
 
-To compare engines and models on a registered repo, `igor bench mine`
-picks its latest merged feat and fix PRs that have tests, `igor bench
-run [--engine pi] [--model <provider/model>]` builds each one again from
+To compare models on a registered repo, `igor bench mine` picks its
+latest merged feat and fix PRs that have tests, `igor bench run
+[--model <provider/model>]` builds each one again from
 its spec and grades it with the PR's own tests, and `igor bench` prints
 the scores.
 

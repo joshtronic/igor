@@ -1,15 +1,10 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { GithubApp } from '../git/index.ts';
 import { appProblem } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
-import {
-  readEngine,
-  readGithubApp,
-  readModels,
-  roles,
-} from '../machine/index.ts';
+import { readGithubApp, readModels, roles } from '../machine/index.ts';
 import { findBrowser } from '../visual/index.ts';
 import type { Ctx } from './ctx.ts';
 
@@ -87,20 +82,6 @@ function isNodeNew(probe: Probe): boolean {
     : '';
   const [major = 0, minor = 0] = out.replace(/^v/, '').split('.').map(Number);
   return major > 22 || (major === 22 && minor >= 19);
-}
-
-function claudeFindings(probe: Probe, configDir: string): Finding[] {
-  const token = join(configDir, 'claude-token');
-  const isPrivate =
-    existsSync(token) && (statSync(token).mode & 0o777) === 0o600;
-  return [
-    tool(probe, 'claude', 'curl -fsSL https://claude.ai/install.sh | bash'),
-    {
-      fix: `claude setup-token, then save the token to ${token}, mode 600`,
-      isOk: isPrivate,
-      name: 'claude token',
-    },
-  ];
 }
 
 const modelFix =
@@ -235,22 +216,18 @@ function signInFindings(
 
 export function findings(probe: Probe, configDir: string): Finding[] {
   const gh = probe.which('gh') !== null;
-  const engine = readEngine(configDir);
   return [
     tool(probe, 'git', installer(probe, 'git', 'git')),
     tool(probe, 'tmux', installer(probe, 'tmux', 'tmux')),
     tool(probe, 'gh', installer(probe, 'gh', 'gh')),
     ...signInFindings(probe, gh, readGithubApp(configDir)),
-    ...(engine === 'pi'
-      ? piFindings(probe, configDir)
-      : claudeFindings(probe, configDir)),
+    ...piFindings(probe, configDir),
     ...visualFindings(probe),
   ];
 }
 
 export function doctor(ctx: Ctx, probe: Probe = realProbe): number {
   const found = findings(probe, ctx.env.configDir);
-  ctx.io.out(`engine: ${readEngine(ctx.env.configDir)}`);
   for (const finding of found) {
     const { fix, isOk, name } = finding;
     const miss = finding.isOptional ? '➖' : '❌';
