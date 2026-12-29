@@ -38,6 +38,7 @@ test('piArgs asks for json with only igor extension loaded', () => {
   expect(after(args, '--append-system-prompt')).toBe('/tmp/brief.md');
   expect(after(args, '--model')).toBe('fake/m');
   expect(piArgs('/tmp/brief.md')).not.toContain('--model');
+  expect(args).not.toContain('--tools');
 });
 
 test('a slicing run hands pi the cut command; others do not', () => {
@@ -211,4 +212,14 @@ test('a model pi cannot find stops with how to pick another', async () => {
   }).run(request());
   expect(ran.result).toBe('model_unavailable');
   expect(ran.reason).toContain('igor model <role> <provider/model>');
+});
+
+test('a run can keep pi to a few tools and the submit one', () => {
+  const tools = [
+    'read',
+    'grep',
+  ];
+  expect(
+    after(piArgs('/tmp/brief.md', undefined, undefined, tools), '--tools'),
+  ).toBe('read,grep,submit_result');
 });
