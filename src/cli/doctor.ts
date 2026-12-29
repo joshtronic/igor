@@ -46,7 +46,7 @@ export function piDefault(
 const realProbe: Probe = {
   piDefault,
   exists: existsSync,
-  piModels: () => piModelsConfig(),
+  piModels: piModelsConfig,
   platform: process.platform,
   problem: appProblem,
   run: (argv) => {
