@@ -11,7 +11,7 @@ import {
 } from '../center/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { itemState } from '../item/index.ts';
-import { dirsOf, readEngine, readPermissions } from '../machine/index.ts';
+import { dirsOf } from '../machine/index.ts';
 import { abandonItem, restoreItem } from '../runner/index.ts';
 import { openSession, sessionLabel } from '../session/index.ts';
 import type { Store } from '../store/index.ts';
@@ -184,8 +184,6 @@ export async function session(itemId: number): Promise<void> {
       store,
       workflow,
       configDir: dirsOf(process.env, homedir()).config,
-      engine: readEngine(dirsOf(process.env, homedir()).config),
-      permissions: readPermissions(dirsOf(process.env, homedir()).config),
       piBin: process.env.IGOR_PI_BIN,
       stateDir: stateDir(),
     },
@@ -227,7 +225,6 @@ async function offerHere(store: Store): Promise<void> {
     },
     configDir: dirsOf(process.env, homedir()).config,
     cwd: process.cwd(),
-    engine: readEngine(dirsOf(process.env, homedir()).config),
     out: (line) => console.log(line),
     piBin: process.env.IGOR_PI_BIN,
     stateDir: stateDir(),

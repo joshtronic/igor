@@ -15,8 +15,7 @@ function walk(setup: Setup, ...outcomes: Outcome[]): void {
 async function promptOf(setup: Setup): Promise<string> {
   await openSession(
     {
-      bin: setup.bin,
-      permissions: 'auto',
+      piBin: setup.bin,
       stateDir: setup.stateDir,
       store: setup.store,
       workflow: changeWorkflow,
