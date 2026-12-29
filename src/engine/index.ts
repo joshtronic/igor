@@ -4,7 +4,7 @@ import { fakeEngine } from './fake.ts';
 import { extensionPath, piEngine } from './pi-engine.ts';
 import { settingsEnv } from './pi-extension.ts';
 import { parsePiStream } from './pi-stream.ts';
-import { parseStream, streamEvents } from './stream.ts';
+import { streamEvents } from './stream.ts';
 
 export type RunRequest = {
   allowHosts: string[];
@@ -57,7 +57,6 @@ export {
   extensionPath,
   fakeEngine,
   parsePiStream,
-  parseStream,
   piEngine,
   settingsEnv,
   streamEvents,
