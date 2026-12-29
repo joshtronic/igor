@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { routingFix, usBase } from '../advise/index.ts';
+import { parseJson } from '../json/index.ts';
 import type { Probe } from './doctor.ts';
 import { findings } from './doctor.ts';
 import { createCli } from './world.ts';
@@ -17,11 +19,13 @@ function probe(
   has: string[],
   node = 'v24.1.0',
   signedIn = true,
+  piModels: unknown = undefined,
 ): Probe {
   return {
     platform,
     exists: (): boolean => false,
     piDefault: (): string | undefined => undefined,
+    piModels: (): unknown => piModels,
     problem: (app): string | undefined =>
       app.id === '1'
         ? '[forge] GitHub App sign-in: /app answered 401'
@@ -228,5 +232,31 @@ test('a pi machine is signed in for each model it uses', async () => {
   expect(missing(found)).toEqual([
     'pi signed in for google-ai-ultra/gemini-3.5-flash-lite: '
       + 'pi auth login google-ai-ultra --no-browser',
+  ]);
+});
+
+function advisorFixes(config: unknown, configDir: string): string[] {
+  const tools = [
+    'git',
+    'tmux',
+    'gh',
+    'node',
+    'pi',
+    'bwrap',
+  ];
+  return findings(probe('linux', tools, 'v22.19.0', true, config), configDir)
+    .filter((f) => f.name === 'advisor stays in the US, kept by no one')
+    .map((f) => (f.isOk ? 'ok' : f.fix));
+}
+
+test('an advise model must stay in the US with nothing kept', async () => {
+  const cli = createCli();
+  await cli.run('model', 'advise', 'openrouter/deepseek/deepseek-v4.1-flash');
+  expect(advisorFixes(undefined, cli.configDir)).toEqual([
+    `pi's models.json must send openrouter to ${usBase}; `
+      + `pi's models.json needs ${routingFix}`,
+  ]);
+  expect(advisorFixes(parseJson(routingFix, 'fix'), cli.configDir)).toEqual([
+    'ok',
   ]);
 });

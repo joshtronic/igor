@@ -30,6 +30,12 @@ is signed in for each model Igor uses (`pi auth login <provider>
 --no-browser` signs in on a server), and a subscription allowance that
 runs out holds items until it resets.
 
+The `advise` role is for the security and dependency advisor. Its model
+must be an OpenRouter one, and `igor doctor` fails until pi's
+`models.json` sends OpenRouter to its US-only endpoint with fallbacks
+off, data collection denied and zero data retention; it prints the JSON
+to add. Igor never writes that file.
+
 Igor works on GitHub as `gh` is signed in, unless the machine has a
 GitHub App: download the App's private key, `chmod 600` it, and run
 `igor github-app <App ID> <key file>`. Igor then makes the App's
