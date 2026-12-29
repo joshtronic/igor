@@ -13,7 +13,6 @@ import { join } from 'node:path';
 const script = join(import.meta.dir, '../../install.sh');
 
 const stubs = [
-  'claude',
   'gh',
   'git',
   'tmux',
@@ -28,7 +27,6 @@ type Box = {
 function box(
   tools = [
     'bun',
-    'claude',
     'curl',
     'gh',
     'git',
@@ -165,7 +163,6 @@ test('installing again replaces the version before it', () => {
 test('install names the tools to install first and stops', () => {
   const kit = box([
     'bun',
-    'claude',
     'curl',
     'git',
     'tar',
@@ -182,32 +179,7 @@ test('install says to add its folder when the PATH lacks it', () => {
   expect(ran.out).toContain('/.local/bin to your PATH');
 });
 
-test('IGOR_ENGINE=pi sets the engine and never installs Claude Code', () => {
-  const kit = box([
-    'bun',
-    'curl',
-    'gh',
-    'git',
-    'mkdir',
-    'mktemp',
-    'cp',
-    'rm',
-    'chmod',
-    'tar',
-    'tmux',
-    'gzip',
-    'sed',
-    'cat',
-  ]);
-  const ran = install(kit, 'v9.9.9', {
-    IGOR_ENGINE: 'pi',
-  });
-  expect(ran.out).toContain('igor ran: engine pi');
-  expect(ran.out).not.toContain('Installing Claude Code');
-  expect(ran.out).toContain('igor ran: doctor');
-});
-
-test('IGOR_ENGINE=pi installs pi with npm into ~/.local', () => {
+test('install installs pi with npm into ~/.local, never Claude', () => {
   const kit = box();
   writeFileSync(
     join(kit.bin, 'npm'),
@@ -216,10 +188,9 @@ test('IGOR_ENGINE=pi installs pi with npm into ~/.local', () => {
       mode: 0o755,
     },
   );
-  const ran = install(kit, 'v9.9.9', {
-    IGOR_ENGINE: 'pi',
-  });
+  const ran = install(kit);
   expect(ran.out).toContain('Installing pi…');
+  expect(ran.out).not.toContain('Claude');
   expect(readFileSync(join(kit.home, 'npm-args'), 'utf8')).toBe(
     `install -g --prefix ${kit.home}/.local @earendil-works/pi-coding-agent\n`,
   );

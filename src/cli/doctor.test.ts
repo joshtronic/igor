@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Probe } from './doctor.ts';
 import { findings } from './doctor.ts';
@@ -34,41 +34,14 @@ function probe(
   };
 }
 
-function tokenFix(configDir: string): string {
-  const token = join(configDir, 'claude-token');
-  return `claude setup-token, then save the token to ${token}, mode 600`;
-}
-
 function missing(found: ReturnType<typeof findings>): string[] {
   return found
     .filter((f) => !(f.isOk || f.isOptional))
     .map((f) => `${f.name}: ${f.fix}`);
 }
 
-test('a claude machine needs claude and a private token', async () => {
+test('a Linux machine needs new node, pi and bubblewrap', () => {
   const cli = createCli();
-  await cli.run('engine', 'claude');
-  const all = probe('linux', [
-    'git',
-    'tmux',
-    'gh',
-    'claude',
-  ]);
-  expect(missing(findings(all, cli.configDir))).toEqual([]);
-  chmodSync(join(cli.configDir, 'claude-token'), 0o644);
-  expect(missing(findings(probe('linux', []), cli.configDir))).toEqual([
-    'git: sudo apt install git',
-    'tmux: sudo apt install tmux',
-    'gh: sudo apt install gh',
-    'gh signed in: gh auth login',
-    'claude: curl -fsSL https://claude.ai/install.sh | bash',
-    `claude token: ${tokenFix(cli.configDir)}`,
-  ]);
-});
-
-test('a Linux pi machine needs new node, pi and bubblewrap', async () => {
-  const cli = createCli();
-  await cli.run('engine', 'pi');
   const tools = [
     'git',
     'tmux',
@@ -97,9 +70,8 @@ test('a Linux pi machine needs new node, pi and bubblewrap', async () => {
   expect(missing(findings(ready, cli.configDir))).toEqual([]);
 });
 
-test('a macOS pi machine fences with sandbox-exec', async () => {
+test('a macOS machine fences with sandbox-exec', () => {
   const cli = createCli();
-  await cli.run('engine', 'pi');
   const mac = probe(
     'darwin',
     [
@@ -121,17 +93,10 @@ test('a macOS pi machine fences with sandbox-exec', async () => {
 });
 
 test('doctor lists each check and fails while one is missing', async () => {
-  const cli = createCli();
-  await cli.run('engine', 'claude');
-  writeFileSync(join(cli.configDir, 'claude-token'), 'tok\n', {
-    mode: 0o644,
-  });
-  chmodSync(join(cli.configDir, 'claude-token'), 0o644);
-  const ran = await cli.run('doctor');
+  const ran = await createCli().run('doctor');
   const lines = ran.out.split('\n');
-  expect(lines[0]).toBe('engine: claude');
-  expect(lines).toContain(`❌ claude token: ${tokenFix(cli.configDir)}`);
-  expect(ran.code).toBe(1);
+  expect(lines.every((line) => /^(✅|❌|➖) /.test(line))).toBe(true);
+  expect(ran.code).toBe(lines.some((line) => line.startsWith('❌')) ? 1 : 0);
 });
 
 test('chromium and ffmpeg are asked for, but optional', () => {
@@ -207,7 +172,6 @@ test('with a GitHub App, the App signs in instead of gh', async () => {
 
 test("a pi machine's chosen models must be ones pi lists", async () => {
   const cli = createCli();
-  await cli.run('engine', 'pi');
   await cli.run('model', 'build', 'ollama/qwen3:8b');
   await cli.run('model', 'review', 'github-copilot/gpt-5');
   const ready = probe(
@@ -232,7 +196,6 @@ test("a pi machine's chosen models must be ones pi lists", async () => {
 
 test('a pi machine is signed in for each model it uses', async () => {
   const cli = createCli();
-  await cli.run('engine', 'pi');
   await cli.run('model', 'build', 'ollama/qwen3:8b');
   const ready = probe(
     'linux',

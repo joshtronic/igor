@@ -70,7 +70,6 @@ if (command === 'demo') {
 
 if (command !== undefined && commandNames.includes(command)) {
   const env = {
-    claudeBin: process.env.IGOR_CLAUDE_BIN,
     configDir: dirsOf(process.env, homedir()).config,
     cwd: process.cwd(),
     ghBin: process.env.IGOR_GH_BIN,

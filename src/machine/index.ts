@@ -8,13 +8,6 @@ import { dirsOf } from './dirs.ts';
 import type { Models, Role } from './models.ts';
 import { checkModels } from './models.ts';
 
-export type Permissions = 'auto' | 'dangerous';
-
-const modes: Permissions[] = [
-  'auto',
-  'dangerous',
-];
-
 function checkChoice<T extends string>(
   name: string,
   choices: T[],
@@ -28,10 +21,6 @@ function checkChoice<T extends string>(
     'machine',
     `${name} must be ${choices.join(' or ')}, not ${String(value)}`,
   );
-}
-
-export function checkPermissions(value: unknown): Permissions {
-  return checkChoice('permissions', modes, value);
 }
 
 function readMachine(file: string): Record<string, unknown> {
@@ -58,17 +47,6 @@ export function isRules(value: string): value is Rules {
 
 export function checkRules(value: unknown): Rules {
   return checkChoice('rules', homes, value);
-}
-
-export type Engines = 'claude' | 'pi';
-
-const engines: Engines[] = [
-  'claude',
-  'pi',
-];
-
-export function checkEngine(value: unknown): Engines {
-  return checkChoice('engine', engines, value);
 }
 
 function readSetting(configDir: string, key: string): unknown {
@@ -104,19 +82,10 @@ function machineSetting<T extends string>(
   };
 }
 
-export const { read: readPermissions, write: writePermissions } =
-  machineSetting('permissions', checkPermissions, 'auto');
-
 export const { read: readRules, write: writeRules } = machineSetting(
   'rules',
   checkRules,
   'repo',
-);
-
-export const { read: readEngine, write: writeEngine } = machineSetting(
-  'engine',
-  checkEngine,
-  'pi',
 );
 
 export function readGithubApp(configDir: string): GithubApp | undefined {
