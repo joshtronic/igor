@@ -3,7 +3,6 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { briefs } from '../briefs/index.ts';
 import { IgorError } from '../errors/index.ts';
-import type { Engines } from '../machine/index.ts';
 import type { Gates } from '../project/index.ts';
 import { parseGates, verifiedLines, verifyGates } from '../project/index.ts';
 import type { Opening } from '../session/index.ts';
@@ -11,7 +10,6 @@ import {
   ignorePlans,
   piSessionArgs,
   piSessionEnv,
-  planMode,
   plansDir,
   sessionModel,
 } from '../session/index.ts';
@@ -20,9 +18,7 @@ export type OnboardDeps = {
   ask: (question: string) => Promise<string | undefined>;
   out: (line: string) => void;
   stateDir: string;
-  bin?: string;
   configDir?: string;
-  engine?: Engines;
   piBin?: string;
 };
 
@@ -92,22 +88,11 @@ function settle(deps: OnboardDeps, repo: string): Settled {
 }
 
 function argvOf(deps: OnboardDeps, at: Opening): string[] {
-  return deps.engine === 'pi'
-    ? [
-        deps.piBin ?? 'pi',
-        ...sessionModel(deps.configDir),
-        ...piSessionArgs(at),
-      ]
-    : [
-        deps.bin ?? 'claude',
-        ...sessionModel(deps.configDir),
-        at.isNew ? '--session-id' : '--resume',
-        at.id,
-        '-n',
-        at.name,
-        ...planMode,
-        ...at.prompt,
-      ];
+  return [
+    deps.piBin ?? 'pi',
+    ...sessionModel(deps.configDir),
+    ...piSessionArgs(at),
+  ];
 }
 
 async function round(
@@ -117,10 +102,7 @@ async function round(
 ): Promise<Settled> {
   const session = Bun.spawn(argvOf(deps, at), {
     cwd: repo,
-    env:
-      deps.engine === 'pi'
-        ? piSessionEnv(repo, join(repo, plansDir))
-        : process.env,
+    env: piSessionEnv(repo, join(repo, plansDir)),
     stdio: [
       'inherit',
       'inherit',

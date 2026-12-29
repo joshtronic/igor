@@ -4,7 +4,6 @@ import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { forgeNames, forges } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
-import type { Engines } from '../machine/index.ts';
 import { onboard } from '../onboard/index.ts';
 import {
   checkForge,
@@ -25,8 +24,6 @@ export type RegisterDeps = {
   out: (line: string) => void;
   stateDir: string;
   store: Store;
-  bin?: string;
-  engine?: Engines;
   piBin?: string;
 };
 
