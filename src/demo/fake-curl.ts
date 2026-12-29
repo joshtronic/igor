@@ -40,6 +40,11 @@ if (url.includes('/users/')) {
   );
 }
 
+if (url.endsWith('/api/v1/key')) {
+  const isKey = headers.includes('Bearer sk-or-test');
+  answer(isKey ? read('key.json') : '{"error":"no key"}', isKey ? 200 : 401);
+}
+
 if (!isSigned(headers)) {
   answer('{"message":"A JSON web token could not be decoded"}', 401);
 }
