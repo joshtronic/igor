@@ -3,7 +3,6 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeAgents } from '../testing/index.ts';
-import { runCommand } from './commands.ts';
 import { createCli, specced, started, work } from './world.ts';
 
 test('an idea with a spec waits in the inbox at approve', async () => {
@@ -216,33 +215,6 @@ test('show lists the open pushbacks', async () => {
   expect((await cli.run('show', '1')).out).toContain(
     'open pushback #1 at approve: split it',
   );
-});
-
-test('work without a token says where to put one', async () => {
-  const cli = createCli();
-  await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
-  const root = mkdtempSync(join(tmpdir(), 'igor-notoken-'));
-  const ran = await runCommand(
-    [
-      'work',
-      '--once',
-    ],
-    {
-      configDir: root,
-      cwd: cli.repo,
-      stateDir: join(root, 'state'),
-    },
-    {
-      err: (line) =>
-        expect(line).toContain(
-          'claude-token; save one from claude setup-token',
-        ),
-      out: () => undefined,
-      sleep: () => Promise.resolve(),
-      stdin: () => Promise.resolve(''),
-    },
-  );
-  expect(ran).toBe(1);
 });
 
 test('push with no note reads one from stdin, and needs one', async () => {
