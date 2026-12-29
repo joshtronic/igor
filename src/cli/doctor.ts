@@ -1,13 +1,21 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { GithubApp } from '../git/index.ts';
 import { appProblem } from '../git/index.ts';
-import { readEngine, readGithubApp, readModels } from '../machine/index.ts';
+import { isRecord, parseJson } from '../json/index.ts';
+import {
+  readEngine,
+  readGithubApp,
+  readModels,
+  roles,
+} from '../machine/index.ts';
 import { findBrowser } from '../visual/index.ts';
 import type { Ctx } from './ctx.ts';
 
 export type Probe = {
   exists: (path: string) => boolean;
+  piDefault: () => string | undefined;
   platform: string;
   problem: (app: GithubApp) => string | undefined;
   run: (argv: string[]) => {
@@ -24,7 +32,22 @@ type Finding = {
   isOptional?: boolean;
 };
 
+export function piDefault(
+  dir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), '.pi', 'agent'),
+): string | undefined {
+  const file = join(dir, 'settings.json');
+  if (!existsSync(file)) {
+    return undefined;
+  }
+  const settings = parseJson(readFileSync(file, 'utf8'), file);
+  const { defaultModel, defaultProvider } = isRecord(settings) ? settings : {};
+  return typeof defaultModel === 'string' && typeof defaultProvider === 'string'
+    ? `${defaultProvider}/${defaultModel}`
+    : undefined;
+}
+
 const realProbe: Probe = {
+  piDefault,
   exists: existsSync,
   platform: process.platform,
   problem: appProblem,
@@ -100,6 +123,15 @@ function piModels(probe: Probe, configDir: string): Finding[] {
     .map((row) => row.trim().split(/\s+/).slice(0, 2).join('/'));
   const isListed = listed.code === 0 && listed.out.startsWith('provider');
   const chosen = Object.entries(readModels(configDir));
+  const fallback = probe.piDefault();
+  const used = [
+    ...chosen.map(([, model]) => model),
+    ...(fallback && chosen.length < roles.length
+      ? [
+          fallback,
+        ]
+      : []),
+  ];
   return [
     {
       fix: modelFix,
@@ -111,7 +143,25 @@ function piModels(probe: Probe, configDir: string): Finding[] {
       isOk: known.includes(model),
       name: `${role} model ${model}`,
     })),
+    ...piSignIns(probe, used),
   ];
+}
+
+function piSignIns(probe: Probe, models: string[]): Finding[] {
+  return [
+    ...new Set(models),
+  ].map((model) => ({
+    fix: `pi auth login ${model.split('/')[0]} --no-browser`,
+    isOk:
+      probe.run([
+        'pi',
+        'auth',
+        'check',
+        '--model',
+        model,
+      ]).code === 0,
+    name: `pi signed in for ${model}`,
+  }));
 }
 
 function piFindings(probe: Probe, configDir: string): Finding[] {

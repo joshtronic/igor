@@ -29,6 +29,9 @@ installer sets the machine to pi and installs pi (with npm, into
 `igor model <build|review|session> <provider/model>` picks the model
 for each role on the machine (`default` goes back to the engine's own);
 any model pi can reach works, local ones in Ollama included.
+On pi, `igor doctor` checks that pi is signed in for each model Igor
+uses (`pi auth login <provider> --no-browser` signs in on a server), and
+a subscription allowance that runs out holds items until it resets.
 
 Igor works on GitHub as `gh` is signed in, unless the machine has a
 GitHub App: download the App's private key, `chmod 600` it, and run

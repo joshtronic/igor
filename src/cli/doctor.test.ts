@@ -21,6 +21,7 @@ function probe(
   return {
     platform,
     exists: (): boolean => false,
+    piDefault: (): string | undefined => undefined,
     problem: (app): string | undefined =>
       app.id === '1'
         ? '[forge] GitHub App sign-in: /app answered 401'
@@ -218,5 +219,43 @@ test("a pi machine's chosen models must be ones pi lists", async () => {
   expect(missing(found)).toEqual([
     'review model github-copilot/gpt-5: pi --list-models has no '
       + 'github-copilot/gpt-5; igor model review <another>',
+  ]);
+});
+
+test('a pi machine is signed in for each model it uses', async () => {
+  const cli = createCli();
+  await cli.run('engine', 'pi');
+  await cli.run('model', 'build', 'ollama/qwen3:8b');
+  const ready = probe(
+    'linux',
+    [
+      'git',
+      'tmux',
+      'gh',
+      'node',
+      'pi',
+      'bwrap',
+    ],
+    'v22.19.0',
+  );
+  const expired: Probe = {
+    ...ready,
+    piDefault: () => 'google-ai-ultra/gemini-3.5-flash-lite',
+    run: (argv) =>
+      argv.includes('auth')
+      && argv.includes('google-ai-ultra/gemini-3.5-flash-lite')
+        ? {
+            code: 1,
+            out: 'not_ready\n',
+          }
+        : ready.run(argv),
+  };
+  const found = findings(expired, cli.configDir);
+  expect(found.map((f) => f.name)).toContain(
+    'pi signed in for ollama/qwen3:8b',
+  );
+  expect(missing(found)).toEqual([
+    'pi signed in for google-ai-ultra/gemini-3.5-flash-lite: '
+      + 'pi auth login google-ai-ultra --no-browser',
   ]);
 });

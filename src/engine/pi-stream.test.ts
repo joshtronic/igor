@@ -62,6 +62,30 @@ test('a rate limit pi gave up on is a usage limit', () => {
   expect(ran.reason).toContain('Rate limit reached');
 });
 
+test('a used-up allowance waits until it resets', () => {
+  const before = Date.now();
+  const ran = parsed([
+    assistantError(
+      "429 You've reached your monthly Google AI Ultra allowance in "
+        + 'third-party apps. Resets in 3d 4h. '
+        + 'Learn more: https://ai.dev/connect',
+    ),
+    settled,
+  ]);
+  const wait = Date.parse(ran.retryAt ?? '') - before;
+  expect(ran.result).toBe('usage_limit');
+  expect(wait).toBeGreaterThanOrEqual(76 * 3_600_000);
+  expect(wait).toBeLessThan(76 * 3_600_000 + 60_000);
+  expect(
+    Date.parse(
+      parsed([
+        assistantError('429 Monthly allowance reached (resets in 45m).'),
+      ]).retryAt ?? '',
+    ) - before,
+  ).toBeLessThan(46 * 60_000);
+  expect(parsed(recorded('pi-usage-limit')).retryAt).toBeUndefined();
+});
+
 test('a server error from the provider is an outage', () => {
   const ran = parsed([
     assistantError('503: overloaded'),
