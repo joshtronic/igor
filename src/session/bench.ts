@@ -32,7 +32,7 @@ export function createSetup(script: string, where?: Partial<Where>): Setup {
   const project = initProject(store, repo, {}, 'github', where);
   const itemId = createItem(store, project.id, 'Reminders\n\nNudge me later.');
   const log = join(dir, 'calls');
-  const bin = join(dir, 'claude');
+  const bin = join(dir, 'pi');
   writeFileSync(
     bin,
     `#!/bin/sh\nprintf '%s\\n' "$(pwd -P)" "$@" "--" >> '${log}'\n${script}\n`,

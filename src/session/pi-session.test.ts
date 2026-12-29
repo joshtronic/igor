@@ -14,8 +14,6 @@ import { piSessionSettings, planBrief, sessionModel } from './pi-session.ts';
 function openPi(setup: Setup): Promise<string> {
   return openSession(
     {
-      engine: 'pi',
-      permissions: 'auto',
       piBin: setup.bin,
       stateDir: setup.stateDir,
       store: setup.store,

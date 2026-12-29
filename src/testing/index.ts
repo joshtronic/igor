@@ -247,7 +247,7 @@ export function itemAt(
 
 export function fakePlanner(dir: string, plans: string[]): string {
   const log = join(dir, 'calls');
-  const bin = join(dir, 'claude');
+  const bin = join(dir, 'pi');
   const steps = plans
     .map(
       (plan, index) =>
