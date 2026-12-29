@@ -35,6 +35,7 @@ export type Made = {
 };
 
 export type Spent = {
+  cost: number;
   seconds: number;
   tokens: number;
   toolErrors: number;

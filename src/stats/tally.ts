@@ -4,6 +4,7 @@ import type { Event } from '../store/index.ts';
 export type Tally = {
   abandoned: number[];
   backs: Record<string, number>;
+  costs: Record<string, number>;
   merged: number[];
   models: Record<string, ModelTally>;
   notes: string[];
@@ -46,7 +47,24 @@ export const stopKinds = [
   'api_unavailable',
 ];
 
+function providerOf(data: Record<string, unknown>): string {
+  const made = isRecord(data.made) ? data.made : {};
+  return typeof made.model === 'string'
+    ? (made.model.split('/')[0] ?? made.model)
+    : 'default model';
+}
+
+function countCost(tally: Tally, data: Record<string, unknown>): void {
+  const spent = isRecord(data.spent) ? data.spent : {};
+  const cost = numberOf(spent.cost);
+  if (cost > 0) {
+    const provider = providerOf(data);
+    tally.costs[provider] = (tally.costs[provider] ?? 0) + cost;
+  }
+}
+
 function countRun(tally: Tally, data: Record<string, unknown>): void {
+  countCost(tally, data);
   const result = isRecord(data.result) ? data.result : {};
   const outcome = String(result.outcome);
   if (stopKinds.includes(outcome)) {
@@ -101,6 +119,7 @@ export function tallyOf(events: Event[]): Tally {
   const tally: Tally = {
     abandoned: [],
     backs: {},
+    costs: {},
     merged: [],
     models: {},
     notes: [],
