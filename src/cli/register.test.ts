@@ -26,9 +26,9 @@ function depsFor(cwd: string, plans: string[]): Omit<RegisterDeps, 'ask'> {
   const dir = mkdtempSync(join(tmpdir(), 'igor-register-'));
   return {
     cwd,
-    bin: fakePlanner(dir, plans),
     configDir: join(dir, 'config'),
     out: () => undefined,
+    piBin: fakePlanner(dir, plans),
     stateDir: join(dir, 'state'),
     store: scratch.store(),
   };
