@@ -11,7 +11,6 @@ import { benchTable, isOutcome, mineTasks, runTask } from '../bench/index.ts';
 import { briefs } from '../briefs/index.ts';
 import { fetchBase, gitOutput } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
-import { checkEngine, readEngine } from '../machine/index.ts';
 import { localRules, readConfig } from '../project/index.ts';
 import type { Project } from '../store/index.ts';
 import type { Ctx } from './ctx.ts';
@@ -87,18 +86,15 @@ function pinned(ctx: Ctx, project: Project): ReturnType<typeof mineTasks> {
 }
 
 async function run(ctx: Ctx, project: Project): Promise<number> {
-  const choice = checkEngine(
-    flag(ctx, '--engine') ?? readEngine(ctx.env.configDir),
-  );
   const model = flag(ctx, '--model');
   const cfg = readConfig(project.path, ctx.env.configDir);
   const dir = benchDir(ctx, project);
   const deps = {
     allowHosts: cfg.allowHosts,
     brief: `${briefs().build ?? ''}${localRules(cfg.rulesFile)}`,
-    engine: engineOf(ctx, choice, model),
+    engine: engineOf(ctx, model),
     gates: cfg.gates,
-    label: model === undefined ? choice : `${choice} ${model}`,
+    label: model === undefined ? 'pi' : `pi ${model}`,
     logDir: join(dir, 'logs'),
     repo: project.path,
   };
