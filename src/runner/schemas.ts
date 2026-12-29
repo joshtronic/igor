@@ -64,7 +64,33 @@ const specSchema = shape(specFields, [
   'notes',
 ]);
 
+const level = choice('critical', 'high', 'medium', 'low');
+
 const schemas: Record<string, Schema> = {
+  advice: shape({
+    findings: list(
+      shape(
+        {
+          advisory: text,
+          confidence: choice('high', 'medium', 'low'),
+          evidence: text,
+          file: text,
+          impact: text,
+          line: {
+            type: 'number',
+          },
+          remediation: text,
+          severity: level,
+          status: choice('confirmed', 'suspected'),
+          title: text,
+        },
+        [
+          'advisory',
+        ],
+      ),
+    ),
+    summary: text,
+  }),
   build: shape(
     {
       commit: text,

@@ -21,6 +21,7 @@ export type RunRequest = {
   };
   dirs?: string[];
   model?: string;
+  tools?: string[];
 };
 
 export type Outcome =
