@@ -7,7 +7,6 @@ export type Env = {
   configDir: string;
   cwd: string;
   stateDir: string;
-  claudeBin?: string;
   ghBin?: string;
   piBin?: string;
 };

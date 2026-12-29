@@ -139,7 +139,7 @@ test('the table gives each engine its pass count, tokens and time', () => {
     benchTable([
       {
         at,
-        label: 'claude',
+        label: 'pi',
         number: 1,
         passed: true,
         result: 'success',
@@ -148,7 +148,7 @@ test('the table gives each engine its pass count, tokens and time', () => {
       },
       {
         at,
-        label: 'claude',
+        label: 'pi',
         number: 2,
         passed: false,
         result: 'timeout',
@@ -168,7 +168,7 @@ test('the table gives each engine its pass count, tokens and time', () => {
   ).toEqual([
     '| Engine | Passed | Tokens per task | Minutes per task |',
     '| --- | --- | --- | --- |',
-    '| claude | 1 of 2 | 3,000 | 2 |',
+    '| pi | 1 of 2 | 3,000 | 2 |',
     '| pi github-copilot/gpt-5 | 1 of 1 | 1,000 | 0.5 |',
   ]);
 });

@@ -29,17 +29,17 @@ function logged(error: unknown): {
 
 test('an error goes to igor.log as one JSON line with its area', () => {
   const { entries, line, path } = logged(
-    new IgorError('engine', 'claude is missing'),
+    new IgorError('engine', 'pi is missing'),
   );
   expect(entries).toEqual([
     expect.objectContaining({
       area: 'engine',
       at: '2026-12-04T12:00:00.000Z',
-      message: '[engine] claude is missing',
+      message: '[engine] pi is missing',
       stack: expect.stringContaining('log.test.ts'),
     }),
   ]);
-  expect(line).toBe(`igor: [engine] claude is missing (logged to ${path})`);
+  expect(line).toBe(`igor: [engine] pi is missing (logged to ${path})`);
 });
 
 test('a failed cleanup keeps the error it would have hidden', () => {

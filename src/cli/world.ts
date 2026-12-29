@@ -1,5 +1,5 @@
 import { expect } from 'bun:test';
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { move, settle } from '../item/index.ts';
@@ -68,8 +68,6 @@ export function createCli(bin = fake, spawners: Spawners = {}): Cli {
   const root = mkdtempSync(join(tmpdir(), 'igor-cli-'));
   const configDir = join(root, 'config');
   mkdirSync(configDir);
-  writeFileSync(join(configDir, 'claude-token'), 'tok\n');
-  chmodSync(join(configDir, 'claude-token'), 0o600);
   const repo = withOrigin(scratchRepo());
   const env = {
     configDir,
