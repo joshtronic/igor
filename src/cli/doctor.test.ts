@@ -78,7 +78,7 @@ test('a Linux pi machine needs new node, pi and bubblewrap', async () => {
     missing(findings(probe('linux', tools, 'v22.18.0'), cli.configDir)),
   ).toEqual([
     'node 22.19+: sudo apt install nodejs (22.19 or later)',
-    'pi: npm install -g @earendil-works/pi-coding-agent',
+    'pi: npm install -g --prefix ~/.local @earendil-works/pi-coding-agent',
     'bwrap: sudo apt install bubblewrap',
   ]);
   expect(missing(findings(probe('linux', []), cli.configDir))).toContain(

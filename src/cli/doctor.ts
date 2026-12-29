@@ -175,7 +175,11 @@ function piFindings(probe: Probe, configDir: string): Finding[] {
       isOk: isNodeNew(probe),
       name: 'node 22.19+',
     },
-    tool(probe, 'pi', 'npm install -g @earendil-works/pi-coding-agent'),
+    tool(
+      probe,
+      'pi',
+      'npm install -g --prefix ~/.local @earendil-works/pi-coding-agent',
+    ),
     ...piModels(probe, configDir),
     fence,
   ];

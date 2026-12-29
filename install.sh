@@ -2,7 +2,8 @@
 # Installs Igor, or upgrades it to the latest release:
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)"
 # IGOR_VERSION picks a release tag; IGOR_ARCHIVE a source archive URL;
-# IGOR_ENGINE=pi sets the machine to pi and skips installing Claude Code.
+# IGOR_ENGINE=pi sets the machine to pi: it installs pi (with npm, into
+# ~/.local) instead of Claude Code.
 set -euo pipefail
 
 repo=joshtronic/igor
@@ -55,6 +56,11 @@ if [ "$engine" != pi ] && ! command -v claude >/dev/null &&
   [ ! -x "$bin/claude" ]; then
   echo 'Installing Claude Code…'
   curl -fsSL https://claude.ai/install.sh | bash >/dev/null
+fi
+if [ "$engine" = pi ] && ! command -v pi >/dev/null && [ ! -x "$bin/pi" ] &&
+  command -v npm >/dev/null; then
+  echo 'Installing pi…'
+  npm install -g --prefix "$HOME/.local" @earendil-works/pi-coding-agent >/dev/null
 fi
 case ":$PATH:" in
 *":$bin:"*) ;;

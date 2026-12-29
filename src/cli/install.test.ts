@@ -206,3 +206,21 @@ test('IGOR_ENGINE=pi sets the engine and never installs Claude Code', () => {
   expect(ran.out).not.toContain('Installing Claude Code');
   expect(ran.out).toContain('igor ran: doctor');
 });
+
+test('IGOR_ENGINE=pi installs pi with npm into ~/.local', () => {
+  const kit = box();
+  writeFileSync(
+    join(kit.bin, 'npm'),
+    `#!/bin/sh\necho "$@" > ${kit.home}/npm-args\n`,
+    {
+      mode: 0o755,
+    },
+  );
+  const ran = install(kit, 'v9.9.9', {
+    IGOR_ENGINE: 'pi',
+  });
+  expect(ran.out).toContain('Installing pi…');
+  expect(readFileSync(join(kit.home, 'npm-args'), 'utf8')).toBe(
+    `install -g --prefix ${kit.home}/.local @earendil-works/pi-coding-agent\n`,
+  );
+});
