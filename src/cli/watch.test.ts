@@ -20,7 +20,7 @@ test('watching a finished run prints its log and closes', async () => {
   const ran = await cli.run('watch', '1');
   expect(ran.out.split('\n')).toEqual([
     '#1 Add a dark mode · 1-build.jsonl',
-    '→ StructuredOutput',
+    '→ submit_result',
     '■ success',
   ]);
 });

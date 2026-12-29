@@ -45,8 +45,9 @@ function missing(found: ReturnType<typeof findings>): string[] {
     .map((f) => `${f.name}: ${f.fix}`);
 }
 
-test('a claude machine needs claude and a private token', () => {
+test('a claude machine needs claude and a private token', async () => {
   const cli = createCli();
+  await cli.run('engine', 'claude');
   const all = probe('linux', [
     'git',
     'tmux',
@@ -121,6 +122,7 @@ test('a macOS pi machine fences with sandbox-exec', async () => {
 
 test('doctor lists each check and fails while one is missing', async () => {
   const cli = createCli();
+  await cli.run('engine', 'claude');
   writeFileSync(join(cli.configDir, 'claude-token'), 'tok\n', {
     mode: 0o644,
   });
@@ -159,12 +161,18 @@ test('chromium and ffmpeg are asked for, but optional', () => {
 
 test('with a GitHub App, the App signs in instead of gh', async () => {
   const cli = createCli();
-  const all = probe('linux', [
-    'git',
-    'tmux',
-    'gh',
-    'claude',
-  ]);
+  const all = probe(
+    'linux',
+    [
+      'git',
+      'tmux',
+      'gh',
+      'node',
+      'pi',
+      'bwrap',
+    ],
+    'v22.19.0',
+  );
   for (const [id, fix] of [
     [
       '123',
