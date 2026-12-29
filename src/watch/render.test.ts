@@ -5,113 +5,83 @@ import { createRender } from './render.ts';
 
 const fixtures = join(import.meta.dir, '../engine/fixtures');
 
-function shown(lines: string[]): string[] {
-  const render = createRender();
-  return lines.flatMap((line) => render.line(line));
-}
-
 function fixture(name: string): string[] {
   return readFileSync(join(fixtures, `${name}.jsonl`), 'utf8')
     .split('\n')
     .filter(Boolean);
 }
 
-test('a tool call is one line, its path relative to the run', () => {
-  expect(shown(fixture('turn-limit'))).toEqual([
-    '→ Write a.txt',
-    '■ turn_limit: Reached maximum number of turns (1)',
-  ]);
-});
+function shown(lines: string[]): string[] {
+  const render = createRender();
+  return lines.flatMap((line) => render.line(line));
+}
 
-test('assistant text shows as it was written; a success closes', () => {
-  expect(shown(fixture('bad-artifact'))).toEqual([
-    'Banana.',
-    'Banana.',
-    '',
-    expect.stringMatching(/^\(My instructions for this session/),
+function said(...content: Record<string, unknown>[]): string {
+  return JSON.stringify({
+    message: {
+      content,
+      role: 'assistant',
+    },
+    type: 'message_end',
+  });
+}
+
+test('a run shows its tools, its errors, what it said and its end', () => {
+  expect(shown(fixture('pi-success'))).toEqual([
+    '→ bash echo hi',
+    '→ submit_result',
     '■ success',
   ]);
-});
-
-test('api retries count up and the outage closes the run', () => {
-  const seen = shown(fixture('api-unavailable'));
-  expect(seen[0]).toBe('… API retry 1/10');
-  expect(seen.at(-1)).toStartWith('■ api_unavailable: API Error');
-});
-
-test('a failed tool shows its first line marked as an error', () => {
-  const failed = {
-    message: {
-      content: [
-        {
-          content: [
-            {
-              text: 'Exit code 1\nmore detail',
-              type: 'text',
-            },
-          ],
-          is_error: true,
-          tool_use_id: 'toolu_1',
-          type: 'tool_result',
-        },
-      ],
-      role: 'user',
-    },
-    type: 'user',
-  };
-  const inText = {
-    ...failed,
-    message: {
-      content: [
-        {
-          ...failed.message.content[0],
-          content: 'Exit code 2',
-        },
-      ],
-    },
-  };
-  expect(
-    shown([
-      JSON.stringify(failed),
-      JSON.stringify(inText),
-      ...fixture('success').slice(2, 3),
-    ]),
-  ).toEqual([
-    '✗ Exit code 1',
-    '✗ Exit code 2',
+  expect(shown(fixture('pi-blocked'))).toEqual([
+    '→ bash echo blockme',
+    '✗ nope',
+    'ok',
+    '■ crash: pi finished without calling submit_result',
   ]);
-});
-
-test('a long command is cut to one short line', () => {
-  const call = {
-    message: {
-      content: [
-        {
-          input: {
-            command: `echo ${'x'.repeat(200)}\necho two`,
-          },
-          name: 'Bash',
-          type: 'tool_use',
-        },
-      ],
-    },
-    type: 'assistant',
-  };
-  const [line = ''] = shown([
-    JSON.stringify(call),
+  const limited = shown(fixture('pi-usage-limit'));
+  expect(limited.slice(0, 3)).toEqual([
+    '… retry 1/3',
+    '… retry 2/3',
+    '… retry 3/3',
   ]);
-  expect(line).toStartWith('→ Bash echo xxx');
-  expect(line).toEndWith('…');
-  expect(line.length).toBeLessThanOrEqual(82);
+  expect(limited.at(-1)).toStartWith('■ usage_limit: 429: {"message"');
 });
 
-test('lines igor wrote itself pass through; the run is done at result', () => {
+test('a tool call is one short line, its path relative to the run', () => {
+  const lines = shown([
+    JSON.stringify({
+      cwd: '/work',
+      type: 'session',
+    }),
+    said({
+      arguments: {
+        path: '/work/src/a.ts',
+      },
+      name: 'read',
+      type: 'toolCall',
+    }),
+    said({
+      arguments: {
+        command: `echo ${'x'.repeat(200)}\necho two`,
+      },
+      name: 'bash',
+      type: 'toolCall',
+    }),
+  ]);
+  expect(lines[0]).toBe('→ read src/a.ts');
+  expect(lines[1]).toStartWith('→ bash echo xxx');
+  expect(lines[1]).toEndWith('…');
+  expect(lines[1]?.length).toBeLessThanOrEqual(82);
+});
+
+test('lines igor wrote pass through; the run is done when settled', () => {
   const render = createRender();
   expect(render.line('igor: stream line 1 is not JSON')).toEqual([
     'igor: stream line 1 is not JSON',
   ]);
+  expect(render.line('')).toEqual([]);
   expect(render.isDone()).toBe(false);
-  for (const line of fixture('success')) {
+  for (const line of fixture('pi-success')) {
     render.line(line);
   }
   expect(render.isDone()).toBe(true);
