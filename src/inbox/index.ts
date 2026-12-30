@@ -3,30 +3,14 @@ import { itemState } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 
-export type InboxFilter = {
-  projects?: string[];
-};
-
 function isForOperator(item: ItemState): boolean {
   const isAsking = item.with?.type === 'operator' || item.stuck !== null;
   return isAsking && item.shelved === null;
 }
 
-export function operatorInbox(
-  store: Store,
-  workflow: Workflow,
-  filter: InboxFilter = {},
-): ItemState[] {
-  const names = new Map(
-    store.projects().map((p) => [
-      p.id,
-      p.name,
-    ]),
-  );
-  const wanted = filter.projects;
+export function operatorInbox(store: Store, workflow: Workflow): ItemState[] {
   const items = store
     .items()
-    .filter((i) => !wanted || wanted.includes(names.get(i.projectId) ?? ''))
     .map((i) => itemState(store, workflow, i.id))
     .filter(isForOperator);
   return [
