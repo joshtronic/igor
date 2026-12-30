@@ -3,9 +3,10 @@ import { basename } from 'node:path';
 import { initProject } from '../project/index.ts';
 import { scratchRepo, withOrigin, writeAgents } from '../testing/index.ts';
 import { runCommand } from './commands.ts';
-import { guidedInit as init } from './init.ts';
+import { init } from './init.ts';
 import type { Asking } from './setup-world.ts';
 import { asking } from './setup-world.ts';
+import { createCli } from './world.ts';
 
 function repoWith(gates: string[]): string {
   const repo = withOrigin(scratchRepo());
@@ -133,4 +134,13 @@ test('guided init takes one path, in a git repo, in a terminal', async () => {
       ],
     }),
   ).rejects.toThrow('asks questions in a terminal');
+});
+
+test('init takes only a path, and needs a terminal', async () => {
+  const cli = createCli();
+  expect((await cli.run('init', cli.repo, '--gate', 'tests=true')).code).toBe(
+    2,
+  );
+  expect((await cli.run('init', '--into', 'web')).code).toBe(2);
+  expect((await cli.run('init')).err).toContain('asks questions in a terminal');
 });
