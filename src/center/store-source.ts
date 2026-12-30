@@ -40,7 +40,7 @@ function attempt(run: () => string): string {
 }
 
 export type SourceOptions = {
-  abandon?: (itemId: number, reason: string, deleteBranch: boolean) => string;
+  abandon?: (itemId: number, reason: string) => string;
   help?: () => string;
   isWorkerUp?: () => boolean;
   now?: () => Date;
@@ -149,9 +149,7 @@ function handlersFor(
   return {
     abandon: (action) =>
       abandon && action.kind === 'abandon'
-        ? attempt(() =>
-            abandon(action.itemId, action.text, action.deleteBranch),
-          )
+        ? attempt(() => abandon(action.itemId, action.text))
         : 'abandoning works only in the real command center',
     ...starters(store, workflow),
     brainstorm: (action): string => {

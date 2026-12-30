@@ -1,14 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { IgorError } from '../errors/index.ts';
 import { gitOutput } from '../git/index.ts';
-import {
-  createItem,
-  itemState,
-  move,
-  retry,
-  setAfter,
-  start,
-} from '../item/index.ts';
+import { createItem, itemState, move, retry, start } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import { openStore } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -16,7 +9,7 @@ import { advise } from './advise.ts';
 import { afterCommand } from './after.ts';
 import { bench } from './bench.ts';
 import type { Command, Ctx, Env, Io } from './ctx.ts';
-import { idOf, onItem, refuse, textOf, usage } from './ctx.ts';
+import { onItem, refuse, textOf, usage } from './ctx.ts';
 import { doctor } from './doctor.ts';
 import { hook } from './hook.ts';
 import { inbox } from './inbox.ts';
@@ -44,11 +37,9 @@ const usageLine = [
 ].join(' ');
 
 async function idea(ctx: Ctx): Promise<number> {
-  const isAfter = ctx.args[0] === '--after';
-  const after = isAfter ? idOf(ctx.args[1]) : undefined;
-  const text = await textOf(ctx, ctx.args.slice(isAfter ? 2 : 0));
-  if (text === '' || (isAfter && after === undefined)) {
-    return usage(ctx, 'idea [--after <id>] <text>');
+  const text = await textOf(ctx, ctx.args);
+  if (text === '' || ctx.args[0]?.startsWith('-')) {
+    return usage(ctx, 'idea <text>');
   }
   const repo = gitOutput(ctx.env.cwd, [
     'rev-parse',
@@ -58,15 +49,8 @@ async function idea(ctx: Ctx): Promise<number> {
   if (!project) {
     refuse('this repo is not registered; run igor init first');
   }
-  const id = ctx.store.transaction(() => {
-    const made = createItem(ctx.store, project.id, text);
-    if (after !== undefined) {
-      setAfter(ctx.store, workflow, made, after);
-    }
-    return made;
-  });
-  const note = after === undefined ? '' : ` (after #${after})`;
-  ctx.io.out(`#${id} ${itemState(ctx.store, workflow, id).title}${note}`);
+  const id = createItem(ctx.store, project.id, text);
+  ctx.io.out(`#${id} ${itemState(ctx.store, workflow, id).title}`);
   return 0;
 }
 
