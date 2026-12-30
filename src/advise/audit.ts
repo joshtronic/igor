@@ -136,3 +136,17 @@ export function runAudits(dir: string, deps = auditDeps()): Audit[] {
       };
     });
 }
+
+export function auditContext(audits: Audit[]): string {
+  return audits
+    .map(
+      (audit) =>
+        `## ${audit.argv.join(' ')} (${audit.status})\n\n`
+        + audit.output.slice(0, 20_000),
+    )
+    .join('\n\n');
+}
+
+export function auditedIds(audits: Audit[]): string[] {
+  return audits.flatMap((audit) => audit.advisories);
+}

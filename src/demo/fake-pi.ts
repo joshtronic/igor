@@ -22,6 +22,11 @@ const isReview = brief.startsWith('This run reviews');
 
 const isAdvice = brief.startsWith('This run advises');
 
+if (isAdvice && existsSync('.advise-crash')) {
+  console.error('the advisor fell over');
+  process.exit(1);
+}
+
 const opened = [
   ...context.matchAll(/^- #(\d+) at /gm),
 ].map((m) => Number(m[1]));
