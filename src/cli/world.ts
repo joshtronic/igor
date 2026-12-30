@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { move, settle } from '../item/index.ts';
-import { writeRules } from '../machine/index.ts';
+import { writeMode, writeRules } from '../machine/index.ts';
 import { openStore } from '../store/index.ts';
 import {
   fakeCurl,
@@ -16,6 +16,7 @@ import { changeWorkflow } from '../workflow/index.ts';
 import type { Detach } from './background.ts';
 import type { Env, Io } from './commands.ts';
 import { runCommand } from './commands.ts';
+import type { Ctx } from './ctx.ts';
 import type { Start } from './supervise.ts';
 
 export type Run = {
@@ -159,4 +160,21 @@ export async function work(cli: Cli, times: number): Promise<void> {
   for (let i = 0; i < times; i += 1) {
     expect((await cli.run('work', '--once')).code).toBe(0);
   }
+}
+
+export function serverCtx(isService: boolean, out: string[] = []): Ctx {
+  const root = mkdtempSync(join(tmpdir(), 'igor-server-'));
+  const configDir = join(root, 'config');
+  writeMode(configDir, 'server');
+  return {
+    args: [],
+    env: {
+      configDir,
+      isService,
+      cwd: root,
+      stateDir: join(root, 'state'),
+    },
+    io: io(out, out, 0),
+    store: openStore(join(root, 'state')),
+  };
 }
