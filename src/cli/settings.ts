@@ -1,6 +1,14 @@
-import { checkRules, readRules, writeRules } from '../machine/index.ts';
+import {
+  checkMode,
+  checkRules,
+  modes,
+  readMode,
+  readRules,
+  writeMode,
+  writeRules,
+} from '../machine/index.ts';
 import type { Ctx } from './ctx.ts';
-import { usage } from './ctx.ts';
+import { refuse, usage } from './ctx.ts';
 
 type Setting<T extends string> = {
   check: (value: unknown) => T;
@@ -8,6 +16,7 @@ type Setting<T extends string> = {
   name: string;
   read: (configDir: string) => T;
   write: (configDir: string, value: T) => void;
+  allow?: (ctx: Ctx, value: T) => string | undefined;
 };
 
 function settingCommand<T extends string>(
@@ -22,7 +31,12 @@ function settingCommand<T extends string>(
       ctx.io.out(setting.read(ctx.env.configDir));
       return 0;
     }
-    setting.write(ctx.env.configDir, setting.check(value));
+    const chosen = setting.check(value);
+    const refused = setting.allow?.(ctx, chosen);
+    if (refused !== undefined) {
+      refuse(refused);
+    }
+    setting.write(ctx.env.configDir, chosen);
     ctx.io.out(`${setting.name}: ${value}`);
     return 0;
   };
@@ -37,4 +51,17 @@ export const rules = settingCommand({
   name: 'rules',
   read: readRules,
   write: writeRules,
+});
+
+export const mode = settingCommand({
+  allow: (ctx, value) =>
+    value === 'server' && (ctx.env.platform ?? process.platform) === 'darwin'
+      ? 'server mode runs Igor under systemd, which macOS does not have; '
+        + 'a Mac runs Igor in personal mode'
+      : undefined,
+  check: checkMode,
+  choices: modes,
+  name: 'mode',
+  read: readMode,
+  write: writeMode,
 });
