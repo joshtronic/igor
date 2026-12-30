@@ -89,6 +89,12 @@ config's, the config has no tests gate and no `noTests`, or AGENTS.md is
 over 200 lines; an item notes the same warnings once in `igor show` when
 it starts.
 
+When `igor init` or onboarding checks the gates, a tests gate that
+passes runs again with a failing test Igor adds next to the repo's
+first JS/TS test file (`*.test.*`, `*.spec.*`) or PHP test
+(`tests/…Test.php`), outside `node_modules` and `vendor`. A tests gate
+that still passes does not run the tests, and nothing is registered.
+
 For a change that spans repos, register each one, adding the others
 with `igor init [path] --into <project>`. An item in any of them then
 builds in all of them at once, runs each repo's gates, opens a PR in
