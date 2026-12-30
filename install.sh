@@ -3,7 +3,19 @@
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)"
 # IGOR_VERSION picks a release tag; IGOR_ARCHIVE a source archive URL;
 # It installs pi with npm, into ~/.local, when pi is missing.
+# --server (Linux) also sets igor mode server and runs `igor work` as the
+# systemd user service igor.
 set -euo pipefail
+
+server=
+case "${1:-}" in
+'') ;;
+--server) server=1 ;;
+*)
+  printf 'usage: install.sh [--server]\n' >&2
+  exit 2
+  ;;
+esac
 
 repo=joshtronic/igor
 releases=${XDG_DATA_HOME:-$HOME/.local/share}/igor/releases
@@ -19,6 +31,11 @@ for tool in curl gh git tar tmux; do
   command -v "$tool" >/dev/null || missing="$missing $tool"
 done
 [ -z "$missing" ] || fail "install these first:$missing"
+if [ -n "$server" ]; then
+  [ "$(uname -s)" = Linux ] ||
+    fail 'a server install needs Linux and systemd; a Mac runs Igor in personal mode'
+  command -v systemctl >/dev/null || fail 'a server install needs systemctl'
+fi
 
 if ! command -v bun >/dev/null && [ ! -x "$HOME/.bun/bin/bun" ]; then
   echo 'Installing Bun…'
@@ -38,7 +55,13 @@ trap 'rm -rf "$tmp"' EXIT
 curl -fsSL "$archive" | tar xz -C "$tmp" --strip-components 1
 
 dir=$releases/$version
-rm -rf "$releases"
+# keep the release the igor command runs now, for a rollback; drop the rest
+previous=$(sed -n 's|^exec "[^"]*" "\(.*\)/src/cli/main.ts".*|\1|p' "$bin/igor" 2>/dev/null || true)
+for old in "$releases"/*; do
+  [ -d "$old" ] && [ "$old" != "$previous" ] || continue
+  rm -rf "$old"
+done
+rm -rf "$dir"
 mkdir -p "$dir" "$bin"
 cp -R "$tmp/src" "$tmp/package.json" "$tmp/tsconfig.json" "$dir/"
 cat >"$bin/igor" <<EOF
@@ -58,6 +81,30 @@ case ":$PATH:" in
 *":$bin:"*) ;;
 *) echo "Add $bin to your PATH." ;;
 esac
+
+if [ -n "$server" ]; then
+  units=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+  mkdir -p "$units"
+  cat >"$units/igor.service" <<EOF
+[Unit]
+Description=Igor
+After=network-online.target
+
+[Service]
+ExecStart=$bin/igor work
+Restart=always
+RestartSec=10
+Environment=PATH=$bin:$(dirname "$bun_bin"):/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=default.target
+EOF
+  "$bin/igor" mode server
+  systemctl --user daemon-reload
+  systemctl --user enable igor.service
+  systemctl --user restart igor.service
+  echo 'Igor runs as the igor service: systemctl --user status igor'
+fi
 
 echo 'Checking this machine…'
 PATH="$bin:$PATH" "$bin/igor" doctor || echo 'Fix each ❌ line above, then run igor doctor again.'
