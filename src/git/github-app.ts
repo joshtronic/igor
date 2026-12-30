@@ -189,6 +189,19 @@ export function forgeEnv(
   return appEnv(dir, (app, owner) => tokenVars(tokenOf(app, owner, now)));
 }
 
+export function ownerEnv(
+  owner: string,
+  now = new Date(),
+): Record<string, string | undefined> {
+  const { app } = state;
+  return app
+    ? {
+        ...withoutGitVars(),
+        ...tokenVars(tokenOf(app, owner.toLowerCase(), now)),
+      }
+    : withoutGitVars();
+}
+
 export type Signed =
   | {
       env: Record<string, string | undefined>;

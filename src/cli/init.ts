@@ -1,4 +1,7 @@
-import { gitOutput } from '../git/index.ts';
+import { existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Named } from '../git/index.ts';
+import { cloneRepo, gitOutput, namedRepo } from '../git/index.ts';
 import type { Project } from '../store/index.ts';
 import type { Ctx } from './ctx.ts';
 import { refuse, usage } from './ctx.ts';
@@ -35,17 +38,60 @@ async function group(deps: RegisterDeps, project: Project): Promise<void> {
   }
 }
 
+function cloned(ctx: Ctx, named: Named): string {
+  const dest = join(ctx.env.reposDir ?? '', named.owner, named.name);
+  if (existsSync(dest)) {
+    refuse(`${dest} is there already; igor init ${dest} registers it`);
+  }
+  ctx.io.out(`Cloning ${named.owner}/${named.name} into ${dest}…`);
+  const failed = cloneRepo(named, dest, ctx.env.githubUrl);
+  if (failed !== undefined) {
+    refuse(`could not clone ${named.owner}/${named.name}: ${failed}`);
+  }
+  return dest;
+}
+
+function dropClone(deps: RegisterDeps, repo: string): void {
+  rmSync(repo, {
+    force: true,
+    recursive: true,
+  });
+  deps.out(`removed the clone at ${repo}`);
+}
+
+async function registered(
+  deps: RegisterDeps,
+  repo: string,
+  isClone: boolean,
+): Promise<Project | undefined> {
+  if (!isClone) {
+    return await register(deps, repo);
+  }
+  try {
+    const project = await register(deps, repo, 'github');
+    if (!project) {
+      dropClone(deps, repo);
+    }
+    return project;
+  } catch (error) {
+    dropClone(deps, repo);
+    throw error;
+  }
+}
+
 export async function init(ctx: Ctx): Promise<number> {
   const [path = ctx.env.cwd, ...rest] = ctx.args;
   if (rest.length > 0 || path.startsWith('-')) {
-    return usage(ctx, 'init [path]');
+    return usage(ctx, 'init [path | owner/repo]');
   }
   const ask = ctx.io.ask ?? refuse('igor init asks questions in a terminal');
-  const repo =
-    gitOutput(path, [
-      'rev-parse',
-      '--show-toplevel',
-    ])?.trim() || refuse(`not a git repository: ${path}`);
+  const named = existsSync(path) ? undefined : namedRepo(path);
+  const repo = named
+    ? cloned(ctx, named)
+    : gitOutput(path, [
+        'rev-parse',
+        '--show-toplevel',
+      ])?.trim() || refuse(`not a git repository: ${path}`);
   const deps: RegisterDeps = {
     ask,
     configDir: ctx.env.configDir,
@@ -55,7 +101,7 @@ export async function init(ctx: Ctx): Promise<number> {
     stateDir: ctx.env.stateDir,
     store: ctx.store,
   };
-  const project = await register(deps, repo);
+  const project = await registered(deps, repo, named !== undefined);
   if (!project) {
     return 1;
   }
