@@ -38,7 +38,7 @@ async function offer(
   cwd: string,
   answers: string[],
   deps = depsFor(cwd, [
-    gatesPlan('lint: true'),
+    gatesPlan('lint: true', 'tests: true'),
   ]),
 ): Promise<Talk> {
   const talk: Talk = {
@@ -97,7 +97,7 @@ test('no leaves the repo unregistered', async () => {
 test('enter takes the forge, then the gates the session found', async () => {
   const repo = githubRepo();
   const deps = depsFor(repo, [
-    gatesPlan('lint: true'),
+    gatesPlan('lint: true', 'tests: true'),
   ]);
   writeRules(deps.configDir, 'repo');
   const talk = await offer(
@@ -122,6 +122,7 @@ test('enter takes the forge, then the gates the session found', async () => {
   ]);
   expect(readConfig(repo).gates.map((gate) => gate.name)).toEqual([
     'lint',
+    'tests',
   ]);
   expect(talk.said.at(-1)).toBe(
     `registered ${basename(repo)} (${repo}); `
@@ -144,6 +145,7 @@ test('a repo whose AGENTS.md has gates skips the session', async () => {
   const repo = githubRepo();
   writeAgents(repo, [
     'lint: true',
+    'tests: true',
   ]);
   const talk = await offer(
     repo,
@@ -160,7 +162,7 @@ test('a repo whose AGENTS.md has gates skips the session', async () => {
 test('a machine keeps the rules out of the repo by default', async () => {
   const repo = githubRepo();
   const deps = depsFor(repo, [
-    gatesPlan('lint: true'),
+    gatesPlan('lint: true', 'tests: true'),
   ]);
   const talk = await offer(
     repo,

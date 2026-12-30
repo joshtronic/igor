@@ -23,7 +23,7 @@ test('an unknown rules home is refused', async () => {
 test('on a local machine init writes nothing into the repo', async () => {
   const cli = createCli();
   await cli.run('rules', 'local');
-  await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'lint=true');
+  await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
   const home = join(cli.configDir, 'projects', basename(cli.repo));
   expect(existsSync(join(home, 'config.json'))).toBe(true);
   expect(existsSync(join(home, 'AGENTS.md'))).toBe(false);
@@ -40,6 +40,8 @@ test('init --rules repo overrides a local machine', async () => {
     'github',
     '--rules',
     'repo',
+    '--gate',
+    'tests=true',
   ];
   await cli.run(...args);
   expect(existsSync(join(cli.repo, '.igor', 'config.json'))).toBe(true);
