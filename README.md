@@ -95,7 +95,10 @@ anything missing.
 `igor init [path | owner/repo]` registers a repo. Given `owner/repo`
 or a GitHub URL, it first clones the repo into
 `~/.local/share/igor/repos/<owner>/<repo>` with the App's token, and
-removes the clone if the repo isn't registered in the end. Given a
+removes the clone if the repo isn't registered in the end. Run
+outside a repo with no argument, it lists the repos the App is
+installed on that aren't registered yet, and clones the one you pick.
+Given a
 path, it asks which forge the repo is on. Either way it starts from
 the gates in AGENTS.md (`install`, `fast`, `run`, `lint`, `types`,
 `tests`: one command each) and runs them on main; nothing is

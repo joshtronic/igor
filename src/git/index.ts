@@ -15,7 +15,12 @@ import {
 
 export { addedLines } from './added-lines.ts';
 export type { AppCheck } from './app-check.ts';
-export { appPermissions, checkApp, newAppLink } from './app-check.ts';
+export {
+  appPermissions,
+  appRepos,
+  checkApp,
+  newAppLink,
+} from './app-check.ts';
 export type { Callers } from './callers.ts';
 export { callersIn, changedFunctions } from './callers.ts';
 export type { Named } from './clone.ts';

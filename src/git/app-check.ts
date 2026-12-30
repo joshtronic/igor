@@ -76,3 +76,26 @@ export function checkApp(app: GithubApp, now = new Date()): AppCheck {
     settings: settingsOf(info, slug),
   };
 }
+
+function idsOf(list: unknown): number[] {
+  return (Array.isArray(list) ? list : [])
+    .filter(isRecord)
+    .map((i) => Number(i.id))
+    .filter((id) => id > 0);
+}
+
+export function appRepos(app: GithubApp, now = new Date()): string[] {
+  const jwt = jwtOf(app.id, readFileSync(app.key, 'utf8'), now);
+  const ids = idsOf(call(app, jwt, '/app/installations?per_page=100'));
+  return ids.flatMap((id) => {
+    const made = call(app, jwt, `/app/installations/${id}/access_tokens`);
+    const token = isRecord(made) ? textOf(made.token) : '';
+    const got = call(app, token, '/installation/repositories?per_page=100');
+    const repos =
+      isRecord(got) && Array.isArray(got.repositories) ? got.repositories : [];
+    return repos
+      .filter(isRecord)
+      .map((repo) => textOf(repo.full_name))
+      .filter((name) => name !== '');
+  });
+}

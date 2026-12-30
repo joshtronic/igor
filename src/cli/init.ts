@@ -1,12 +1,19 @@
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Named } from '../git/index.ts';
-import { cloneRepo, gitOutput, namedRepo } from '../git/index.ts';
+import {
+  appRepos,
+  cloneRepo,
+  gitOutput,
+  namedRepo,
+  originKey,
+} from '../git/index.ts';
+import { readGithubApp } from '../machine/index.ts';
 import type { Project } from '../store/index.ts';
 import type { Ctx } from './ctx.ts';
 import { refuse, usage } from './ctx.ts';
 import type { RegisterDeps } from './register.ts';
-import { pick, register } from './register.ts';
+import { originAt, pick, register } from './register.ts';
 
 function isGrouped(deps: RegisterDeps, project: Project): boolean {
   return (
@@ -79,28 +86,76 @@ async function registered(
   }
 }
 
+function topOf(path: string): string | undefined {
+  return gitOutput(path, [
+    'rev-parse',
+    '--show-toplevel',
+  ])?.trim();
+}
+
+async function picked(ctx: Ctx, deps: RegisterDeps): Promise<Named> {
+  const app =
+    readGithubApp(ctx.env.configDir)
+    ?? refuse(
+      `not a git repository: ${ctx.env.cwd}; `
+        + 'igor init owner/repo clones one',
+    );
+  const taken = ctx.store.projects().map((p) => originAt(p.path));
+  const free = appRepos({
+    ...app,
+    curl: ctx.env.curlBin,
+  }).filter(
+    (name) =>
+      !(
+        taken.includes(originKey(name))
+        || existsSync(join(ctx.env.reposDir ?? '', name))
+      ),
+  );
+  if (free.length === 0) {
+    refuse('every repo the GitHub App is installed on is registered');
+  }
+  const index = await pick(
+    deps,
+    'Clone and register which repo?',
+    free,
+    undefined,
+  );
+  return namedRepo(free[index] ?? '') ?? refuse('GitHub named no repo');
+}
+
+async function targetOf(
+  ctx: Ctx,
+  deps: RegisterDeps,
+  given: string | undefined,
+): Promise<Named | undefined> {
+  const path = given ?? ctx.env.cwd;
+  if (given === undefined && topOf(path) === undefined) {
+    return await picked(ctx, deps);
+  }
+  return existsSync(path) ? undefined : namedRepo(path);
+}
+
 export async function init(ctx: Ctx): Promise<number> {
-  const [path = ctx.env.cwd, ...rest] = ctx.args;
-  if (rest.length > 0 || path.startsWith('-')) {
+  const [given, ...rest] = ctx.args;
+  if (rest.length > 0 || given?.startsWith('-')) {
     return usage(ctx, 'init [path | owner/repo]');
   }
   const ask = ctx.io.ask ?? refuse('igor init asks questions in a terminal');
-  const named = existsSync(path) ? undefined : namedRepo(path);
-  const repo = named
-    ? cloned(ctx, named)
-    : gitOutput(path, [
-        'rev-parse',
-        '--show-toplevel',
-      ])?.trim() || refuse(`not a git repository: ${path}`);
   const deps: RegisterDeps = {
     ask,
     configDir: ctx.env.configDir,
-    cwd: repo,
+    cwd: ctx.env.cwd,
     out: ctx.io.out,
     piBin: ctx.env.piBin,
     stateDir: ctx.env.stateDir,
     store: ctx.store,
   };
+  const path = given ?? ctx.env.cwd;
+  const named = await targetOf(ctx, deps, given);
+  const repo = named
+    ? cloned(ctx, named)
+    : topOf(path) || refuse(`not a git repository: ${path}`);
+  deps.cwd = repo;
   const project = await registered(deps, repo, named !== undefined);
   if (!project) {
     return 1;

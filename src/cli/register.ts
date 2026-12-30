@@ -91,7 +91,7 @@ function hasGoodGates(deps: RegisterDeps, repo: string, gates: Gates): boolean {
   return false;
 }
 
-function originAt(repo: string): string {
+export function originAt(repo: string): string {
   return originKey(
     gitOutput(repo, [
       'remote',
