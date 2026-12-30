@@ -9,8 +9,10 @@ export type Env = {
   stateDir: string;
   curlBin?: string;
   ghBin?: string;
+  isService?: boolean;
   piAgentDir?: string;
   piBin?: string;
+  platform?: string;
 };
 
 export type Io = {
