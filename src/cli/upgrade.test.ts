@@ -131,23 +131,12 @@ test('an upgrade by hand on a server restarts the service', () => {
   expect(service.calls).not.toContain('systemctl');
 });
 
-test('upgrade takes no arguments, and runs real commands', () => {
-  const out: string[] = [];
-  const ctx = serverCtx(false, out);
-  expect(
-    upgradeCommand(
-      {
-        ...ctx,
-        args: [
-          'now',
-        ],
-      },
-      fake(fresh).run,
-    ),
-  ).toBe(2);
-  expect(out).toEqual([
-    'usage: igor upgrade',
-  ]);
+test('upgrade takes no arguments, and runs real commands', async () => {
+  expect(await createCli().run('upgrade', 'now')).toEqual({
+    code: 2,
+    err: 'usage: igor upgrade',
+    out: '',
+  });
   expect(
     spawned([
       'sh',
@@ -157,14 +146,5 @@ test('upgrade takes no arguments, and runs real commands', () => {
   ).toEqual({
     code: 3,
     out: 'out\nerr\n',
-  });
-});
-
-test('igor upgrade is a command', async () => {
-  const ran = await createCli().run('upgrade', 'now');
-  expect(ran).toEqual({
-    code: 2,
-    err: 'usage: igor upgrade',
-    out: '',
   });
 });
