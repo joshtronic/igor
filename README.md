@@ -4,130 +4,136 @@
 >
 > — Igor, *Young Frankenstein* (1974)
 
+Igor takes an idea for one of your repos, builds it with a coding
+agent, runs the repo's gates, and opens a PR for you to approve.
+
 ## Install
 
-macOS, with Homebrew:
+### Requirements
+
+- macOS or Linux, with `curl`, `git`, `tar` and `tmux`
+- [`gh`](https://cli.github.com), signed in, or a GitHub App (see
+  [GitHub](#github))
+- Node 22.19+, for [pi](https://pi.dev), which runs the agents; on
+  Linux, bubblewrap for pi's sandbox
+- A model provider pi can sign in to
+
+### macOS
 
 ```sh
 brew install joshtronic/tap/igor
 ```
 
-Linux or macOS, without it (needs `curl`, `gh`, `git`, `tar` and `tmux`;
-installs Bun, and pi with npm into `~/.local`, when they're missing).
-Run it again, or `igor upgrade`, to upgrade:
+### Linux, or macOS without Homebrew
 
 ```sh
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)"
 ```
 
-A machine runs Igor in personal mode, interactively, until `igor mode
-server` says it is a server: a Linux user account kept for Igor. macOS
-stays in personal mode.
+The installer puts Igor in `~/.local`, installs Bun and pi when they
+are missing, and runs `igor doctor` last.
 
-On a server, install with `--server` as that account:
+### Server
+
+On Linux, a user account kept for Igor can run it as a service:
 
 ```sh
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)" install --server
 ```
 
-It sets `igor mode server`, writes the systemd user unit
-`~/.config/systemd/user/igor.service` running `igor work` (restarted
-whenever it stops), enables it and restarts it. `systemctl --user
-status igor` shows it and `journalctl --user -u igor` its log; the
-account needs lingering on to run while logged out. On a server, plain
-`igor work` and `igor worker start` refuse to run beside the service,
-and `igor doctor` checks that the service is enabled and running and
-the account lingers.
+- Sets `igor mode server` and installs the systemd user unit
+  `~/.config/systemd/user/igor.service`, which runs `igor work` and
+  restarts it whenever it stops.
+- `systemctl --user status igor` shows it; `journalctl --user -u igor`
+  shows its log.
+- The account needs lingering on (`loginctl enable-linger`) to run
+  while logged out; `igor doctor` checks it.
+- Plain `igor work` and `igor worker start` refuse to run beside the
+  service.
 
-`igor upgrade` installs the latest release when it is newer, runs
-`igor doctor` on it and goes back to the release before when doctor
-fails; on a server it then restarts the service. A Homebrew install
-upgrades with `brew upgrade igor`.
+macOS always runs in personal mode, interactively.
 
-While workers run, Igor checks for a new release every 10 minutes with
-`gh`. On a personal machine it says so once. On a server the workers
-stop between steps, `igor upgrade` runs once they are idle, and the
-service restarts on the new release; when the upgrade fails, the
-workers carry on and Igor waits for the next release.
+### Upgrading
 
-`igor doctor` checks the machine and prints the command for anything
-missing; the installer runs it last. Igor runs its agents through
-[pi](https://pi.dev), which needs Node 22.19+ and, on Linux, bubblewrap
-for its sandbox. `igor model <build|review|session> <provider/model>`
-picks the model for each role on the machine (`default` goes back to
-pi's own); any model pi can reach works. `igor doctor` checks that pi
-is signed in for each model Igor uses (`pi auth login <provider>
---no-browser` signs in on a server), and a subscription allowance that
-runs out holds items until it resets.
+`igor upgrade`, or run the installer again; `brew upgrade igor` for a
+Homebrew install. An upgrade that fails `igor doctor` goes back to the
+release before.
 
-The `advise` role is for the security and dependency advisor. Its model
-must be an OpenRouter one, and `igor doctor` fails until pi's
-`models.json` sends OpenRouter to its US-only endpoint with fallbacks
-off, data collection denied and zero data retention; it prints the JSON
-to add. Igor never writes that file.
+While workers run, Igor checks for a new release every 10 minutes. A
+personal machine says so once. A server stops its workers between
+steps, upgrades, and restarts the service on the new release.
 
-A build or review on an OpenRouter model checks the same routing, and
-that the key has a spending limit with money left, before it starts. A
-spent key holds the item for an hour; anything else stops it with the
-fix.
-A planning session or onboarding on an OpenRouter session model makes
-the same checks and does not open until they pass.
-`igor doctor` checks the routing for each role on OpenRouter, and the
-key once.
+## Setup
 
-`igor advise <project>` runs the advisor once, read-only. It checks the
-routing and that the OpenRouter key has a spending limit with money
-left, runs the package audit for each lockfile (bun, npm, composer),
-then asks the advise model to read the code with pi's read, grep, find
-and ls tools only. The report goes to `advice/<project>-<date>.md` in
-Igor's state folder, with confirmed findings apart from suspected ones;
-an advisory ID the audits did not report is removed and listed.
+### Models
 
-Igor works on GitHub as `gh` is signed in, unless the machine has a
-GitHub App: download the App's private key, `chmod 600` it, and run
-`igor github-app <App ID> <key file>`. Igor then makes the App's
-1-hour tokens itself, for whichever owner the App is installed on, and
-commits as `<app>[bot]`.
+`igor model <role> <provider/model>` picks a model for each role:
+`build`, `review`, `session` and `advise`. Any model pi can reach works;
+`default` goes back to pi's own. `pi auth login <provider> --no-browser`
+signs pi in on a server. A subscription that runs out holds items until
+it resets.
 
-To compare models on a registered repo, `igor bench mine` picks its
-latest merged feat and fix PRs that have tests, `igor bench run
-[--model <provider/model>]` builds each one again from
-its spec and grades it with the PR's own tests, and `igor bench` prints
-the scores.
+On OpenRouter, Igor refuses to run until pi's `models.json` sends
+OpenRouter to its US-only endpoint with fallbacks off, data collection
+denied and zero data retention, and the key has a spending limit with
+money left. `igor doctor` prints the JSON to add; Igor never writes that
+file. The `advise` role must be on OpenRouter.
 
-`igor stats [--days <n>] [--project <name>]` reads the last week (or
-`n` days) of Igor's own records: how many items merged without going
-back, who sent work back, the builds and tokens per merged item, how
-long items waited on you, which runs stopped on a usage limit, a
-sign-in, a missing model or an outage, what the runs cost by provider
-(as pi counts it), how each build model did (its
-runs and how many of the items it last built merged first time), and
-your latest push-back notes. Past 7 days it adds a line per week.
+### GitHub
 
-A project's gates (`install`, `fast`, `run`, `lint`, `types`, `tests`:
-one command each) live in Igor's config for it:
-`~/.config/igor/projects/<name>/config.json`, or the repo's
-`.igor/config.json` after `igor rules repo`. Igor runs only those, and
-never writes AGENTS.md: when a project is registered, gates already in
-its AGENTS.md are the starting ones. A project registered before reads
-AGENTS.md's gates until `igor init <path>` copies them in. A project
-needs a `tests` gate: `igor init` refuses one without, unless
-`--no-tests` is given, which the config keeps as `"noTests": true`, and
-onboarding asks before registering gates that run no tests. `igor
-doctor` warns, without failing, when AGENTS.md's gates differ from the
-config's, the config has no tests gate and no `noTests`, or AGENTS.md is
-over 200 lines; an item notes the same warnings once in `igor show` when
-it starts.
+Igor uses `gh`'s sign-in unless the machine has a GitHub App. With an
+App, download its private key, `chmod 600` it, and run `igor github-app
+<App ID> <key file>`. Igor then makes the App's 1-hour tokens itself
+and commits as `<app>[bot]`, so you can approve its PRs.
 
-When `igor init` or onboarding checks the gates, a tests gate that
-passes runs again with a failing test Igor adds next to the repo's
-first JS/TS test file (`*.test.*`, `*.spec.*`) or PHP test
-(`tests/…Test.php`), outside `node_modules` and `vendor`. A tests gate
-that still passes does not run the tests, and nothing is registered.
+### Projects
 
-For a change that spans repos, register each one, adding the others
-with `igor init [path] --into <project>`. An item in any of them then
-builds in all of them at once, runs each repo's gates, opens a PR in
-each repo it changed, and ships those PRs together once you approve.
+`igor init [path] --gate <role>=<command>` registers a repo. The gates
+(`install`, `fast`, `run`, `lint`, `types`, `tests`) are one command
+each and live in `~/.config/igor/projects/<name>/config.json`, or the
+repo's `.igor/config.json` with `--rules repo`. Gates in the repo's
+AGENTS.md are the starting ones; Igor never writes AGENTS.md.
+
+- A `tests` gate is required unless you pass `--no-tests`.
+- Before registering, Igor runs each gate. It also adds a failing test
+  next to the repo's first JS/TS or PHP test and runs the tests gate
+  again; a gate that still passes isn't running the tests.
+- `--into <project>` joins a repo to another project. An item then
+  builds across all of its repos and ships their PRs together.
+
+## Usage
+
+| Command | What it does |
+| --- | --- |
+| `igor` | Opens the board in tmux and starts the background worker |
+| `igor demo` | Opens the board on a throwaway demo |
+| `igor init [path]` | Registers a repo and its gates |
+| `igor idea [--after <id>] <text>` | Adds an item |
+| `igor after <id> <other id>` | Makes an item wait for another |
+| `igor inbox [-p <projects>]` | Lists the items waiting on you |
+| `igor show <id>` | Shows an item's step, history and artifacts |
+| `igor approve <id>` | Approves the spec or PR an item waits on |
+| `igor go <id>` | Starts an approved item |
+| `igor push <id> <note>` | Sends an item back with a note |
+| `igor retry <id> <reason>` | Retries a stuck item |
+| `igor shelve <id> <reason>` | Pauses an item |
+| `igor resume <id>` | Picks a shelved item back up |
+| `igor abandon <id> <reason>` | Drops an item; `--delete-branch` drops its branch too |
+| `igor restore <id>` | Brings an abandoned item back |
+| `igor watch <id>` | Follows the log of an item's run |
+| `igor work [--project <name>] [--once]` | Runs the work in the foreground |
+| `igor worker [start \| stop]` | Shows, starts or stops the background worker |
+| `igor doctor` | Checks the machine and projects and prints the fixes |
+| `igor model [<role>] [<provider/model>]` | Shows or sets each role's model |
+| `igor mode [personal \| server]` | Shows or sets the machine's mode |
+| `igor rules [repo \| local]` | Shows or sets where new projects keep their config |
+| `igor github-app [<App ID> <key>]` | Shows or sets the GitHub App |
+| `igor advise <project>` | Runs the security and dependency advisor, read-only |
+| `igor bench [mine \| run]` | Rebuilds past PRs to compare models, and scores them |
+| `igor stats [--days <n>] [--project <name>]` | Reports merges, costs and waits |
+| `igor upgrade` | Installs the latest release |
+| `igor version` | Prints the version |
+
+## License
 
 GPL-3.0.
