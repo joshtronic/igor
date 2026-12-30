@@ -77,10 +77,12 @@ Igor's state folder, with confirmed findings apart from suspected ones;
 an advisory ID the audits did not report is removed and listed.
 
 Igor works on GitHub as `gh` is signed in, unless the machine has a
-GitHub App: download the App's private key, `chmod 600` it, and run
-`igor github-app <App ID> <key file>`. Igor then makes the App's
-1-hour tokens itself, for whichever owner the App is installed on, and
-commits as `<app>[bot]`.
+GitHub App: `igor setup` asks for the App's ID and has you paste its
+private key, which it keeps in Igor's config folder, readable by you
+only. It checks that the App signs in, has the access Igor needs and is
+installed somewhere. Igor then makes the App's 1-hour tokens itself,
+for whichever owner the App is installed on, and commits as
+`<app>[bot]`.
 
 To compare models on a registered repo, `igor bench mine` picks its
 latest merged feat and fix PRs that have tests, `igor bench run

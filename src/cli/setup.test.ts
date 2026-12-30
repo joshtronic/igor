@@ -170,3 +170,10 @@ test('setup takes no options and needs a terminal', async () => {
   expect((await cli.run('setup', 'now')).code).toBe(2);
   expect((await cli.run('setup')).err).toContain('run it in a terminal');
 });
+
+test('setup is the one way to add a GitHub App', async () => {
+  const cli = createCli();
+  const ran = await cli.run('github-app', '123', 'app.pem');
+  expect(ran.code).toBe(2);
+  expect(ran.err).toContain('| setup |');
+});
