@@ -43,7 +43,8 @@
 
 ## Gates
 
-Igor runs these; one `role: command` per line.
+Check every change with these; one `role: command` per line. `{files}`
+stands for the files you changed.
 
 ```gates
 install: bun install --frozen-lockfile
