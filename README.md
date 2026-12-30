@@ -71,6 +71,9 @@ one command each) live in Igor's config for it: `.igor/config.json`, or
 machine. Igor runs only those. It also writes them into AGENTS.md, with
 no mention of Igor, for any agent working there. A project registered
 before reads AGENTS.md's gates until `igor init <path>` copies them in.
+`igor doctor` warns, without failing, when AGENTS.md's gates differ from
+the config's or AGENTS.md is over 200 lines; an item notes the same
+warnings once in `igor show` when it starts.
 
 For a change that spans repos, register each one, adding the others
 with `igor init [path] --into <project>`. An item in any of them then

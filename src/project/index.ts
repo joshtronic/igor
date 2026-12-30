@@ -254,3 +254,4 @@ export { homeOf } from './home.ts';
 export { localRules } from './local-rules.ts';
 export type { Verified } from './verify.ts';
 export { verifiedLines, verifyGates } from './verify.ts';
+export { projectWarnings } from './warnings.ts';
