@@ -37,6 +37,7 @@ import { mode, rules } from './settings.ts';
 import { showItem } from './show.ts';
 import { stats } from './stats.ts';
 import { stopCommands } from './stop.ts';
+import { upgradeCommand } from './upgrade-command.ts';
 import { versionCommands } from './version.ts';
 import { watch } from './watch.ts';
 import { work } from './work.ts';
@@ -49,7 +50,8 @@ const workflow = changeWorkflow;
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker | bench |',
-  'advise | doctor | github-app | mode | model | rules | stats | version]',
+  'advise | doctor | github-app | mode | model | rules | stats | upgrade |',
+  'version]',
 ].join(' ');
 
 const initUsage =
@@ -207,6 +209,7 @@ const commands: Record<string, Command> = {
   stats,
   watch,
   work,
+  upgrade: (ctx) => upgradeCommand(ctx),
   ...stopCommands,
   ...versionCommands,
   after: afterCommand,

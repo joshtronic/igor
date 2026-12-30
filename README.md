@@ -14,7 +14,7 @@ brew install joshtronic/tap/igor
 
 Linux or macOS, without it (needs `curl`, `gh`, `git`, `tar` and `tmux`;
 installs Bun, and pi with npm into `~/.local`, when they're missing).
-Run it again to upgrade:
+Run it again, or `igor upgrade`, to upgrade:
 
 ```sh
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)"
@@ -38,6 +38,11 @@ account needs lingering on to run while logged out. On a server, plain
 `igor work` and `igor worker start` refuse to run beside the service,
 and `igor doctor` checks that the service is enabled and running and
 the account lingers.
+
+`igor upgrade` installs the latest release when it is newer, runs
+`igor doctor` on it and goes back to the release before when doctor
+fails; on a server it then restarts the service. A Homebrew install
+upgrades with `brew upgrade igor`.
 
 `igor doctor` checks the machine and prints the command for anything
 missing; the installer runs it last. Igor runs its agents through
