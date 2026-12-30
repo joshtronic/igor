@@ -14,22 +14,10 @@ function deps(ctx: Ctx): Parameters<typeof abandonItem>[0] {
   };
 }
 
-async function abandonCommand(ctx: Ctx): Promise<number> {
-  const flag = '--delete-branch';
-  const words = ctx.args.filter((a) => a !== flag);
-  return await onItem(
-    'abandon <id> <reason> [--delete-branch]',
-    'args',
-    (_, id, reason) =>
-      abandonItem(deps(ctx), id, reason, ctx.args.includes(flag)),
-  )({
-    ...ctx,
-    args: words,
-  });
-}
-
 export const stopCommands: Record<string, Command> = {
-  abandon: abandonCommand,
+  abandon: onItem('abandon <id> <reason>', 'args', (c, id, reason) =>
+    abandonItem(deps(c), id, reason),
+  ),
   restore: onItem('restore <id>', 'none', (c, id) => restoreItem(deps(c), id)),
   resume: onItem(
     'resume <id>',

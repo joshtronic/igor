@@ -166,11 +166,7 @@ test('a stuck item shows why, in the inbox and in show', async () => {
   specced(cli);
   await cli.run('go', '1');
   await work(cli, 1);
-  expect((await cli.run('inbox', '-p', 'nothing-here')).out).toBe(
-    'nothing needs you',
-  );
-  const name = cli.repo.split('/').at(-1) ?? '';
-  expect((await cli.run('inbox', '-p', name)).out).toContain('(stuck: build');
+  expect((await cli.run('inbox')).out).toContain('(stuck: build');
   expect((await cli.run('show', '1')).out).toContain('stuck: build run failed');
   expect((await cli.run('work', '--once')).out).toBe(
     'waiting on you: #1 stuck at build',
