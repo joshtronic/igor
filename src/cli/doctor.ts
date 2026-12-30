@@ -11,6 +11,7 @@ import { crashFindings } from './crashes.ts';
 import type { Ctx } from './ctx.ts';
 import { openRouterFindings } from './doctor-openrouter.ts';
 import { projectFindings } from './doctor-projects.ts';
+import { serverFindings } from './server.ts';
 
 export type Probe = {
   exists: (path: string) => boolean;
@@ -240,6 +241,7 @@ export function doctor(ctx: Ctx, probe: Probe = realProbe): number {
   const found = [
     ...findings(probe, ctx.env.configDir),
     ...crashFindings(ctx.env.stateDir),
+    ...serverFindings(probe.run, ctx.env.configDir),
     ...projectFindings(ctx),
   ];
   for (const finding of found) {
