@@ -138,7 +138,10 @@ if (command !== undefined && commandNames.includes(command)) {
       };
     },
     stdin: (): Promise<string> => Bun.stdin.text(),
-    ...(command === 'setup'
+    ...([
+      'init',
+      'setup',
+    ].includes(command ?? '')
       ? {
           ask: terminalAsk(),
         }
