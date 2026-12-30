@@ -34,7 +34,10 @@ It sets `igor mode server`, writes the systemd user unit
 `~/.config/systemd/user/igor.service` running `igor work` (restarted
 whenever it stops), enables it and restarts it. `systemctl --user
 status igor` shows it and `journalctl --user -u igor` its log; the
-account needs lingering on to run while logged out.
+account needs lingering on to run while logged out. On a server, plain
+`igor work` and `igor worker start` refuse to run beside the service,
+and `igor doctor` checks that the service is enabled and running and
+the account lingers.
 
 `igor doctor` checks the machine and prints the command for anything
 missing; the installer runs it last. Igor runs its agents through

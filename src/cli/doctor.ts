@@ -9,6 +9,7 @@ import { readGithubApp, readModels, workRoles } from '../machine/index.ts';
 import { findBrowser } from '../visual/index.ts';
 import type { Ctx } from './ctx.ts';
 import { projectFindings } from './doctor-projects.ts';
+import { serverFindings } from './server.ts';
 
 export type Probe = {
   exists: (path: string) => boolean;
@@ -250,6 +251,7 @@ export function findings(probe: Probe, configDir: string): Finding[] {
 export function doctor(ctx: Ctx, probe: Probe = realProbe): number {
   const found = [
     ...findings(probe, ctx.env.configDir),
+    ...serverFindings(probe.run, ctx.env.configDir),
     ...projectFindings(ctx),
   ];
   for (const finding of found) {

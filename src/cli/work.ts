@@ -8,6 +8,7 @@ import { withLock, workOnce } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Ctx } from './commands.ts';
 import { selfCommand } from './self.ts';
+import { refuseOffService } from './server.ts';
 import { supervise } from './supervise.ts';
 
 function workedLine(done: Worked): string {
@@ -41,6 +42,7 @@ export function engineOf(ctx: Ctx, model?: string): Engine {
 export async function work(ctx: Ctx): Promise<number> {
   const isOne = ctx.args.includes('--project') || ctx.args.includes('--once');
   if (!isOne && ctx.io.start) {
+    refuseOffService(ctx);
     return await supervise(ctx.io, ctx.store, ctx.io.start);
   }
   const projects = projectsOf(ctx);
