@@ -44,8 +44,19 @@ test('a repo in a joined project’s group joins its lead', async () => {
     'github',
     '--into',
     basename(cli.repo),
+    '--gate',
+    'tests=true',
   );
-  await cli.run('init', third, '--forge', 'github', '--into', basename(second));
+  await cli.run(
+    'init',
+    third,
+    '--forge',
+    'github',
+    '--into',
+    basename(second),
+    '--gate',
+    'tests=true',
+  );
   const store = openStore(cli.stateDir);
   const leads = store.projects().map((p) => p.leadId);
   expect(leads).toEqual([
