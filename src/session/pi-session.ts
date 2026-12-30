@@ -8,21 +8,25 @@ import { readModels } from '../machine/index.ts';
 export type Opening = {
   id: string;
   isNew: boolean;
-  isSpec: boolean;
   name: string;
   prompt: string[];
+  plans?: string;
 };
 
-export const planBrief = [
-  'This is a planning session: do not change the code.',
-  'Write the spec and the plan as markdown files in .igor-plans/,',
-  'starting with a "# Title" line. Igor settles them when the operator',
-  'exits.',
-].join(' ');
+export const plansEnv = 'IGOR_PLANS';
+
+export function planBrief(plans: string): string {
+  return [
+    'This is a planning session: do not change the code.',
+    `Write the spec and the plan as markdown files in ${plans}/,`,
+    'starting with a "# Title" line. Igor settles them when the operator',
+    'exits.',
+  ].join(' ');
+}
 
 export function piSessionArgs(opening: Opening, rules = ''): string[] {
   const prompt = [
-    opening.isSpec ? planBrief : '',
+    opening.plans ? planBrief(opening.plans) : '',
     rules,
   ]
     .filter(Boolean)
@@ -68,6 +72,7 @@ export function piSessionEnv(
   writeFileSync(file, JSON.stringify(piSessionSettings(writable)));
   return {
     ...process.env,
+    [plansEnv]: plans,
     [settingsEnv]: file,
   };
 }
