@@ -1,6 +1,7 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { itemState, move, settle } from '../item/index.ts';
+import { initProject } from '../project/index.ts';
 import { openStore } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { runCommand } from './commands.ts';
@@ -107,18 +108,19 @@ function prepared(root: string): Env {
 
 async function seeded(env: Env, name: string, list: string[]): Promise<void> {
   const repo = repoAt(join(env.cwd, 'code'), name);
-  await runCommand(
-    [
-      'init',
-      repo,
-      '--forge',
-      'github',
-      '--gate',
-      'tests=true',
-    ],
-    env,
-    quiet,
+  const store = openStore(env.stateDir);
+  initProject(
+    store,
+    repo,
+    {
+      tests: 'true',
+    },
+    'github',
+    {
+      configDir: env.configDir,
+    },
   );
+  store.close();
   for (const idea of list) {
     await runCommand(
       [

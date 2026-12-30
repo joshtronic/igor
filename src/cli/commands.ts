@@ -1,16 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { IgorError } from '../errors/index.ts';
-import type { Forge } from '../forge/index.ts';
-import { isForge } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { createItem, itemState, move, retry, start } from '../item/index.ts';
-import type { Gates } from '../project/index.ts';
-import {
-  initProject,
-  isGateRole,
-  verifiedLines,
-  verifyGates,
-} from '../project/index.ts';
 import { pushBack } from '../pushback/index.ts';
 import { openStore } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
@@ -22,7 +13,7 @@ import { onItem, refuse, textOf, usage } from './ctx.ts';
 import { doctor } from './doctor.ts';
 import { hook } from './hook.ts';
 import { inbox } from './inbox.ts';
-import { guidedInit } from './init.ts';
+import { init } from './init.ts';
 import { model } from './model.ts';
 import { mode } from './settings.ts';
 import { setup } from './setup.ts';
@@ -44,94 +35,6 @@ const usageLine = [
   'shelve | resume | abandon | restore | go | watch | work | worker | bench |',
   'advise | doctor | mode | model | setup | stats | upgrade | version]',
 ].join(' ');
-
-const initUsage =
-  'init [path] [--forge <name>] [--into <project>] '
-  + '--gate <role>=<command>';
-
-function didAddGate(gates: Gates, arg: string): boolean {
-  const at = arg.indexOf('=');
-  const role = arg.slice(0, at);
-  const command = arg.slice(at + 1).trim();
-  if (at < 0 || command === '' || !isGateRole(role) || gates[role]) {
-    return false;
-  }
-  gates[role] = command;
-  return true;
-}
-
-type InitArgs = {
-  gates: Gates;
-  paths: string[];
-  forge?: Forge;
-  into?: string;
-};
-
-function didTakeFlag(found: InitArgs, flag: string, value: string): boolean {
-  if (flag === '--forge' && isForge(value)) {
-    found.forge = value;
-    return true;
-  }
-  if (flag === '--into' && value !== '') {
-    found.into = value;
-    return true;
-  }
-  return flag === '--gate' && didAddGate(found.gates, value);
-}
-
-function initArgs(args: string[]): InitArgs | undefined {
-  const found: InitArgs = {
-    gates: {},
-    paths: [],
-  };
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i] ?? '';
-    if (!arg.startsWith('--')) {
-      found.paths.push(arg);
-      continue;
-    }
-    i += 1;
-    if (!didTakeFlag(found, arg, args[i] ?? '')) {
-      return undefined;
-    }
-  }
-  return found;
-}
-
-function init(ctx: Ctx): number {
-  const found = initArgs(ctx.args);
-  if (!found) {
-    return usage(ctx, initUsage);
-  }
-  const { forge, gates, into, paths } = found;
-  const target =
-    into === undefined
-      ? undefined
-      : (ctx.store.projects().find((p) => p.name === into)
-        ?? refuse(`no project named ${into}; nothing was registered`));
-  const path = paths[0] ?? ctx.env.cwd;
-  const repo = gitOutput(path, [
-    'rev-parse',
-    '--show-toplevel',
-  ])?.trim();
-  const verified = repo ? verifyGates(repo, gates, ctx.env.stateDir) : [];
-  if (verified.length > 0) {
-    ctx.io.out(verifiedLines(verified).join('\n'));
-  }
-  if (verified.some((one) => !one.ok)) {
-    refuse('fix the gates above; nothing was registered');
-  }
-  const project = initProject(ctx.store, path, gates, forge, {
-    configDir: ctx.env.configDir,
-  });
-  const lead = target?.leadId ?? target?.id;
-  if (target && lead !== undefined && lead !== project.id) {
-    ctx.store.joinGroup(project.id, lead);
-  }
-  const grouped = target ? `, grouped with ${target.name}` : '';
-  ctx.io.out(`registered ${project.name} (${project.path})${grouped}`);
-  return 0;
-}
 
 async function idea(ctx: Ctx): Promise<number> {
   const text = await textOf(ctx, ctx.args);
@@ -167,16 +70,13 @@ const commands: Record<string, Command> = {
   hook,
   idea,
   inbox,
+  init,
   mode,
   model,
   setup,
   stats,
   watch,
   work,
-  init: (ctx) =>
-    ctx.io.ask && !ctx.args.some((a) => a.startsWith('-'))
-      ? guidedInit(ctx)
-      : init(ctx),
   upgrade: (ctx) => upgradeCommand(ctx),
   ...stopCommands,
   ...versionCommands,

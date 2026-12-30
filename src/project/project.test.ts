@@ -86,7 +86,7 @@ test('init refuses a host it cannot place, and says how to name one', () => {
   const repo = hosted('git@git.example.com:someone/repo.git');
   expect(() => initProject(scratch.store(), repo, gates)).toThrow(
     "[project] can't tell which forge git.example.com is; "
-      + 'run igor init --forge github, gitlab or forgejo',
+      + 'run igor init in it to pick one',
   );
 });
 

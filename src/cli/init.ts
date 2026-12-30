@@ -35,9 +35,9 @@ async function group(deps: RegisterDeps, project: Project): Promise<void> {
   }
 }
 
-export async function guidedInit(ctx: Ctx): Promise<number> {
+export async function init(ctx: Ctx): Promise<number> {
   const [path = ctx.env.cwd, ...rest] = ctx.args;
-  if (rest.length > 0) {
+  if (rest.length > 0 || path.startsWith('-')) {
     return usage(ctx, 'init [path]');
   }
   const ask = ctx.io.ask ?? refuse('igor init asks questions in a terminal');
