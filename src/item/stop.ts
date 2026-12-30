@@ -24,7 +24,6 @@ export function checkAbandon(
 }
 
 export type Abandoned = {
-  deleteBranch: boolean;
   isOnOrigin: boolean;
   reason: string;
 };
@@ -33,7 +32,6 @@ export function abandon(store: Store, itemId: number, how: Abandoned): void {
   store.append({
     itemId,
     data: {
-      deleteBranch: how.deleteBranch,
       onOrigin: how.isOnOrigin,
       reason: how.reason.trim(),
     },
