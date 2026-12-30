@@ -87,7 +87,9 @@ Igor works on GitHub as `gh` is signed in, unless the machine has a
 GitHub App: `igor setup` asks for the App's ID and has you paste its
 private key, which it keeps in Igor's config folder, readable by you
 only. It checks that the App signs in, has the access Igor needs and is
-installed somewhere. Igor then makes the App's 1-hour tokens itself,
+installed somewhere. With no App yet, press enter at the ID: setup
+links to GitHub's form for a new App with that access filled in and
+webhooks off. Igor then makes the App's 1-hour tokens itself,
 for whichever owner the App is installed on, and commits as
 `<app>[bot]`.
 
