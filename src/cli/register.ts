@@ -5,14 +5,17 @@ import type { Forge } from '../forge/index.ts';
 import { forgeNames, forges } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { onboard } from '../onboard/index.ts';
+import type { Gates } from '../project/index.ts';
 import {
   checkForge,
   chosenGates,
   homeOf,
   initProject,
   requireOrigin,
+  verifiedLines,
+  verifyGates,
 } from '../project/index.ts';
-import type { Store } from '../store/index.ts';
+import type { Project, Store } from '../store/index.ts';
 import { refuse } from './ctx.ts';
 
 export type Ask = (question: string) => Promise<string | undefined>;
@@ -32,7 +35,7 @@ async function answer(deps: RegisterDeps, question: string): Promise<string> {
   return said === undefined ? refuse('registering cancelled') : said.trim();
 }
 
-async function pick(
+export async function pick(
   deps: RegisterDeps,
   title: string,
   options: string[],
@@ -75,30 +78,51 @@ function noteOf(repo: string, configDir: string): string {
   return `; its rules are kept on this machine in ${agentsDir}`;
 }
 
-async function register(deps: RegisterDeps, repo: string): Promise<void> {
+function hasGoodGates(deps: RegisterDeps, repo: string, gates: Gates): boolean {
+  const verified =
+    Object.keys(gates).length > 0
+      ? verifyGates(repo, gates, deps.stateDir)
+      : [];
+  if (verified.every((one) => one.ok)) {
+    return true;
+  }
+  deps.out(verifiedLines(verified).join('\n'));
+  deps.out('fix the gates above; nothing was registered');
+  return false;
+}
+
+export async function register(
+  deps: RegisterDeps,
+  repo: string,
+): Promise<Project | undefined> {
   const home = homeOf(repo, deps.configDir);
   const hasConfig = existsSync(home.configFile);
   const forge = hasConfig ? undefined : await chooseForge(deps, repo);
+  const seeded = hasConfig ? {} : chosenGates(home, repo, {});
+  if (!hasGoodGates(deps, repo, seeded)) {
+    return undefined;
+  }
   const gates =
-    hasConfig || Object.keys(chosenGates(home, repo, {})).length > 0
+    hasConfig || Object.keys(seeded).length > 0
       ? {}
       : await onboard(deps, repo);
   if (gates === undefined) {
     deps.out('nothing was registered');
-    return;
+    return undefined;
   }
   if (!(hasConfig || chosenGates(home, repo, gates).tests)) {
     deps.out(
       'these gates run no tests, and Igor needs a tests gate to show '
         + 'a change works; nothing was registered',
     );
-    return;
+    return undefined;
   }
   const project = initProject(deps.store, repo, gates, forge, {
     configDir: deps.configDir,
   });
   const note = hasConfig ? '' : noteOf(repo, deps.configDir);
   deps.out(`registered ${project.name} (${project.path})${note}`);
+  return project;
 }
 
 export async function offerRegister(deps: RegisterDeps): Promise<void> {

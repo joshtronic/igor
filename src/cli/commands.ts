@@ -29,6 +29,7 @@ import { idOf, onItem, refuse, textOf, usage } from './ctx.ts';
 import { doctor } from './doctor.ts';
 import { hook } from './hook.ts';
 import { inbox } from './inbox.ts';
+import { guidedInit } from './init.ts';
 import { model } from './model.ts';
 import { mode } from './settings.ts';
 import { setup } from './setup.ts';
@@ -182,13 +183,16 @@ const commands: Record<string, Command> = {
   hook,
   idea,
   inbox,
-  init,
   mode,
   model,
   setup,
   stats,
   watch,
   work,
+  init: (ctx) =>
+    ctx.io.ask && !ctx.args.some((a) => a.startsWith('-'))
+      ? guidedInit(ctx)
+      : init(ctx),
   upgrade: (ctx) => upgradeCommand(ctx),
   ...stopCommands,
   ...versionCommands,
