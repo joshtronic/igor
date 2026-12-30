@@ -104,7 +104,7 @@ test('enter takes the forge, then the gates the session found', async () => {
   expect(talk.asked).toEqual([
     `${basename(repo)} isn't registered with Igor. Register it? [Y/n] `,
     'Pick [1]: ',
-    'Write these gates to AGENTS.md? [Y/n] ',
+    'Save these gates? [Y/n] ',
   ]);
   expect(talk.said.slice(0, 4)).toEqual([
     'Forge (from origin: github.com)',

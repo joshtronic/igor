@@ -21,6 +21,7 @@ import { openStore } from '../store/index.ts';
 import { fakeBin, made } from './fake-bin.ts';
 
 export { fakeChromium, fakeCurl, fakeFfmpeg } from './fake-bin.ts';
+export { setGates } from './gates.ts';
 
 import type { Outcome, Workflow } from '../workflow/index.ts';
 

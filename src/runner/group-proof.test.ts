@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
 import { itemState } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
-import { writeAgents } from '../testing/index.ts';
+import { setGates } from '../testing/index.ts';
 import { grouped } from './group-world.ts';
 import type { World } from './world.ts';
 import { builds, lastMove, step, toBuild, workflow } from './world.ts';
@@ -18,7 +18,7 @@ function testsApi(req: RunRequest): RunResult {
 
 async function provedAcross(tests: string): Promise<World> {
   const { api, world } = grouped();
-  writeAgents(api, [
+  setGates(api, [
     `tests: ${tests}`,
   ]);
   await toBuild(world);

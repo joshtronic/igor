@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { operatorInbox } from '../inbox/index.ts';
 import { itemState } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
-import { git, hook, writeAgents } from '../testing/index.ts';
+import { git, hook, setGates } from '../testing/index.ts';
 import type { World } from './world.ts';
 import {
   builds,
@@ -225,7 +225,7 @@ test('commit hooks failing twice in a row stop the item', async () => {
 
 test("a gate failure is in the next build run's context", async () => {
   const world = createWorld();
-  writeAgents(world.repo, [
+  setGates(world.repo, [
     'tests: echo broken thing; exit 1',
   ]);
   await toBuild(world);
@@ -240,7 +240,7 @@ test("a gate failure is in the next build run's context", async () => {
 
 async function failingGates(): Promise<World> {
   const world = createWorld();
-  writeAgents(world.repo, [
+  setGates(world.repo, [
     'tests: false',
   ]);
   await toBuild(world);

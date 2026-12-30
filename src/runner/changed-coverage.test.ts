@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { writeAgents } from '../testing/index.ts';
+import { setGates } from '../testing/index.ts';
 import type { World } from './world.ts';
 import { createWorld, provedOf } from './world.ts';
 
@@ -22,7 +22,7 @@ async function proved(world: World): Promise<unknown> {
 
 test("proof counts the changed lines the tests' report covers", async () => {
   const world = createWorld();
-  writeAgents(world.repo, [
+  setGates(world.repo, [
     "tests: printf 'SF:feature.txt\\nDA:1,1\\nend_of_record\\n' > lcov.info",
   ]);
   reportAt(world, 'lcov.info');
