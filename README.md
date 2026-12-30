@@ -20,9 +20,9 @@ Run it again, or `igor upgrade`, to upgrade:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)"
 ```
 
-A machine runs Igor in personal mode, interactively, until `igor mode
-server` says it is a server: a Linux user account kept for Igor. macOS
-stays in personal mode.
+A first install runs `igor setup`. A machine runs Igor in personal
+mode, interactively, unless it was installed as a server: a Linux user
+account kept for Igor. macOS stays in personal mode.
 
 On a server, install with `--server` as that account:
 
@@ -30,7 +30,7 @@ On a server, install with `--server` as that account:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)" install --server
 ```
 
-It sets `igor mode server`, writes the systemd user unit
+It runs `igor setup`, marks the machine a server, writes the systemd user unit
 `~/.config/systemd/user/igor.service` running `igor work` (restarted
 whenever it stops), enables it and restarts it. `systemctl --user
 status igor` shows it and `journalctl --user -u igor` its log; the

@@ -3,8 +3,8 @@
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)"
 # IGOR_VERSION picks a release tag; IGOR_ARCHIVE a source archive URL;
 # It installs pi with npm, into ~/.local, when pi is missing.
-# --server (Linux) also sets igor mode server and runs `igor work` as the
-# systemd user service igor.
+# A first install runs igor setup. --server (Linux) also makes this machine a server
+# and runs `igor work` as the systemd user service igor.
 set -euo pipefail
 
 server=
@@ -82,6 +82,10 @@ case ":$PATH:" in
 *) echo "Add $bin to your PATH." ;;
 esac
 
+if [ -z "$previous" ] || [ -n "$server" ]; then
+  PATH="$bin:$PATH" "$bin/igor" setup ${server:+--server}
+fi
+
 if [ -n "$server" ]; then
   units=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
   mkdir -p "$units"
@@ -99,7 +103,6 @@ Environment=PATH=$bin:$(dirname "$bun_bin"):/usr/local/bin:/usr/bin:/bin
 [Install]
 WantedBy=default.target
 EOF
-  "$bin/igor" mode server
   systemctl --user daemon-reload
   systemctl --user enable igor.service
   systemctl --user restart igor.service

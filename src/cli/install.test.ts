@@ -146,6 +146,14 @@ test('install ends by checking the machine with igor doctor', () => {
   expect(ran.out).toEndWith('Checking this machine…\nigor ran: doctor\n');
 });
 
+test('a first install runs igor setup; an upgrade does not', () => {
+  const kit = box();
+  expect(install(kit).out).toContain(
+    'igor ran: setup\nChecking this machine…\n',
+  );
+  expect(install(kit, 'v9.9.10').out).not.toContain('igor ran: setup');
+});
+
 test('igor doctor finds the tools the installer just put in its folder', () => {
   const kit = box();
   const ran = install(kit);
@@ -229,7 +237,7 @@ test('a server install runs igor work as a systemd user service', () => {
     '--server',
   ]);
   expect(ran.code).toBe(0);
-  expect(ran.out).toContain('igor ran: mode server\n');
+  expect(ran.out).toContain('igor ran: setup --server\n');
   const unit = readFileSync(
     join(kit.home, '.config', 'systemd', 'user', 'igor.service'),
     'utf8',

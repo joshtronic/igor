@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { writeMode } from '../machine/index.ts';
 import { refuseOffService, serverFindings } from './server.ts';
 import { createCli, serverCtx } from './world.ts';
 
@@ -23,7 +24,7 @@ test('on a server, work and worker start refuse off the service', async () => {
       };
     },
   });
-  await cli.run('mode', 'server');
+  writeMode(cli.configDir, 'server');
   const work = await cli.run('work');
   expect(work.code).toBe(1);
   expect(work.err).toBe(refusal);
