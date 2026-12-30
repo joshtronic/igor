@@ -16,7 +16,7 @@ import type { Visual } from './fields.ts';
 import { nonEmpty, optionals, strings } from './fields.ts';
 import type { Where } from './home.ts';
 import { homeOf, newHomeOf, whereOf } from './home.ts';
-import { writeConfig } from './write-config.ts';
+import { moveConfig, writeConfig } from './write-config.ts';
 
 export type ProjectConfig = {
   allowHosts: string[];
@@ -224,8 +224,8 @@ export function initProject(
     fail(`not a git repository: ${path}`);
   }
   const where = whereOf(wanted);
-  const known = homeOf(repo, where.configDir);
-  const home = existsSync(known.configFile) ? known : newHomeOf(repo, where);
+  const home = newHomeOf(repo, where);
+  moveConfig(repo, homeOf(repo, where.configDir), home);
   const place = placeGates(home, repo, gates);
   writeConfig(home.configFile, repo, forgeFor(repo, forge));
   place();
