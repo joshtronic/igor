@@ -1,3 +1,4 @@
+import { guardedEngine, piModelsConfig } from '../advise/index.ts';
 import { briefs } from '../briefs/index.ts';
 import type { Engine } from '../engine/index.ts';
 import { piEngine } from '../engine/index.ts';
@@ -7,6 +8,7 @@ import type { Locked, Worked } from '../runner/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Ctx } from './commands.ts';
+import { crashFile } from './crashes.ts';
 import { selfCommand } from './self.ts';
 import { supervise } from './supervise.ts';
 
@@ -32,16 +34,27 @@ function projectsOf(ctx: Ctx): Locked[] {
 }
 
 export function engineOf(ctx: Ctx, model?: string): Engine {
-  return piEngine({
-    model,
-    piBin: ctx.env.piBin,
-  });
+  return guardedEngine(
+    piEngine({
+      model,
+      piBin: ctx.env.piBin,
+    }),
+    {
+      bins: {
+        curl: ctx.env.curlBin,
+        pi: ctx.env.piBin,
+      },
+      piModels: () => piModelsConfig(ctx.env.piAgentDir),
+    },
+  );
 }
 
 export async function work(ctx: Ctx): Promise<number> {
   const isOne = ctx.args.includes('--project') || ctx.args.includes('--once');
   if (!isOne && ctx.io.start) {
-    return await supervise(ctx.io, ctx.store, ctx.io.start);
+    return await supervise(ctx.io, ctx.store, ctx.io.start, {
+      crashFile: crashFile(ctx.env.stateDir),
+    });
   }
   const projects = projectsOf(ctx);
   const deps = {

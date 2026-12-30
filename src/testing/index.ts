@@ -22,6 +22,7 @@ import { fakeBin, made } from './fake-bin.ts';
 
 export { fakeChromium, fakeCurl, fakeFfmpeg } from './fake-bin.ts';
 export { setGates } from './gates.ts';
+export { openRouterBins } from './openrouter.ts';
 
 import type { Outcome, Workflow } from '../workflow/index.ts';
 
@@ -252,8 +253,8 @@ export function fakePlanner(dir: string, plans: string[]): string {
   const steps = plans
     .map(
       (plan, index) =>
-        `[ "$n" = ${index + 1} ] && mkdir -p .igor-plans`
-        + ` && printf '%s' '${plan}' > .igor-plans/p.md`,
+        `[ "$n" = ${index + 1} ]`
+        + ` && printf '%s' '${plan}' > "$IGOR_PLANS/p.md"`,
     )
     .join('\n');
   writeFileSync(
