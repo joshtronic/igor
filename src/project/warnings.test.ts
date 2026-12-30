@@ -86,22 +86,12 @@ test("AGENTS.md gates that don't read, or a long file, are warned", () => {
   ]);
 });
 
-test('config gates with no tests warn unless noTests is set', () => {
-  const lint = {
+test('config gates with no tests warn', () => {
+  const repo = project({
     lint: 'make lint',
-  };
-  const repo = project(lint);
+  });
   expect(projectWarnings(repo, configDir)).toEqual([
     `${configFile(repo)} has no tests gate, so nothing shows a change works; `
-      + 'add one, or set "noTests": true to run without',
+      + 'add one',
   ]);
-  writeConfigFile(
-    repo,
-    JSON.stringify({
-      forge: 'github',
-      gates: lint,
-      noTests: true,
-    }),
-  );
-  expect(projectWarnings(repo, configDir)).toEqual([]);
 });
