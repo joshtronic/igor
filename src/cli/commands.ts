@@ -54,7 +54,7 @@ const usageLine = [
 
 const initUsage =
   'init [path] [--forge <name>] [--rules repo|local] [--into <project>] '
-  + '--gate <role>=<command>';
+  + '--gate <role>=<command> [--no-tests]';
 
 function didAddGate(gates: Gates, arg: string): boolean {
   const at = arg.indexOf('=');
@@ -69,6 +69,7 @@ function didAddGate(gates: Gates, arg: string): boolean {
 
 type InitArgs = {
   gates: Gates;
+  noTests: boolean;
   paths: string[];
   forge?: Forge;
   into?: string;
@@ -94,10 +95,15 @@ function didTakeFlag(found: InitArgs, flag: string, value: string): boolean {
 function initArgs(args: string[]): InitArgs | undefined {
   const found: InitArgs = {
     gates: {},
+    noTests: false,
     paths: [],
   };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? '';
+    if (arg === '--no-tests') {
+      found.noTests = true;
+      continue;
+    }
     if (!arg.startsWith('--')) {
       found.paths.push(arg);
       continue;
@@ -107,7 +113,7 @@ function initArgs(args: string[]): InitArgs | undefined {
       return undefined;
     }
   }
-  return found;
+  return found.noTests && found.gates.tests ? undefined : found;
 }
 
 function init(ctx: Ctx): number {
@@ -115,7 +121,7 @@ function init(ctx: Ctx): number {
   if (!found) {
     return usage(ctx, initUsage);
   }
-  const { forge, gates, into, paths, rules } = found;
+  const { forge, gates, into, noTests, paths, rules } = found;
   const target =
     into === undefined
       ? undefined
@@ -135,6 +141,7 @@ function init(ctx: Ctx): number {
   }
   const project = initProject(ctx.store, path, gates, forge, {
     configDir: ctx.env.configDir,
+    tests: noTests ? 'none' : 'required',
     ...(rules
       ? {
           rules,
