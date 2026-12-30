@@ -1,4 +1,6 @@
+import { writeFileSync } from 'node:fs';
 import type { Store } from '../store/index.ts';
+import { writeCrash } from './crashes.ts';
 
 export type Child = {
   exited: Promise<number>;
@@ -31,6 +33,23 @@ export async function* linesOf(
   }
 }
 
+const minute = 60_000;
+
+const steadyMs = 10 * minute;
+
+type Life = {
+  crashes: number;
+  retryAt: number;
+  startedAt: number;
+  child?: Child;
+};
+
+export function backoffMs(crashes: number): number {
+  return crashes < 3
+    ? 0
+    : Math.min(60 * minute, 5 * minute * 2 ** (crashes - 3));
+}
+
 async function relay(io: Said, name: string, child: Child): Promise<void> {
   await Promise.all(
     child.streams.map(async (stream) => {
@@ -42,24 +61,70 @@ async function relay(io: Said, name: string, child: Child): Promise<void> {
   io.out(`[${name}] worker stopped (exit ${await child.exited})`);
 }
 
+type Watch = {
+  clock: () => number;
+  crashFile?: string;
+};
+
+async function watch(
+  io: Said,
+  name: string,
+  life: Life,
+  { clock, crashFile }: Watch,
+): Promise<void> {
+  if (life.child) {
+    await relay(io, name, life.child);
+  }
+  const lived = clock() - life.startedAt;
+  life.crashes = lived >= steadyMs ? 1 : life.crashes + 1;
+  life.child = undefined;
+  const wait = backoffMs(life.crashes);
+  life.retryAt = clock() + wait;
+  if (crashFile) {
+    writeCrash(crashFile, name, {
+      crashes: life.crashes,
+      retryAt: life.retryAt,
+    });
+  }
+  if (wait > 0) {
+    io.out(
+      `[${name}] ${life.crashes} crashes in a row; `
+        + `next try in ${wait / minute}m`,
+    );
+  }
+}
+
 export async function supervise(
   io: Said,
   store: Store,
   start: Start,
+  { clock = Date.now, crashFile }: Partial<Watch> = {},
 ): Promise<never> {
-  const running = new Map<string, Child>();
+  const lives = new Map<string, Life>();
+  if (crashFile) {
+    writeFileSync(crashFile, '{}\n');
+  }
   using stop = new DisposableStack();
   stop.defer(() => {
-    for (const child of running.values()) {
-      child.kill();
+    for (const life of lives.values()) {
+      life.child?.kill();
     }
   });
   for (;;) {
     for (const { name } of store.projects()) {
-      if (!running.has(name)) {
-        const child = start(name);
-        running.set(name, child);
-        void relay(io, name, child);
+      const life = lives.get(name) ?? {
+        crashes: 0,
+        retryAt: 0,
+        startedAt: 0,
+      };
+      lives.set(name, life);
+      if (!life.child && clock() >= life.retryAt) {
+        life.child = start(name);
+        life.startedAt = clock();
+        void watch(io, name, life, {
+          clock,
+          crashFile,
+        });
       }
     }
     await io.sleep(10_000);
