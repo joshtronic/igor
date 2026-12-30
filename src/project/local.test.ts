@@ -9,6 +9,7 @@ import {
   scratchStore,
   withOrigin,
   writeAgents,
+  writeRepoConfig,
 } from '../testing/index.ts';
 import { initProject, readConfig } from './index.ts';
 
@@ -16,11 +17,9 @@ const scratch = scratchStore();
 
 function local(): {
   configDir: string;
-  rules: 'local';
 } {
   return {
     configDir: mkdtempSync(join(tmpdir(), 'igor-config-')),
-    rules: 'local',
   };
 }
 
@@ -54,10 +53,8 @@ test('a local project reads its gates from the machine', () => {
 test('a repo project ignores rules for another machine folder', () => {
   const repo = withOrigin(scratchRepo());
   const where = local();
-  initProject(scratch.store(), repo, tests, 'github', {
-    configDir: where.configDir,
-    rules: 'repo',
-  });
+  writeRepoConfig(repo);
+  initProject(scratch.store(), repo, {}, 'github', where);
   const { gates } = readConfig(repo, where.configDir);
   expect(gates.map((gate) => gate.cmd.at(-1))).toEqual([
     'true',

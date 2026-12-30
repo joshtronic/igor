@@ -86,9 +86,13 @@ test('an unknown item is refused, saying so', async () => {
 test('a failed gate says why in show', async () => {
   const cli = createCli();
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
-  setGates(cli.repo, [
-    'tests: false',
-  ]);
+  setGates(
+    cli.repo,
+    [
+      'tests: false',
+    ],
+    cli.configDir,
+  );
   await cli.run('idea', 'Add a dark mode');
   specced(cli);
   await cli.run('go', '1');
@@ -158,7 +162,7 @@ test('init keeps the whole gate command in the config only', async () => {
     'tests=true',
   );
   expect(existsSync(join(cli.repo, 'AGENTS.md'))).toBe(false);
-  expect(readFileSync(configFile(cli.repo), 'utf8')).toContain(
+  expect(readFileSync(configFile(cli.repo, cli.configDir), 'utf8')).toContain(
     '"lint": "true && echo checked"',
   );
 });
