@@ -3,7 +3,7 @@ import type { Engine, RunRequest, RunResult } from './index.ts';
 import type { PiSettings } from './pi-extension.ts';
 import { settingsEnv } from './pi-extension.ts';
 import { classified } from './pi-failure.ts';
-import { parsePiStream } from './pi-stream.ts';
+import { parsePiStream, submitTool } from './pi-stream.ts';
 import { guardRuns } from './runs.ts';
 import { runFiles, scratchDir, spawnRun } from './spawn.ts';
 
@@ -20,6 +20,7 @@ export function piArgs(
   brief: string,
   model?: string,
   asked?: string,
+  tools?: string[],
 ): string[] {
   const chosen = asked ?? model;
   return [
@@ -39,6 +40,15 @@ export function piArgs(
       : [
           '--model',
           chosen,
+        ]),
+    ...(tools === undefined
+      ? []
+      : [
+          '--tools',
+          [
+            ...tools,
+            submitTool,
+          ].join(','),
         ]),
   ];
 }
@@ -74,7 +84,7 @@ export function piEngine(opts: PiOpts): Engine {
       const ran = await spawnRun(req, {
         argv: [
           opts.piBin ?? 'pi',
-          ...piArgs(files.brief, opts.model, req.model),
+          ...piArgs(files.brief, opts.model, req.model, req.tools),
         ],
         env: {
           ...process.env,
