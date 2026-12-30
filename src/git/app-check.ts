@@ -12,6 +12,16 @@ export const appPermissions: Record<string, 'read' | 'write'> = {
   statuses: 'read',
 };
 
+export function newAppLink(): string {
+  const query = new URLSearchParams({
+    ...appPermissions,
+    public: 'false',
+    url: 'https://github.com/joshtronic/igor',
+    webhook_active: 'false',
+  });
+  return `https://github.com/settings/apps/new?${query}`;
+}
+
 const rank: Record<string, number> = {
   admin: 3,
   read: 1,
