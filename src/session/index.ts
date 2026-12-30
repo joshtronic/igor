@@ -167,7 +167,7 @@ export async function openSession(
   const session = Bun.spawn(
     [
       deps.piBin ?? 'pi',
-      ...sessionModel(deps.configDir),
+      ...sessionModel(deps.configDir, deps.piBin),
       ...piSessionArgs(at, rules),
     ],
     {
