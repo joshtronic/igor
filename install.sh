@@ -55,7 +55,13 @@ trap 'rm -rf "$tmp"' EXIT
 curl -fsSL "$archive" | tar xz -C "$tmp" --strip-components 1
 
 dir=$releases/$version
-rm -rf "$releases"
+# keep the release the igor command runs now, for a rollback; drop the rest
+previous=$(sed -n 's|^exec "[^"]*" "\(.*\)/src/cli/main.ts".*|\1|p' "$bin/igor" 2>/dev/null || true)
+for old in "$releases"/*; do
+  [ -d "$old" ] && [ "$old" != "$previous" ] || continue
+  rm -rf "$old"
+done
+rm -rf "$dir"
 mkdir -p "$dir" "$bin"
 cp -R "$tmp/src" "$tmp/package.json" "$tmp/tsconfig.json" "$dir/"
 cat >"$bin/igor" <<EOF
