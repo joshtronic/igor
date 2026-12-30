@@ -46,7 +46,8 @@ https://github.com/joshtronic/igor/issues/new?title=Onboarding+hints+for+ECOSYST
 
 ## AGENTS.md
 
-It must stay at most 200 lines. If it's longer, propose what to cut.
+If it's over 200 lines, say so and suggest what could go; don't cut
+anything yourself. Every agent reads all of it on every run.
 
 ## Your plan
 
