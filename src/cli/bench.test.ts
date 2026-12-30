@@ -30,8 +30,33 @@ test('igor bench mines, runs and scores the merged PRs', async () => {
 
 test('a pi bench run is labelled with its model', async () => {
   const cli = await withTask();
-  await cli.run('bench', 'run', '--engine', 'pi', '--model', 'xai/grok');
+  await cli.run('bench', 'run', '--model', 'xai/grok');
   expect((await cli.run('bench')).out).toContain('| pi xai/grok | 1 of 1 |');
+});
+
+test('bench takes only a model', async () => {
+  const cli = await withTask();
+  for (const args of [
+    [
+      'mine',
+      '--count',
+      '3',
+    ],
+    [
+      'run',
+      '--engine',
+      'pi',
+    ],
+    [
+      'run',
+      '--model',
+    ],
+  ]) {
+    expect(await cli.run('bench', ...args)).toMatchObject({
+      code: 2,
+      err: 'usage: igor bench [mine | run [--model <provider/model>]]',
+    });
+  }
 });
 
 test('bench outside a registered repo says so', async () => {
