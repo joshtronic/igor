@@ -42,4 +42,5 @@ test('init takes --no-tests or a tests gate, not both', async () => {
     ...initArgs(cli.repo, '--gate', 'tests=true', '--no-tests'),
   );
   expect(ran.code).toBe(2);
+  expect(ran.err).toContain('--gate <role>=<command> [--no-tests]');
 });
