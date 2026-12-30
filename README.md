@@ -36,6 +36,14 @@ must be an OpenRouter one, and `igor doctor` fails until pi's
 off, data collection denied and zero data retention; it prints the JSON
 to add. Igor never writes that file.
 
+`igor advise <project>` runs the advisor once, read-only. It checks the
+routing and that the OpenRouter key has a spending limit with money
+left, runs the package audit for each lockfile (bun, npm, composer),
+then asks the advise model to read the code with pi's read, grep, find
+and ls tools only. The report goes to `advice/<project>-<date>.md` in
+Igor's state folder, with confirmed findings apart from suspected ones;
+an advisory ID the audits did not report is removed and listed.
+
 Igor works on GitHub as `gh` is signed in, unless the machine has a
 GitHub App: download the App's private key, `chmod 600` it, and run
 `igor github-app <App ID> <key file>`. Igor then makes the App's

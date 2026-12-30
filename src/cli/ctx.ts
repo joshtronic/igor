@@ -7,7 +7,9 @@ export type Env = {
   configDir: string;
   cwd: string;
   stateDir: string;
+  curlBin?: string;
   ghBin?: string;
+  piAgentDir?: string;
   piBin?: string;
 };
 
