@@ -49,6 +49,10 @@ if (!isSigned(headers)) {
   answer('{"message":"A JSON web token could not be decoded"}', 401);
 }
 
+if (url.endsWith('/app') && existsSync(join(dir, 'app.json'))) {
+  answer(read('app.json'), 200);
+}
+
 if (url.endsWith('/app')) {
   const slug = read('slug').trim();
   answer(
