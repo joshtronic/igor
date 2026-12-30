@@ -43,9 +43,7 @@ function noticed(deps: ReleaseDeps, seen: Seen): void {
   }
   seen.told.add(tag);
   if (!deps.isServer) {
-    deps.out(
-      `Igor ${tag} is out: brew upgrade igor, or run the installer again`,
-    );
+    deps.out(`Igor ${tag} is out: run igor upgrade`);
     return;
   }
   deps.out(`Igor ${tag} is out: the workers stop between steps to take it`);
