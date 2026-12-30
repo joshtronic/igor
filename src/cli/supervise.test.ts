@@ -164,3 +164,38 @@ test('a crashed worker restarts, and backs off after three', async () => {
   expect(out).toContain('[api] 3 crashes in a row; next try in 5m');
   expect(out).toContain('[api] 4 crashes in a row; next try in 10m');
 });
+
+test('while draining no worker starts, and a stop is no crash', async () => {
+  const store = createStore();
+  let isDraining = false;
+  let rounds = 0;
+  let starts = 0;
+  const out: string[] = [];
+  const ran = supervise(
+    {
+      out: (line): number => out.push(line),
+      sleep: async (): Promise<void> => {
+        await Bun.sleep(5);
+        rounds += 1;
+        isDraining = rounds < 4;
+        return rounds < 5 ? undefined : Promise.reject('stop');
+      },
+    },
+    store,
+    (): Child => {
+      starts += 1;
+      return {
+        exited: Promise.resolve(0),
+        kill: (): undefined => undefined,
+        streams: [],
+      };
+    },
+    {
+      clock: () => 0,
+      isDraining: () => isDraining,
+    },
+  );
+  await expect(ran).rejects.toBe('stop');
+  expect(starts).toBe(2);
+  expect(out.filter((line) => line.includes('crashes in a row'))).toEqual([]);
+});
