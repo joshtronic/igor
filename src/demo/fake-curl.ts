@@ -40,6 +40,11 @@ if (url.includes('/users/')) {
   );
 }
 
+if (url.includes('/installation/repositories')) {
+  const id = /Bearer token-(\d+)-/.exec(headers)?.[1] ?? '';
+  answer(read(`repositories-${id}.json`), id === '' ? 401 : 200);
+}
+
 if (url.endsWith('/api/v1/key')) {
   const isKey = headers.includes('Bearer sk-or-test');
   answer(isKey ? read('key.json') : '{"error":"no key"}', isKey ? 200 : 401);
