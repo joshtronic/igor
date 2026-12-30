@@ -23,7 +23,7 @@ const ideas: [
     'site',
     [
       'Add a dark mode',
-      '--after 3 Remember the chosen theme',
+      'Remember the chosen theme',
     ],
   ],
 ];
@@ -123,7 +123,7 @@ async function seeded(env: Env, name: string, list: string[]): Promise<void> {
     await runCommand(
       [
         'idea',
-        ...idea.split(' '),
+        idea,
       ],
       {
         ...env,
@@ -201,6 +201,15 @@ export async function seedDemo(root: string): Promise<Record<string, string>> {
   for (const [name, list] of ideas) {
     await seeded(env, name, list);
   }
+  await runCommand(
+    [
+      'after',
+      '4',
+      '3',
+    ],
+    env,
+    quiet,
+  );
   specFirsts(env.stateDir);
   return {
     IGOR_CONFIG_DIR: env.configDir,

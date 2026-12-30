@@ -5,13 +5,11 @@ import type { Forge } from '../forge/index.ts';
 import { forgeNames, forges } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { onboard } from '../onboard/index.ts';
-import type { Gates } from '../project/index.ts';
 import {
   checkForge,
-  hasGatesSection,
+  chosenGates,
   homeOf,
   initProject,
-  readGates,
   requireOrigin,
 } from '../project/index.ts';
 import type { Store } from '../store/index.ts';
@@ -74,14 +72,7 @@ async function chooseForge(deps: RegisterDeps, repo: string): Promise<Forge> {
 
 function noteOf(repo: string, configDir: string): string {
   const { agentsDir } = homeOf(repo, configDir);
-  return agentsDir === repo
-    ? '; .igor/config.json is written but not committed'
-    : `; its rules are kept on this machine in ${agentsDir}`;
-}
-
-function hasTests(agentsDir: string, gates: Gates): boolean {
-  const chosen = Object.keys(gates).length > 0 ? gates : readGates(agentsDir);
-  return chosen.tests !== undefined;
+  return `; its rules are kept on this machine in ${agentsDir}`;
 }
 
 async function register(deps: RegisterDeps, repo: string): Promise<void> {
@@ -89,14 +80,14 @@ async function register(deps: RegisterDeps, repo: string): Promise<void> {
   const hasConfig = existsSync(home.configFile);
   const forge = hasConfig ? undefined : await chooseForge(deps, repo);
   const gates =
-    hasConfig || hasGatesSection(home.agentsDir)
+    hasConfig || Object.keys(chosenGates(home, repo, {})).length > 0
       ? {}
       : await onboard(deps, repo);
   if (gates === undefined) {
     deps.out('nothing was registered');
     return;
   }
-  if (!(hasConfig || hasTests(home.agentsDir, gates))) {
+  if (!(hasConfig || chosenGates(home, repo, gates).tests)) {
     deps.out(
       'these gates run no tests, and Igor needs a tests gate to show '
         + 'a change works; nothing was registered',
