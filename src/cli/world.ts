@@ -1,10 +1,16 @@
 import { expect } from 'bun:test';
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { move, settle } from '../item/index.ts';
 import { openStore } from '../store/index.ts';
-import { fakeGh, git, scratchRepo, withOrigin } from '../testing/index.ts';
+import {
+  fakeCurl,
+  fakeGh,
+  git,
+  scratchRepo,
+  withOrigin,
+} from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Detach } from './background.ts';
 import type { Env, Io } from './commands.ts';
@@ -20,12 +26,20 @@ export type Run = {
 export type Cli = {
   configDir: string;
   loop: (rounds: number) => Promise<string[]>;
+  piAgentDir: string;
   repo: string;
   run: (...argv: string[]) => Promise<Run>;
   stateDir: string;
 };
 
 const fake = join(import.meta.dir, '../demo/fake-pi.ts');
+
+const openRouterKey = JSON.stringify({
+  data: {
+    limit: 5,
+    limit_remaining: 5,
+  },
+});
 
 export type Spawners = {
   detach?: Detach;
@@ -69,10 +83,14 @@ export function createCli(bin = fake, spawners: Spawners = {}): Cli {
   const configDir = join(root, 'config');
   mkdirSync(configDir);
   const repo = withOrigin(scratchRepo());
+  const [curlBin, curlDir] = fakeCurl();
+  writeFileSync(join(curlDir, 'key.json'), openRouterKey);
   const env = {
     configDir,
+    curlBin,
     cwd: repo,
     ghBin: fakeGh().bin,
+    piAgentDir: join(root, 'pi'),
     piBin: bin,
     stateDir: join(root, 'state'),
   };
@@ -80,6 +98,7 @@ export function createCli(bin = fake, spawners: Spawners = {}): Cli {
     configDir,
     repo,
     loop: (rounds) => looped(env, rounds),
+    piAgentDir: env.piAgentDir,
     run: async (...argv): Promise<Run> => {
       const out: string[] = [];
       const err: string[] = [];

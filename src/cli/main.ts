@@ -71,8 +71,10 @@ if (command === 'demo') {
 if (command !== undefined && commandNames.includes(command)) {
   const env = {
     configDir: dirsOf(process.env, homedir()).config,
+    curlBin: process.env.IGOR_CURL_BIN,
     cwd: process.cwd(),
     ghBin: process.env.IGOR_GH_BIN,
+    piAgentDir: process.env.PI_CODING_AGENT_DIR,
     piBin: process.env.IGOR_PI_BIN,
     stateDir: stateDir(),
   };
