@@ -48,7 +48,7 @@ export type Spawners = {
   start?: Start;
 };
 
-function io(
+export function io(
   out: string[],
   err: string[],
   rounds: number,
