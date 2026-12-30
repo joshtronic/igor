@@ -181,8 +181,8 @@ test('the key line, or a prompt or message in its place', () => {
     ).at(-1),
   ).toStartWith(' push back: too big');
   const question = {
-    label: 'Delete the branch? (y/N)',
-    stage: 'delete' as const,
+    label: 'Restore #1? (y/N)',
+    stage: 'restore' as const,
     text: '',
   };
   expect(
@@ -191,7 +191,7 @@ test('the key line, or a prompt or message in its place', () => {
         prompt: question,
       }),
     ).at(-1),
-  ).toStartWith(' Delete the branch? (y/N) ');
+  ).toStartWith(' Restore #1? (y/N) ');
   expect(
     screen(
       createView({
