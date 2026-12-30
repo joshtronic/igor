@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { routingFix } from '../advise/index.ts';
+import type { Cli } from './world.ts';
 import { started } from './world.ts';
 
 const model = 'openrouter/deepseek/deepseek-v4.1-flash';
@@ -23,12 +24,17 @@ test('advise needs one known project and a private advise model', async () => {
   );
 });
 
-test('advise writes a report without IDs the audits did not find', async () => {
+async function routed(): Promise<Cli> {
   const cli = await started();
-  const name = basename(cli.repo);
   await cli.run('model', 'advise', model);
   mkdirSync(cli.piAgentDir);
   writeFileSync(join(cli.piAgentDir, 'models.json'), routingFix);
+  return cli;
+}
+
+test('advise writes a report without IDs the audits did not find', async () => {
+  const cli = await routed();
+  const name = basename(cli.repo);
   const ran = await cli.run('advise', name);
   const [path = '', counts] = ran.out.split('\n');
   expect(ran.code).toBe(0);
@@ -41,10 +47,7 @@ test('advise writes a report without IDs the audits did not find', async () => {
 });
 
 test('an advisor that stops says why and writes nothing', async () => {
-  const cli = await started();
-  await cli.run('model', 'advise', model);
-  mkdirSync(cli.piAgentDir);
-  writeFileSync(join(cli.piAgentDir, 'models.json'), routingFix);
+  const cli = await routed();
   writeFileSync(join(cli.repo, '.no-advice'), '');
   const ran = await cli.run('advise', basename(cli.repo));
   expect(ran.code).toBe(1);
@@ -52,4 +55,12 @@ test('an advisor that stops says why and writes nothing', async () => {
   expect(
     readdirSync(join(cli.stateDir, 'advice')).filter((f) => f.endsWith('.md')),
   ).toEqual([]);
+});
+
+test('an advisor run that fails says how', async () => {
+  const cli = await routed();
+  writeFileSync(join(cli.repo, '.advise-crash'), '');
+  const ran = await cli.run('advise', basename(cli.repo));
+  expect(ran.code).toBe(1);
+  expect(ran.err).toStartWith('igor: the advisor stopped: crash: ');
 });

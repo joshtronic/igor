@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import type { Advice, Audit } from '../advise/index.ts';
 import {
   adviceReport,
+  auditContext,
+  auditedIds,
   checkedAdvice,
   keyProblem,
   piModelsConfig,
@@ -32,16 +34,6 @@ const brief = [
   'it; otherwise it is suspected. Cite only advisory IDs that appear in',
   'the audit output below; never one from memory.',
 ].join(' ');
-
-function contextOf(audits: Audit[]): string {
-  return audits
-    .map(
-      (audit) =>
-        `## ${audit.argv.join(' ')} (${audit.status})\n\n`
-        + audit.output.slice(0, 20_000),
-    )
-    .join('\n\n');
-}
 
 function blocked(ctx: Ctx, model: string | undefined): string | undefined {
   if (!model) {
@@ -80,7 +72,7 @@ function runAdvisor(
     logPath,
     tools,
     allowHosts: [],
-    context: contextOf(audits),
+    context: auditContext(audits),
     cwd: project.path,
     maxTurns: 60,
     schema: schemaFor('advice') ?? {},
@@ -112,8 +104,7 @@ async function advised(
       text: `igor: the advisor stopped: ${problem}`,
     };
   }
-  const known = audits.flatMap((audit) => audit.advisories);
-  const advice = checkedAdvice(ran.artifact, known);
+  const advice = checkedAdvice(ran.artifact, auditedIds(audits));
   const path = join(dir, `${project.name}-${date}.md`);
   writeFileSync(path, adviceReport(project.name, date, audits, advice));
   return {
