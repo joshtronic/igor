@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   configFile,
   scratchRepo,
@@ -12,10 +12,18 @@ import { projectWarnings } from './index.ts';
 
 const configDir = mkdtempSync(join(tmpdir(), 'igor-config-'));
 
+function file(repo: string): string {
+  return configFile(repo, configDir);
+}
+
 function project(gates?: object): string {
   const repo = scratchRepo();
-  writeConfigFile(
-    repo,
+  const home = join(configDir, 'projects', basename(repo));
+  mkdirSync(home, {
+    recursive: true,
+  });
+  writeFileSync(
+    join(home, 'config.json'),
     JSON.stringify({
       forge: 'github',
       ...(gates
@@ -23,6 +31,7 @@ function project(gates?: object): string {
             gates,
           }
         : {}),
+      repo,
     }),
   );
   return repo;
@@ -46,7 +55,7 @@ test('gates only in AGENTS.md say how to keep them in the config', () => {
   ]);
   expect(projectWarnings(repo, configDir)).toEqual([
     `the gates come from AGENTS.md; igor init ${repo} keeps them `
-      + `in ${configFile(repo)}`,
+      + `in ${file(repo)}`,
   ]);
 });
 
@@ -60,7 +69,7 @@ test('drift names each role that differs, and which one runs', () => {
     'types: tsc',
   ]);
   expect(projectWarnings(repo, configDir)).toEqual([
-    `AGENTS.md's gates differ from ${configFile(repo)}, which Igor runs: `
+    `AGENTS.md's gates differ from ${file(repo)}, which Igor runs: `
       + 'lint is make lint in the config, unset in AGENTS.md; '
       + 'types is unset in the config, tsc in AGENTS.md; '
       + 'tests is make test in the config, bun test in AGENTS.md',
@@ -91,7 +100,25 @@ test('config gates with no tests warn', () => {
     lint: 'make lint',
   });
   expect(projectWarnings(repo, configDir)).toEqual([
-    `${configFile(repo)} has no tests gate, so nothing shows a change works; `
+    `${file(repo)} has no tests gate, so nothing shows a change works; `
       + 'add one',
+  ]);
+});
+
+test('a repo config says init moves it, and both rules count', () => {
+  const repo = scratchRepo();
+  writeConfigFile(repo, '{"forge":"github","gates":{"tests":"true"}}');
+  expect(projectWarnings(repo, configDir)).toEqual([
+    `${configFile(repo)} keeps this project's config in the repo; `
+      + `igor init ${repo} moves it onto this machine`,
+  ]);
+  const local = project({
+    tests: 'make test',
+  });
+  const rules = join(configDir, 'projects', basename(local), 'AGENTS.md');
+  writeFileSync(rules, '- a rule\n'.repeat(201));
+  expect(projectWarnings(local, configDir)).toEqual([
+    `${rules} is 201 lines, over 200; every agent reads all of it on `
+      + 'every run',
   ]);
 });

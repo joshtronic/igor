@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { git } from '../testing/index.ts';
 import type { Cli } from './world.ts';
-import { createCli } from './world.ts';
+import { createCli, registered } from './world.ts';
 
 async function withTask(): Promise<Cli> {
   const cli = createCli();
@@ -15,14 +15,7 @@ async function withTask(): Promise<Cli> {
   git(cli.repo, 'checkout', '-q', 'main');
   git(cli.repo, 'merge', '-q', '--no-ff', '-m', 'feat: dark (#4)', 'topic');
   git(cli.repo, 'push', '-q', 'origin', 'main');
-  await cli.run(
-    'init',
-    cli.repo,
-    '--forge',
-    'github',
-    '--gate',
-    'tests=sh dark.test.sh',
-  );
+  registered(cli, 'sh dark.test.sh');
   return cli;
 }
 

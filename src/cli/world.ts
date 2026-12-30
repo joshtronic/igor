@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { move, settle } from '../item/index.ts';
 import { writeMode } from '../machine/index.ts';
+import { initProject } from '../project/index.ts';
 import { openStore } from '../store/index.ts';
 import {
   fakeCurl,
@@ -120,20 +121,25 @@ export function createCli(
   };
 }
 
+export function registered(cli: Cli, tests = 'true', repo = cli.repo): void {
+  const store = openStore(cli.stateDir);
+  initProject(
+    store,
+    repo,
+    {
+      tests,
+    },
+    'github',
+    {
+      configDir: cli.configDir,
+    },
+  );
+  store.close();
+}
+
 export async function started(): Promise<Cli> {
   const cli = createCli();
-  expect(
-    (
-      await cli.run(
-        'init',
-        cli.repo,
-        '--forge',
-        'github',
-        '--gate',
-        'tests=true',
-      )
-    ).code,
-  ).toBe(0);
+  registered(cli);
   git(cli.repo, 'checkout', '-q', '-b', 'operator');
   expect((await cli.run('idea', 'Add a dark mode')).out).toBe(
     '#1 Add a dark mode',
