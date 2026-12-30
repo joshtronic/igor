@@ -32,6 +32,8 @@ async function promptOf(): Promise<string> {
 
 test('a pi session gets the plan brief and the local rules', async () => {
   const prompt = await promptOf();
-  expect(prompt).toStartWith('This is a planning session');
+  expect(prompt).toMatch(
+    /^This is a planning session: .* in \S+\/plans\/\d+\/,/,
+  );
   expect(prompt).toContain('Never use semicolons.');
 });
