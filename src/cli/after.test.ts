@@ -10,10 +10,12 @@ test('after makes an item wait for another, and show says so', async () => {
   expect(shown).toMatch(/item\.after {2}#1/);
 });
 
-test('an idea can name the item it comes after', async () => {
+test('an idea takes no options; after says what it waits for', async () => {
   const cli = await started();
-  const ran = await cli.run('idea', '--after', '1', 'Add a footer');
-  expect(ran.out).toBe('#2 Add a footer (after #1)');
+  expect(await cli.run('idea', '--after', '1', 'Add a footer')).toMatchObject({
+    code: 2,
+    err: 'usage: igor idea <text>',
+  });
 });
 
 test('after needs two item numbers', async () => {

@@ -21,6 +21,9 @@ function withApi(world: World): string {
       tests: 'true',
     },
     'github',
+    {
+      configDir: world.stateDir,
+    },
   );
   world.store.joinGroup(api.id, 1);
   const spot = join(
