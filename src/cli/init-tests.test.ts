@@ -7,8 +7,6 @@ function initArgs(repo: string, ...rest: string[]): string[] {
     repo,
     '--forge',
     'github',
-    '--rules',
-    'repo',
     ...rest,
   ];
 }
@@ -30,4 +28,16 @@ test('init has no way to skip the tests gate', async () => {
   );
   expect(ran.code).toBe(2);
   expect(ran.err).not.toContain('--no-tests');
+});
+
+test('the config has no choice to live in the repo', async () => {
+  const cli = createCli();
+  const ran = await cli.run(
+    ...initArgs(cli.repo, '--rules', 'repo', '--gate', 'tests=true'),
+  );
+  expect(ran.code).toBe(2);
+  expect(ran.err).not.toContain('--rules');
+  const rules = await cli.run('rules');
+  expect(rules.code).toBe(2);
+  expect(rules.err).not.toContain('rules');
 });
