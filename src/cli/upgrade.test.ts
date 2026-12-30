@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Ran } from './upgrade.ts';
 import { installedWrapper, isNewer, upgrade } from './upgrade.ts';
 import { spawned, upgradeCommand } from './upgrade-command.ts';
-import { serverCtx } from './world.ts';
+import { createCli, serverCtx } from './world.ts';
 
 const old = 'exec bun /data/igor/releases/v0.4.0/src/cli/main.ts "$@"\n';
 
@@ -131,23 +131,12 @@ test('an upgrade by hand on a server restarts the service', () => {
   expect(service.calls).not.toContain('systemctl');
 });
 
-test('upgrade takes no arguments, and runs real commands', () => {
-  const out: string[] = [];
-  const ctx = serverCtx(false, out);
-  expect(
-    upgradeCommand(
-      {
-        ...ctx,
-        args: [
-          'now',
-        ],
-      },
-      fake(fresh).run,
-    ),
-  ).toBe(2);
-  expect(out).toEqual([
-    'usage: igor upgrade',
-  ]);
+test('upgrade takes no arguments, and runs real commands', async () => {
+  expect(await createCli().run('upgrade', 'now')).toEqual({
+    code: 2,
+    err: 'usage: igor upgrade',
+    out: '',
+  });
   expect(
     spawned([
       'sh',
