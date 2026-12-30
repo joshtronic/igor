@@ -60,7 +60,7 @@ test('only an igor the installer placed upgrades itself', () => {
   expect(
     installedWrapper('/h/.local/share/igor/releases/v1/src/cli', '/h'),
   ).toBe('/h/.local/bin/igor');
-  expect(installedWrapper('/opt/homebrew/igor/src/cli', '/h')).toBeUndefined();
+  expect(installedWrapper('/opt/igor/src/cli', '/h')).toBeUndefined();
   expect(
     upgrade({
       current: '0.4.0',
@@ -68,7 +68,7 @@ test('only an igor the installer placed upgrades itself', () => {
     }).line,
   ).toBe(
     'igor upgrade updates an Igor the installer put in place; '
-      + 'brew upgrade igor updates a Homebrew one',
+      + 'run the installer to put one there',
   );
 });
 

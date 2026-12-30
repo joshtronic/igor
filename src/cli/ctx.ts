@@ -15,11 +15,17 @@ export type Env = {
   platform?: string;
 };
 
+export type Ask = (
+  question: string,
+  secret?: boolean,
+) => Promise<string | undefined>;
+
 export type Io = {
   err: (line: string) => void;
   out: (line: string) => void;
   sleep: (ms: number) => Promise<void>;
   stdin: () => Promise<string>;
+  ask?: Ask;
   detach?: Detach;
   start?: Start;
 };
@@ -63,7 +69,8 @@ export function onItem(
     const rest = ctx.args.slice(1);
     const text =
       from === 'stdin' ? await textOf(ctx, rest) : rest.join(' ').trim();
-    if (id === undefined || (from !== 'none' && text === '')) {
+    const isFlag = rest[0]?.startsWith('-') === true;
+    if (id === undefined || (from !== 'none' && (text === '' || isFlag))) {
       return usage(ctx, line);
     }
     ctx.io.out(act(ctx, id, text));

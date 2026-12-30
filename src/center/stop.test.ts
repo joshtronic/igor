@@ -49,21 +49,8 @@ function label(view: View, ...keys: string[]): string | undefined {
 test('s, a, a reason and enter abandon, keeping the branch', () => {
   expect(label(waiting, 's')).toBe('Stop #1: [s]helve or [a]bandon?');
   expect(label(waiting, 's', 'a')).toBe('Abandon #1, reason');
-  const typed = press(waiting, 's', 'a', 'n', 'o', '\r');
-  expect(typed.view.prompt?.label).toBe('Delete the branch? (y/N)');
-  expect(typed.action).toBeUndefined();
-  expect(press(waiting, 's', 'a', 'n', 'o', '\r', '\r').action).toEqual({
-    deleteBranch: false,
-    itemId: 1,
-    kind: 'abandon',
-    text: 'no',
-  });
-});
-
-test('y at the last question deletes the branch too', () => {
-  const result = press(waiting, 's', 'a', 'n', 'o', '\r', 'y');
+  const result = press(waiting, 's', 'a', 'n', 'o', '\r');
   expect(result.action).toEqual({
-    deleteBranch: true,
     itemId: 1,
     kind: 'abandon',
     text: 'no',
