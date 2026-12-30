@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { extensionPath } from '../engine/index.ts';
@@ -7,6 +7,7 @@ import { planBrief } from '../session/index.ts';
 import {
   fakePlanner,
   gatesPlan,
+  git,
   scratchRepo,
   withOrigin,
 } from '../testing/index.ts';
@@ -15,6 +16,7 @@ import { onboard } from './index.ts';
 type Run = {
   asked: string[];
   calls: () => string[][];
+  repo: string;
   result: Awaited<ReturnType<typeof onboard>>;
   said: string[];
 };
@@ -38,6 +40,7 @@ async function run(plans: string[], answers: string[]): Promise<Run> {
   );
   return {
     asked,
+    repo,
     result,
     said,
     calls: () =>
@@ -77,7 +80,9 @@ test('the session plans in the repo under its name, not remotely', async () => {
   );
   const [call = []] = done.calls();
   expect(call).toContain(extensionPath);
-  expect(call.join('\n')).toContain(planBrief);
+  const plans = /markdown files in (\S+\/plans\/onboard-[0-9a-f-]{36})\/,/;
+  const [, dir = ''] = call.join('\n').match(plans) ?? [];
+  expect(call.join('\n')).toContain(planBrief(dir));
   expect(call.find((arg) => arg.endsWith('· onboarding'))).toBeDefined();
   expect(call).toContain('--session-id');
   expect(call.join('\n')).toContain('# Onboard this repo');
@@ -152,4 +157,19 @@ test('a gates block Igor cannot read names the problem', async () => {
     ],
   );
   expect(done.said).toContain('[project] the plan: unknown gate role deploy');
+});
+
+test('onboarding leaves no trace in the repo', async () => {
+  const done = await run(
+    [
+      gatesPlan('lint: true'),
+    ],
+    [
+      'y',
+    ],
+  );
+  const exclude = join(done.repo, '.git', 'info', 'exclude');
+  const listed = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
+  expect(listed).not.toContain('plans');
+  expect(git(done.repo, 'status', '--porcelain')).toBe('');
 });
