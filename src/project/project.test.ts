@@ -7,7 +7,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import {
   configFile,
   git,
@@ -58,6 +58,7 @@ test('init writes the config and registers the repo by folder name', () => {
     forge: 'github',
     gates: commands,
     merge: 'chore: merge {base}',
+    rulesFile: join(dirname(configFile(repo)), 'AGENTS.md'),
     waitingCap: 10,
     workflow: 'change',
   });

@@ -46,7 +46,7 @@ export function storedGates(file: string): Gates | undefined {
   return data.gates === undefined ? undefined : configGates(data.gates, file);
 }
 
-function chosenGates(home: Home, repo: string, gates: Gates): Gates {
+export function chosenGates(home: Home, repo: string, gates: Gates): Gates {
   if (Object.keys(gates).length > 0) {
     return gates;
   }

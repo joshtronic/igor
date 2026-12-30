@@ -36,7 +36,11 @@ function gateWarnings(
   agentsDir: string,
 ): string[] {
   const stored = storedGates(configFile);
-  if (!hasGatesSection(agentsDir)) {
+  const dir = [
+    agentsDir,
+    repo,
+  ].find((one) => hasGatesSection(one));
+  if (dir === undefined) {
     return [];
   }
   if (stored === undefined) {
@@ -45,7 +49,7 @@ function gateWarnings(
         + `in ${configFile}`,
     ];
   }
-  const shared = agentsGates(join(agentsDir, 'AGENTS.md'));
+  const shared = agentsGates(join(dir, 'AGENTS.md'));
   if (typeof shared === 'string') {
     return [
       `AGENTS.md's gates do not read: ${shared}`,
@@ -70,23 +74,44 @@ function testsWarnings(configFile: string): string[] {
       ];
 }
 
+function lengthWarnings(repo: string, agentsDir: string): string[] {
+  const dirs =
+    agentsDir === repo
+      ? [
+          repo,
+        ]
+      : [
+          repo,
+          agentsDir,
+        ];
+  return dirs.flatMap((dir) => {
+    const agents = join(dir, 'AGENTS.md');
+    const lines = existsSync(agents)
+      ? readFileSync(agents, 'utf8').trimEnd().split('\n').length
+      : 0;
+    return lines > agentsLimit
+      ? [
+          `${dir === repo ? 'AGENTS.md' : agents} is ${lines} lines, over `
+            + `${agentsLimit}; every agent reads all of it on every run`,
+        ]
+      : [];
+  });
+}
+
 export function projectWarnings(
   repo: string,
   configDir = configDirOf(),
 ): string[] {
   const { agentsDir, configFile } = homeOf(repo, configDir);
-  const agents = join(agentsDir, 'AGENTS.md');
-  const lines = existsSync(agents)
-    ? readFileSync(agents, 'utf8').trimEnd().split('\n').length
-    : 0;
   return [
-    ...gateWarnings(repo, configFile, agentsDir),
-    ...testsWarnings(configFile),
-    ...(lines > agentsLimit
+    ...(agentsDir === repo
       ? [
-          `AGENTS.md is ${lines} lines, over ${agentsLimit}; `
-            + 'every agent reads all of it on every run',
+          `${configFile} keeps this project's config in the repo; `
+            + `igor init ${repo} moves it onto this machine`,
         ]
       : []),
+    ...gateWarnings(repo, configFile, agentsDir),
+    ...testsWarnings(configFile),
+    ...lengthWarnings(repo, agentsDir),
   ];
 }
