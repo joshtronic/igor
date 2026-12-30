@@ -5,7 +5,6 @@ import type { View } from './view.ts';
 function isQuestion(view: View): boolean {
   return [
     'stop',
-    'delete',
     'restore',
   ].includes(view.prompt?.stage ?? '');
 }

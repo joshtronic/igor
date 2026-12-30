@@ -1,6 +1,6 @@
 import { IgorError } from '../errors/index.ts';
 import { closePr, findOpenPr } from '../forge/index.ts';
-import { branchOf, deleteRemoteBranch, hasRemoteBranch } from '../git/index.ts';
+import { branchOf, hasRemoteBranch } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
 import { abandon, checkAbandon, childrenOf } from '../item/index.ts';
 import type { Store } from '../store/index.ts';
@@ -62,45 +62,17 @@ function closeParts(
   }
 }
 
-type Remote = {
-  isOnOrigin: boolean;
-  note: string;
-};
-
-function remoteNote(repo: string, branch: string, isDeleting: boolean): Remote {
-  if (!hasRemoteBranch(repo, branch)) {
-    return {
-      isOnOrigin: false,
-      note: '',
-    };
-  }
-  if (!isDeleting) {
-    return {
-      isOnOrigin: true,
-      note: '; the branch stays on origin',
-    };
-  }
-  const deleted = deleteRemoteBranch(repo, branch);
-  return {
-    isOnOrigin: !deleted.ok,
-    note: deleted.ok
-      ? '; branch deleted'
-      : `; the branch is still on origin: ${deleted.out}`,
-  };
-}
-
 export function abandonItem(
   deps: AbandonDeps,
   itemId: number,
   reason: string,
-  deleteBranch: boolean,
 ): string {
   const item = checkAbandon(deps.store, changeWorkflow, itemId, reason);
   const open = childrenOf(deps.store, changeWorkflow, itemId).filter(
     (c) => c.abandoned === null && c.step !== 'done',
   );
   for (const child of open) {
-    abandonItem(deps, child.id, reason, deleteBranch);
+    abandonItem(deps, child.id, reason);
   }
   const { branch, repo } = placeOf(deps.store, item);
   const hasPr = item.artifacts.pr !== undefined;
@@ -113,16 +85,11 @@ export function abandonItem(
     closeParts(deps.ghBin ?? 'gh', spots, branch, reason.trim());
   }
   cleanUpSpots(spots, item);
-  if (deleteBranch) {
-    for (const spot of spots.filter((on) => hasRemoteBranch(on.repo, branch))) {
-      deleteRemoteBranch(spot.repo, branch);
-    }
-  }
-  const remote = remoteNote(repo, branch, deleteBranch);
+  const isOnOrigin = hasRemoteBranch(repo, branch);
   abandon(deps.store, itemId, {
-    deleteBranch,
+    isOnOrigin,
     reason,
-    isOnOrigin: remote.isOnOrigin,
   });
-  return `#${itemId} abandoned${remote.note}`;
+  const kept = isOnOrigin ? '; the branch stays on origin' : '';
+  return `#${itemId} abandoned${kept}`;
 }
