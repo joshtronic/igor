@@ -12,6 +12,7 @@ import { runStep } from './run-step.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { shipStep } from './ship-step.ts';
 import type { Ctx, RunnerDeps, Worked } from './types.ts';
+import { warnProject } from './warned.ts';
 
 export type { AbandonDeps } from './abandon.ts';
 export { abandonItem } from './abandon.ts';
@@ -109,6 +110,7 @@ export async function workOnce(deps: RunnerDeps): Promise<Worked | null> {
         itemId: id,
         type: 'run.started',
       });
+      warnProject(deps.store, id, ctx.project.path, deps.configDir);
       return await stepFor(ctx);
     }
   }
