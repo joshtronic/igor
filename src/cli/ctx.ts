@@ -15,11 +15,17 @@ export type Env = {
   platform?: string;
 };
 
+export type Ask = (
+  question: string,
+  secret?: boolean,
+) => Promise<string | undefined>;
+
 export type Io = {
   err: (line: string) => void;
   out: (line: string) => void;
   sleep: (ms: number) => Promise<void>;
   stdin: () => Promise<string>;
+  ask?: Ask;
   detach?: Detach;
   start?: Start;
 };

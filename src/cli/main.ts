@@ -2,6 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { useGithubApp } from '../git/index.ts';
 import { logError } from '../log/index.ts';
 import { dirsOf, readGithubApp } from '../machine/index.ts';
@@ -9,10 +10,39 @@ import { stopServer } from '../tmux/index.ts';
 import { attach, board, mend, session, sidebar, stateDir } from './app.ts';
 import { stopWorker } from './background.ts';
 import { commandNames, runCommand } from './commands.ts';
+import type { Ask } from './ctx.ts';
 import { nextIdea, seedDemo } from './demo.ts';
 import { detachWorker } from './detach.ts';
 import type { Child } from './supervise.ts';
 import { linesOf } from './supervise.ts';
+
+function echo(isOn: boolean): void {
+  Bun.spawnSync(
+    [
+      'stty',
+      isOn ? 'echo' : '-echo',
+    ],
+    {
+      stdin: 'inherit',
+    },
+  );
+}
+
+function terminalAsk(): Ask | undefined {
+  if (!(process.stdin.isTTY && process.stdout.isTTY)) {
+    return undefined;
+  }
+  const lines = createInterface({
+    input: process.stdin,
+  })[Symbol.asyncIterator]();
+  return async (question, secret = false) => {
+    process.stdout.write(question);
+    echo(!secret);
+    const read = await lines.next();
+    echo(true);
+    return read.done ? undefined : String(read.value);
+  };
+}
 
 function fail(error: unknown): void {
   console.error(logError(stateDir(), error));
@@ -108,6 +138,11 @@ if (command !== undefined && commandNames.includes(command)) {
       };
     },
     stdin: (): Promise<string> => Bun.stdin.text(),
+    ...(command === 'setup'
+      ? {
+          ask: terminalAsk(),
+        }
+      : {}),
   };
   process.exit(await runCommand(process.argv.slice(2), env, io));
 }
