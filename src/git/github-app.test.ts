@@ -6,7 +6,13 @@ import { join } from 'node:path';
 import { evidenceBody, findOpenPr } from '../forge/index.ts';
 import { parseJson } from '../json/index.ts';
 import { fakeCurl, git, scratchRepo } from '../testing/index.ts';
-import { appProblem, forgeEnv, jwtOf, useGithubApp } from './github-app.ts';
+import {
+  appProblem,
+  forgeEnv,
+  jwtOf,
+  ownerEnv,
+  useGithubApp,
+} from './github-app.ts';
 import { commitWork } from './index.ts';
 import { run } from './run.ts';
 
@@ -105,6 +111,11 @@ test('gh and git get the token for the repo owner', () => {
     'GET https://api.example.test/app/installations?per_page=100',
     'POST https://api.example.test/app/installations/7/access_tokens',
   ]);
+});
+
+test('a clone gets the token for the owner it names', () => {
+  signedIn();
+  expect(ownerEnv('Acme', now).GH_TOKEN).toBe('token-7-1');
 });
 
 test('a token is kept until ten minutes before it expires', () => {

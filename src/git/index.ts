@@ -18,6 +18,8 @@ export type { AppCheck } from './app-check.ts';
 export { appPermissions, checkApp, newAppLink } from './app-check.ts';
 export type { Callers } from './callers.ts';
 export { callersIn, changedFunctions } from './callers.ts';
+export type { Named } from './clone.ts';
+export { cloneRepo, namedRepo, originKey } from './clone.ts';
 export type { Kept } from './evidence-branch.ts';
 export { keepFiles } from './evidence-branch.ts';
 export type { GithubApp, Signed } from './github-app.ts';
