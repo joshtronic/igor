@@ -95,7 +95,6 @@ test('an abandoned item is finished, with its reason as the note', () => {
   const id = create('success');
   scratch.store().append({
     data: {
-      deleteBranch: false,
       onOrigin: true,
       reason: 'not now',
     },
@@ -119,17 +118,15 @@ test('abandoning goes through the command center it was given', () => {
   const id = create('success');
   const asked: unknown[] = [];
   const given = storeSource(scratch.store(), workflow, {
-    abandon: (itemId, reason, deleteBranch): string => {
+    abandon: (itemId, reason): string => {
       asked.push([
         itemId,
         reason,
-        deleteBranch,
       ]);
       return `#${itemId} abandoned`;
     },
   });
   const action = {
-    deleteBranch: true,
     itemId: id,
     kind: 'abandon' as const,
     text: 'not now',
@@ -139,7 +136,6 @@ test('abandoning goes through the command center it was given', () => {
     [
       id,
       'not now',
-      true,
     ],
   ]);
   expect(createSource().act(action)).toBe(

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, existsSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { itemState, move } from '../item/index.ts';
 import { git } from '../testing/index.ts';
@@ -18,7 +18,7 @@ import {
 
 const branch = 'igor/1-add-a-dark-mode';
 
-function abandon(world: World, reason: string, deleteBranch = false): string {
+function abandon(world: World, reason: string): string {
   return abandonItem(
     {
       ghBin: world.gh.bin,
@@ -27,7 +27,6 @@ function abandon(world: World, reason: string, deleteBranch = false): string {
     },
     world.itemId,
     reason,
-    deleteBranch,
   );
 }
 
@@ -65,17 +64,10 @@ test('abandoning closes the PR with the reason and cleans up', async () => {
   expect(onOrigin(world)).toContain(branch);
 });
 
-test('asked to, abandoning deletes the branch on origin', async () => {
-  const world = createWorld();
-  await toReview(world);
-  expect(abandon(world, 'too big', true)).toBe('#1 abandoned; branch deleted');
-  expect(onOrigin(world)).toBe('');
-});
-
 test('an item with no PR is abandoned without closing one', async () => {
   const world = createWorld();
   await world.work();
-  expect(abandon(world, 'not now', true)).toBe('#1 abandoned');
+  expect(abandon(world, 'not now')).toBe('#1 abandoned');
   expect(closes(world)).toEqual([]);
   expect(itemState(world.store, workflow, world.itemId).abandoned).toBe(
     'not now',
@@ -153,19 +145,4 @@ test('a PR closed on GitHub already needs no closing', async () => {
     '#1 abandoned; the branch stays on origin',
   );
   expect(closes(world)).toEqual([]);
-});
-
-test('a branch origin will not delete is still abandoned', async () => {
-  const world = createWorld();
-  await toReview(world);
-  const origin = git(world.repo, 'remote', 'get-url', 'origin');
-  const file = join(origin, 'hooks', 'pre-receive');
-  writeFileSync(file, '#!/bin/sh\necho protected >&2\nexit 1\n');
-  chmodSync(file, 0o755);
-  const said = abandon(world, 'too big', true);
-  expect(said).toStartWith('#1 abandoned; the branch is still on origin: ');
-  expect(said).toContain('protected');
-  expect(itemState(world.store, workflow, world.itemId).abandoned).toBe(
-    'too big',
-  );
 });

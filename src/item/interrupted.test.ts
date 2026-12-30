@@ -104,7 +104,6 @@ test('an abandoned run is not an interrupted one', () => {
   const id = atBuild();
   started(id);
   abandon(scratch.store(), id, {
-    deleteBranch: false,
     isOnOrigin: false,
     reason: 'not now',
   });
