@@ -11,6 +11,7 @@ export type Env = {
   ghBin?: string;
   piAgentDir?: string;
   piBin?: string;
+  platform?: string;
 };
 
 export type Io = {

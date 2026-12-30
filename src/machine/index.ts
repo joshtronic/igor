@@ -88,6 +88,23 @@ export const { read: readRules, write: writeRules } = machineSetting(
   'local',
 );
 
+export type Mode = 'personal' | 'server';
+
+export const modes: Mode[] = [
+  'personal',
+  'server',
+];
+
+export function checkMode(value: unknown): Mode {
+  return checkChoice('mode', modes, value);
+}
+
+export const { read: readMode, write: writeMode } = machineSetting(
+  'mode',
+  checkMode,
+  'personal',
+);
+
 export function readGithubApp(configDir: string): GithubApp | undefined {
   const app = readSetting(configDir, 'githubApp');
   if (app === undefined) {
