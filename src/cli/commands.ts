@@ -15,7 +15,6 @@ import { hook } from './hook.ts';
 import { inbox } from './inbox.ts';
 import { init } from './init.ts';
 import { model } from './model.ts';
-import { mode } from './settings.ts';
 import { setup } from './setup.ts';
 import { showItem } from './show.ts';
 import { stats } from './stats.ts';
@@ -33,7 +32,7 @@ const workflow = changeWorkflow;
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker | bench |',
-  'advise | doctor | mode | model | setup | stats | upgrade | version]',
+  'advise | doctor | model | setup | stats | upgrade | version]',
 ].join(' ');
 
 async function idea(ctx: Ctx): Promise<number> {
@@ -71,7 +70,6 @@ const commands: Record<string, Command> = {
   idea,
   inbox,
   init,
-  mode,
   model,
   setup,
   stats,

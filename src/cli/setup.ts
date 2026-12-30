@@ -2,7 +2,7 @@ import { createPrivateKey } from 'node:crypto';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkApp } from '../git/index.ts';
-import { readGithubApp, writeGithubApp } from '../machine/index.ts';
+import { readGithubApp, writeGithubApp, writeMode } from '../machine/index.ts';
 import type { Ask, Ctx } from './ctx.ts';
 import { refuse, usage } from './ctx.ts';
 import { realProbe } from './doctor.ts';
@@ -92,8 +92,15 @@ export async function setup(
   ctx: Ctx,
   probe: ModelProbe = realProbe,
 ): Promise<number> {
-  if (ctx.args.length > 0) {
+  const [flag, ...rest] = ctx.args;
+  if (rest.length > 0 || (flag !== undefined && flag !== '--server')) {
     return usage(ctx, 'setup');
+  }
+  if (flag && (ctx.env.platform ?? process.platform) === 'darwin') {
+    refuse(
+      'server mode runs Igor under systemd, which macOS does not have; '
+        + 'a Mac runs Igor in personal mode',
+    );
   }
   const ask =
     ctx.io.ask ?? refuse('igor setup asks questions; run it in a terminal');
@@ -102,6 +109,9 @@ export async function setup(
   const keep = app && (await answer(ask, `Keep GitHub App ${app.id}? [Y/n] `));
   if (!(app && /^y?$/i.test((keep ?? '').trim()))) {
     await setupApp(ctx, ask);
+  }
+  if (flag) {
+    writeMode(ctx.env.configDir, 'server');
   }
   ctx.io.out('set up; igor doctor checks the rest');
   return 0;
