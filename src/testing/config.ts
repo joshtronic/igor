@@ -1,15 +1,17 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { configDirOf } from '../machine/index.ts';
+import { homeOf } from '../project/index.ts';
 
-export function configFile(repo: string): string {
-  return join(repo, '.igor', 'config.json');
+export function configFile(repo: string, configDir = configDirOf()): string {
+  return homeOf(repo, configDir).configFile;
 }
 
 export function writeConfigFile(repo: string, text: string): void {
   mkdirSync(join(repo, '.igor'), {
     recursive: true,
   });
-  writeFileSync(configFile(repo), text);
+  writeFileSync(join(repo, '.igor', 'config.json'), text);
 }
 
 export function writeRepoConfig(repo: string): void {

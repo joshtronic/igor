@@ -28,6 +28,9 @@ export function createWorld(gates: Gates = {}): World {
       ...gates,
     },
     'github',
+    {
+      configDir: stateDir,
+    },
   );
   return {
     repo,

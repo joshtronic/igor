@@ -34,21 +34,6 @@ function readMachine(file: string): Record<string, unknown> {
   return data;
 }
 
-export type Rules = 'repo' | 'local';
-
-const homes: Rules[] = [
-  'repo',
-  'local',
-];
-
-export function isRules(value: string): value is Rules {
-  return homes.some((h) => h === value);
-}
-
-export function checkRules(value: unknown): Rules {
-  return checkChoice('rules', homes, value);
-}
-
 function readSetting(configDir: string, key: string): unknown {
   return readMachine(join(configDir, 'config.json'))[key];
 }
@@ -81,12 +66,6 @@ function machineSetting<T extends string>(
     write: (configDir, value): void => writeSetting(configDir, key, value),
   };
 }
-
-export const { read: readRules, write: writeRules } = machineSetting(
-  'rules',
-  checkRules,
-  'local',
-);
 
 export type Mode = 'personal' | 'server';
 
