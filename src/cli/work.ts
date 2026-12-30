@@ -1,3 +1,4 @@
+import { guardedEngine, piModelsConfig } from '../advise/index.ts';
 import { briefs } from '../briefs/index.ts';
 import type { Engine } from '../engine/index.ts';
 import { piEngine } from '../engine/index.ts';
@@ -32,10 +33,19 @@ function projectsOf(ctx: Ctx): Locked[] {
 }
 
 export function engineOf(ctx: Ctx, model?: string): Engine {
-  return piEngine({
-    model,
-    piBin: ctx.env.piBin,
-  });
+  return guardedEngine(
+    piEngine({
+      model,
+      piBin: ctx.env.piBin,
+    }),
+    {
+      bins: {
+        curl: ctx.env.curlBin,
+        pi: ctx.env.piBin,
+      },
+      piModels: () => piModelsConfig(ctx.env.piAgentDir),
+    },
+  );
 }
 
 export async function work(ctx: Ctx): Promise<number> {
