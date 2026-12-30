@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { isRecord } from '../json/index.ts';
 import { pushBack } from '../pushback/index.ts';
-import { writeAgents } from '../testing/index.ts';
+import { setGates } from '../testing/index.ts';
 import type { World } from './world.ts';
 import { createWorld, toBuild, toReview, workflow } from './world.ts';
 
@@ -17,7 +17,7 @@ function backs(world: World): unknown[] {
 
 test('each send-back says who sent it, why, and which round', async () => {
   const world = createWorld();
-  writeAgents(world.repo, [
+  setGates(world.repo, [
     'tests: false',
   ]);
   await toBuild(world);

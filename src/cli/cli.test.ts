@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { writeAgents } from '../testing/index.ts';
+import { setGates } from '../testing/index.ts';
 import { createCli, specced, started, work } from './world.ts';
 
 test('an idea with a spec waits in the inbox at approve', async () => {
@@ -80,7 +80,7 @@ test('an unknown item is refused, saying so', async () => {
 test('a failed gate says why in show', async () => {
   const cli = createCli();
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
-  writeAgents(cli.repo, [
+  setGates(cli.repo, [
     'tests: false',
   ]);
   await cli.run('idea', 'Add a dark mode');

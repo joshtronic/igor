@@ -34,7 +34,7 @@ test('proof says why it has no pictures', async () => {
   visualAt(world, [
     '/',
   ]);
-  expect((await provedOf(world)).visual).toBe('no run gate in AGENTS.md');
+  expect((await provedOf(world)).visual).toBe('no run gate');
   const quits = createWorld();
   visualAt(
     quits,

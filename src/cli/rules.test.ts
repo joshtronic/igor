@@ -42,7 +42,7 @@ test('init --rules repo overrides a local machine', async () => {
     'repo',
   ];
   await cli.run(...args);
-  expect(existsSync(join(cli.repo, 'AGENTS.md'))).toBe(true);
+  expect(existsSync(join(cli.repo, '.igor', 'config.json'))).toBe(true);
   expect(existsSync(join(cli.configDir, 'projects'))).toBe(false);
 });
 

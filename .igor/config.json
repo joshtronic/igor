@@ -19,5 +19,12 @@
     "{head}"
   ],
   "forge": "github",
+  "gates": {
+    "install": "bun install --frozen-lockfile",
+    "fast": "bun run fast {files}",
+    "lint": "bun run lint && bun run checks",
+    "types": "bun run types",
+    "tests": "bun run test"
+  },
   "workflow": "change"
 }

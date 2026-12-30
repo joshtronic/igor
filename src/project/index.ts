@@ -8,7 +8,8 @@ import { isRecord, parseJson } from '../json/index.ts';
 import { configDirOf } from '../machine/index.ts';
 import type { Project, Store } from '../store/index.ts';
 import type { Command, Gates } from './agents.ts';
-import { gatesConfig, placeGates } from './agents.ts';
+import { gatesFrom, readGates } from './agents.ts';
+import { configGates, placeGates } from './config-gates.ts';
 import type { Origin } from './detect.ts';
 import { originOf } from './detect.ts';
 import type { Visual } from './fields.ts';
@@ -136,12 +137,6 @@ export function readConfig(
   function need<T>(value: T | undefined, field: string): T {
     return value === undefined ? fail(`${path}: bad ${field}`) : value;
   }
-  if (data.gates !== undefined) {
-    fail(
-      `${path}: gates moved to AGENTS.md's ## Gates section; `
-        + 'remove "gates" from it',
-    );
-  }
   const pair = evidenceOf(path, data);
   const config = {
     ...pair,
@@ -162,7 +157,11 @@ export function readConfig(
   };
   return {
     ...config,
-    ...gatesConfig(home.agentsDir),
+    ...gatesFrom(
+      data.gates === undefined
+        ? readGates(home.agentsDir)
+        : configGates(data.gates, path),
+    ),
     ...(home.agentsDir === repo
       ? {}
       : {
@@ -227,7 +226,7 @@ export function initProject(
   const where = whereOf(wanted);
   const known = homeOf(repo, where.configDir);
   const home = existsSync(known.configFile) ? known : newHomeOf(repo, where);
-  const place = placeGates(home.agentsDir, gates);
+  const place = placeGates(home, gates);
   writeConfig(home.configFile, repo, forgeFor(repo, forge));
   place();
   checkMerge(repo, where.configDir);

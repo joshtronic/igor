@@ -62,7 +62,7 @@ test('a plan whose gates pass is written on yes', async () => {
   });
   expect(done.said).toContain('✅ lint');
   expect(done.asked).toEqual([
-    'Write these gates to AGENTS.md? [Y/n] ',
+    'Save these gates? [Y/n] ',
   ]);
 });
 
