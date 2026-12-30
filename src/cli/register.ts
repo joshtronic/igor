@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { forgeNames, forges } from '../forge/index.ts';
-import { gitOutput } from '../git/index.ts';
+import { gitOutput, originKey } from '../git/index.ts';
 import { onboard } from '../onboard/index.ts';
 import type { Gates } from '../project/index.ts';
 import {
@@ -91,13 +91,35 @@ function hasGoodGates(deps: RegisterDeps, repo: string, gates: Gates): boolean {
   return false;
 }
 
+function originAt(repo: string): string {
+  return originKey(
+    gitOutput(repo, [
+      'remote',
+      'get-url',
+      'origin',
+    ]) ?? '',
+  );
+}
+
+function refuseTwice(deps: RegisterDeps, repo: string): void {
+  const origin = originAt(repo);
+  const twin = deps.store
+    .projects()
+    .find((p) => p.path !== repo && originAt(p.path) === origin);
+  if (origin !== '' && twin) {
+    refuse(`${twin.name} (${twin.path}) is this repo; it is registered`);
+  }
+}
+
 export async function register(
   deps: RegisterDeps,
   repo: string,
+  named?: Forge,
 ): Promise<Project | undefined> {
+  refuseTwice(deps, repo);
   const home = homeOf(repo, deps.configDir);
   const hasConfig = existsSync(home.configFile);
-  const forge = hasConfig ? undefined : await chooseForge(deps, repo);
+  const forge = hasConfig || named ? named : await chooseForge(deps, repo);
   const seeded = hasConfig ? {} : chosenGates(home, repo, {});
   if (!hasGoodGates(deps, repo, seeded)) {
     return undefined;

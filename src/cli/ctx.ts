@@ -9,10 +9,12 @@ export type Env = {
   stateDir: string;
   curlBin?: string;
   ghBin?: string;
+  githubUrl?: string;
   isService?: boolean;
   piAgentDir?: string;
   piBin?: string;
   platform?: string;
+  reposDir?: string;
 };
 
 export type Ask = (
