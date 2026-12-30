@@ -7,6 +7,7 @@ import type { Locked, Worked } from '../runner/index.ts';
 import { withLock, workOnce } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Ctx } from './commands.ts';
+import { crashFile } from './crashes.ts';
 import { selfCommand } from './self.ts';
 import { supervise } from './supervise.ts';
 
@@ -41,7 +42,9 @@ export function engineOf(ctx: Ctx, model?: string): Engine {
 export async function work(ctx: Ctx): Promise<number> {
   const isOne = ctx.args.includes('--project') || ctx.args.includes('--once');
   if (!isOne && ctx.io.start) {
-    return await supervise(ctx.io, ctx.store, ctx.io.start);
+    return await supervise(ctx.io, ctx.store, ctx.io.start, {
+      crashFile: crashFile(ctx.env.stateDir),
+    });
   }
   const projects = projectsOf(ctx);
   const deps = {
