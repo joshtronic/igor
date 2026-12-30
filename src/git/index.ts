@@ -14,6 +14,8 @@ import {
 } from './update.ts';
 
 export { addedLines } from './added-lines.ts';
+export type { AppCheck } from './app-check.ts';
+export { appPermissions, checkApp } from './app-check.ts';
 export type { Callers } from './callers.ts';
 export { callersIn, changedFunctions } from './callers.ts';
 export type { Kept } from './evidence-branch.ts';
@@ -107,16 +109,6 @@ export function hasRemoteBranch(repo: string, branch: string): boolean {
       branch,
     ]).out !== ''
   );
-}
-
-export function deleteRemoteBranch(repo: string, branch: string): Ran {
-  return run(repo, [
-    'push',
-    '-q',
-    'origin',
-    '--delete',
-    branch,
-  ]);
 }
 
 export function pushBranch(repo: string, branch: string): Ran {
