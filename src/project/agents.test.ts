@@ -79,9 +79,22 @@ test('parseGates refuses an empty command', () => {
   expect(refusal(doc('tests:'))).toContain('bad gate line: tests:');
 });
 
-test('parseGates refuses a file over the line limit', () => {
+test('parseGates reads a long file; its length is only a warning', () => {
   const long = `${doc('lint: x')}${'\n'.repeat(agentsLimit)}`;
-  expect(refusal(long)).toContain(`over ${agentsLimit} lines`);
+  expect(parseGates(long, 'AGENTS.md')).toEqual({
+    lint: 'x',
+  });
+});
+
+test('the Gates section speaks to any agent, naming no tool', () => {
+  const section = gatesSection({
+    fast: 'lint {files}',
+  });
+  expect(section).not.toMatch(/igor/i);
+  expect(section).toContain(
+    'Check every change with these; one `role: command` per line. '
+      + '`{files}` stands for the files you changed.',
+  );
 });
 
 test('the Gates section ends at the next heading', () => {
