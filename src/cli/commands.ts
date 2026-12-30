@@ -23,6 +23,7 @@ import {
 import { pushBack } from '../pushback/index.ts';
 import { openStore } from '../store/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
+import { advise } from './advise.ts';
 import { afterCommand } from './after.ts';
 import { bench } from './bench.ts';
 import type { Command, Ctx, Env, Io } from './ctx.ts';
@@ -48,7 +49,7 @@ const workflow = changeWorkflow;
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker | bench |',
-  'doctor | github-app | model | rules | stats | version]',
+  'advise | doctor | github-app | model | rules | stats | version]',
 ].join(' ');
 
 const initUsage =
@@ -186,6 +187,7 @@ function approve(ctx: Ctx, id: number): string {
 }
 
 const commands: Record<string, Command> = {
+  advise,
   bench,
   doctor,
   hook,
