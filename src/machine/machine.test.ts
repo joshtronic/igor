@@ -9,8 +9,8 @@ function configDir(): string {
   return join(mkdtempSync(join(tmpdir(), 'igor-machine-')), 'config');
 }
 
-test('a machine with no config keeps rules in the repo', () => {
-  expect(readRules(configDir())).toBe('repo');
+test('a machine with no config keeps rules local', () => {
+  expect(readRules(configDir())).toBe('local');
 });
 
 test('the setting written is the setting read back', () => {
