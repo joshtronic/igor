@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { rmSync } from 'node:fs';
+import { basename } from 'node:path';
 import { briefs } from '../briefs/index.ts';
 import { IgorError } from '../errors/index.ts';
 import type { Gates } from '../project/index.ts';
 import { parseGates, verifiedLines, verifyGates } from '../project/index.ts';
 import type { Opening } from '../session/index.ts';
 import {
-  ignorePlans,
   piSessionArgs,
   piSessionEnv,
+  planFiles,
   plansDir,
   sessionModel,
 } from '../session/index.ts';
@@ -20,6 +20,10 @@ export type OnboardDeps = {
   stateDir: string;
   configDir?: string;
   piBin?: string;
+};
+
+type Planning = Opening & {
+  plans: string;
 };
 
 type Settled =
@@ -36,14 +40,8 @@ function isYes(answer: string | undefined): boolean {
   return answer !== undefined && !/^n/i.test(answer.trim());
 }
 
-function planText(repo: string): string {
-  const dir = join(repo, plansDir);
-  const docs = existsSync(dir)
-    ? readdirSync(dir)
-        .filter((f) => f.endsWith('.md'))
-        .toSorted()
-    : [];
-  const text = docs.map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
+function planText(dir: string): string {
+  const text = Object.values(planFiles(dir)).join('\n');
   rmSync(dir, {
     force: true,
     recursive: true,
@@ -66,8 +64,8 @@ function gatesIn(text: string): Gates | string {
   }
 }
 
-function settle(deps: OnboardDeps, repo: string): Settled {
-  const found = gatesIn(planText(repo));
+function settle(deps: OnboardDeps, repo: string, plans: string): Settled {
+  const found = gatesIn(planText(plans));
   if (typeof found === 'string') {
     deps.out(found);
     return {
@@ -90,7 +88,7 @@ function settle(deps: OnboardDeps, repo: string): Settled {
 function argvOf(deps: OnboardDeps, at: Opening): string[] {
   return [
     deps.piBin ?? 'pi',
-    ...sessionModel(deps.configDir),
+    ...sessionModel(deps.configDir, deps.piBin),
     ...piSessionArgs(at),
   ];
 }
@@ -98,11 +96,12 @@ function argvOf(deps: OnboardDeps, at: Opening): string[] {
 async function round(
   deps: OnboardDeps,
   repo: string,
-  at: Opening,
+  at: Planning,
 ): Promise<Settled> {
+  const { plans } = at;
   const session = Bun.spawn(argvOf(deps, at), {
     cwd: repo,
-    env: piSessionEnv(repo, join(repo, plansDir)),
+    env: piSessionEnv(repo, plans),
     stdio: [
       'inherit',
       'inherit',
@@ -110,23 +109,23 @@ async function round(
     ],
   });
   await session.exited;
-  return settle(deps, repo);
+  return settle(deps, repo, plans);
 }
 
 export async function onboard(
   deps: OnboardDeps,
   repo: string,
 ): Promise<Gates | undefined> {
-  const at: Opening = {
-    id: randomUUID(),
+  const id = randomUUID();
+  const at: Planning = {
+    id,
     isNew: true,
-    isSpec: true,
     name: `${basename(repo)} · onboarding`,
+    plans: plansDir(deps.stateDir, `onboard-${id}`),
     prompt: [
       briefs().onboard ?? '',
     ],
   };
-  ignorePlans(repo);
   let settled = await round(deps, repo, at);
   while ('problem' in settled) {
     const again = await deps.ask(

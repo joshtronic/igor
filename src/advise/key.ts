@@ -2,6 +2,8 @@ import { withoutGitVars } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { usBase } from './routing.ts';
 
+export const keySpent = 'the OpenRouter key has spent its limit';
+
 export type KeyBins = {
   curl?: string;
   pi?: string;
@@ -86,7 +88,7 @@ export function keyProblem(bins: KeyBins = {}): string | undefined {
     return 'the OpenRouter key has no spending limit; set one on its page';
   }
   if (typeof left !== 'number' || left <= 0) {
-    return 'the OpenRouter key has spent its limit';
+    return keySpent;
   }
   return undefined;
 }
