@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   symlinkSync,
   writeFileSync,
@@ -151,12 +152,16 @@ test('igor doctor finds the tools the installer just put in its folder', () => {
   expect(ran.err).toContain(`PATH=${join(kit.home, '.local', 'bin')}:`);
 });
 
-test('installing again replaces the version before it', () => {
+test('installing again keeps only the version it replaces', () => {
   const kit = box();
+  install(kit, 'v9.9.7');
   install(kit, 'v9.9.8');
   install(kit);
   const data = join(kit.home, '.local', 'share', 'igor', 'releases');
-  expect(existsSync(join(data, 'v9.9.8'))).toBe(false);
+  expect(readdirSync(data).toSorted()).toEqual([
+    'v9.9.8',
+    'v9.9.9',
+  ]);
   expect(
     readFileSync(join(kit.home, '.local', 'bin', 'igor'), 'utf8'),
   ).toContain(join(data, 'v9.9.9', 'src', 'cli', 'main.ts'));
