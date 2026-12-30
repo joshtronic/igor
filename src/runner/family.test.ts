@@ -107,7 +107,6 @@ test('abandoning a parent abandons its open children', () => {
     },
     world.itemId,
     'not now',
-    false,
   );
   expect(itemState(world.store, workflow, id).abandoned).toBe('not now');
 });

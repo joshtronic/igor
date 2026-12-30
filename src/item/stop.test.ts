@@ -37,7 +37,6 @@ function shelf(id: number, reason = 'later'): void {
 function abandoned(id: number, isOnOrigin: boolean): void {
   abandon(scratch.store(), id, {
     isOnOrigin,
-    deleteBranch: !isOnOrigin,
     reason: 'not now',
   });
 }

@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
+  configFile,
   git,
   hook,
   scratchRepo,
@@ -50,16 +51,17 @@ test('a local project reads its gates from the machine', () => {
   ]);
 });
 
-test('a repo project ignores rules for another machine folder', () => {
+test('init moves a repo config onto the machine and leaves the repo', () => {
   const repo = withOrigin(scratchRepo());
   const where = local();
   writeRepoConfig(repo);
   initProject(scratch.store(), repo, {}, 'github', where);
-  const { gates } = readConfig(repo, where.configDir);
-  expect(gates.map((gate) => gate.cmd.at(-1))).toEqual([
-    'true',
-  ]);
-  expect(() => readConfig(repo, local().configDir)).not.toThrow();
+  const moved = join(where.configDir, 'projects', basename(repo));
+  expect(configFile(repo, where.configDir)).toBe(join(moved, 'config.json'));
+  expect(readConfig(repo, where.configDir).rulesFile).toBe(
+    join(moved, 'AGENTS.md'),
+  );
+  expect(existsSync(join(repo, '.igor', 'config.json'))).toBe(true);
 });
 
 function named(name: string): string {

@@ -6,13 +6,7 @@
 
 ## Install
 
-macOS, with Homebrew:
-
-```sh
-brew install joshtronic/tap/igor
-```
-
-Linux or macOS, without it (needs `curl`, `gh`, `git`, `tar` and `tmux`;
+Linux or macOS (needs `curl`, `gh`, `git`, `tar` and `tmux`;
 installs Bun, and pi with npm into `~/.local`, when they're missing).
 Run it again, or `igor upgrade`, to upgrade:
 
@@ -41,8 +35,7 @@ the account lingers.
 
 `igor upgrade` installs the latest release when it is newer, runs
 `igor doctor` on it and goes back to the release before when doctor
-fails; on a server it then restarts the service. A Homebrew install
-upgrades with `brew upgrade igor`.
+fails; on a server it then restarts the service.
 
 While workers run, Igor checks for a new release every 10 minutes with
 `gh`. On a personal machine it says so once. On a server the workers
@@ -95,14 +88,13 @@ latest merged feat and fix PRs that have tests, `igor bench run
 its spec and grades it with the PR's own tests, and `igor bench` prints
 the scores.
 
-`igor stats [--days <n>] [--project <name>]` reads the last week (or
-`n` days) of Igor's own records: how many items merged without going
-back, who sent work back, the builds and tokens per merged item, how
+`igor stats` reads the last week of Igor's own records: how many items
+merged without going back, who sent work back, the builds and tokens per merged item, how
 long items waited on you, which runs stopped on a usage limit, a
 sign-in, a missing model or an outage, what the runs cost by provider
 (as pi counts it), how each build model did (its
 runs and how many of the items it last built merged first time), and
-your latest push-back notes. Past 7 days it adds a line per week.
+your latest push-back notes.
 
 A project's gates (`install`, `fast`, `run`, `lint`, `types`, `tests`:
 one command each) live in Igor's config for it:
