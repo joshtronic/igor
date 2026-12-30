@@ -199,3 +199,30 @@ test('while draining no worker starts, and a stop is no crash', async () => {
   expect(starts).toBe(2);
   expect(out.filter((line) => line.includes('crashes in a row'))).toEqual([]);
 });
+
+test('the supervisor stops once a release asks it to', async () => {
+  const store = createStore();
+  const seen: number[] = [];
+  const ran = supervise(
+    {
+      out: (): undefined => undefined,
+      sleep: (): Promise<void> => Bun.sleep(5),
+    },
+    store,
+    (): Child => ({
+      exited: Bun.sleep(20).then(() => 0),
+      kill: (): undefined => undefined,
+      streams: [],
+    }),
+    {
+      isDraining: () => seen.length > 0,
+      release: (running): boolean => {
+        seen.push(running);
+        return running === 0;
+      },
+    },
+  );
+  expect(await ran).toBe(0);
+  expect(seen[0]).toBe(1);
+  expect(seen.at(-1)).toBe(0);
+});

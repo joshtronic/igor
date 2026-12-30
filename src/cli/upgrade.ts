@@ -12,6 +12,7 @@ export type Ran = {
 export type UpgradeDeps = {
   current: string;
   run: (argv: string[]) => Ran;
+  gh?: string;
   wrapper?: string;
 };
 
@@ -45,9 +46,12 @@ export function isNewer(tag: string, current: string): boolean {
   return at >= 0 && (want[at] ?? 0) > (have[at] ?? 0);
 }
 
-export function latestTag(run: UpgradeDeps['run']): string | undefined {
+export function latestTag(
+  run: UpgradeDeps['run'],
+  gh = 'gh',
+): string | undefined {
   const ran = run([
-    'gh',
+    gh,
     'api',
     `repos/${repo}/releases/latest`,
     '--jq',
@@ -105,7 +109,7 @@ export function upgrade(deps: UpgradeDeps): Upgraded {
         + 'brew upgrade igor updates a Homebrew one',
     };
   }
-  const tag = latestTag(deps.run);
+  const tag = latestTag(deps.run, deps.gh);
   if (tag === undefined) {
     return {
       code: 1,
