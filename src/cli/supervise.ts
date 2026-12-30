@@ -1,4 +1,6 @@
+import { writeFileSync } from 'node:fs';
 import type { Store } from '../store/index.ts';
+import { writeCrash } from './crashes.ts';
 
 export type Child = {
   exited: Promise<number>;
@@ -59,21 +61,31 @@ async function relay(io: Said, name: string, child: Child): Promise<void> {
   io.out(`[${name}] worker stopped (exit ${await child.exited})`);
 }
 
+type Watch = {
+  clock: () => number;
+  crashFile?: string;
+};
+
 async function watch(
   io: Said,
   name: string,
   life: Life,
-  clock: () => number,
+  { clock, crashFile }: Watch,
 ): Promise<void> {
-  if (!life.child) {
-    return;
+  if (life.child) {
+    await relay(io, name, life.child);
   }
-  await relay(io, name, life.child);
   const lived = clock() - life.startedAt;
   life.crashes = lived >= steadyMs ? 1 : life.crashes + 1;
   life.child = undefined;
   const wait = backoffMs(life.crashes);
   life.retryAt = clock() + wait;
+  if (crashFile) {
+    writeCrash(crashFile, name, {
+      crashes: life.crashes,
+      retryAt: life.retryAt,
+    });
+  }
   if (wait > 0) {
     io.out(
       `[${name}] ${life.crashes} crashes in a row; `
@@ -86,9 +98,12 @@ export async function supervise(
   io: Said,
   store: Store,
   start: Start,
-  clock: () => number = Date.now,
+  { clock = Date.now, crashFile }: Partial<Watch> = {},
 ): Promise<never> {
   const lives = new Map<string, Life>();
+  if (crashFile) {
+    writeFileSync(crashFile, '{}\n');
+  }
   using stop = new DisposableStack();
   stop.defer(() => {
     for (const life of lives.values()) {
@@ -106,7 +121,10 @@ export async function supervise(
       if (!life.child && clock() >= life.retryAt) {
         life.child = start(name);
         life.startedAt = clock();
-        void watch(io, name, life, clock);
+        void watch(io, name, life, {
+          clock,
+          crashFile,
+        });
       }
     }
     await io.sleep(10_000);

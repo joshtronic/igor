@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseJson } from '../json/index.ts';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import type { Child } from './supervise.ts';
@@ -124,6 +125,7 @@ test('a crashed worker restarts, and backs off after three', async () => {
   let now = 0;
   let rounds = 0;
   let starts = 0;
+  const file = join(mkdtempSync(join(tmpdir(), 'igor-crash-')), 'c.json');
   const ran = supervise(
     {
       out: (line): number => out.push(line),
@@ -145,10 +147,19 @@ test('a crashed worker restarts, and backs off after three', async () => {
         streams: [],
       };
     },
-    () => now,
+    {
+      clock: () => now,
+      crashFile: file,
+    },
   );
   await expect(ran).rejects.toBe('stop');
   expect(starts).toBe(4);
+  expect(parseJson(readFileSync(file, 'utf8'), 'crashes')).toEqual({
+    api: {
+      crashes: 4,
+      retryAt: 15 * 60_000,
+    },
+  });
   expect(out).toContain('[api] worker stopped (exit 1)');
   expect(out).toContain('[api] 3 crashes in a row; next try in 5m');
   expect(out).toContain('[api] 4 crashes in a row; next try in 10m');
