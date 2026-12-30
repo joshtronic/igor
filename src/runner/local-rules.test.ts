@@ -8,7 +8,6 @@ test("a local project's rules go with every run's brief", async () => {
   const configDir = mkdtempSync(join(tmpdir(), 'igor-config-'));
   const world = createWorld({
     configDir,
-    rules: 'local',
   });
   appendFileSync(
     join(configDir, 'projects', basename(world.repo), 'AGENTS.md'),
