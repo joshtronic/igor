@@ -1,13 +1,22 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { git, scratchRepo, withOrigin } from '../testing/index.ts';
 import { verifiedLines, verifyGates } from './verify.ts';
 
 function pushed(files: Record<string, string>): string {
   const repo = withOrigin(scratchRepo());
   for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(repo, name)), {
+      recursive: true,
+    });
     writeFileSync(join(repo, name), text);
   }
   git(repo, 'add', '-A');
@@ -35,6 +44,31 @@ test('gates that pass get a check mark, in role order', () => {
   expect(verifiedLines(verified)).toEqual([
     '✅ install',
     '✅ fast',
+  ]);
+});
+
+test('a passing gate shows the last lines it printed', () => {
+  const repo = pushed({
+    'a.txt': 'a',
+  });
+  const verified = verifyGates(
+    repo,
+    {
+      lint: 'true',
+      tests: 'seq 1 9',
+    },
+    stateDir(),
+  );
+  expect(verifiedLines(verified)).toEqual([
+    '✅ lint',
+    '✅ tests',
+    '',
+    'tests:',
+    '5',
+    '6',
+    '7',
+    '8',
+    '9',
   ]);
 });
 
@@ -126,4 +160,52 @@ test('the worktree is gone afterwards', () => {
   const left = join(state, 'verify');
   expect(existsSync(left) ? readdirSync(left) : []).toEqual([]);
   expect(git(repo, 'worktree', 'list')).not.toContain(state);
+});
+
+const findsPlanted =
+  "test -z \"$(find . -name '*IgorMustFail*' -o -name 'igor-must-fail.*')\"";
+
+function testsLog(files: Record<string, string>, tests: string): string[] {
+  const [one] = verifyGates(
+    pushed(files),
+    {
+      tests,
+    },
+    stateDir(),
+  );
+  return [
+    one?.ok ? 'ok' : 'refused',
+    one?.log.split('\n').at(-1) ?? '',
+  ];
+}
+
+test('a tests gate that runs the tests fails on a planted test', () => {
+  expect(
+    testsLog(
+      {
+        'src/a.spec.ts': 'test',
+      },
+      findsPlanted,
+    ),
+  ).toEqual([
+    'ok',
+    'a failing test added at src/igor-must-fail.spec.ts made it fail, '
+      + 'as it should',
+  ]);
+});
+
+test('a tests gate that ignores a planted test is refused', () => {
+  expect(
+    testsLog(
+      {
+        'tests/Unit/FooTest.php': '<?php',
+        'vendor/x/a.test.js': 'test',
+      },
+      'true',
+    ),
+  ).toEqual([
+    'refused',
+    'the tests gate still passed with a failing test added at '
+      + 'tests/Unit/IgorMustFailTest.php: it does not run the tests',
+  ]);
 });
