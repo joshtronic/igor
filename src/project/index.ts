@@ -9,7 +9,6 @@ import { configDirOf } from '../machine/index.ts';
 import type { Project, Store } from '../store/index.ts';
 import type { Command, Gates } from './agents.ts';
 import { gatesFrom, readGates } from './agents.ts';
-import type { TestsRule } from './config-gates.ts';
 import { configGates, placeGates } from './config-gates.ts';
 import type { Origin } from './detect.ts';
 import { originOf } from './detect.ts';
@@ -215,9 +214,7 @@ export function initProject(
   path: string,
   gates: Gates,
   forge?: Forge,
-  wanted?: Partial<Where> & {
-    tests?: TestsRule;
-  },
+  wanted?: Partial<Where>,
 ): Project {
   const repo = gitOutput(path, [
     'rev-parse',
@@ -229,7 +226,7 @@ export function initProject(
   const where = whereOf(wanted);
   const known = homeOf(repo, where.configDir);
   const home = existsSync(known.configFile) ? known : newHomeOf(repo, where);
-  const place = placeGates(home, repo, gates, wanted?.tests);
+  const place = placeGates(home, repo, gates);
   writeConfig(home.configFile, repo, forgeFor(repo, forge));
   place();
   checkMerge(repo, where.configDir);
@@ -251,7 +248,6 @@ export {
   parseGates,
   readGates,
 } from './agents.ts';
-export type { TestsRule } from './config-gates.ts';
 export type { Origin } from './detect.ts';
 export { groupOf } from './group.ts';
 export type { Where } from './home.ts';
