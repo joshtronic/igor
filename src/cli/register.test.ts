@@ -201,6 +201,9 @@ test('an existing config is used as is', async () => {
       checks: [],
       defaultBranch: 'main',
       forge: 'github',
+      gates: {
+        tests: 'true',
+      },
       workflow: 'change',
     }),
   );
@@ -212,7 +215,7 @@ test('an existing config is used as is', async () => {
   expect(talk.said).toEqual([
     `registered ${basename(repo)} (${repo})`,
   ]);
-  expect(readConfig(repo).gates).toEqual([]);
+  expect(readConfig(repo).gates).toHaveLength(1);
 });
 
 test('a bad pick asks again, and running out of answers cancels', async () => {

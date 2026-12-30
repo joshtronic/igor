@@ -78,28 +78,28 @@ test('new gates go to the config only, never to AGENTS.md', () => {
 test("AGENTS.md's gates seed a config that has none, untouched", () => {
   const at = home();
   writeAgents(at.agentsDir, [
-    'lint: x',
+    'tests: x',
   ]);
   const agents = readFileSync(join(at.agentsDir, 'AGENTS.md'), 'utf8');
   placeGates(at, at.agentsDir, {})();
   expect(readFileSync(join(at.agentsDir, 'AGENTS.md'), 'utf8')).toBe(agents);
   expect(storedGates(at.configFile)).toEqual({
-    lint: 'x',
+    tests: 'x',
   });
 });
 
 test('a config with gates keeps them and refuses new ones', () => {
   const at = home();
   placeGates(at, at.agentsDir, {
-    lint: 'x',
+    tests: 'x',
   })();
   placeGates(at, at.agentsDir, {})();
   expect(storedGates(at.configFile)).toEqual({
-    lint: 'x',
+    tests: 'x',
   });
   expect(() =>
     placeGates(at, at.agentsDir, {
-      lint: 'y',
+      tests: 'y',
     }),
   ).toThrow(`${at.configFile} already has gates; change them there`);
 });

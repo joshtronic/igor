@@ -29,7 +29,15 @@ export function createSetup(script: string, where?: Partial<Where>): Setup {
   const stateDir = join(dir, 'state');
   const store = openStore(stateDir);
   const repo = withOrigin(scratchRepo());
-  const project = initProject(store, repo, {}, 'github', where);
+  const project = initProject(
+    store,
+    repo,
+    {
+      tests: 'true',
+    },
+    'github',
+    where,
+  );
   const itemId = createItem(store, project.id, 'Reminders\n\nNudge me later.');
   const log = join(dir, 'calls');
   const bin = join(dir, 'pi');
