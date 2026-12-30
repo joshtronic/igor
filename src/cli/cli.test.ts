@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configFile, setGates } from '../testing/index.ts';
-import { createCli, specced, started, work } from './world.ts';
+import { createCli, registered, specced, started, work } from './world.ts';
 
 test('an idea with a spec waits in the inbox at approve', async () => {
   const cli = await started();
@@ -85,7 +85,7 @@ test('an unknown item is refused, saying so', async () => {
 
 test('a failed gate says why in show', async () => {
   const cli = createCli();
-  await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
+  registered(cli);
   setGates(
     cli.repo,
     [
@@ -212,7 +212,7 @@ test('a stuck item shows why, in the inbox and in show', async () => {
   writeFileSync(crash, '#!/bin/sh\necho boom >&2\nexit 1\n');
   chmodSync(crash, 0o755);
   const cli = createCli(crash);
-  await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
+  registered(cli);
   await cli.run('idea', 'Add a dark mode');
   specced(cli);
   await cli.run('go', '1');
