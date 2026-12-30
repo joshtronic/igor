@@ -245,3 +245,30 @@ test('an error that is not Igor’s still escapes', async () => {
   });
   await expect(offered).rejects.toThrow('terminal gone');
 });
+
+test('gates with no tests register only on a yes', async () => {
+  for (const last of [
+    '',
+    'y',
+  ]) {
+    const repo = githubRepo();
+    const plan = depsFor(repo, [
+      gatesPlan('lint: true'),
+    ]);
+    const talk = await offer(
+      repo,
+      [
+        '',
+        '',
+        'y',
+        last,
+      ],
+      plan,
+    );
+    expect(talk.asked.at(-1)).toBe(
+      'These gates run no tests, so nothing shows a change works. '
+        + 'Register without a tests gate? [y/N] ',
+    );
+    expect(isRegistered(repo)).toBe(last === 'y');
+  }
+});

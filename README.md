@@ -68,13 +68,17 @@ your latest push-back notes. Past 7 days it adds a line per week.
 A project's gates (`install`, `fast`, `run`, `lint`, `types`, `tests`:
 one command each) live in Igor's config for it:
 `~/.config/igor/projects/<name>/config.json`, or the repo's
-`.igor/config.json` after `igor rules repo`. Igor runs only those, and never writes AGENTS.md: when a
-project is registered, gates already in its AGENTS.md are the starting
-ones. A project registered before reads AGENTS.md's gates until
-`igor init <path>` copies them in.
-`igor doctor` warns, without failing, when AGENTS.md's gates differ from
-the config's or AGENTS.md is over 200 lines; an item notes the same
-warnings once in `igor show` when it starts.
+`.igor/config.json` after `igor rules repo`. Igor runs only those, and
+never writes AGENTS.md: when a project is registered, gates already in
+its AGENTS.md are the starting ones. A project registered before reads
+AGENTS.md's gates until `igor init <path>` copies them in. A project
+needs a `tests` gate: `igor init` refuses one without, unless
+`--no-tests` is given, which the config keeps as `"noTests": true`, and
+onboarding asks before registering gates that run no tests. `igor
+doctor` warns, without failing, when AGENTS.md's gates differ from the
+config's, the config has no tests gate and no `noTests`, or AGENTS.md is
+over 200 lines; an item notes the same warnings once in `igor show` when
+it starts.
 
 For a change that spans repos, register each one, adding the others
 with `igor init [path] --into <project>`. An item in any of them then
