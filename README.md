@@ -44,6 +44,12 @@ the account lingers.
 fails; on a server it then restarts the service. A Homebrew install
 upgrades with `brew upgrade igor`.
 
+While workers run, Igor checks for a new release every 10 minutes with
+`gh`. On a personal machine it says so once. On a server the workers
+stop between steps, `igor upgrade` runs once they are idle, and the
+service restarts on the new release; when the upgrade fails, the
+workers carry on and Igor waits for the next release.
+
 `igor doctor` checks the machine and prints the command for anything
 missing; the installer runs it last. Igor runs its agents through
 [pi](https://pi.dev), which needs Node 22.19+ and, on Linux, bubblewrap

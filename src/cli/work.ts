@@ -10,6 +10,7 @@ import { changeWorkflow } from '../workflow/index.ts';
 import type { Ctx } from './commands.ts';
 import { crashFile } from './crashes.ts';
 import { isDraining } from './drain.ts';
+import { releaseOf } from './release.ts';
 import { selfCommand } from './self.ts';
 import { refuseOffService } from './server.ts';
 import { supervise } from './supervise.ts';
@@ -58,6 +59,7 @@ export async function work(ctx: Ctx): Promise<number> {
     return await supervise(ctx.io, ctx.store, ctx.io.start, {
       crashFile: crashFile(ctx.env.stateDir),
       isDraining: () => isDraining(ctx.env.stateDir),
+      release: releaseOf(ctx),
     });
   }
   const projects = projectsOf(ctx);
