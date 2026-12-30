@@ -24,8 +24,8 @@ function deps(world: World): Parameters<typeof restoreItem>[0] {
   };
 }
 
-function abandon(world: World, deleteBranch = false): string {
-  return abandonItem(deps(world), world.itemId, 'not now', deleteBranch);
+function abandon(world: World): string {
+  return abandonItem(deps(world), world.itemId, 'not now');
 }
 
 function reopens(world: World): string[][] {
@@ -60,10 +60,8 @@ test('restoring puts the item back where it was, PR reopened', async () => {
 test('with its branch deleted, a restored item restarts at build', async () => {
   const world = createWorld();
   await toReview(world);
-  abandon(world, true);
-  expect(itemState(world.store, workflow, world.itemId).restoresAt).toBe(
-    'build',
-  );
+  abandon(world);
+  git(world.repo, 'push', '-q', 'origin', '--delete', 'igor/1-add-a-dark-mode');
   expect(restoreItem(deps(world), world.itemId)).toBe(
     '#1 restored at build; the branch was gone, so it restarts at build',
   );
@@ -78,16 +76,8 @@ test('with its branch deleted, a restored item restarts at build', async () => {
 test('an item abandoned before any push comes back as it was', async () => {
   const world = createWorld();
   specced(world);
-  abandon(world, true);
-  expect(restoreItem(deps(world), world.itemId)).toBe('#1 restored at approve');
-});
-
-test('restoring checks origin, not what abandoning saw', async () => {
-  const world = createWorld();
-  await toReview(world);
   abandon(world);
-  git(world.repo, 'push', '-q', 'origin', '--delete', 'igor/1-add-a-dark-mode');
-  expect(restoreItem(deps(world), world.itemId)).toEndWith('restarts at build');
+  expect(restoreItem(deps(world), world.itemId)).toBe('#1 restored at approve');
 });
 
 test('a PR that will not reopen leaves the item abandoned', async () => {

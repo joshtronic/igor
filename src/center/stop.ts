@@ -78,25 +78,17 @@ function inReason(view: View, prompt: Prompt, id: number, key: string): Result {
   if (reason === '') {
     return asking(view, prompt);
   }
-  if (prompt.stage === 'shelve') {
-    return {
-      action: {
-        itemId: id,
-        kind: 'shelve',
-        text: reason,
-      },
-      view: {
-        ...view,
-        prompt: undefined,
-      },
-    };
-  }
-  return asking(view, {
-    reason,
-    label: 'Delete the branch? (y/N)',
-    stage: 'delete',
-    text: '',
-  });
+  return {
+    action: {
+      itemId: id,
+      kind: prompt.stage === 'shelve' ? 'shelve' : 'abandon',
+      text: reason,
+    },
+    view: {
+      ...view,
+      prompt: undefined,
+    },
+  };
 }
 
 function choose(view: View, card: Card | undefined, key: string): Result {
@@ -142,17 +134,6 @@ export function inStop(view: View, prompt: Prompt, key: string): Result {
     ].includes(prompt.stage ?? '')
   ) {
     return inReason(view, prompt, id, key);
-  }
-  if (prompt.stage === 'delete') {
-    return {
-      action: {
-        deleteBranch: key === 'y',
-        itemId: id,
-        kind: 'abandon',
-        text: prompt.reason ?? '',
-      },
-      view: closed,
-    };
   }
   if (prompt.stage === 'restore') {
     return {
