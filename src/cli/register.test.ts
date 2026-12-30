@@ -5,6 +5,7 @@ import { basename, join } from 'node:path';
 import { writeRules } from '../machine/index.ts';
 import { readConfig } from '../project/index.ts';
 import {
+  configFile,
   fakePlanner,
   gatesPlan,
   git,
@@ -195,7 +196,7 @@ test('an existing config is used as is', async () => {
   const repo = githubRepo();
   mkdirSync(join(repo, '.igor'));
   writeFileSync(
-    join(repo, '.igor', 'config.json'),
+    configFile(repo),
     JSON.stringify({
       allowHosts: [],
       checks: [],

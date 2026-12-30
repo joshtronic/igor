@@ -157,7 +157,7 @@ export function writeAgents(repo: string, lines: string[] = []): void {
 }
 
 export function setMerge(repo: string, merge: string): void {
-  const file = join(repo, '.igor', 'config.json');
+  const file = configFile(repo);
   const text = readFileSync(file, 'utf8');
   writeFileSync(
     file,

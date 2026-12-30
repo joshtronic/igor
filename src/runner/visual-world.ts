@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { setGates } from '../testing/index.ts';
+import { configFile, setGates } from '../testing/index.ts';
 import type { World } from './world.ts';
 
 const server =
@@ -17,7 +16,7 @@ export function visualAt(world: World, pages: string[], run?: string): void {
           `run: ${run}`,
         ]),
   ]);
-  const file = join(world.repo, '.igor', 'config.json');
+  const file = configFile(world.repo);
   const visual = JSON.stringify({
     pages,
     url: 'http://localhost:3000',

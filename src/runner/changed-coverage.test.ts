@@ -1,12 +1,11 @@
 import { expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { setGates } from '../testing/index.ts';
+import { configFile, setGates } from '../testing/index.ts';
 import type { World } from './world.ts';
 import { createWorld, provedOf } from './world.ts';
 
 function reportAt(world: World, path: string): void {
-  const file = join(world.repo, '.igor', 'config.json');
+  const file = configFile(world.repo);
   writeFileSync(
     file,
     readFileSync(file, 'utf8').replace(
