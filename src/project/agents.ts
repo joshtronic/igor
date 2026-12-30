@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 
@@ -116,51 +116,6 @@ export function parseGates(text: string, path: string): Gates {
   return gates;
 }
 
-export function gatesSection(gates: Gates): string {
-  return [
-    heading,
-    '',
-    'Check every change with these; one `role: command` per line. '
-      + '`{files}` stands for the files you changed.',
-    '',
-    `${fence}gates`,
-    ...gateRoles.flatMap((role) => {
-      const command = gates[role];
-      return command === undefined
-        ? []
-        : [
-            `${role}: ${command}`,
-          ];
-    }),
-    fence,
-    '',
-  ].join('\n');
-}
-
-export function withGates(text: string, gates: Gates): string {
-  const section = gatesSection(gates);
-  const lines = text.split('\n');
-  const bounds = sectionBounds(lines);
-  if (bounds) {
-    const [start, end] = bounds;
-    const after = lines.slice(end).join('\n');
-    return [
-      ...lines.slice(0, start),
-      section,
-      ...(after === ''
-        ? []
-        : [
-            after,
-          ]),
-    ].join('\n');
-  }
-  if (text.trim() === '') {
-    return section;
-  }
-  const gap = text.endsWith('\n') ? '\n' : '\n\n';
-  return `${text}${gap}${section}`;
-}
-
 export function agentsFile(repo: string): string {
   return join(repo, 'AGENTS.md');
 }
@@ -179,12 +134,6 @@ export function readGates(repo: string): Gates {
     throw new IgorError('project', `${path}: no AGENTS.md; run igor init`);
   }
   return parseGates(readFileSync(path, 'utf8'), path);
-}
-
-export function writeGates(repo: string, gates: Gates): void {
-  const path = agentsFile(repo);
-  const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
-  writeFileSync(path, withGates(text, gates));
 }
 
 const notGates: GateRole[] = [

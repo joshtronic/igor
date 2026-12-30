@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test';
-import { appendFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { isRecord } from '../json/index.ts';
@@ -21,6 +26,7 @@ test('local rules are kept each time their text changes', async () => {
     rules: 'local',
   });
   const file = join(configDir, 'projects', basename(world.repo), 'AGENTS.md');
+  writeFileSync(file, '# Rules\n\nKeep functions short.\n');
   await toReview(world);
   const first = readFileSync(file, 'utf8');
   appendFileSync(file, '\nNever use semicolons.\n');

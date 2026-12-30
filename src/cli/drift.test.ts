@@ -1,14 +1,12 @@
 import { expect, test } from 'bun:test';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
+import { writeAgents } from '../testing/index.ts';
 import { specced, started, work } from './world.ts';
 
 function drifted(repo: string): void {
-  const agents = join(repo, 'AGENTS.md');
-  writeFileSync(
-    agents,
-    readFileSync(agents, 'utf8').replace('tests: true', 'tests: false'),
-  );
+  writeAgents(repo, [
+    'tests: false',
+  ]);
 }
 
 const differs = "AGENTS.md's gates differ from ";

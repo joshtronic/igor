@@ -138,13 +138,13 @@ test('init refuses gates that fail on the default branch', async () => {
   expect((await cli.run('idea', 'x')).err).toContain('igor init');
 });
 
-test('init writes the whole gate command into AGENTS.md', async () => {
+test('init keeps the whole gate command in the config', async () => {
   const cli = createCli();
   const gate = 'lint=true && echo checked';
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', gate);
-  expect(readFileSync(join(cli.repo, 'AGENTS.md'), 'utf8')).toContain(
-    'lint: true && echo checked',
-  );
+  expect(
+    readFileSync(join(cli.repo, '.igor', 'config.json'), 'utf8'),
+  ).toContain('"lint": "true && echo checked"');
 });
 
 test('work with nothing to do says so', async () => {
