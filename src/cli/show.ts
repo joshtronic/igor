@@ -14,6 +14,7 @@ function described(event: Event): string {
     'item.restored': `at ${data.step}`,
     'item.retried': `${data.reason}`,
     'item.shelved': `${data.reason}`,
+    'project.warned': `${data.warning}`,
     'pushback.opened': `#${data.pushbackId} at ${data.step}: ${data.note}`,
     'pushback.resolved': `#${data.pushbackId}`,
     'run.interrupted': `${data.step}`,
