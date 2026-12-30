@@ -7,6 +7,7 @@ import { appProblem } from '../git/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { readGithubApp, readModels, workRoles } from '../machine/index.ts';
 import { findBrowser } from '../visual/index.ts';
+import { crashFindings } from './crashes.ts';
 import type { Ctx } from './ctx.ts';
 import { projectFindings } from './doctor-projects.ts';
 import { serverFindings } from './server.ts';
@@ -251,6 +252,7 @@ export function findings(probe: Probe, configDir: string): Finding[] {
 export function doctor(ctx: Ctx, probe: Probe = realProbe): number {
   const found = [
     ...findings(probe, ctx.env.configDir),
+    ...crashFindings(ctx.env.stateDir),
     ...serverFindings(probe.run, ctx.env.configDir),
     ...projectFindings(ctx),
   ];
