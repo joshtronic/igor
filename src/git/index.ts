@@ -15,7 +15,7 @@ import {
 
 export { addedLines } from './added-lines.ts';
 export type { AppCheck } from './app-check.ts';
-export { appPermissions, checkApp } from './app-check.ts';
+export { appPermissions, checkApp, newAppLink } from './app-check.ts';
 export type { Callers } from './callers.ts';
 export { callersIn, changedFunctions } from './callers.ts';
 export type { Kept } from './evidence-branch.ts';
