@@ -143,6 +143,6 @@ export async function onboard(
       ],
     });
   }
-  const write = await deps.ask('Write these gates to AGENTS.md? [Y/n] ');
+  const write = await deps.ask('Save these gates? [Y/n] ');
   return isYes(write) ? settled.gates : undefined;
 }

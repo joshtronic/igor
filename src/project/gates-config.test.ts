@@ -15,8 +15,23 @@ const goodConfig = {
   workflow: 'change',
 };
 
-test('readConfig refuses gates left in the config file', () => {
+test("the config's gates win over AGENTS.md's", () => {
   const repo = scratchRepo();
+  writeConfigFile(
+    repo,
+    JSON.stringify({
+      ...goodConfig,
+      gates: {
+        tests: 'make test',
+      },
+    }),
+  );
+  writeAgents(repo, [
+    'tests: bun test',
+  ]);
+  expect(readConfig(repo).gates.map((g) => g.cmd.at(-1))).toEqual([
+    'make test',
+  ]);
   writeConfigFile(
     repo,
     JSON.stringify({
@@ -24,10 +39,8 @@ test('readConfig refuses gates left in the config file', () => {
       gates: [],
     }),
   );
-  writeAgents(repo, []);
   expect(() => readConfig(repo)).toThrow(
-    `${configFile(repo)}: gates moved to AGENTS.md's ## Gates section; `
-      + 'remove "gates" from it',
+    `${configFile(repo)}: gates must map each role to its command`,
   );
 });
 

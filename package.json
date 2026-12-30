@@ -11,6 +11,7 @@
     "test": "bun test --timeout=30000 --coverage && bun run coverage",
     "types": "tsc --noEmit",
     "lint": "biome check --error-on-warnings .",
+    "fast": "biome check --error-on-warnings --no-errors-on-unmatched",
     "checks": "bun checks/cli.ts checks",
     "coverage": "bun checks/cli.ts coverage",
     "ev": "bun checks/cli.ts evidence",

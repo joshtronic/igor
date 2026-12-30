@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { writeAgents } from '../testing/index.ts';
+import { setGates } from '../testing/index.ts';
 import type { World } from './world.ts';
 
 const server =
@@ -9,7 +9,7 @@ const server =
 export const serve = `"${process.execPath}" -e '${server}'`;
 
 export function visualAt(world: World, pages: string[], run?: string): void {
-  writeAgents(world.repo, [
+  setGates(world.repo, [
     'tests: true',
     ...(run === undefined
       ? []

@@ -95,7 +95,7 @@ export async function visualOf(
     return undefined;
   }
   if (cfg.run === undefined) {
-    return 'no run gate in AGENTS.md';
+    return 'no run gate';
   }
   const head = worktreeOf(deps.stateDir, item.id);
   const outDir = join(logDir, 'visual');
