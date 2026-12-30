@@ -2,9 +2,12 @@ import { createPrivateKey } from 'node:crypto';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkApp } from '../git/index.ts';
-import { writeGithubApp } from '../machine/index.ts';
+import { readGithubApp, writeGithubApp } from '../machine/index.ts';
 import type { Ask, Ctx } from './ctx.ts';
 import { refuse, usage } from './ctx.ts';
+import { realProbe } from './doctor.ts';
+import type { ModelProbe } from './setup-models.ts';
+import { setupModels } from './setup-models.ts';
 
 async function answer(
   ask: Ask,
@@ -85,12 +88,21 @@ async function setupApp(ctx: Ctx, ask: Ask): Promise<void> {
   );
 }
 
-export async function setup(ctx: Ctx): Promise<number> {
+export async function setup(
+  ctx: Ctx,
+  probe: ModelProbe = realProbe,
+): Promise<number> {
   if (ctx.args.length > 0) {
     return usage(ctx, 'setup');
   }
   const ask =
     ctx.io.ask ?? refuse('igor setup asks questions; run it in a terminal');
-  await setupApp(ctx, ask);
+  await setupModels(ctx, ask, probe);
+  const app = readGithubApp(ctx.env.configDir);
+  const keep = app && (await answer(ask, `Keep GitHub App ${app.id}? [Y/n] `));
+  if (!(app && /^y?$/i.test((keep ?? '').trim()))) {
+    await setupApp(ctx, ask);
+  }
+  ctx.io.out('set up; igor doctor checks the rest');
   return 0;
 }

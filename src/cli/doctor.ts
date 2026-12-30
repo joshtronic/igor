@@ -11,6 +11,7 @@ import { crashFindings } from './crashes.ts';
 import type { Ctx } from './ctx.ts';
 import { openRouterFindings } from './doctor-openrouter.ts';
 import { projectFindings } from './doctor-projects.ts';
+import { isSignedIn, knownModels } from './pi-models.ts';
 import { serverFindings } from './server.ts';
 
 export type Probe = {
@@ -48,7 +49,7 @@ export function piDefault(
     : undefined;
 }
 
-const realProbe: Probe = {
+export const realProbe: Probe = {
   keyProblem,
   piDefault,
   exists: existsSync,
@@ -93,7 +94,7 @@ function isNodeNew(probe: Probe): boolean {
   return major > 22 || (major === 22 && minor >= 19);
 }
 
-const modelFix =
+export const modelFix =
   'run pi and /login to a provider, or add a local one to '
   + '~/.pi/agent/models.json';
 
@@ -101,17 +102,8 @@ function piModels(probe: Probe, configDir: string): Finding[] {
   if (probe.which('pi') === null) {
     return [];
   }
-  const listed = probe.run([
-    'env',
-    'PI_OFFLINE=1',
-    'pi',
-    '--list-models',
-  ]);
-  const known = listed.out
-    .split('\n')
-    .slice(1)
-    .map((row) => row.trim().split(/\s+/).slice(0, 2).join('/'));
-  const isListed = listed.code === 0 && listed.out.startsWith('provider');
+  const listed = knownModels(probe.run);
+  const known = listed ?? [];
   const models = readModels(configDir);
   const chosen = Object.entries(models);
   const fallback = probe.piDefault();
@@ -126,7 +118,7 @@ function piModels(probe: Probe, configDir: string): Finding[] {
   return [
     {
       fix: modelFix,
-      isOk: isListed,
+      isOk: listed !== undefined,
       name: 'pi has a model',
     },
     ...chosen.map(([role, model]) => ({
@@ -143,14 +135,7 @@ function piSignIns(probe: Probe, models: string[]): Finding[] {
     ...new Set(models),
   ].map((model) => ({
     fix: `pi auth login ${model.split('/')[0]} --no-browser`,
-    isOk:
-      probe.run([
-        'pi',
-        'auth',
-        'check',
-        '--model',
-        model,
-      ]).code === 0,
+    isOk: isSignedIn(probe.run, model),
     name: `pi signed in for ${model}`,
   }));
 }
