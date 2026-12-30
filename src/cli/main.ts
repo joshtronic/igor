@@ -104,9 +104,11 @@ if (command !== undefined && commandNames.includes(command)) {
     curlBin: process.env.IGOR_CURL_BIN,
     cwd: process.cwd(),
     ghBin: process.env.IGOR_GH_BIN,
+    githubUrl: process.env.IGOR_GITHUB_URL,
     isService: process.env.INVOCATION_ID !== undefined,
     piAgentDir: process.env.PI_CODING_AGENT_DIR,
     piBin: process.env.IGOR_PI_BIN,
+    reposDir: dirsOf(process.env, homedir()).repos,
     stateDir: stateDir(),
   };
   const io = {

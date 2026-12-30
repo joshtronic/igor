@@ -92,10 +92,15 @@ anything missing.
 
 ## Projects
 
-`igor init [path]` registers a repo. It asks which forge it is on,
-starts from the gates in its AGENTS.md (`install`, `fast`, `run`,
-`lint`, `types`, `tests`: one command each) and runs them on main.
-Nothing is registered until they pass. A project needs a `tests` gate,
+`igor init [path | owner/repo]` registers a repo. Given `owner/repo`
+or a GitHub URL, it first clones the repo into
+`~/.local/share/igor/repos/<owner>/<repo>` with the App's token, and
+removes the clone if the repo isn't registered in the end. Given a
+path, it asks which forge the repo is on. Either way it starts from
+the gates in AGENTS.md (`install`, `fast`, `run`, `lint`, `types`,
+`tests`: one command each) and runs them on main; nothing is
+registered until they pass. A repo already registered from another
+folder is refused. A project needs a `tests` gate,
 and a tests gate that passes runs again with a failing test Igor adds
 next to the repo's first JS/TS test file (`*.test.*`, `*.spec.*`) or PHP
 test (`tests/…Test.php`), outside `node_modules` and `vendor`; a tests
