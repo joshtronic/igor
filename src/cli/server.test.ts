@@ -2,11 +2,8 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { writeMode } from '../machine/index.ts';
-import { openStore } from '../store/index.ts';
-import type { Ctx } from './ctx.ts';
 import { refuseOffService, serverFindings } from './server.ts';
-import { createCli } from './world.ts';
+import { createCli, serverCtx } from './world.ts';
 
 const refusal =
   'igor: this machine is a server, where the igor service runs the work: '
@@ -34,31 +31,9 @@ test('on a server, work and worker start refuse off the service', async () => {
   expect(started).toEqual([]);
 });
 
-function ctxOf(isService: boolean): Ctx {
-  const root = mkdtempSync(join(tmpdir(), 'igor-server-'));
-  const configDir = join(root, 'config');
-  writeMode(configDir, 'server');
-  return {
-    args: [],
-    env: {
-      configDir,
-      isService,
-      cwd: root,
-      stateDir: join(root, 'state'),
-    },
-    io: {
-      err: () => undefined,
-      out: () => undefined,
-      sleep: () => Promise.resolve(),
-      stdin: () => Promise.resolve(''),
-    },
-    store: openStore(join(root, 'state')),
-  };
-}
-
 test('the service itself runs the work on a server', () => {
-  expect(() => refuseOffService(ctxOf(true))).not.toThrow();
-  expect(() => refuseOffService(ctxOf(false))).toThrow();
+  expect(() => refuseOffService(serverCtx(true))).not.toThrow();
+  expect(() => refuseOffService(serverCtx(false))).toThrow();
 });
 
 test('doctor checks the service and lingering only on a server', () => {
@@ -78,7 +53,7 @@ test('doctor checks the service and lingering only on a server', () => {
   }
   const personal = join(mkdtempSync(join(tmpdir(), 'igor-mode-')), 'c');
   expect(serverFindings(run, personal)).toEqual([]);
-  const server = ctxOf(true).env.configDir;
+  const server = serverCtx(true).env.configDir;
   expect(serverFindings(run, server).map((found) => found.isOk)).toEqual([
     true,
     true,
