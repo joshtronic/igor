@@ -147,7 +147,16 @@ test('init refuses gates that fail on the default branch', async () => {
 test('init keeps the whole gate command in the config only', async () => {
   const cli = createCli();
   const gate = 'lint=true && echo checked';
-  await cli.run('init', cli.repo, '--forge', 'github', '--gate', gate);
+  await cli.run(
+    'init',
+    cli.repo,
+    '--forge',
+    'github',
+    '--gate',
+    gate,
+    '--gate',
+    'tests=true',
+  );
   expect(existsSync(join(cli.repo, 'AGENTS.md'))).toBe(false);
   expect(
     readFileSync(join(cli.repo, '.igor', 'config.json'), 'utf8'),

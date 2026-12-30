@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createItem, itemState } from '../item/index.ts';
 import { git } from '../testing/index.ts';
@@ -19,8 +20,7 @@ function open(setup: Setup): Promise<string> {
   );
 }
 
-const writesPlan =
-  'mkdir -p .igor-plans && printf "# Plan\\n" > .igor-plans/reminders.md';
+const writesPlan = 'printf "# Plan\\n" > "$IGOR_PLANS/reminders.md"';
 
 test('a new idea with no text is brainstormed from scratch', async () => {
   const setup = createSetup('true');
@@ -50,7 +50,7 @@ function titleAfter(script: string): Promise<string> {
 }
 
 function writes(file: string, body: string): string {
-  return `mkdir -p .igor-plans && printf "${body}" > .igor-plans/${file}`;
+  return `printf "${body}" > "$IGOR_PLANS/${file}"`;
 }
 
 test("a new idea takes its title from the spec's first heading", async () => {
@@ -111,11 +111,22 @@ test('a session past shaping leaves the item where it is', async () => {
   );
 });
 
-test("the plans folder never reaches the item's commits", async () => {
+test("a session's plans stay out of the repo", async () => {
   const setup = createSetup(writesPlan);
   await open(setup);
   const tree = join(setup.stateDir, 'worktrees', String(setup.itemId));
-  expect(git(tree, 'check-ignore', '.igor-plans/reminders.md')).toBe(
-    '.igor-plans/reminders.md',
+  const plan = join(setup.stateDir, 'plans', String(setup.itemId));
+  expect(readdirSync(plan)).toEqual([
+    'reminders.md',
+  ]);
+  expect(git(tree, 'status', '--porcelain')).toBe('');
+  const common = git(
+    tree,
+    'rev-parse',
+    '--path-format=absolute',
+    '--git-common-dir',
   );
+  const exclude = join(common.trim(), 'info', 'exclude');
+  const listed = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
+  expect(listed).not.toContain('plans');
 });
