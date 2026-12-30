@@ -106,8 +106,7 @@ your latest push-back notes. Past 7 days it adds a line per week.
 
 A project's gates (`install`, `fast`, `run`, `lint`, `types`, `tests`:
 one command each) live in Igor's config for it:
-`~/.config/igor/projects/<name>/config.json`, or the repo's
-`.igor/config.json` after `igor rules repo`. Igor runs only those, and
+`~/.config/igor/projects/<name>/config.json`. Igor runs only those, and
 never writes AGENTS.md: when a project is registered, gates already in
 its AGENTS.md are the starting ones. A project registered before reads
 AGENTS.md's gates until `igor init <path>` copies them in. A project

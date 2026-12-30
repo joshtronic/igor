@@ -1,12 +1,4 @@
-import {
-  checkMode,
-  checkRules,
-  modes,
-  readMode,
-  readRules,
-  writeMode,
-  writeRules,
-} from '../machine/index.ts';
+import { checkMode, modes, readMode, writeMode } from '../machine/index.ts';
 import type { Ctx } from './ctx.ts';
 import { refuse, usage } from './ctx.ts';
 
@@ -41,17 +33,6 @@ function settingCommand<T extends string>(
     return 0;
   };
 }
-
-export const rules = settingCommand({
-  check: checkRules,
-  choices: [
-    'repo',
-    'local',
-  ],
-  name: 'rules',
-  read: readRules,
-  write: writeRules,
-});
 
 export const mode = settingCommand({
   allow: (ctx, value) =>

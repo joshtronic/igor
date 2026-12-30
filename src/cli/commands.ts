@@ -11,8 +11,6 @@ import {
   setAfter,
   start,
 } from '../item/index.ts';
-import type { Rules } from '../machine/index.ts';
-import { isRules } from '../machine/index.ts';
 import type { Gates } from '../project/index.ts';
 import {
   initProject,
@@ -33,7 +31,7 @@ import { githubApp } from './github-app.ts';
 import { hook } from './hook.ts';
 import { inbox } from './inbox.ts';
 import { model } from './model.ts';
-import { mode, rules } from './settings.ts';
+import { mode } from './settings.ts';
 import { setup } from './setup.ts';
 import { showItem } from './show.ts';
 import { stats } from './stats.ts';
@@ -51,12 +49,12 @@ const workflow = changeWorkflow;
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker | bench |',
-  'advise | doctor | github-app | mode | model | rules | setup | stats |',
-  'upgrade | version]',
+  'advise | doctor | github-app | mode | model | setup | stats | upgrade |',
+  'version]',
 ].join(' ');
 
 const initUsage =
-  'init [path] [--forge <name>] [--rules repo|local] [--into <project>] '
+  'init [path] [--forge <name>] [--into <project>] '
   + '--gate <role>=<command>';
 
 function didAddGate(gates: Gates, arg: string): boolean {
@@ -75,16 +73,11 @@ type InitArgs = {
   paths: string[];
   forge?: Forge;
   into?: string;
-  rules?: Rules;
 };
 
 function didTakeFlag(found: InitArgs, flag: string, value: string): boolean {
   if (flag === '--forge' && isForge(value)) {
     found.forge = value;
-    return true;
-  }
-  if (flag === '--rules' && isRules(value)) {
-    found.rules = value;
     return true;
   }
   if (flag === '--into' && value !== '') {
@@ -118,7 +111,7 @@ function init(ctx: Ctx): number {
   if (!found) {
     return usage(ctx, initUsage);
   }
-  const { forge, gates, into, paths, rules } = found;
+  const { forge, gates, into, paths } = found;
   const target =
     into === undefined
       ? undefined
@@ -138,11 +131,6 @@ function init(ctx: Ctx): number {
   }
   const project = initProject(ctx.store, path, gates, forge, {
     configDir: ctx.env.configDir,
-    ...(rules
-      ? {
-          rules,
-        }
-      : {}),
   });
   const lead = target?.leadId ?? target?.id;
   if (target && lead !== undefined && lead !== project.id) {
@@ -199,7 +187,6 @@ const commands: Record<string, Command> = {
   init,
   mode,
   model,
-  rules,
   setup,
   stats,
   watch,

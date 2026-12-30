@@ -248,6 +248,7 @@ export {
   parseGates,
   readGates,
 } from './agents.ts';
+export { chosenGates } from './config-gates.ts';
 export type { Origin } from './detect.ts';
 export { groupOf } from './group.ts';
 export type { Where } from './home.ts';
