@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { agentsLimit, gatesSection, parseGates, withGates } from './agents.ts';
+import { agentsLimit, parseGates } from './agents.ts';
 
 const fence = '```';
 
@@ -86,61 +86,9 @@ test('parseGates reads a long file; its length is only a warning', () => {
   });
 });
 
-test('the Gates section speaks to any agent, naming no tool', () => {
-  const section = gatesSection({
-    fast: 'lint {files}',
-  });
-  expect(section).not.toMatch(/igor/i);
-  expect(section).toContain(
-    'Check every change with these; one `role: command` per line. '
-      + '`{files}` stands for the files you changed.',
-  );
-});
-
 test('the Gates section ends at the next heading', () => {
   const text = `${doc('lint: x')}## Later\n\n${fence}gates\nbad\n${fence}\n`;
   expect(parseGates(text, 'AGENTS.md')).toEqual({
     lint: 'x',
   });
-});
-
-test('gatesSection lists the roles in their order', () => {
-  const section = gatesSection({
-    install: 'i',
-    tests: 't',
-    types: 'y',
-  });
-  expect(section.split('\n').filter((l) => /^[a-z]+: /.test(l))).toEqual([
-    'install: i',
-    'types: y',
-    'tests: t',
-  ]);
-});
-
-test('withGates replaces only the Gates section', () => {
-  const gates = doc('lint: x').slice('# Repo\n\n'.length);
-  const text = `# Repo\n\n## Before\n\nb\n\n${gates}## After\n\na\n`;
-  const out = withGates(text, {
-    tests: 'y',
-  });
-  expect(out).toContain('## Before\n\nb\n');
-  expect(out).toContain('## After\n\na\n');
-  expect(out).not.toContain('lint: x');
-  expect(parseGates(out, 'AGENTS.md')).toEqual({
-    tests: 'y',
-  });
-});
-
-test('withGates appends a Gates section after a blank line', () => {
-  const out = withGates('# Repo\n\nwords\n', {
-    lint: 'x',
-  });
-  expect(out.startsWith('# Repo\n\nwords\n\n## Gates\n')).toBe(true);
-  expect(parseGates(out, 'AGENTS.md')).toEqual({
-    lint: 'x',
-  });
-});
-
-test('withGates starts an empty file with the section', () => {
-  expect(withGates('', {}).startsWith('## Gates\n')).toBe(true);
 });

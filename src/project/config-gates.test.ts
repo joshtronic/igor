@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeAgents } from '../testing/index.ts';
@@ -58,7 +58,7 @@ test('config gates map each known role to one command', () => {
   }
 });
 
-test('new gates go to the config, and to AGENTS.md when it has none', () => {
+test('new gates go to the config only, never to AGENTS.md', () => {
   const at = home();
   placeGates(at, {
     tests: 'make test',
@@ -67,17 +67,17 @@ test('new gates go to the config, and to AGENTS.md when it has none', () => {
     tests: 'make test',
   });
   expect(readFileSync(at.configFile, 'utf8')).toContain('"forge": "github"');
-  expect(readGates(at.agentsDir)).toEqual({
-    tests: 'make test',
-  });
+  expect(existsSync(join(at.agentsDir, 'AGENTS.md'))).toBe(false);
 });
 
-test("AGENTS.md's gates move into a config that has none", () => {
+test("AGENTS.md's gates seed a config that has none, untouched", () => {
   const at = home();
   writeAgents(at.agentsDir, [
     'lint: x',
   ]);
+  const agents = readFileSync(join(at.agentsDir, 'AGENTS.md'), 'utf8');
   placeGates(at, {})();
+  expect(readFileSync(join(at.agentsDir, 'AGENTS.md'), 'utf8')).toBe(agents);
   expect(storedGates(at.configFile)).toEqual({
     lint: 'x',
   });

@@ -68,9 +68,10 @@ your latest push-back notes. Past 7 days it adds a line per week.
 A project's gates (`install`, `fast`, `run`, `lint`, `types`, `tests`:
 one command each) live in Igor's config for it: `.igor/config.json`, or
 `~/.config/igor/projects/<name>/config.json` when its rules stay on the
-machine. Igor runs only those. It also writes them into AGENTS.md, with
-no mention of Igor, for any agent working there. A project registered
-before reads AGENTS.md's gates until `igor init <path>` copies them in.
+machine. Igor runs only those, and never writes AGENTS.md: when a
+project is registered, gates already in its AGENTS.md are the starting
+ones. A project registered before reads AGENTS.md's gates until
+`igor init <path>` copies them in.
 `igor doctor` warns, without failing, when AGENTS.md's gates differ from
 the config's or AGENTS.md is over 200 lines; an item notes the same
 warnings once in `igor show` when it starts.
