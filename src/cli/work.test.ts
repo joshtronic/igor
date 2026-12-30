@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { basename } from 'node:path';
-import { createCli, specced, started } from './world.ts';
+import { createCli, registered, specced, started } from './world.ts';
 
 test('work --project works only the project it names', async () => {
   const cli = await started();
@@ -29,7 +29,7 @@ test('plain work hands each project to a worker of its own', async () => {
       };
     },
   });
-  await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
+  registered(cli);
   await expect(cli.run('work')).rejects.toBe('stop');
   expect(names).toEqual([
     basename(cli.repo),

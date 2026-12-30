@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { workerFiles } from './background.ts';
-import { createCli } from './world.ts';
+import { createCli, registered } from './world.ts';
 
 function said(lines: string[]): AsyncGenerator<string> {
   return (async function* (): AsyncGenerator<string> {
@@ -55,7 +55,7 @@ test('the worker logs each project by name and holds the pid', async () => {
       ],
     }),
   });
-  await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
+  registered(cli);
   await expect(cli.run('worker', 'run')).rejects.toBe('stop');
   const name = basename(cli.repo);
   const { log, pid } = workerFiles(cli.stateDir);
