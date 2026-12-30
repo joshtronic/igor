@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { readModels, writeGithubApp } from '../machine/index.ts';
+import { readMode, readModels, writeGithubApp } from '../machine/index.ts';
 import { setup } from './setup.ts';
 import { setupModels } from './setup-models.ts';
+import type { Asking } from './setup-world.ts';
 import { asking, piWith } from './setup-world.ts';
 
 const known = [
@@ -86,4 +87,34 @@ test('setup keeps a GitHub App already set, if asked to', async () => {
   expect(await setup(world.ctx, piWith(known))).toBe(0);
   expect(world.asked.at(-1)).toBe('Keep GitHub App 7? [Y/n] ');
   expect(world.said.at(-1)).toBe('set up; igor doctor checks the rest');
+});
+
+function onPlatform(platform: string): Asking {
+  const world = asking([
+    '',
+    '',
+    '',
+    '',
+    '',
+  ]);
+  writeGithubApp(world.configDir, {
+    id: '7',
+    key: '/k.pem',
+  });
+  world.ctx.args = [
+    '--server',
+  ];
+  world.ctx.env.platform = platform;
+  return world;
+}
+
+test('the installer makes a Linux machine a server through setup', async () => {
+  const linux = onPlatform('linux');
+  expect(await setup(linux.ctx, piWith(known))).toBe(0);
+  expect(readMode(linux.configDir)).toBe('server');
+  const mac = onPlatform('darwin');
+  await expect(setup(mac.ctx, piWith(known))).rejects.toThrow(
+    'a Mac runs Igor in personal mode',
+  );
+  expect(readMode(mac.configDir)).toBe('personal');
 });
