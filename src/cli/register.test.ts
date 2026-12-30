@@ -157,12 +157,11 @@ test('a repo whose AGENTS.md has gates skips the session', async () => {
   expect(isRegistered(repo)).toBe(true);
 });
 
-test('a local machine keeps the rules out of the repo', async () => {
+test('a machine keeps the rules out of the repo by default', async () => {
   const repo = githubRepo();
   const deps = depsFor(repo, [
     gatesPlan('lint: true'),
   ]);
-  writeRules(deps.configDir, 'local');
   const talk = await offer(
     repo,
     [
