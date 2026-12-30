@@ -17,13 +17,9 @@ import type { Ctx } from './ctx.ts';
 import { refuse, usage } from './ctx.ts';
 import { engineOf } from './work.ts';
 
-const benchUsage =
-  'bench [mine [--count <n>] | run [--engine <e>] [--model <m>]]';
+const benchUsage = 'bench [mine | run [--model <provider/model>]]';
 
-function flag(ctx: Ctx, name: string): string | undefined {
-  const at = ctx.args.indexOf(name);
-  return at < 0 ? undefined : ctx.args[at + 1];
-}
+const taskCount = 10;
 
 function projectHere(ctx: Ctx): Project {
   const repo = gitOutput(ctx.env.cwd, [
@@ -54,11 +50,9 @@ function mainOf(ctx: Ctx, project: Project): string {
 }
 
 function mine(ctx: Ctx, project: Project): number {
-  const count = Number(flag(ctx, '--count') ?? 10);
   const ref = mainOf(ctx, project);
-  const tasks = mineTasks(project.path, count, ref);
+  const tasks = mineTasks(project.path, taskCount, ref);
   const pin = {
-    count,
     ref,
   };
   writeFileSync(
@@ -81,12 +75,14 @@ function pinned(ctx: Ctx, project: Project): ReturnType<typeof mineTasks> {
     isRecord(pin) && typeof pin.ref === 'string'
       ? pin.ref
       : mainOf(ctx, project);
-  const count = isRecord(pin) && typeof pin.count === 'number' ? pin.count : 10;
-  return mineTasks(project.path, count, ref);
+  return mineTasks(project.path, taskCount, ref);
 }
 
-async function run(ctx: Ctx, project: Project): Promise<number> {
-  const model = flag(ctx, '--model');
+async function run(
+  ctx: Ctx,
+  project: Project,
+  model: string | undefined,
+): Promise<number> {
   const cfg = readConfig(project.path, ctx.env.configDir);
   const dir = benchDir(ctx, project);
   const deps = {
@@ -151,13 +147,15 @@ function table(ctx: Ctx, project: Project): number {
 }
 
 export async function bench(ctx: Ctx): Promise<number> {
-  const [sub] = ctx.args;
+  const [sub, ...rest] = ctx.args;
+  const [flag, model, ...extra] = rest;
+  const isModel = flag === '--model' && model && extra.length === 0;
+  if (sub === 'run' && (rest.length === 0 || isModel)) {
+    return await run(ctx, projectHere(ctx), model);
+  }
+  if (rest.length > 0 || !(sub === undefined || sub === 'mine')) {
+    return usage(ctx, benchUsage);
+  }
   const project = projectHere(ctx);
-  if (sub === 'mine') {
-    return mine(ctx, project);
-  }
-  if (sub === 'run') {
-    return await run(ctx, project);
-  }
-  return sub === undefined ? table(ctx, project) : usage(ctx, benchUsage);
+  return sub === 'mine' ? mine(ctx, project) : table(ctx, project);
 }
