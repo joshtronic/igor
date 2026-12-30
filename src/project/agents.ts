@@ -92,9 +92,6 @@ export function parseGates(text: string, path: string): Gates {
     throw new IgorError('project', `${path}: ${why}`);
   }
   const lines = text.split('\n');
-  if (lines.length > agentsLimit) {
-    fail(`over ${agentsLimit} lines; trim it`);
-  }
   const bounds = sectionBounds(lines) ?? fail(`no ${heading} section`);
   const gates: Gates = {};
   for (const raw of blockOf(lines.slice(...bounds), fail)) {
@@ -123,7 +120,8 @@ export function gatesSection(gates: Gates): string {
   return [
     heading,
     '',
-    'Igor runs these; one `role: command` per line.',
+    'Check every change with these; one `role: command` per line. '
+      + '`{files}` stands for the files you changed.',
     '',
     `${fence}gates`,
     ...gateRoles.flatMap((role) => {
