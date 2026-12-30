@@ -61,7 +61,6 @@ test("abandoning a group item closes and clears each repo's part", async () => {
     },
     world.itemId,
     'not needed',
-    true,
   );
   const closed = world.gh.calls().filter((c) => c.args[1] === 'close');
   expect(closed.map((c) => c.cwd)).toEqual([
@@ -70,5 +69,7 @@ test("abandoning a group item closes and clears each repo's part", async () => {
   ]);
   expect(existsSync(part)).toBe(false);
   expect(git(api, 'branch', '--list', 'igor/1-*')).toBe('');
-  expect(git(api, 'ls-remote', '--heads', 'origin', 'igor/1-*')).toBe('');
+  expect(git(api, 'ls-remote', '--heads', 'origin', 'igor/1-*')).toContain(
+    'refs/heads/igor/1-add-a-dark-mode',
+  );
 });

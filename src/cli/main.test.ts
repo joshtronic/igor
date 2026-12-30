@@ -43,7 +43,5 @@ test('every command the CLI knows reaches it through the igor binary', () => {
     },
   );
   expect(ran.exitCode).toBe(2);
-  expect(ran.stderr.toString()).toBe(
-    'usage: igor abandon <id> <reason> [--delete-branch]\n',
-  );
+  expect(ran.stderr.toString()).toBe('usage: igor abandon <id> <reason>\n');
 });
