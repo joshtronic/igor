@@ -20,6 +20,10 @@ Run it again to upgrade:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)"
 ```
 
+A machine runs Igor in personal mode, interactively, until `igor mode
+server` says it is a server: a Linux user account kept for Igor. macOS
+stays in personal mode.
+
 `igor doctor` checks the machine and prints the command for anything
 missing; the installer runs it last. Igor runs its agents through
 [pi](https://pi.dev), which needs Node 22.19+ and, on Linux, bubblewrap

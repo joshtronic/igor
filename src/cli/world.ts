@@ -79,7 +79,11 @@ async function looped(env: Env, rounds: number): Promise<string[]> {
   return out;
 }
 
-export function createCli(bin = fake, spawners: Spawners = {}): Cli {
+export function createCli(
+  bin = fake,
+  spawners: Spawners = {},
+  platform = 'linux',
+): Cli {
   const root = mkdtempSync(join(tmpdir(), 'igor-cli-'));
   const configDir = join(root, 'config');
   mkdirSync(configDir);
@@ -90,6 +94,7 @@ export function createCli(bin = fake, spawners: Spawners = {}): Cli {
   const env = {
     configDir,
     curlBin,
+    platform,
     cwd: repo,
     ghBin: fakeGh().bin,
     piAgentDir: join(root, 'pi'),
