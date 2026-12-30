@@ -18,6 +18,7 @@ function withApi(world: World): string {
     repo,
     {
       fast: 'grep -q served {files}',
+      tests: 'true',
     },
     'github',
   );

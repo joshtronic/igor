@@ -3,7 +3,6 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeAgents } from '../testing/index.ts';
-import { readGates } from './agents.ts';
 import {
   configGates,
   noTestsGate,
@@ -78,37 +77,35 @@ test('new gates go to the config only, never to AGENTS.md', () => {
 test("AGENTS.md's gates seed a config that has none, untouched", () => {
   const at = home();
   writeAgents(at.agentsDir, [
-    'lint: x',
+    'tests: x',
   ]);
   const agents = readFileSync(join(at.agentsDir, 'AGENTS.md'), 'utf8');
   placeGates(at, at.agentsDir, {})();
   expect(readFileSync(join(at.agentsDir, 'AGENTS.md'), 'utf8')).toBe(agents);
   expect(storedGates(at.configFile)).toEqual({
-    lint: 'x',
+    tests: 'x',
   });
 });
 
 test('a config with gates keeps them and refuses new ones', () => {
   const at = home();
   placeGates(at, at.agentsDir, {
-    lint: 'x',
+    tests: 'x',
   })();
   placeGates(at, at.agentsDir, {})();
   expect(storedGates(at.configFile)).toEqual({
-    lint: 'x',
+    tests: 'x',
   });
   expect(() =>
     placeGates(at, at.agentsDir, {
-      lint: 'y',
+      tests: 'y',
     }),
   ).toThrow(`${at.configFile} already has gates; change them there`);
 });
 
-test('a project with no gates anywhere gets an empty set', () => {
+test('a project with no gates anywhere is refused', () => {
   const at = home();
-  placeGates(at, at.agentsDir, {})();
-  expect(storedGates(at.configFile)).toEqual({});
-  expect(() => readGates(at.agentsDir)).toThrow('no AGENTS.md');
+  expect(() => placeGates(at, at.agentsDir, {})).toThrow(noTestsGate);
 });
 
 test("a machine home seeds its gates from the repo's AGENTS.md", () => {
@@ -117,20 +114,17 @@ test("a machine home seeds its gates from the repo's AGENTS.md", () => {
   writeAgents(repo, [
     'tests: make test',
   ]);
-  placeGates(at, repo, {}, 'required')();
+  placeGates(at, repo, {})();
   expect(storedGates(at.configFile)).toEqual({
     tests: 'make test',
   });
 });
 
-test('gates with no tests are refused unless opted out, which is kept', () => {
+test('gates with no tests are refused', () => {
   const at = home();
-  const lint = {
-    lint: 'x',
-  };
-  expect(() => placeGates(at, at.agentsDir, lint, 'required')).toThrow(
-    noTestsGate,
-  );
-  placeGates(at, at.agentsDir, lint, 'none')();
-  expect(readFileSync(at.configFile, 'utf8')).toContain('"noTests": true');
+  expect(() =>
+    placeGates(at, at.agentsDir, {
+      lint: 'x',
+    }),
+  ).toThrow(noTestsGate);
 });

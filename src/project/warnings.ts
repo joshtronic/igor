@@ -8,7 +8,7 @@ import {
   hasGatesSection,
   parseGates,
 } from './agents.ts';
-import { isNoTests, storedGates } from './config-gates.ts';
+import { storedGates } from './config-gates.ts';
 import { homeOf } from './home.ts';
 
 function agentsGates(path: string): Gates | string {
@@ -62,13 +62,11 @@ function gateWarnings(
 
 function testsWarnings(configFile: string): string[] {
   const stored = storedGates(configFile);
-  return stored === undefined
-    || stored.tests !== undefined
-    || isNoTests(configFile)
+  return stored === undefined || stored.tests !== undefined
     ? []
     : [
         `${configFile} has no tests gate, so nothing shows a change works; `
-          + 'add one, or set "noTests": true to run without',
+          + 'add one',
       ];
 }
 

@@ -169,10 +169,10 @@ const badFields: Record<string, unknown> = {
   workflow: 'other',
 };
 
-test('init with no gates writes an empty Gates section', () => {
-  const repo = hosted();
-  initProject(scratch.store(), repo, {});
-  expect(readConfig(repo).gates).toEqual([]);
+test('init with no gates is refused', () => {
+  expect(() => initProject(scratch.store(), hosted(), {})).toThrow(
+    'no tests gate',
+  );
 });
 
 test('each bad field is named, with the file', () => {
