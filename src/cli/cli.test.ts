@@ -8,7 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { setGates } from '../testing/index.ts';
+import { configFile, setGates } from '../testing/index.ts';
 import { createCli, specced, started, work } from './world.ts';
 
 test('an idea with a spec waits in the inbox at approve', async () => {
@@ -158,9 +158,9 @@ test('init keeps the whole gate command in the config only', async () => {
     'tests=true',
   );
   expect(existsSync(join(cli.repo, 'AGENTS.md'))).toBe(false);
-  expect(
-    readFileSync(join(cli.repo, '.igor', 'config.json'), 'utf8'),
-  ).toContain('"lint": "true && echo checked"');
+  expect(readFileSync(configFile(cli.repo), 'utf8')).toContain(
+    '"lint": "true && echo checked"',
+  );
 });
 
 test('work with nothing to do says so', async () => {

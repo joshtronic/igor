@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createItem, move } from '../item/index.ts';
 import { readConfig } from '../project/index.ts';
+import { configFile } from '../testing/index.ts';
 import type { World } from './world.ts';
 import { createWorld, started, step, toReview, workflow } from './world.ts';
 
 function capAt(world: World, cap: unknown): void {
-  const file = join(world.repo, '.igor', 'config.json');
+  const file = configFile(world.repo);
   writeFileSync(
     file,
     readFileSync(file, 'utf8').replace(

@@ -1,7 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { isRecord, parseJson } from '../json/index.ts';
-import { git } from '../testing/index.ts';
+import { configFile, git } from '../testing/index.ts';
 import type { World } from './world.ts';
 import { started } from './world.ts';
 
@@ -9,7 +8,7 @@ export function withEvidence(
   world: World,
   check = 'grep -q "on \\`$1\\`" "$0"',
 ): void {
-  const file = join(world.repo, '.igor', 'config.json');
+  const file = configFile(world.repo);
   const cfg = parseJson(readFileSync(file, 'utf8'), file);
   writeFileSync(
     file,
