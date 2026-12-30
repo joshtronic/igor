@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { itemState, move } from '../item/index.ts';
 import { pushBack } from '../pushback/index.ts';
-import { git, mainMoves } from '../testing/index.ts';
+import { configFile, git, mainMoves } from '../testing/index.ts';
 import type { World } from './world.ts';
 import { createWorld, step, stuck, toBuild, workflow } from './world.ts';
 
@@ -141,7 +141,7 @@ test('gh failing stops the item at pr, with its output', async () => {
 test('a forge Igor cannot open PRs on yet stops the item at pr', async () => {
   const world = createWorld();
   await toPr(world);
-  const file = join(world.repo, '.igor', 'config.json');
+  const file = configFile(world.repo);
   writeFileSync(
     file,
     readFileSync(file, 'utf8').replace('"github"', '"gitlab"'),

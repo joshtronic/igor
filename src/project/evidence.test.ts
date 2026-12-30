@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { scratchRepo, writeAgents } from '../testing/index.ts';
+import {
+  configFile,
+  scratchRepo,
+  writeAgents,
+  writeConfigFile,
+} from '../testing/index.ts';
 import { readConfig } from './index.ts';
 
 const pairGood = {
@@ -26,16 +29,11 @@ const bodyCheck = [
   '{sha}',
 ];
 
-function configFile(repo: string): string {
-  return join(repo, '.igor', 'config.json');
-}
-
 function configWith(extra: Record<string, unknown>): string {
   const repo = scratchRepo();
   writeAgents(repo);
-  mkdirSync(join(repo, '.igor'));
-  writeFileSync(
-    configFile(repo),
+  writeConfigFile(
+    repo,
     JSON.stringify({
       ...pairGood,
       ...extra,
