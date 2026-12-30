@@ -8,6 +8,7 @@ import { withLock, workOnce } from '../runner/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import type { Ctx } from './commands.ts';
 import { crashFile } from './crashes.ts';
+import { isDraining } from './drain.ts';
 import { selfCommand } from './self.ts';
 import { supervise } from './supervise.ts';
 
@@ -44,6 +45,7 @@ export async function work(ctx: Ctx): Promise<number> {
   if (!isOne && ctx.io.start) {
     return await supervise(ctx.io, ctx.store, ctx.io.start, {
       crashFile: crashFile(ctx.env.stateDir),
+      isDraining: () => isDraining(ctx.env.stateDir),
     });
   }
   const projects = projectsOf(ctx);
@@ -60,7 +62,11 @@ export async function work(ctx: Ctx): Promise<number> {
   const once = ctx.args.includes('--once');
   return await withLock(ctx.env.stateDir, projects, async () => {
     let said = '';
-    do {
+    for (;;) {
+      if (isDraining(ctx.env.stateDir)) {
+        ctx.io.out('draining: stopped between steps');
+        return 0;
+      }
       const done = await workOnce(deps);
       const line = done
         ? workedLine(done)
@@ -69,10 +75,12 @@ export async function work(ctx: Ctx): Promise<number> {
         ctx.io.out(line);
       }
       said = done ? '' : line;
-      if (!(done || once)) {
+      if (once) {
+        return 0;
+      }
+      if (!done) {
         await ctx.io.sleep(10_000);
       }
-    } while (!once);
-    return 0;
+    }
   });
 }

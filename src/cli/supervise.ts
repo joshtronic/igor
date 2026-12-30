@@ -63,6 +63,7 @@ async function relay(io: Said, name: string, child: Child): Promise<void> {
 
 type Watch = {
   clock: () => number;
+  isDraining: () => boolean;
   crashFile?: string;
 };
 
@@ -70,14 +71,17 @@ async function watch(
   io: Said,
   name: string,
   life: Life,
-  { clock, crashFile }: Watch,
+  { clock, crashFile, isDraining }: Watch,
 ): Promise<void> {
   if (life.child) {
     await relay(io, name, life.child);
   }
+  life.child = undefined;
+  if (isDraining()) {
+    return;
+  }
   const lived = clock() - life.startedAt;
   life.crashes = lived >= steadyMs ? 1 : life.crashes + 1;
-  life.child = undefined;
   const wait = backoffMs(life.crashes);
   life.retryAt = clock() + wait;
   if (crashFile) {
@@ -98,7 +102,11 @@ export async function supervise(
   io: Said,
   store: Store,
   start: Start,
-  { clock = Date.now, crashFile }: Partial<Watch> = {},
+  {
+    clock = Date.now,
+    crashFile,
+    isDraining = (): boolean => false,
+  }: Partial<Watch> = {},
 ): Promise<never> {
   const lives = new Map<string, Life>();
   if (crashFile) {
@@ -118,12 +126,13 @@ export async function supervise(
         startedAt: 0,
       };
       lives.set(name, life);
-      if (!life.child && clock() >= life.retryAt) {
+      if (!(life.child || isDraining()) && clock() >= life.retryAt) {
         life.child = start(name);
         life.startedAt = clock();
         void watch(io, name, life, {
           clock,
           crashFile,
+          isDraining,
         });
       }
     }
