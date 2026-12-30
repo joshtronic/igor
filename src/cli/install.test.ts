@@ -94,11 +94,13 @@ function install(
   kit: Box,
   version = 'v9.9.9',
   extra: Record<string, string> = {},
+  args: string[] = [],
 ): Ran {
   const ran = Bun.spawnSync(
     [
       '/bin/bash',
       script,
+      ...args,
     ],
     {
       env: {
@@ -194,4 +196,60 @@ test('install installs pi with npm into ~/.local, never Claude', () => {
   expect(readFileSync(join(kit.home, 'npm-args'), 'utf8')).toBe(
     `install -g --prefix ${kit.home}/.local @earendil-works/pi-coding-agent\n`,
   );
+});
+
+function serverBox(system: string): Box {
+  const kit = box();
+  const calls = join(kit.home, 'systemctl-calls');
+  writeFileSync(join(kit.bin, 'uname'), `#!/bin/sh\necho ${system}\n`, {
+    mode: 0o755,
+  });
+  writeFileSync(
+    join(kit.bin, 'systemctl'),
+    `#!/bin/sh\necho "$@" >> ${calls}\n`,
+    {
+      mode: 0o755,
+    },
+  );
+  symlinkSync(
+    Bun.which('dirname') ?? '/usr/bin/dirname',
+    join(kit.bin, 'dirname'),
+  );
+  return kit;
+}
+
+test('a server install runs igor work as a systemd user service', () => {
+  const kit = serverBox('Linux');
+  const ran = install(kit, 'v9.9.9', {}, [
+    '--server',
+  ]);
+  expect(ran.code).toBe(0);
+  expect(ran.out).toContain('igor ran: mode server\n');
+  const unit = readFileSync(
+    join(kit.home, '.config', 'systemd', 'user', 'igor.service'),
+    'utf8',
+  );
+  expect(unit).toContain(
+    `ExecStart=${join(kit.home, '.local', 'bin')}/igor work\n`,
+  );
+  expect(unit).toContain('Restart=always\n');
+  expect(readFileSync(join(kit.home, 'systemctl-calls'), 'utf8')).toBe(
+    '--user daemon-reload\n--user enable igor.service\n'
+      + '--user restart igor.service\n',
+  );
+});
+
+test('a server install refuses a Mac, and other flags', () => {
+  const kit = serverBox('Darwin');
+  const ran = install(kit, 'v9.9.9', {}, [
+    '--server',
+  ]);
+  expect(ran.code).toBe(1);
+  expect(ran.err).toContain('a Mac runs Igor in personal mode');
+  expect(existsSync(join(kit.home, '.local', 'bin', 'igor'))).toBe(false);
+  expect(
+    install(kit, 'v9.9.9', {}, [
+      '--serve',
+    ]).code,
+  ).toBe(2);
 });
