@@ -24,6 +24,10 @@ function local(): {
   };
 }
 
+const tests = {
+  tests: 'true',
+};
+
 test('a local project reads its gates from the machine', () => {
   const repo = withOrigin(scratchRepo());
   const where = local();
@@ -35,6 +39,7 @@ test('a local project reads its gates from the machine', () => {
     repo,
     {
       lint: 'from the machine',
+      tests: 'true',
     },
     'github',
     where,
@@ -42,17 +47,21 @@ test('a local project reads its gates from the machine', () => {
   const { gates } = readConfig(repo, where.configDir);
   expect(gates.map((gate) => gate.cmd.at(-1))).toEqual([
     'from the machine',
+    'true',
   ]);
 });
 
 test('a repo project ignores rules for another machine folder', () => {
   const repo = withOrigin(scratchRepo());
   const where = local();
-  initProject(scratch.store(), repo, {}, 'github', {
+  initProject(scratch.store(), repo, tests, 'github', {
     configDir: where.configDir,
     rules: 'repo',
   });
-  expect(readConfig(repo, where.configDir).gates).toEqual([]);
+  const { gates } = readConfig(repo, where.configDir);
+  expect(gates.map((gate) => gate.cmd.at(-1))).toEqual([
+    'true',
+  ]);
   expect(() => readConfig(repo, local().configDir)).not.toThrow();
 });
 
@@ -86,6 +95,7 @@ test('two repos with the same folder name keep their own rules', () => {
       repo,
       {
         lint,
+        tests: 'true',
       },
       'github',
       where,
@@ -100,9 +110,11 @@ test('two repos with the same folder name keep their own rules', () => {
   expect(lints).toEqual([
     [
       'first',
+      'true',
     ],
     [
       'second',
+      'true',
     ],
   ]);
   expect(existsSync(join(where.configDir, 'projects', 'api-2'))).toBe(true);
@@ -112,7 +124,7 @@ test("a local project's merge refusal names the machine's config", () => {
   const repo = withOrigin(scratchRepo());
   const where = local();
   hook(repo, 'commit-msg', 'exit 1');
-  expect(() => initProject(scratch.store(), repo, {}, 'github', where)).toThrow(
-    `set "merge" in ${join(where.configDir, 'projects')}`,
-  );
+  expect(() =>
+    initProject(scratch.store(), repo, tests, 'github', where),
+  ).toThrow(`set "merge" in ${join(where.configDir, 'projects')}`);
 });

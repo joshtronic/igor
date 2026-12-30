@@ -5,7 +5,7 @@ import type { Forge } from '../forge/index.ts';
 import { forgeNames, forges } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
 import { onboard } from '../onboard/index.ts';
-import type { Gates, TestsRule } from '../project/index.ts';
+import type { Gates } from '../project/index.ts';
 import {
   checkForge,
   hasGatesSection,
@@ -79,20 +79,9 @@ function noteOf(repo: string, configDir: string): string {
     : `; its rules are kept on this machine in ${agentsDir}`;
 }
 
-async function testsRule(
-  deps: RegisterDeps,
-  agentsDir: string,
-  gates: Gates,
-): Promise<TestsRule | undefined> {
+function hasTests(agentsDir: string, gates: Gates): boolean {
   const chosen = Object.keys(gates).length > 0 ? gates : readGates(agentsDir);
-  if (chosen.tests !== undefined) {
-    return 'required';
-  }
-  const yes = await deps.ask(
-    'These gates run no tests, so nothing shows a change works. '
-      + 'Register without a tests gate? [y/N] ',
-  );
-  return yes !== undefined && /^y/i.test(yes.trim()) ? 'none' : undefined;
+  return chosen.tests !== undefined;
 }
 
 async function register(deps: RegisterDeps, repo: string): Promise<void> {
@@ -103,16 +92,18 @@ async function register(deps: RegisterDeps, repo: string): Promise<void> {
     hasConfig || hasGatesSection(home.agentsDir)
       ? {}
       : await onboard(deps, repo);
-  const tests =
-    gates === undefined || hasConfig
-      ? undefined
-      : await testsRule(deps, home.agentsDir, gates);
-  if (gates === undefined || (tests === undefined && !hasConfig)) {
+  if (gates === undefined) {
     deps.out('nothing was registered');
     return;
   }
+  if (!(hasConfig || hasTests(home.agentsDir, gates))) {
+    deps.out(
+      'these gates run no tests, and Igor needs a tests gate to show '
+        + 'a change works; nothing was registered',
+    );
+    return;
+  }
   const project = initProject(deps.store, repo, gates, forge, {
-    tests,
     configDir: deps.configDir,
   });
   const note = hasConfig ? '' : noteOf(repo, deps.configDir);

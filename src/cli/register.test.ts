@@ -201,6 +201,9 @@ test('an existing config is used as is', async () => {
       checks: [],
       defaultBranch: 'main',
       forge: 'github',
+      gates: {
+        tests: 'true',
+      },
       workflow: 'change',
     }),
   );
@@ -212,7 +215,7 @@ test('an existing config is used as is', async () => {
   expect(talk.said).toEqual([
     `registered ${basename(repo)} (${repo})`,
   ]);
-  expect(readConfig(repo).gates).toEqual([]);
+  expect(readConfig(repo).gates).toHaveLength(1);
 });
 
 test('a bad pick asks again, and running out of answers cancels', async () => {
@@ -246,29 +249,23 @@ test('an error that is not Igor’s still escapes', async () => {
   await expect(offered).rejects.toThrow('terminal gone');
 });
 
-test('gates with no tests register only on a yes', async () => {
-  for (const last of [
-    '',
-    'y',
-  ]) {
-    const repo = githubRepo();
-    const plan = depsFor(repo, [
-      gatesPlan('lint: true'),
-    ]);
-    const talk = await offer(
-      repo,
-      [
-        '',
-        '',
-        'y',
-        last,
-      ],
-      plan,
-    );
-    expect(talk.asked.at(-1)).toBe(
-      'These gates run no tests, so nothing shows a change works. '
-        + 'Register without a tests gate? [y/N] ',
-    );
-    expect(isRegistered(repo)).toBe(last === 'y');
-  }
+test('gates with no tests are not registered', async () => {
+  const repo = githubRepo();
+  const plan = depsFor(repo, [
+    gatesPlan('lint: true'),
+  ]);
+  const talk = await offer(
+    repo,
+    [
+      '',
+      '',
+      'y',
+    ],
+    plan,
+  );
+  expect(talk.said.at(-1)).toBe(
+    'these gates run no tests, and Igor needs a tests gate to show '
+      + 'a change works; nothing was registered',
+  );
+  expect(isRegistered(repo)).toBe(false);
 });

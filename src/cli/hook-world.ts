@@ -20,7 +20,15 @@ export function createWorld(gates: Gates = {}): World {
   const stateDir = mkdtempSync(join(tmpdir(), 'igor-hook-'));
   const store = openStore(stateDir);
   const repo = withOrigin(scratchRepo());
-  const project = initProject(store, repo, gates, 'github');
+  const project = initProject(
+    store,
+    repo,
+    {
+      tests: 'true',
+      ...gates,
+    },
+    'github',
+  );
   return {
     repo,
     stateDir,

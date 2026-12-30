@@ -111,11 +111,9 @@ one command each) live in Igor's config for it:
 never writes AGENTS.md: when a project is registered, gates already in
 its AGENTS.md are the starting ones. A project registered before reads
 AGENTS.md's gates until `igor init <path>` copies them in. A project
-needs a `tests` gate: `igor init` refuses one without, unless
-`--no-tests` is given, which the config keeps as `"noTests": true`, and
-onboarding asks before registering gates that run no tests. `igor
-doctor` warns, without failing, when AGENTS.md's gates differ from the
-config's, the config has no tests gate and no `noTests`, or AGENTS.md is
+needs a `tests` gate: `igor init` and onboarding refuse gates without
+one. `igor doctor` warns, without failing, when AGENTS.md's gates
+differ from the config's, the config has no tests gate, or AGENTS.md is
 over 200 lines; an item notes the same warnings once in `igor show` when
 it starts.
 
