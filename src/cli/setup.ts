@@ -1,7 +1,7 @@
 import { createPrivateKey } from 'node:crypto';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkApp } from '../git/index.ts';
+import { checkApp, newAppLink } from '../git/index.ts';
 import { readGithubApp, writeGithubApp, writeMode } from '../machine/index.ts';
 import type { Ask, Ctx } from './ctx.ts';
 import { refuse, usage } from './ctx.ts';
@@ -17,11 +17,19 @@ async function answer(
   return (await ask(question, secret)) ?? refuse('setup stopped');
 }
 
-async function appId(ask: Ask): Promise<string> {
+async function appId(ctx: Ctx, ask: Ask): Promise<string> {
   for (;;) {
-    const id = (await answer(ask, 'GitHub App ID: ')).trim();
+    const id = (
+      await answer(ask, 'GitHub App ID (enter to make one): ')
+    ).trim();
     if (/^\d+$/.test(id)) {
       return id;
+    }
+    if (id === '') {
+      ctx.io.out(
+        `Make the App at ${newAppLink()}, generate its private key, `
+          + 'and install it on your repos.',
+      );
     }
   }
 }
@@ -59,7 +67,7 @@ function savedKey(configDir: string, pem: string): string {
 }
 
 async function setupApp(ctx: Ctx, ask: Ask): Promise<void> {
-  const id = await appId(ask);
+  const id = await appId(ctx, ask);
   const key = savedKey(ctx.env.configDir, await pastedKey(ctx, ask));
   const check = checkApp({
     id,

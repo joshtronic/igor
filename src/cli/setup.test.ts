@@ -90,8 +90,8 @@ test('setup takes an App ID and a pasted key, then checks it', async () => {
   const setup = run(`abc\n123\n${pasted}`, app);
   expect(await setup.ran).toBe(0);
   expect(setup.asked.slice(4, 7)).toEqual([
-    'GitHub App ID: ',
-    'GitHub App ID: ',
+    'GitHub App ID (enter to make one): ',
+    'GitHub App ID (enter to make one): ',
     '(hidden)',
   ]);
   expect(setup.said.at(-2)).toBe(
@@ -105,6 +105,23 @@ test('setup takes an App ID and a pasted key, then checks it', async () => {
   });
   expect(readFileSync(key, 'utf8')).toBe(`${keys.privateKey.trim()}\n`);
   expect(statSync(key).mode & 0o777).toBe(0o600);
+});
+
+test('with no App yet, setup links to one with its access set', async () => {
+  const setup = run(`\n123\n${pasted}`, app);
+  expect(await setup.ran).toBe(0);
+  const link = setup.said.find((line) => line.startsWith('Make the App at '));
+  const url = new URL(link?.split(' ')[4]?.replace(/,$/, '') ?? '');
+  expect(url.origin + url.pathname).toBe(
+    'https://github.com/settings/apps/new',
+  );
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    ...full,
+    checks: 'read',
+    public: 'false',
+    url: 'https://github.com/joshtronic/igor',
+    webhook_active: 'false',
+  });
 });
 
 test('an App short of access says what to change, and where', async () => {
