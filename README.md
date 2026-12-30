@@ -124,8 +124,8 @@ first JS/TS test file (`*.test.*`, `*.spec.*`) or PHP test
 (`tests/…Test.php`), outside `node_modules` and `vendor`. A tests gate
 that still passes does not run the tests, and nothing is registered.
 
-For a change that spans repos, register each one, adding the others
-with `igor init [path] --into <project>`. An item in any of them then
+For a change that spans repos, register each one with `igor init`,
+which asks which project to group it with. An item in any of them then
 builds in all of them at once, runs each repo's gates, opens a PR in
 each repo it changed, and ships those PRs together once you approve.
 

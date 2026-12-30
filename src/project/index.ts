@@ -189,7 +189,7 @@ function forgeFor(repo: string, named: Forge | undefined): Forge {
   if (forge === undefined) {
     fail(
       `can't tell which forge ${origin.host} is; `
-        + 'run igor init --forge github, gitlab or forgejo',
+        + 'run igor init in it to pick one',
     );
   }
   return checkForge(forge);
