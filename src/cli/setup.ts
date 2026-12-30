@@ -1,0 +1,96 @@
+import { createPrivateKey } from 'node:crypto';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { checkApp } from '../git/index.ts';
+import { writeGithubApp } from '../machine/index.ts';
+import type { Ask, Ctx } from './ctx.ts';
+import { refuse, usage } from './ctx.ts';
+
+async function answer(
+  ask: Ask,
+  question: string,
+  secret = false,
+): Promise<string> {
+  return (await ask(question, secret)) ?? refuse('setup stopped');
+}
+
+async function appId(ask: Ask): Promise<string> {
+  for (;;) {
+    const id = (await answer(ask, 'GitHub App ID: ')).trim();
+    if (/^\d+$/.test(id)) {
+      return id;
+    }
+  }
+}
+
+async function pastedKey(ctx: Ctx, ask: Ask): Promise<string> {
+  ctx.io.out("Paste the App's private key; it ends at its END line.");
+  const lines: string[] = [];
+  for (;;) {
+    const line = await answer(ask, '', true);
+    lines.push(line.trim());
+    if (/^-----END [A-Z ]*PRIVATE KEY-----$/.test(line.trim())) {
+      break;
+    }
+  }
+  const pem = `${lines.join('\n').trim()}\n`;
+  try {
+    createPrivateKey(pem);
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    refuse(`that isn't a private key: ${why}`);
+  }
+  return pem;
+}
+
+function savedKey(configDir: string, pem: string): string {
+  const file = join(configDir, 'github-app.pem');
+  mkdirSync(configDir, {
+    recursive: true,
+  });
+  writeFileSync(file, pem, {
+    mode: 0o600,
+  });
+  chmodSync(file, 0o600);
+  return file;
+}
+
+async function setupApp(ctx: Ctx, ask: Ask): Promise<void> {
+  const id = await appId(ask);
+  const key = savedKey(ctx.env.configDir, await pastedKey(ctx, ask));
+  const check = checkApp({
+    id,
+    key,
+    curl: ctx.env.curlBin,
+  });
+  if (check.missing.length > 0) {
+    refuse(
+      `the App needs ${check.missing.join(', ')}; change it at `
+        + `${check.settings}/permissions, then run igor setup again`,
+    );
+  }
+  if (check.installs.length === 0) {
+    refuse(
+      `the App isn't installed anywhere; install it from ${check.settings}, `
+        + 'then run igor setup again',
+    );
+  }
+  writeGithubApp(ctx.env.configDir, {
+    id,
+    key,
+  });
+  ctx.io.out(
+    `GitHub App ${check.slug} signs in, installed on `
+      + `${check.installs.join(', ')}; Igor commits as ${check.slug}[bot]`,
+  );
+}
+
+export async function setup(ctx: Ctx): Promise<number> {
+  if (ctx.args.length > 0) {
+    return usage(ctx, 'setup');
+  }
+  const ask =
+    ctx.io.ask ?? refuse('igor setup asks questions; run it in a terminal');
+  await setupApp(ctx, ask);
+  return 0;
+}
