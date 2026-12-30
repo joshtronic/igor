@@ -90,7 +90,7 @@ function settle(deps: OnboardDeps, repo: string): Settled {
 function argvOf(deps: OnboardDeps, at: Opening): string[] {
   return [
     deps.piBin ?? 'pi',
-    ...sessionModel(deps.configDir),
+    ...sessionModel(deps.configDir, deps.piBin),
     ...piSessionArgs(at),
   ];
 }
