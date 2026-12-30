@@ -9,6 +9,7 @@ import {
 import { crashFile } from './crashes.ts';
 import type { Ctx } from './ctx.ts';
 import { refuse, usage } from './ctx.ts';
+import { refuseOffService } from './server.ts';
 import { supervise } from './supervise.ts';
 
 function status(ctx: Ctx): string {
@@ -20,6 +21,7 @@ function status(ctx: Ctx): string {
 }
 
 function start(ctx: Ctx): string {
+  refuseOffService(ctx);
   if (!ctx.io.detach) {
     refuse('this igor cannot start a background worker');
   }
