@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { move, settle } from '../item/index.ts';
+import { writeRules } from '../machine/index.ts';
 import { openStore } from '../store/index.ts';
 import {
   fakeCurl,
@@ -82,6 +83,7 @@ export function createCli(bin = fake, spawners: Spawners = {}): Cli {
   const root = mkdtempSync(join(tmpdir(), 'igor-cli-'));
   const configDir = join(root, 'config');
   mkdirSync(configDir);
+  writeRules(configDir, 'repo');
   const repo = withOrigin(scratchRepo());
   const [curlBin, curlDir] = fakeCurl();
   writeFileSync(join(curlDir, 'key.json'), openRouterKey);
