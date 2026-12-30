@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import type { Child } from './supervise.ts';
-import { linesOf, supervise } from './supervise.ts';
+import { backoffMs, linesOf, supervise } from './supervise.ts';
 
 async function* said(lines: string[]): AsyncGenerator<string> {
   for (const line of lines) {
@@ -92,4 +92,64 @@ test('a stream is read by line, with or without a last newline', async () => {
   expect(await read(new Response('one\ntwo\n').body)).toEqual(both);
   expect(await read(new Response('one\ntwo').body)).toEqual(both);
   expect(await read(null)).toEqual([]);
+});
+
+test('crashes back off from 5 minutes, doubling up to an hour', () => {
+  expect(
+    [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      9,
+    ].map((crashes) => backoffMs(crashes) / 60_000),
+  ).toEqual([
+    0,
+    0,
+    5,
+    10,
+    20,
+    40,
+    60,
+    60,
+  ]);
+});
+
+test('a crashed worker restarts, and backs off after three', async () => {
+  const store = createStore();
+  const out: string[] = [];
+  let now = 0;
+  let rounds = 0;
+  let starts = 0;
+  const ran = supervise(
+    {
+      out: (line): number => out.push(line),
+      sleep: async (): Promise<void> => {
+        await Bun.sleep(5);
+        rounds += 1;
+        if (rounds === 6) {
+          now += 5 * 60_000;
+        }
+        return rounds < 8 ? undefined : Promise.reject('stop');
+      },
+    },
+    store,
+    (): Child => {
+      starts += 1;
+      return {
+        exited: Promise.resolve(1),
+        kill: (): undefined => undefined,
+        streams: [],
+      };
+    },
+    () => now,
+  );
+  await expect(ran).rejects.toBe('stop');
+  expect(starts).toBe(4);
+  expect(out).toContain('[api] worker stopped (exit 1)');
+  expect(out).toContain('[api] 3 crashes in a row; next try in 5m');
+  expect(out).toContain('[api] 4 crashes in a row; next try in 10m');
 });
