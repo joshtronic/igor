@@ -10,6 +10,7 @@ import { crashFile } from './crashes.ts';
 import type { Ctx } from './ctx.ts';
 import { refuse, usage } from './ctx.ts';
 import { isDraining } from './drain.ts';
+import { releaseOf } from './release.ts';
 import { refuseOffService } from './server.ts';
 import { supervise } from './supervise.ts';
 
@@ -57,6 +58,7 @@ async function run(ctx: Ctx): Promise<number> {
     {
       crashFile: crashFile(ctx.env.stateDir),
       isDraining: () => isDraining(ctx.env.stateDir),
+      release: releaseOf(ctx, out),
     },
   );
 }
