@@ -15,6 +15,8 @@ const fastFiles = 5;
 
 const tailLines = 20;
 
+const passedLines = 5;
+
 const gateTimeoutMs = 10 * 60 * 1_000;
 
 function quoted(file: string): string {
@@ -130,14 +132,20 @@ function lineOf(one: Verified): string {
   return `${one.ok ? '✅' : '❌'} ${one.gate}`;
 }
 
+function tailOf(one: Verified): string[] {
+  if (one.ok && one.log === '') {
+    return [];
+  }
+  return [
+    '',
+    `${one.gate}:`,
+    ...one.log.split('\n').slice(one.ok ? -passedLines : -tailLines),
+  ];
+}
+
 export function verifiedLines(verified: Verified[]): string[] {
-  const failed = verified.filter((one) => !one.ok);
   return [
     ...verified.map(lineOf),
-    ...failed.flatMap((one) => [
-      '',
-      `${one.gate}:`,
-      ...one.log.split('\n').slice(-tailLines),
-    ]),
+    ...verified.flatMap(tailOf),
   ];
 }

@@ -38,6 +38,31 @@ test('gates that pass get a check mark, in role order', () => {
   ]);
 });
 
+test('a passing gate shows the last lines it printed', () => {
+  const repo = pushed({
+    'a.txt': 'a',
+  });
+  const verified = verifyGates(
+    repo,
+    {
+      lint: 'true',
+      tests: 'seq 1 9',
+    },
+    stateDir(),
+  );
+  expect(verifiedLines(verified)).toEqual([
+    '✅ lint',
+    '✅ tests',
+    '',
+    'tests:',
+    '5',
+    '6',
+    '7',
+    '8',
+    '9',
+  ]);
+});
+
 test('a failing gate shows the end of its output', () => {
   const repo = pushed({
     'a.txt': 'a',
