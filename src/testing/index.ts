@@ -2,7 +2,6 @@ import { afterAll, afterEach, beforeEach } from 'bun:test';
 import {
   chmodSync,
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -20,6 +19,12 @@ import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import { fakeBin, made } from './fake-bin.ts';
 
+export {
+  configFile,
+  setMerge,
+  writeConfigFile,
+  writeRepoConfig,
+} from './config.ts';
 export { fakeChromium, fakeCurl, fakeFfmpeg } from './fake-bin.ts';
 export { setGates } from './gates.ts';
 export { openRouterBins } from './openrouter.ts';
@@ -131,17 +136,6 @@ export function hook(repo: string, name: string, script: string): void {
   chmodSync(file, 0o755);
 }
 
-export function configFile(repo: string): string {
-  return join(repo, '.igor', 'config.json');
-}
-
-export function writeConfigFile(repo: string, text: string): void {
-  mkdirSync(join(repo, '.igor'), {
-    recursive: true,
-  });
-  writeFileSync(configFile(repo), text);
-}
-
 export function writeAgents(repo: string, lines: string[] = []): void {
   writeFileSync(
     join(repo, 'AGENTS.md'),
@@ -153,18 +147,6 @@ export function writeAgents(repo: string, lines: string[] = []): void {
       '```',
       '',
     ].join('\n'),
-  );
-}
-
-export function setMerge(repo: string, merge: string): void {
-  const file = configFile(repo);
-  const text = readFileSync(file, 'utf8');
-  writeFileSync(
-    file,
-    text.replace(
-      '"workflow":',
-      `"merge": ${JSON.stringify(merge)},\n  "workflow":`,
-    ),
   );
 }
 

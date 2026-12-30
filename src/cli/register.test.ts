@@ -1,17 +1,17 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { writeRules } from '../machine/index.ts';
 import { readConfig } from '../project/index.ts';
 import {
-  configFile,
   fakePlanner,
   gatesPlan,
   git,
   scratchRepo,
   scratchStore,
   writeAgents,
+  writeRepoConfig,
 } from '../testing/index.ts';
 import type { RegisterDeps } from './register.ts';
 import { offerRegister } from './register.ts';
@@ -194,20 +194,7 @@ test('an unsupported forge is refused', async () => {
 
 test('an existing config is used as is', async () => {
   const repo = githubRepo();
-  mkdirSync(join(repo, '.igor'));
-  writeFileSync(
-    configFile(repo),
-    JSON.stringify({
-      allowHosts: [],
-      checks: [],
-      defaultBranch: 'main',
-      forge: 'github',
-      gates: {
-        tests: 'true',
-      },
-      workflow: 'change',
-    }),
-  );
+  writeRepoConfig(repo);
   writeAgents(repo);
   const talk = await offer(repo, [
     '',
