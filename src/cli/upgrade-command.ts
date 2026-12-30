@@ -32,6 +32,7 @@ export function upgradeCommand(
     run,
     wrapper,
     current: igorVersion(),
+    gh: ctx.env.ghBin,
   });
   ctx.io.out(done.line);
   const isServer = readMode(ctx.env.configDir) === 'server';

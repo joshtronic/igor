@@ -67,6 +67,10 @@ type Watch = {
   crashFile?: string;
 };
 
+type Supervised = Watch & {
+  release: (running: number) => boolean;
+};
+
 async function watch(
   io: Said,
   name: string,
@@ -106,8 +110,9 @@ export async function supervise(
     clock = Date.now,
     crashFile,
     isDraining = (): boolean => false,
-  }: Partial<Watch> = {},
-): Promise<never> {
+    release = (): boolean => false,
+  }: Partial<Supervised> = {},
+): Promise<number> {
   const lives = new Map<string, Life>();
   if (crashFile) {
     writeFileSync(crashFile, '{}\n');
@@ -135,6 +140,12 @@ export async function supervise(
           isDraining,
         });
       }
+    }
+    const running = [
+      ...lives.values(),
+    ].filter((life) => life.child);
+    if (release(running.length)) {
+      return 0;
     }
     await io.sleep(10_000);
   }
