@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { writeRules } from '../machine/index.ts';
 import { readConfig } from '../project/index.ts';
 import {
   fakePlanner,
@@ -100,7 +99,6 @@ test('enter takes the forge, then the gates the session found', async () => {
   const deps = depsFor(repo, [
     gatesPlan('lint: true', 'tests: true'),
   ]);
-  writeRules(deps.configDir, 'repo');
   const talk = await offer(
     repo,
     [
@@ -121,14 +119,17 @@ test('enter takes the forge, then the gates the session found', async () => {
     '  2) GitLab (not supported yet)',
     '  3) Forgejo (not supported yet)',
   ]);
-  expect(readConfig(repo).gates.map((gate) => gate.name)).toEqual([
+  const { gates } = readConfig(repo, deps.configDir);
+  expect(gates.map((gate) => gate.name)).toEqual([
     'lint',
     'tests',
   ]);
+  const home = join(deps.configDir, 'projects', basename(repo));
   expect(talk.said.at(-1)).toBe(
     `registered ${basename(repo)} (${repo}); `
-      + '.igor/config.json is written but not committed',
+      + `its rules are kept on this machine in ${home}`,
   );
+  expect(git(repo, 'status', '--porcelain')).toBe('');
 });
 
 test('turning the gates down registers nothing', async () => {
@@ -158,28 +159,6 @@ test('a repo whose AGENTS.md has gates skips the session', async () => {
   );
   expect(talk.asked).toHaveLength(2);
   expect(isRegistered(repo)).toBe(true);
-});
-
-test('a machine keeps the rules out of the repo by default', async () => {
-  const repo = githubRepo();
-  const deps = depsFor(repo, [
-    gatesPlan('lint: true', 'tests: true'),
-  ]);
-  const talk = await offer(
-    repo,
-    [
-      '',
-      '',
-      'y',
-    ],
-    deps,
-  );
-  const home = join(deps.configDir, 'projects', basename(repo));
-  expect(talk.said.at(-1)).toBe(
-    `registered ${basename(repo)} (${repo}); `
-      + `its rules are kept on this machine in ${home}`,
-  );
-  expect(git(repo, 'status', '--porcelain')).toBe('');
 });
 
 test('an unsupported forge is refused', async () => {
