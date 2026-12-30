@@ -6,6 +6,7 @@ import {
   workerFiles,
   workerPid,
 } from './background.ts';
+import { crashFile } from './crashes.ts';
 import type { Ctx } from './ctx.ts';
 import { refuse, usage } from './ctx.ts';
 import { refuseOffService } from './server.ts';
@@ -52,6 +53,9 @@ async function run(ctx: Ctx): Promise<number> {
     },
     ctx.store,
     ctx.io.start,
+    {
+      crashFile: crashFile(ctx.env.stateDir),
+    },
   );
 }
 
