@@ -23,7 +23,6 @@ test('local rules are kept each time their text changes', async () => {
   const configDir = mkdtempSync(join(tmpdir(), 'igor-config-'));
   const world = createWorld({
     configDir,
-    rules: 'local',
   });
   const file = join(configDir, 'projects', basename(world.repo), 'AGENTS.md');
   writeFileSync(file, '# Rules\n\nKeep functions short.\n');
