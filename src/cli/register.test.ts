@@ -96,11 +96,19 @@ test('no leaves the repo unregistered', async () => {
 
 test('enter takes the forge, then the gates the session found', async () => {
   const repo = githubRepo();
-  const talk = await offer(repo, [
-    '',
-    '',
-    'y',
+  const deps = depsFor(repo, [
+    gatesPlan('lint: true'),
   ]);
+  writeRules(deps.configDir, 'repo');
+  const talk = await offer(
+    repo,
+    [
+      '',
+      '',
+      'y',
+    ],
+    deps,
+  );
   expect(talk.asked).toEqual([
     `${basename(repo)} isn't registered with Igor. Register it? [Y/n] `,
     'Pick [1]: ',
