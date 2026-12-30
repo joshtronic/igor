@@ -1,13 +1,12 @@
 import { expect, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readGithubApp } from '../machine/index.ts';
-import { openStore } from '../store/index.ts';
 import { fakeCurl } from '../testing/index.ts';
-import type { Ctx } from './ctx.ts';
 import { setup } from './setup.ts';
+import type { Asking } from './setup-world.ts';
+import { asking, piWith } from './setup-world.ts';
 import { createCli } from './world.ts';
 
 const keys = generateKeyPairSync('rsa', {
@@ -31,11 +30,8 @@ const full = {
   statuses: 'read',
 };
 
-type Run = {
-  asked: string[];
-  configDir: string;
+type Run = Asking & {
   ran: Promise<number>;
-  said: string[];
 };
 
 function curlFor(app: object, installs: string[]): string {
@@ -63,35 +59,19 @@ function run(
   ],
 ): Run {
   const answers = typed === '' ? [] : typed.split('\n');
-  const root = mkdtempSync(join(tmpdir(), 'igor-setup-'));
-  const asked: string[] = [];
-  const said: string[] = [];
-  const configDir = join(root, 'config');
-  const ctx: Ctx = {
-    args: [],
-    env: {
-      configDir,
-      curlBin: curlFor(app, installs),
-      cwd: root,
-      stateDir: join(root, 'state'),
-    },
-    io: {
-      ask: (question, secret = false) => {
-        asked.push(secret ? '(hidden)' : question);
-        return Promise.resolve(answers.shift());
-      },
-      err: (line) => said.push(line),
-      out: (line) => said.push(line),
-      sleep: () => Promise.resolve(),
-      stdin: () => Promise.resolve(''),
-    },
-    store: openStore(join(root, 'state')),
-  };
+  const world = asking(
+    [
+      '',
+      '',
+      '',
+      '',
+      ...answers,
+    ],
+    curlFor(app, installs),
+  );
   return {
-    asked,
-    configDir,
-    said,
-    ran: setup(ctx),
+    ...world,
+    ran: setup(world.ctx, piWith([])),
   };
 }
 
@@ -109,12 +89,12 @@ const app = {
 test('setup takes an App ID and a pasted key, then checks it', async () => {
   const setup = run(`abc\n123\n${pasted}`, app);
   expect(await setup.ran).toBe(0);
-  expect(setup.asked.slice(0, 3)).toEqual([
+  expect(setup.asked.slice(4, 7)).toEqual([
     'GitHub App ID: ',
     'GitHub App ID: ',
     '(hidden)',
   ]);
-  expect(setup.said.at(-1)).toBe(
+  expect(setup.said.at(-2)).toBe(
     'GitHub App igor-test signs in, installed on Acme; '
       + 'Igor commits as igor-test[bot]',
   );
@@ -140,7 +120,7 @@ test('an App short of access says what to change, and where', async () => {
       statuses: undefined,
     },
   });
-  expect(setup.ran).rejects.toThrow(
+  await expect(setup.ran).rejects.toThrow(
     'the App needs contents: write (has read), statuses: read; change it at '
       + 'https://github.com/organizations/acme/settings/apps/igor-test/'
       + 'permissions, then run igor setup again',
@@ -151,7 +131,7 @@ test('an App short of access says what to change, and where', async () => {
 
 test('an App installed nowhere says where to install it', async () => {
   const setup = run(`123\n${pasted}`, app, []);
-  expect(setup.ran).rejects.toThrow(
+  await expect(setup.ran).rejects.toThrow(
     "the App isn't installed anywhere; install it from "
       + 'https://github.com/settings/apps/igor-test, then run igor setup again',
   );
@@ -159,10 +139,10 @@ test('an App installed nowhere says where to install it', async () => {
 });
 
 test('a paste that is not a key, or no answer, stops setup', async () => {
-  expect(
+  await expect(
     run('123\nnope\n-----END RSA PRIVATE KEY-----', app).ran,
   ).rejects.toThrow("that isn't a private key");
-  expect(run('', app).ran).rejects.toThrow('setup stopped');
+  await expect(run('', app).ran).rejects.toThrow('setup stopped');
 });
 
 test('setup takes no options and needs a terminal', async () => {
