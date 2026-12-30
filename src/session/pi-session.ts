@@ -1,28 +1,34 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { openRouterProblem, piModelsConfig } from '../advise/index.ts';
 import type { PiSettings } from '../engine/index.ts';
 import { extensionPath, settingsEnv } from '../engine/index.ts';
+import { IgorError } from '../errors/index.ts';
 import { readModels } from '../machine/index.ts';
 
 export type Opening = {
   id: string;
   isNew: boolean;
-  isSpec: boolean;
   name: string;
   prompt: string[];
+  plans?: string;
 };
 
-export const planBrief = [
-  'This is a planning session: do not change the code.',
-  'Write the spec and the plan as markdown files in .igor-plans/,',
-  'starting with a "# Title" line. Igor settles them when the operator',
-  'exits.',
-].join(' ');
+export const plansEnv = 'IGOR_PLANS';
+
+export function planBrief(plans: string): string {
+  return [
+    'This is a planning session: do not change the code.',
+    `Write the spec and the plan as markdown files in ${plans}/,`,
+    'starting with a "# Title" line. Igor settles them when the operator',
+    'exits.',
+  ].join(' ');
+}
 
 export function piSessionArgs(opening: Opening, rules = ''): string[] {
   const prompt = [
-    opening.isSpec ? planBrief : '',
+    opening.plans ? planBrief(opening.plans) : '',
     rules,
   ]
     .filter(Boolean)
@@ -68,13 +74,26 @@ export function piSessionEnv(
   writeFileSync(file, JSON.stringify(piSessionSettings(writable)));
   return {
     ...process.env,
+    [plansEnv]: plans,
     [settingsEnv]: file,
   };
 }
 
-export function sessionModel(configDir: string | undefined): string[] {
+export function sessionModel(
+  configDir: string | undefined,
+  piBin?: string,
+): string[] {
   const model =
     configDir === undefined ? undefined : readModels(configDir).session;
+  const problem = openRouterProblem(model, {
+    bins: {
+      pi: piBin,
+    },
+    piModels: piModelsConfig,
+  });
+  if (problem !== undefined) {
+    throw new IgorError('session', problem);
+  }
   return model === undefined
     ? []
     : [
