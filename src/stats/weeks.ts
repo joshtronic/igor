@@ -11,11 +11,25 @@ export function firstPassBy(
   merged: number[],
 ): Record<string, FirstPass> {
   const by: Record<string, FirstPass> = {};
-  for (const id of merged) {
-    const model = builtBy(all, id);
-    if (!model) {
-      continue;
-    }
+  const built = merged.flatMap(
+    (
+      id,
+    ): [
+      number,
+      string,
+    ][] => {
+      const model = builtBy(all, id);
+      return model
+        ? [
+            [
+              id,
+              model,
+            ],
+          ]
+        : [];
+    },
+  );
+  for (const [id, model] of built) {
     const seen = by[model] ?? {
       first: 0,
       merged: 0,
