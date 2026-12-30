@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
 import { itemState } from '../item/index.ts';
-import { git, hook } from '../testing/index.ts';
+import { configFile, git, hook } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import {
   approvedAcross,
@@ -61,7 +61,7 @@ test("another repo's commit hook can refuse the build", async () => {
 });
 
 function failsItsGates(repo: string): void {
-  const file = join(repo, '.igor', 'config.json');
+  const file = configFile(repo);
   writeFileSync(
     file,
     readFileSync(file, 'utf8').replace('"tests": "true"', '"tests": "false"'),

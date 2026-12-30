@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { git } from '../testing/index.ts';
+import { configFile, git } from '../testing/index.ts';
 import { createCli } from './world.ts';
 
 test('rules live in the repo until the machine says otherwise', async () => {
@@ -44,7 +44,7 @@ test('init --rules repo overrides a local machine', async () => {
     'tests=true',
   ];
   await cli.run(...args);
-  expect(existsSync(join(cli.repo, '.igor', 'config.json'))).toBe(true);
+  expect(existsSync(configFile(cli.repo))).toBe(true);
   expect(existsSync(join(cli.configDir, 'projects'))).toBe(false);
 });
 
