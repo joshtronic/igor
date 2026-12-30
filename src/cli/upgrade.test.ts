@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Ran } from './upgrade.ts';
 import { installedWrapper, isNewer, upgrade } from './upgrade.ts';
 import { spawned, upgradeCommand } from './upgrade-command.ts';
-import { serverCtx } from './world.ts';
+import { createCli, serverCtx } from './world.ts';
 
 const old = 'exec bun /data/igor/releases/v0.4.0/src/cli/main.ts "$@"\n';
 
@@ -157,5 +157,14 @@ test('upgrade takes no arguments, and runs real commands', () => {
   ).toEqual({
     code: 3,
     out: 'out\nerr\n',
+  });
+});
+
+test('igor upgrade is a command', async () => {
+  const ran = await createCli().run('upgrade', 'now');
+  expect(ran).toEqual({
+    code: 2,
+    err: 'usage: igor upgrade',
+    out: '',
   });
 });

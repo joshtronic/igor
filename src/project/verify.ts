@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { gitOutput, removeWorktree, withoutGitVars } from '../git/index.ts';
 import type { GateRole, Gates } from './agents.ts';
 import { gateRoles } from './agents.ts';
+import { plantFailing, unplant } from './sabotage.ts';
 
 export type Verified = {
   gate: GateRole;
@@ -14,6 +15,8 @@ export type Verified = {
 const fastFiles = 5;
 
 const tailLines = 20;
+
+const passedLines = 5;
 
 const gateTimeoutMs = 10 * 60 * 1_000;
 
@@ -66,11 +69,38 @@ function ran(gate: GateRole, command: string, worktree: string): Verified {
   };
 }
 
+function provedTests(command: string, worktree: string): Verified {
+  const first = ran('tests', command, worktree);
+  const planted = first.ok ? plantFailing(worktree) : undefined;
+  if (planted === undefined) {
+    return first;
+  }
+  const again = ran('tests', command, worktree);
+  unplant(worktree, planted);
+  return again.ok
+    ? {
+        gate: 'tests',
+        log:
+          `${again.log}\n\nthe tests gate still passed with a failing `
+          + `test added at ${planted.path}: it does not run the tests`,
+        ok: false,
+      }
+    : {
+        ...first,
+        log:
+          `${first.log}\n\na failing test added at ${planted.path} `
+          + 'made it fail, as it should',
+      };
+}
+
 function verifyOne(
   gate: GateRole,
   command: string,
   worktree: string,
 ): Verified {
+  if (gate === 'tests') {
+    return provedTests(command, worktree);
+  }
   if (gate !== 'fast') {
     return ran(gate, command, worktree);
   }
@@ -130,14 +160,20 @@ function lineOf(one: Verified): string {
   return `${one.ok ? '✅' : '❌'} ${one.gate}`;
 }
 
+function tailOf(one: Verified): string[] {
+  if (one.ok && one.log === '') {
+    return [];
+  }
+  return [
+    '',
+    `${one.gate}:`,
+    ...one.log.split('\n').slice(one.ok ? -passedLines : -tailLines),
+  ];
+}
+
 export function verifiedLines(verified: Verified[]): string[] {
-  const failed = verified.filter((one) => !one.ok);
   return [
     ...verified.map(lineOf),
-    ...failed.flatMap((one) => [
-      '',
-      `${one.gate}:`,
-      ...one.log.split('\n').slice(-tailLines),
-    ]),
+    ...verified.flatMap(tailOf),
   ];
 }

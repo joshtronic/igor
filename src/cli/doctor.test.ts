@@ -24,6 +24,7 @@ function probe(
   return {
     platform,
     exists: (): boolean => false,
+    keyProblem: (): string | undefined => undefined,
     piDefault: (): string | undefined => undefined,
     piModels: (): unknown => piModels,
     problem: (app): string | undefined =>
@@ -245,7 +246,7 @@ function advisorFixes(config: unknown, configDir: string): string[] {
     'bwrap',
   ];
   return findings(probe('linux', tools, 'v22.19.0', true, config), configDir)
-    .filter((f) => f.name === 'advisor stays in the US, kept by no one')
+    .filter((f) => f.name === 'advise model stays in the US, kept by no one')
     .map((f) => (f.isOk ? 'ok' : f.fix));
 }
 
