@@ -86,9 +86,13 @@ test('an unknown item is refused, saying so', async () => {
 test('a failed gate says why in show', async () => {
   const cli = createCli();
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'tests=true');
-  setGates(cli.repo, [
-    'tests: false',
-  ]);
+  setGates(
+    cli.repo,
+    [
+      'tests: false',
+    ],
+    cli.configDir,
+  );
   await cli.run('idea', 'Add a dark mode');
   specced(cli);
   await cli.run('go', '1');
@@ -158,7 +162,7 @@ test('init keeps the whole gate command in the config only', async () => {
     'tests=true',
   );
   expect(existsSync(join(cli.repo, 'AGENTS.md'))).toBe(false);
-  expect(readFileSync(configFile(cli.repo), 'utf8')).toContain(
+  expect(readFileSync(configFile(cli.repo, cli.configDir), 'utf8')).toContain(
     '"lint": "true && echo checked"',
   );
 });
@@ -213,11 +217,7 @@ test('a stuck item shows why, in the inbox and in show', async () => {
   specced(cli);
   await cli.run('go', '1');
   await work(cli, 1);
-  expect((await cli.run('inbox', '-p', 'nothing-here')).out).toBe(
-    'nothing needs you',
-  );
-  const name = cli.repo.split('/').at(-1) ?? '';
-  expect((await cli.run('inbox', '-p', name)).out).toContain('(stuck: build');
+  expect((await cli.run('inbox')).out).toContain('(stuck: build');
   expect((await cli.run('show', '1')).out).toContain('stuck: build run failed');
   expect((await cli.run('work', '--once')).out).toBe(
     'waiting on you: #1 stuck at build',

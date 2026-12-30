@@ -3,16 +3,7 @@ import { IgorError } from '../errors/index.ts';
 import type { Forge } from '../forge/index.ts';
 import { isForge } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
-import {
-  createItem,
-  itemState,
-  move,
-  retry,
-  setAfter,
-  start,
-} from '../item/index.ts';
-import type { Rules } from '../machine/index.ts';
-import { isRules } from '../machine/index.ts';
+import { createItem, itemState, move, retry, start } from '../item/index.ts';
 import type { Gates } from '../project/index.ts';
 import {
   initProject,
@@ -27,13 +18,13 @@ import { advise } from './advise.ts';
 import { afterCommand } from './after.ts';
 import { bench } from './bench.ts';
 import type { Command, Ctx, Env, Io } from './ctx.ts';
-import { idOf, onItem, refuse, textOf, usage } from './ctx.ts';
+import { onItem, refuse, textOf, usage } from './ctx.ts';
 import { doctor } from './doctor.ts';
 import { githubApp } from './github-app.ts';
 import { hook } from './hook.ts';
 import { inbox } from './inbox.ts';
 import { model } from './model.ts';
-import { mode, rules } from './settings.ts';
+import { mode } from './settings.ts';
 import { showItem } from './show.ts';
 import { stats } from './stats.ts';
 import { stopCommands } from './stop.ts';
@@ -50,12 +41,12 @@ const workflow = changeWorkflow;
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker | bench |',
-  'advise | doctor | github-app | mode | model | rules | stats | upgrade |',
+  'advise | doctor | github-app | mode | model | stats | upgrade |',
   'version]',
 ].join(' ');
 
 const initUsage =
-  'init [path] [--forge <name>] [--rules repo|local] [--into <project>] '
+  'init [path] [--forge <name>] [--into <project>] '
   + '--gate <role>=<command>';
 
 function didAddGate(gates: Gates, arg: string): boolean {
@@ -74,16 +65,11 @@ type InitArgs = {
   paths: string[];
   forge?: Forge;
   into?: string;
-  rules?: Rules;
 };
 
 function didTakeFlag(found: InitArgs, flag: string, value: string): boolean {
   if (flag === '--forge' && isForge(value)) {
     found.forge = value;
-    return true;
-  }
-  if (flag === '--rules' && isRules(value)) {
-    found.rules = value;
     return true;
   }
   if (flag === '--into' && value !== '') {
@@ -117,7 +103,7 @@ function init(ctx: Ctx): number {
   if (!found) {
     return usage(ctx, initUsage);
   }
-  const { forge, gates, into, paths, rules } = found;
+  const { forge, gates, into, paths } = found;
   const target =
     into === undefined
       ? undefined
@@ -137,11 +123,6 @@ function init(ctx: Ctx): number {
   }
   const project = initProject(ctx.store, path, gates, forge, {
     configDir: ctx.env.configDir,
-    ...(rules
-      ? {
-          rules,
-        }
-      : {}),
   });
   const lead = target?.leadId ?? target?.id;
   if (target && lead !== undefined && lead !== project.id) {
@@ -153,11 +134,9 @@ function init(ctx: Ctx): number {
 }
 
 async function idea(ctx: Ctx): Promise<number> {
-  const isAfter = ctx.args[0] === '--after';
-  const after = isAfter ? idOf(ctx.args[1]) : undefined;
-  const text = await textOf(ctx, ctx.args.slice(isAfter ? 2 : 0));
-  if (text === '' || (isAfter && after === undefined)) {
-    return usage(ctx, 'idea [--after <id>] <text>');
+  const text = await textOf(ctx, ctx.args);
+  if (text === '' || ctx.args[0]?.startsWith('-')) {
+    return usage(ctx, 'idea <text>');
   }
   const repo = gitOutput(ctx.env.cwd, [
     'rev-parse',
@@ -167,15 +146,8 @@ async function idea(ctx: Ctx): Promise<number> {
   if (!project) {
     refuse('this repo is not registered; run igor init first');
   }
-  const id = ctx.store.transaction(() => {
-    const made = createItem(ctx.store, project.id, text);
-    if (after !== undefined) {
-      setAfter(ctx.store, workflow, made, after);
-    }
-    return made;
-  });
-  const note = after === undefined ? '' : ` (after #${after})`;
-  ctx.io.out(`#${id} ${itemState(ctx.store, workflow, id).title}${note}`);
+  const id = createItem(ctx.store, project.id, text);
+  ctx.io.out(`#${id} ${itemState(ctx.store, workflow, id).title}`);
   return 0;
 }
 
@@ -198,7 +170,6 @@ const commands: Record<string, Command> = {
   init,
   mode,
   model,
-  rules,
   stats,
   watch,
   work,
