@@ -12,7 +12,7 @@ import type { Home } from './home.ts';
 
 export const noTestsGate =
   'no tests gate: Igor needs one to show a change works; '
-  + 'add --gate tests=<command>';
+  + 'give the project a tests gate';
 
 export function configGates(value: unknown, path: string): Gates {
   function fail(why: string): never {
