@@ -25,6 +25,7 @@ import { hook } from './hook.ts';
 import { inbox } from './inbox.ts';
 import { model } from './model.ts';
 import { mode } from './settings.ts';
+import { setup } from './setup.ts';
 import { showItem } from './show.ts';
 import { stats } from './stats.ts';
 import { stopCommands } from './stop.ts';
@@ -41,7 +42,7 @@ const workflow = changeWorkflow;
 const usageLine = [
   'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker | bench |',
-  'advise | doctor | github-app | mode | model | stats | upgrade |',
+  'advise | doctor | github-app | mode | model | setup | stats | upgrade |',
   'version]',
 ].join(' ');
 
@@ -170,6 +171,7 @@ const commands: Record<string, Command> = {
   init,
   mode,
   model,
+  setup,
   stats,
   watch,
   work,
