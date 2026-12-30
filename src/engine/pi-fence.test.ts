@@ -103,12 +103,10 @@ test.skipIf(!canFence)('the rewritten command is really fenced', async () => {
 
 test('the fence removes its temp folder when pi exits', async () => {
   const temp = mkdtempSync(join(tmpdir(), 'igor-tmp-'));
-  const saved = {
-    ...process.env,
-  };
+  const saved = process.env.TMPDIR;
   process.env.TMPDIR = temp;
   await startFence([]);
-  process.env = saved;
+  process.env.TMPDIR = saved;
   expect(readdirSync(temp)).toHaveLength(1);
   const onExit = process.listeners('exit').at(-1);
   process.off('exit', onExit ?? ((): undefined => undefined));
