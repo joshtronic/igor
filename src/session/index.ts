@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 import { createWorktree } from '../git/index.ts';
 import type { ItemState } from '../item/index.ts';
@@ -12,7 +10,7 @@ import type { Workflow } from '../workflow/index.ts';
 import { isNeedingYou, needsYouPrompt } from './needs-you.ts';
 import type { Opening } from './pi-session.ts';
 import { piSessionArgs, piSessionEnv, sessionModel } from './pi-session.ts';
-import { ignorePlans, plansDir } from './plans.ts';
+import { planFiles, plansDir } from './plans.ts';
 
 export type SessionDeps = {
   stateDir: string;
@@ -96,14 +94,18 @@ function promptFor(deps: SessionDeps, item: ItemState, base: string): string[] {
 function opening(deps: SessionDeps, item: ItemState, base: string): Opening {
   const known = sessionOf(deps.store, item.id);
   const name = sessionLabel(deps.store, item);
-  const isSpec = isSpecStep(deps.workflow, item.step);
+  const plans = isSpecStep(deps.workflow, item.step)
+    ? {
+        plans: plansDir(deps.stateDir, String(item.id)),
+      }
+    : {};
   if (known) {
     return {
-      isSpec,
       name,
       id: known,
       isNew: false,
       prompt: [],
+      ...plans,
     };
   }
   const id = randomUUID();
@@ -117,33 +119,23 @@ function opening(deps: SessionDeps, item: ItemState, base: string): Opening {
   });
   return {
     id,
-    isSpec,
     name,
     isNew: true,
     prompt: promptFor(deps, item, base),
+    ...plans,
   };
 }
 
-function finish(deps: SessionDeps, itemId: number, worktree: string): string {
+function finish(deps: SessionDeps, itemId: number): string {
   const { step } = itemState(deps.store, deps.workflow, itemId);
   if (!isSpecStep(deps.workflow, step)) {
     return `#${itemId} session closed; still at ${step}`;
   }
-  const plans = join(worktree, plansDir);
-  const docs = existsSync(plans)
-    ? readdirSync(plans)
-        .filter((f) => f.endsWith('.md'))
-        .toSorted()
-    : [];
+  const files = planFiles(plansDir(deps.stateDir, String(itemId)));
+  const docs = Object.keys(files);
   if (docs.length === 0) {
     return `#${itemId} has no plan yet; enter picks the session back up`;
   }
-  const files = Object.fromEntries(
-    docs.map((f) => [
-      f,
-      readFileSync(join(plans, f), 'utf8'),
-    ]),
-  );
   const heading = headingOf(files);
   if (heading && ideaOf(deps.store, itemId) === '') {
     retitle(deps.store, itemId, heading);
@@ -170,10 +162,8 @@ export async function openSession(
   const rules = localRules(cfg.rulesFile).trim();
   const base = `origin/${cfg.defaultBranch}`;
   const { path } = createWorktree(project.path, deps.stateDir, item, base);
-  ignorePlans(path);
   const branch = baseOf(deps.store, deps.workflow, item, cfg.defaultBranch);
   const at = opening(deps, item, `origin/${branch}`);
-  const plans = at.isSpec ? join(path, plansDir) : undefined;
   const session = Bun.spawn(
     [
       deps.piBin ?? 'pi',
@@ -182,7 +172,7 @@ export async function openSession(
     ],
     {
       cwd: path,
-      env: piSessionEnv(path, plans),
+      env: piSessionEnv(path, at.plans),
       stdio: [
         'inherit',
         'inherit',
@@ -191,7 +181,7 @@ export async function openSession(
     },
   );
   await session.exited;
-  return finish(deps, itemId, path);
+  return finish(deps, itemId);
 }
 
 export type { Opening } from './pi-session.ts';
@@ -199,6 +189,7 @@ export {
   piSessionArgs,
   piSessionEnv,
   planBrief,
+  plansEnv,
   sessionModel,
 } from './pi-session.ts';
-export { ignorePlans, plansDir } from './plans.ts';
+export { planFiles, plansDir } from './plans.ts';

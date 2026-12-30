@@ -1,3 +1,4 @@
 [test]
+preload = ["./src/testing/preload.ts"]
 coverageReporter = ["text", "lcov"]
 coverageThreshold = { functions = 1.0, lines = 0.95 }

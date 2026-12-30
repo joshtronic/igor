@@ -253,8 +253,8 @@ export function fakePlanner(dir: string, plans: string[]): string {
   const steps = plans
     .map(
       (plan, index) =>
-        `[ "$n" = ${index + 1} ] && mkdir -p .igor-plans`
-        + ` && printf '%s' '${plan}' > .igor-plans/p.md`,
+        `[ "$n" = ${index + 1} ]`
+        + ` && printf '%s' '${plan}' > "$IGOR_PLANS/p.md"`,
     )
     .join('\n');
   writeFileSync(
