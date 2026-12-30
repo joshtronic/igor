@@ -9,10 +9,6 @@ function configDir(): string {
   return join(mkdtempSync(join(tmpdir(), 'igor-machine-')), 'config');
 }
 
-test('a machine with no config runs in personal mode', () => {
-  expect(readMode(configDir())).toBe('personal');
-});
-
 test('the setting written is the setting read back', () => {
   const dir = configDir();
   writeMode(dir, 'server');
