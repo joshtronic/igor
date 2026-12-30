@@ -48,7 +48,7 @@ stands for the files you changed.
 
 ```gates
 install: bun install --frozen-lockfile
-fast: bunx biome check --error-on-warnings --no-errors-on-unmatched {files}
+fast: bun run fast {files}
 lint: bun run lint && bun run checks
 types: bun run types
 tests: bun run test

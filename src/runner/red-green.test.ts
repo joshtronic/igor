@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { RunRequest, RunResult } from '../engine/index.ts';
 import { itemState } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
-import { writeAgents } from '../testing/index.ts';
+import { setGates } from '../testing/index.ts';
 import type { Script, World } from './world.ts';
 import {
   builds,
@@ -31,7 +31,7 @@ function redGreenOf(world: World): Record<string, unknown> {
 }
 
 async function proved(world: World, tests: string): Promise<void> {
-  writeAgents(world.repo, [
+  setGates(world.repo, [
     `tests: ${tests}`,
   ]);
   await toBuild(world);
@@ -78,7 +78,7 @@ test('a change with no new tests says so', async () => {
 
 test('a repo with no tests gate says so', async () => {
   const world = createWorld();
-  writeAgents(world.repo, [
+  setGates(world.repo, [
     'lint: true',
   ]);
   await toBuild(world);

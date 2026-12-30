@@ -57,7 +57,7 @@ test('init writes the config and registers the repo by folder name', () => {
   });
   const config = readFileSync(configFile(repo), 'utf8');
   expect(config).not.toContain('merge');
-  expect(config).not.toContain('gates');
+  expect(config).toContain('"tests": "bun test"');
   expect(readFileSync(join(repo, 'AGENTS.md'), 'utf8')).toContain(
     'tests: bun test',
   );
@@ -116,7 +116,7 @@ test('init again with gates refuses and keeps the config', () => {
     lint: 'make lint',
   };
   expect(() => initProject(scratch.store(), repo, other)).toThrow(
-    'AGENTS.md already has gates; change them there',
+    'config.json already has gates; change them there',
   );
   expect(readConfig(repo).gates).toEqual(commands);
 });

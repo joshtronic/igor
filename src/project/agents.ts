@@ -72,7 +72,7 @@ function blockOf(section: string[], fail: (why: string) => never): string[] {
   return section.slice(open + 1, close < 0 ? section.length : close);
 }
 
-function checked(
+export function checkedGate(
   role: GateRole,
   command: string,
   fail: (why: string) => never,
@@ -111,7 +111,7 @@ export function parseGates(text: string, path: string): Gates {
     if (gates[role] !== undefined) {
       fail(`${role} twice`);
     }
-    gates[role] = checked(role, command, fail);
+    gates[role] = checkedGate(role, command, fail);
   }
   return gates;
 }
@@ -210,12 +210,11 @@ export function gateCommands(gates: Gates): Command[] {
   });
 }
 
-export function gatesConfig(repo: string): {
+export function gatesFrom(gates: Gates): {
   gates: Command[];
   fast?: string;
   run?: string;
 } {
-  const gates = readGates(repo);
   return {
     ...(gates.run === undefined
       ? {}
@@ -229,17 +228,4 @@ export function gatesConfig(repo: string): {
         }),
     gates: gateCommands(gates),
   };
-}
-
-export function placeGates(repo: string, gates: Gates): () => void {
-  if (!hasGatesSection(repo)) {
-    return () => writeGates(repo, gates);
-  }
-  if (Object.keys(gates).length > 0) {
-    throw new IgorError(
-      'project',
-      'AGENTS.md already has gates; change them there',
-    );
-  }
-  return () => undefined;
 }

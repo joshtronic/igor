@@ -65,6 +65,13 @@ sign-in, a missing model or an outage, what the runs cost by provider
 runs and how many of the items it last built merged first time), and
 your latest push-back notes. Past 7 days it adds a line per week.
 
+A project's gates (`install`, `fast`, `run`, `lint`, `types`, `tests`:
+one command each) live in Igor's config for it: `.igor/config.json`, or
+`~/.config/igor/projects/<name>/config.json` when its rules stay on the
+machine. Igor runs only those. It also writes them into AGENTS.md, with
+no mention of Igor, for any agent working there. A project registered
+before reads AGENTS.md's gates until `igor init <path>` copies them in.
+
 For a change that spans repos, register each one, adding the others
 with `igor init [path] --into <project>`. An item in any of them then
 builds in all of them at once, runs each repo's gates, opens a PR in

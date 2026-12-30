@@ -22,13 +22,13 @@ test('the visual row counts pages, or says why a side has none', () => {
           shot,
         ],
       },
-      'no run gate in AGENTS.md',
+      'no run gate',
       undefined,
     ].map(visualRow),
   ).toEqual([
     'before and after of 1 page, below',
     'before: the browser closed its connection · after: 1 page',
-    'no run gate in AGENTS.md',
+    'no run gate',
     undefined,
   ]);
 });

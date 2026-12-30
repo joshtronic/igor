@@ -61,8 +61,11 @@ test("another repo's commit hook can refuse the build", async () => {
 });
 
 function failsItsGates(repo: string): void {
-  const file = join(repo, 'AGENTS.md');
-  writeFileSync(file, readFileSync(file, 'utf8').replace('true', 'false'));
+  const file = join(repo, '.igor', 'config.json');
+  writeFileSync(
+    file,
+    readFileSync(file, 'utf8').replace('"tests": "true"', '"tests": "false"'),
+  );
 }
 
 test("a group's gates run in each repo the build changed", async () => {
