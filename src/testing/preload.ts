@@ -1,9 +1,9 @@
 import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeRules } from '../machine/index.ts';
+import { ownTmp } from './run-tmp.ts';
 
-const root = mkdtempSync(join(tmpdir(), 'igor-test-home-'));
+const root = mkdtempSync(join(ownTmp(), 'igor-test-home-'));
 
 process.env.IGOR_CONFIG_DIR = join(root, 'config');
 
