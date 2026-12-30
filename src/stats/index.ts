@@ -10,7 +10,7 @@ import {
 import type { ModelTally, Tally, Wait } from './tally.ts';
 import { isSentBack, spentOn, stopKinds, tallyOf } from './tally.ts';
 import type { FirstPass } from './weeks.ts';
-import { firstPassBy, weekLines } from './weeks.ts';
+import { firstPassBy } from './weeks.ts';
 
 export { duration };
 
@@ -128,15 +128,15 @@ function listLines(tally: Tally, passes: Record<string, FirstPass>): string[] {
   ];
 }
 
-export function statsReport(all: Event[], now: Date, days: number): string[] {
-  const since = new Date(now.getTime() - days * dayMs);
+export function statsReport(all: Event[], now: Date): string[] {
+  const since = new Date(now.getTime() - 7 * dayMs);
   const window = all.filter((e) => Date.parse(e.createdAt) >= since.getTime());
   const tally = tallyOf(window);
   const merged = [
     ...new Set(tally.merged),
   ];
   return [
-    `Last ${plural(days, 'day')}, since ` + since.toISOString().slice(0, 10),
+    `Last 7 days, since ${since.toISOString().slice(0, 10)}`,
     `Items: ${new Set(tally.started).size} started · ${merged.length} merged · `
       + `${new Set(tally.abandoned).size} abandoned`,
     ...mergedLines(all, merged),
@@ -145,6 +145,5 @@ export function statsReport(all: Event[], now: Date, days: number): string[] {
     stopLine(tally.stops),
     costLine(tally.costs),
     ...listLines(tally, firstPassBy(all, merged)),
-    ...weekLines(all, now, days),
   ];
 }

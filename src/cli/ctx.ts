@@ -69,7 +69,8 @@ export function onItem(
     const rest = ctx.args.slice(1);
     const text =
       from === 'stdin' ? await textOf(ctx, rest) : rest.join(' ').trim();
-    if (id === undefined || (from !== 'none' && text === '')) {
+    const isFlag = rest[0]?.startsWith('-') === true;
+    if (id === undefined || (from !== 'none' && (text === '' || isFlag))) {
       return usage(ctx, line);
     }
     ctx.io.out(act(ctx, id, text));

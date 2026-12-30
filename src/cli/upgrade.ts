@@ -106,7 +106,7 @@ export function upgrade(deps: UpgradeDeps): Upgraded {
       code: 1,
       line:
         'igor upgrade updates an Igor the installer put in place; '
-        + 'brew upgrade igor updates a Homebrew one',
+        + 'run the installer to put one there',
     };
   }
   const tag = latestTag(deps.run, deps.gh);
