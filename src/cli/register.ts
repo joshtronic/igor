@@ -73,7 +73,7 @@ async function chooseForge(deps: RegisterDeps, repo: string): Promise<Forge> {
 function noteOf(repo: string, configDir: string): string {
   const { agentsDir } = homeOf(repo, configDir);
   return agentsDir === repo
-    ? '; .igor/config.json and AGENTS.md are written but not committed'
+    ? '; .igor/config.json is written but not committed'
     : `; its rules are kept on this machine in ${agentsDir}`;
 }
 

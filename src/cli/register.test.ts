@@ -117,7 +117,7 @@ test('enter takes the forge, then the gates the session found', async () => {
   ]);
   expect(talk.said.at(-1)).toBe(
     `registered ${basename(repo)} (${repo}); `
-      + '.igor/config.json and AGENTS.md are written but not committed',
+      + '.igor/config.json is written but not committed',
   );
 });
 

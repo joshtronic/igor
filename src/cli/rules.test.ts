@@ -26,7 +26,7 @@ test('on a local machine init writes nothing into the repo', async () => {
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', 'lint=true');
   const home = join(cli.configDir, 'projects', basename(cli.repo));
   expect(existsSync(join(home, 'config.json'))).toBe(true);
-  expect(existsSync(join(home, 'AGENTS.md'))).toBe(true);
+  expect(existsSync(join(home, 'AGENTS.md'))).toBe(false);
   expect(git(cli.repo, 'status', '--porcelain')).toBe('');
 });
 

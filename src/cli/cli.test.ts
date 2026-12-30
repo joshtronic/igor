@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setGates } from '../testing/index.ts';
@@ -138,13 +144,14 @@ test('init refuses gates that fail on the default branch', async () => {
   expect((await cli.run('idea', 'x')).err).toContain('igor init');
 });
 
-test('init writes the whole gate command into AGENTS.md', async () => {
+test('init keeps the whole gate command in the config only', async () => {
   const cli = createCli();
   const gate = 'lint=true && echo checked';
   await cli.run('init', cli.repo, '--forge', 'github', '--gate', gate);
-  expect(readFileSync(join(cli.repo, 'AGENTS.md'), 'utf8')).toContain(
-    'lint: true && echo checked',
-  );
+  expect(existsSync(join(cli.repo, 'AGENTS.md'))).toBe(false);
+  expect(
+    readFileSync(join(cli.repo, '.igor', 'config.json'), 'utf8'),
+  ).toContain('"lint": "true && echo checked"');
 });
 
 test('work with nothing to do says so', async () => {
