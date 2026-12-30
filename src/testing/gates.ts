@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isRecord, parseJson } from '../json/index.ts';
 import { parseGates } from '../project/index.ts';
-import { configFile } from './index.ts';
+import { configFile } from './config.ts';
 
 export function setGates(repo: string, lines: string[] = []): void {
   const agents = join(repo, 'AGENTS.md');
