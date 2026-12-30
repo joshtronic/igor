@@ -1,7 +1,9 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Forge } from '../forge/index.ts';
 import { gitOutput } from '../git/index.ts';
+import { isRecord, parseJson } from '../json/index.ts';
+import type { Home } from './home.ts';
 import type { ProjectConfig } from './index.ts';
 
 function defaultBranchOf(repo: string): string {
@@ -45,4 +47,22 @@ export function writeConfig(file: string, repo: string, forge: Forge): void {
     recursive: true,
   });
   writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+}
+
+export function moveConfig(repo: string, from: Home, to: Home): void {
+  if (from.agentsDir !== repo || existsSync(to.configFile)) {
+    return;
+  }
+  const data = parseJson(
+    readFileSync(from.configFile, 'utf8'),
+    from.configFile,
+  );
+  mkdirSync(to.agentsDir, {
+    recursive: true,
+  });
+  const moved = {
+    ...(isRecord(data) ? data : {}),
+    repo,
+  };
+  writeFileSync(to.configFile, `${JSON.stringify(moved, null, 2)}\n`);
 }
