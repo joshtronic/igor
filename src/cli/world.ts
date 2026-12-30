@@ -174,12 +174,7 @@ export function serverCtx(isService: boolean, out: string[] = []): Ctx {
       cwd: root,
       stateDir: join(root, 'state'),
     },
-    io: {
-      err: (line) => out.push(line),
-      out: (line) => out.push(line),
-      sleep: () => Promise.resolve(),
-      stdin: () => Promise.resolve(''),
-    },
+    io: io(out, out, 0),
     store: openStore(join(root, 'state')),
   };
 }
