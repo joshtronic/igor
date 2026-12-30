@@ -1,8 +1,10 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { openRouterProblem, piModelsConfig } from '../advise/index.ts';
 import type { PiSettings } from '../engine/index.ts';
 import { extensionPath, settingsEnv } from '../engine/index.ts';
+import { IgorError } from '../errors/index.ts';
 import { readModels } from '../machine/index.ts';
 
 export type Opening = {
@@ -72,9 +74,21 @@ export function piSessionEnv(
   };
 }
 
-export function sessionModel(configDir: string | undefined): string[] {
+export function sessionModel(
+  configDir: string | undefined,
+  piBin?: string,
+): string[] {
   const model =
     configDir === undefined ? undefined : readModels(configDir).session;
+  const problem = openRouterProblem(model, {
+    bins: {
+      pi: piBin,
+    },
+    piModels: piModelsConfig,
+  });
+  if (problem !== undefined) {
+    throw new IgorError('session', problem);
+  }
   return model === undefined
     ? []
     : [

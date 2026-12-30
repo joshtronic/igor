@@ -98,3 +98,19 @@ test("a session runs on the machine's session model, if it names one", () => {
   ]);
   expect(sessionModel(undefined)).toEqual([]);
 });
+
+test('a session on openrouter needs the routing first', () => {
+  const configDir = mkdtempSync(join(tmpdir(), 'igor-models-'));
+  const agentDir = mkdtempSync(join(tmpdir(), 'igor-pi-agent-'));
+  const was = process.env.PI_CODING_AGENT_DIR;
+  process.env.PI_CODING_AGENT_DIR = agentDir;
+  writeModel(configDir, 'session', 'openrouter/deepseek/deepseek-v4');
+  expect(() => sessionModel(configDir)).toThrow(
+    "pi's models.json must send openrouter to https://us.openrouter.ai/api/v1",
+  );
+  if (was === undefined) {
+    delete process.env.PI_CODING_AGENT_DIR;
+  } else {
+    process.env.PI_CODING_AGENT_DIR = was;
+  }
+});

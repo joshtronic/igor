@@ -40,6 +40,8 @@ A build or review on an OpenRouter model checks the same routing, and
 that the key has a spending limit with money left, before it starts. A
 spent key holds the item for an hour; anything else stops it with the
 fix.
+A planning session or onboarding on an OpenRouter session model makes
+the same checks and does not open until they pass.
 
 `igor advise <project>` runs the advisor once, read-only. It checks the
 routing and that the OpenRouter key has a spending limit with money
