@@ -24,8 +24,8 @@ function site(): number {
   }).id;
 }
 
-function ids(filter?: { projects?: string[] }): number[] {
-  return operatorInbox(scratch.store(), workflow, filter).map((i) => i.id);
+function ids(): number[] {
+  return operatorInbox(scratch.store(), workflow).map((i) => i.id);
 }
 
 test('the inbox holds items with the operator, across projects', () => {
@@ -66,26 +66,6 @@ test('stuck items come first, even when an agent has them', () => {
     stuck,
     waiting,
   ]);
-});
-
-test('a project filter keeps only those projects', () => {
-  const other = site();
-  create(scratch.projectId(), 'success');
-  const mine = create(other, 'success');
-  expect(
-    ids({
-      projects: [
-        'site',
-      ],
-    }),
-  ).toEqual([
-    mine,
-  ]);
-  expect(
-    ids({
-      projects: [],
-    }),
-  ).toEqual([]);
 });
 
 test('done items are not in the inbox', () => {

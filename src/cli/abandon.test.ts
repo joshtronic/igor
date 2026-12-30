@@ -12,17 +12,20 @@ test('abandon closes out an item and show says why', async () => {
   expect((await cli.run('inbox')).out).toBe('nothing needs you');
 });
 
-test('abandon takes --delete-branch anywhere after the id', async () => {
+test('abandon has no option to delete the branch', async () => {
   const cli = await started();
   specced(cli);
   const ran = await cli.run('abandon', '1', '--delete-branch', 'not', 'now');
-  expect(ran.out).toBe('#1 abandoned');
-  expect((await cli.run('show', '1')).out).toContain('abandoned: not now');
+  expect(ran).toMatchObject({
+    code: 2,
+    err: 'usage: igor abandon <id> <reason>',
+  });
+  expect((await cli.run('show', '1')).out).not.toContain('abandoned');
 });
 
 test('abandon without a reason shows its usage', async () => {
   const cli = await started();
   const ran = await cli.run('abandon', '1');
   expect(ran.code).toBe(2);
-  expect(ran.err).toContain('abandon <id> <reason> [--delete-branch]');
+  expect(ran.err).toContain('abandon <id> <reason>');
 });

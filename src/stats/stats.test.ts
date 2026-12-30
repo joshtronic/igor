@@ -124,7 +124,7 @@ const week: Event[] = [
 ];
 
 test('stats count a week of items, send-backs, waits and models', () => {
-  expect(statsReport(week, now, 7)).toEqual([
+  expect(statsReport(week, now)).toEqual([
     'Last 7 days, since 2026-12-21',
     'Items: 3 started · 2 merged · 1 abandoned',
     'First pass: 1 of 2 merged with nothing sent back (50%)',
@@ -142,9 +142,9 @@ test('stats count a week of items, send-backs, waits and models', () => {
   ]);
 });
 
-test('a quiet day says so on each line', () => {
-  expect(statsReport(week, new Date('2027-02-01T00:00:00Z'), 1)).toEqual([
-    'Last 1 day, since 2027-01-31',
+test('a quiet week says so on each line', () => {
+  expect(statsReport(week, new Date('2027-02-01T00:00:00Z'))).toEqual([
+    'Last 7 days, since 2027-01-25',
     'Items: 0 started · 0 merged · 0 abandoned',
     'Nothing merged',
     'Nothing sent back',
@@ -156,12 +156,4 @@ test('a quiet day says so on each line', () => {
   ]);
   expect(duration(59)).toBe('59s');
   expect(duration(600)).toBe('10m');
-});
-
-test('a window past a week adds a line per week', () => {
-  expect(statsReport(week, now, 14).slice(-3)).toEqual([
-    'By week:',
-    '  2026-12-14: 1 merged, 1 first pass, 0 sent back, 0 builds',
-    '  2026-12-21: 2 merged, 1 first pass, 2 sent back, 4 builds',
-  ]);
 });
