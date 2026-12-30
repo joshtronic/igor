@@ -23,6 +23,10 @@ function openPi(setup: Setup): Promise<string> {
   );
 }
 
+function plansOf(setup: Setup): string {
+  return join(setup.stateDir, 'plans', String(setup.itemId));
+}
+
 function worktreeOf(setup: Setup): string {
   return realpathSync(join(setup.stateDir, 'worktrees', String(setup.itemId)));
 }
@@ -41,15 +45,11 @@ test('a pi machine brainstorms in pi with igor extension', async () => {
     '-e',
     extensionPath,
     '--append-system-prompt',
-    planBrief,
+    planBrief(plansOf(setup)),
   ]);
   expect(args[8]).toContain('Reminders');
   const seen = readFileSync(join(cwd ?? '', 'seen.json'), 'utf8');
-  expect(parseJson(seen, 'seen')).toEqual(
-    piSessionSettings(
-      join(setup.stateDir, 'worktrees', String(setup.itemId), '.igor-plans'),
-    ),
-  );
+  expect(parseJson(seen, 'seen')).toEqual(piSessionSettings(plansOf(setup)));
 });
 
 test('a second pi session opens the same pi session again', async () => {
@@ -63,9 +63,7 @@ test('a second pi session opens the same pi session again', async () => {
 });
 
 test('the plan pi writes is settled when the session ends', async () => {
-  const setup = createSetup(
-    'mkdir -p .igor-plans && printf "# Plan\\n" > .igor-plans/reminders.md',
-  );
+  const setup = createSetup('printf "# Plan\\n" > "$IGOR_PLANS/reminders.md"');
   expect(await openPi(setup)).toBe(
     `#${setup.itemId} spec settled from 1 file; now at approve`,
   );
@@ -74,7 +72,7 @@ test('the plan pi writes is settled when the session ends', async () => {
 test('a pi session past shaping may write the whole worktree', async () => {
   const setup = createSetup(
     [
-      'mkdir -p .igor-plans && printf "# Plan\\n" > .igor-plans/reminders.md',
+      'printf "# Plan\\n" > "$IGOR_PLANS/reminders.md"',
       'cp "$IGOR_PI_SETTINGS" seen.json',
     ].join('\n'),
   );
