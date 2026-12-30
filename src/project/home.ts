@@ -1,12 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { isRecord, parseJson } from '../json/index.ts';
-import type { Rules } from '../machine/index.ts';
-import { configDirOf, readRules } from '../machine/index.ts';
+import { configDirOf } from '../machine/index.ts';
 
 export type Where = {
   configDir: string;
-  rules: Rules;
 };
 
 export type Home = {
@@ -45,32 +43,38 @@ function freeDirOf(repo: string, configDir: string): string {
   return numbered(configDir, basename(repo), count);
 }
 
-function homeFor(repo: string, configDir: string, rules: Rules): Home {
-  const machine = claimedDirOf(repo, configDir) ?? freeDirOf(repo, configDir);
-  return rules === 'local'
-    ? {
-        agentsDir: machine,
-        configFile: join(machine, 'config.json'),
-      }
-    : {
-        agentsDir: repo,
-        configFile: join(repo, '.igor', 'config.json'),
-      };
+function localHome(dir: string): Home {
+  return {
+    agentsDir: dir,
+    configFile: join(dir, 'config.json'),
+  };
+}
+
+function repoHomeOf(repo: string): Home {
+  return {
+    agentsDir: repo,
+    configFile: join(repo, '.igor', 'config.json'),
+  };
 }
 
 export function homeOf(repo: string, configDir: string): Home {
-  const isLocal = claimedDirOf(repo, configDir) !== undefined;
-  return homeFor(repo, configDir, isLocal ? 'local' : 'repo');
+  const claimed = claimedDirOf(repo, configDir);
+  if (claimed) {
+    return localHome(claimed);
+  }
+  const inRepo = repoHomeOf(repo);
+  return existsSync(inRepo.configFile)
+    ? inRepo
+    : localHome(freeDirOf(repo, configDir));
 }
 
 export function whereOf(where: Partial<Where> = {}): Where {
-  const configDir = where.configDir ?? configDirOf();
   return {
-    configDir,
-    rules: where.rules ?? readRules(configDir),
+    configDir: where.configDir ?? configDirOf(),
   };
 }
 
 export function newHomeOf(repo: string, where: Where): Home {
-  return homeFor(repo, where.configDir, where.rules);
+  const dir = claimedDirOf(repo, where.configDir);
+  return localHome(dir ?? freeDirOf(repo, where.configDir));
 }
