@@ -64,7 +64,7 @@ test('a personal machine hears of a release once, checked each 10m', () => {
     'gh',
   ]);
   expect(out).toEqual([
-    'Igor v0.5.0 is out: brew upgrade igor, or run the installer again',
+    'Igor v0.5.0 is out: run igor upgrade',
   ]);
   expect(isDraining(deps.stateDir)).toBe(false);
 });
@@ -116,6 +116,6 @@ test('a starting supervisor ends a drain left behind', () => {
   expect(isDraining(ctx.env.stateDir)).toBe(false);
   expect(released(0)).toBe(false);
   expect(out).toEqual([
-    'Igor v999.0.0 is out: brew upgrade igor, or run the installer again',
+    'Igor v999.0.0 is out: run igor upgrade',
   ]);
 });
