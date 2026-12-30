@@ -24,6 +24,18 @@ A machine runs Igor in personal mode, interactively, until `igor mode
 server` says it is a server: a Linux user account kept for Igor. macOS
 stays in personal mode.
 
+On a server, install with `--server` as that account:
+
+```sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/joshtronic/igor/main/install.sh)" install --server
+```
+
+It sets `igor mode server`, writes the systemd user unit
+`~/.config/systemd/user/igor.service` running `igor work` (restarted
+whenever it stops), enables it and restarts it. `systemctl --user
+status igor` shows it and `journalctl --user -u igor` its log; the
+account needs lingering on to run while logged out.
+
 `igor doctor` checks the machine and prints the command for anything
 missing; the installer runs it last. Igor runs its agents through
 [pi](https://pi.dev), which needs Node 22.19+ and, on Linux, bubblewrap
