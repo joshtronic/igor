@@ -106,8 +106,7 @@ export type View = {
   prompt?: {
     label: string;
     text: string;
-    reason?: string;
-    stage?: 'delete' | 'reason' | 'restore' | 'shelve' | 'stop';
+    stage?: 'reason' | 'restore' | 'shelve' | 'stop';
   };
 };
 

@@ -124,8 +124,7 @@ function sourceFor(store: Store, open: (itemId: number) => string): Source {
     help,
     isWorkerUp,
     open,
-    abandon: (itemId, reason, deleteBranch) =>
-      abandonItem(deps, itemId, reason, deleteBranch),
+    abandon: (itemId, reason) => abandonItem(deps, itemId, reason),
     projectId: here(store),
     restore: (itemId) => restoreItem(deps, itemId),
     selection: {

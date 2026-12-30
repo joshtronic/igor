@@ -11,13 +11,7 @@ export type Action =
     }
   | {
       itemId: number;
-      kind: 'push' | 'retry' | 'shelve';
-      text: string;
-    }
-  | {
-      deleteBranch: boolean;
-      itemId: number;
-      kind: 'abandon';
+      kind: 'abandon' | 'push' | 'retry' | 'shelve';
       text: string;
     }
   | {

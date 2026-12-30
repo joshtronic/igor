@@ -59,7 +59,6 @@ test('an item after an abandoned one stays held', () => {
   const second = create();
   after(second, first);
   abandon(scratch.store(), first, {
-    deleteBranch: false,
     isOnOrigin: false,
     reason: 'not now',
   });
@@ -96,7 +95,6 @@ test('a finished item takes no after', () => {
   const first = create();
   const done = create();
   abandon(scratch.store(), done, {
-    deleteBranch: false,
     isOnOrigin: false,
     reason: 'not now',
   });
