@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { gitOutput, removeWorktree, withoutGitVars } from '../git/index.ts';
 import type { GateRole, Gates } from './agents.ts';
 import { gateRoles } from './agents.ts';
+import { plantFailing, unplant } from './sabotage.ts';
 
 export type Verified = {
   gate: GateRole;
@@ -68,11 +69,38 @@ function ran(gate: GateRole, command: string, worktree: string): Verified {
   };
 }
 
+function provedTests(command: string, worktree: string): Verified {
+  const first = ran('tests', command, worktree);
+  const planted = first.ok ? plantFailing(worktree) : undefined;
+  if (planted === undefined) {
+    return first;
+  }
+  const again = ran('tests', command, worktree);
+  unplant(worktree, planted);
+  return again.ok
+    ? {
+        gate: 'tests',
+        log:
+          `${again.log}\n\nthe tests gate still passed with a failing `
+          + `test added at ${planted.path}: it does not run the tests`,
+        ok: false,
+      }
+    : {
+        ...first,
+        log:
+          `${first.log}\n\na failing test added at ${planted.path} `
+          + 'made it fail, as it should',
+      };
+}
+
 function verifyOne(
   gate: GateRole,
   command: string,
   worktree: string,
 ): Verified {
+  if (gate === 'tests') {
+    return provedTests(command, worktree);
+  }
   if (gate !== 'fast') {
     return ran(gate, command, worktree);
   }
