@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import {
@@ -58,9 +64,7 @@ test('init writes the config and registers the repo by folder name', () => {
   const config = readFileSync(configFile(repo), 'utf8');
   expect(config).not.toContain('merge');
   expect(config).toContain('"tests": "bun test"');
-  expect(readFileSync(join(repo, 'AGENTS.md'), 'utf8')).toContain(
-    'tests: bun test',
-  );
+  expect(existsSync(join(repo, 'AGENTS.md'))).toBe(false);
 });
 
 test('the default branch is the one origin points at', () => {

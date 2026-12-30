@@ -7,7 +7,6 @@ import {
   hasGatesSection,
   isGateRole,
   readGates,
-  writeGates,
 } from './agents.ts';
 import type { Home } from './home.ts';
 
@@ -74,8 +73,5 @@ export function placeGates(home: Home, gates: Gates): () => void {
         2,
       )}\n`,
     );
-    if (!hasGatesSection(home.agentsDir) && Object.keys(chosen).length > 0) {
-      writeGates(home.agentsDir, chosen);
-    }
   };
 }
