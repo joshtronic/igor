@@ -85,7 +85,7 @@ function machineSetting<T extends string>(
 export const { read: readRules, write: writeRules } = machineSetting(
   'rules',
   checkRules,
-  'repo',
+  'local',
 );
 
 export function readGithubApp(configDir: string): GithubApp | undefined {
