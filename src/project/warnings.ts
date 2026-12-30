@@ -36,7 +36,11 @@ function gateWarnings(
   agentsDir: string,
 ): string[] {
   const stored = storedGates(configFile);
-  if (!hasGatesSection(agentsDir)) {
+  const dir = [
+    agentsDir,
+    repo,
+  ].find((one) => hasGatesSection(one));
+  if (dir === undefined) {
     return [];
   }
   if (stored === undefined) {
@@ -45,7 +49,7 @@ function gateWarnings(
         + `in ${configFile}`,
     ];
   }
-  const shared = agentsGates(join(agentsDir, 'AGENTS.md'));
+  const shared = agentsGates(join(dir, 'AGENTS.md'));
   if (typeof shared === 'string') {
     return [
       `AGENTS.md's gates do not read: ${shared}`,

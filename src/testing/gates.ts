@@ -4,7 +4,11 @@ import { isRecord, parseJson } from '../json/index.ts';
 import { parseGates } from '../project/index.ts';
 import { configFile } from './config.ts';
 
-export function setGates(repo: string, lines: string[] = []): void {
+export function setGates(
+  repo: string,
+  lines: string[] = [],
+  configDir?: string,
+): void {
   const agents = join(repo, 'AGENTS.md');
   writeFileSync(
     agents,
@@ -17,7 +21,7 @@ export function setGates(repo: string, lines: string[] = []): void {
       '',
     ].join('\n'),
   );
-  const file = configFile(repo);
+  const file = configFile(repo, configDir);
   if (!existsSync(file)) {
     return;
   }

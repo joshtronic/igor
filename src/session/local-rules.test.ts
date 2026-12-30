@@ -10,7 +10,6 @@ async function promptOf(): Promise<string> {
   const configDir = mkdtempSync(join(tmpdir(), 'igor-config-'));
   const setup = createSetup('', {
     configDir,
-    rules: 'local',
   });
   appendFileSync(
     join(configDir, 'projects', basename(setup.repo), 'AGENTS.md'),
