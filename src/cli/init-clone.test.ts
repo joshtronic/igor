@@ -1,8 +1,14 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { git, scratchRepo, writeAgents } from '../testing/index.ts';
+import { writeGithubApp } from '../machine/index.ts';
+import {
+  fakeAppCurl,
+  git,
+  scratchRepo,
+  writeAgents,
+} from '../testing/index.ts';
 import { runCommand } from './commands.ts';
 import type { Asking } from './setup-world.ts';
 import { asking } from './setup-world.ts';
@@ -12,8 +18,8 @@ type Hub = Asking & {
   repos: string;
 };
 
-function hub(): Hub {
-  const world = asking([]);
+function hub(answers: string[] = []): Hub {
+  const world = asking(answers);
   const base = mkdtempSync(join(tmpdir(), 'igor-hub-'));
   const repos = join(world.configDir, '..', 'repos');
   world.ctx.env.githubUrl = base;
@@ -38,7 +44,7 @@ function initOf(world: Hub, target: string): Promise<number> {
     [
       'init',
       target,
-    ],
+    ].filter(Boolean),
     world.ctx.env,
     world.ctx.io,
   );
@@ -91,4 +97,61 @@ test('a repo already registered is refused from another path', async () => {
   git(other, 'clone', '-q', join(world.base, 'acme', 'api.git'), '.');
   expect(await initOf(world, other)).toBe(1);
   expect(world.said.at(-1)).toContain('is this repo; it is registered');
+});
+
+function withApp(world: Hub, names: string[]): void {
+  const [curl, dir, key] = fakeAppCurl();
+  writeFileSync(join(dir, 'installations.json'), '[{"id":7}]');
+  writeFileSync(
+    join(dir, 'repositories-7.json'),
+    JSON.stringify({
+      repositories: names.map((full_name) => ({
+        full_name,
+      })),
+    }),
+  );
+  world.ctx.env.curlBin = curl;
+  writeGithubApp(world.configDir, {
+    key,
+    id: '1',
+  });
+  for (const name of names) {
+    published(world, `${name.split('/')[1]}.git`, [
+      'tests: true',
+    ]);
+  }
+}
+
+test('outside a repo, init offers the repos the App can reach', async () => {
+  const world = hub([
+    '2',
+    '1',
+    '',
+  ]);
+  withApp(world, [
+    'acme/api',
+    'acme/web',
+  ]);
+  expect(await initOf(world, '')).toBe(0);
+  expect(world.said).toContain('Clone and register which repo?');
+  expect(world.ctx.store.projects().map((p) => p.name)).toEqual([
+    'web',
+  ]);
+  world.said.length = 0;
+  expect(await initOf(world, '')).toBe(0);
+  expect(world.said).toContain('  1) acme/api');
+  expect(world.said).not.toContain('  2) acme/web');
+  expect(await initOf(world, '')).toBe(1);
+  expect(world.said.at(-1)).toBe(
+    'igor: every repo the GitHub App is installed on is registered',
+  );
+});
+
+test('outside a repo with no App, init says how to clone one', async () => {
+  const world = hub();
+  expect(await initOf(world, '')).toBe(1);
+  expect(world.said.at(-1)).toBe(
+    `igor: not a git repository: ${world.ctx.env.cwd}; `
+      + 'igor init owner/repo clones one',
+  );
 });

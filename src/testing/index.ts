@@ -19,6 +19,7 @@ import type { Store } from '../store/index.ts';
 import { openStore } from '../store/index.ts';
 import { fakeBin, made } from './fake-bin.ts';
 
+export { appKeys, fakeAppCurl } from './app.ts';
 export {
   configFile,
   setMerge,
