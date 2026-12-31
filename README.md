@@ -4,9 +4,6 @@
 >
 > — Igor, *Young Frankenstein* (1974)
 
-Igor takes an idea, builds it in your repo, reviews it, and opens a PR
-that merges when you approve.
-
 ## Prerequisites
 
 - Linux or macOS with `curl`, `gh` (signed in), `git`, `tar`, `tmux`
