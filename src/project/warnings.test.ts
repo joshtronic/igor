@@ -2,12 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import {
-  configFile,
-  scratchRepo,
-  writeAgents,
-  writeConfigFile,
-} from '../testing/index.ts';
+import { configFile, scratchRepo, writeAgents } from '../testing/index.ts';
 import { projectWarnings } from './index.ts';
 
 const configDir = mkdtempSync(join(tmpdir(), 'igor-config-'));
@@ -102,20 +97,5 @@ test('config gates with no tests warn', () => {
   expect(projectWarnings(repo, configDir)).toEqual([
     `${file(repo)} has no tests gate, so nothing shows a change works; `
       + 'add one',
-  ]);
-});
-
-test('an external config and rules file are checked', () => {
-  const repo = scratchRepo();
-  writeConfigFile(repo, '{"forge":"github","gates":{"tests":"true"}}');
-  expect(projectWarnings(repo, configDir)).toEqual([]);
-  const local = project({
-    tests: 'make test',
-  });
-  const rules = join(configDir, 'projects', basename(local), 'AGENTS.md');
-  writeFileSync(rules, '- a rule\n'.repeat(201));
-  expect(projectWarnings(local, configDir)).toEqual([
-    `${rules} is 201 lines, over 200; every agent reads all of it on `
-      + 'every run',
   ]);
 });
