@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { IgorError } from '../src/errors/index.ts';
 import { git, scratchRepo } from '../src/testing/index.ts';
 import { evidenceAt, prePush, pushedCommits, withCommit } from './at-commit.ts';
+import { fixtureGate } from './testing/gate.ts';
 
 const zero = '0'.repeat(40);
 
@@ -199,8 +200,11 @@ test('pre-push runs the tests the commit touches, not the suite', async () => {
     },
     'fix: value',
   );
-  expect(await prePush(dir, pushOf(broken), 'main')).not.toBe(0);
-  expect(await prePush(dir, pushOf(fixed), 'main')).toBe(0);
+  const rejected = fixtureGate(dir, pushOf(broken));
+  expect(rejected.code).not.toBe(0);
+  expect(rejected.out).toContain('(fail) value');
+  expect(rejected.out).toContain("Cannot find module './other.ts'");
+  expect(fixtureGate(dir, pushOf(fixed)).code).toBe(0);
 });
 
 function bigBranch(lines: number): [
