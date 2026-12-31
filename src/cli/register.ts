@@ -5,15 +5,11 @@ import type { Forge } from '../forge/index.ts';
 import { forgeNames, forges } from '../forge/index.ts';
 import { gitOutput, originKey } from '../git/index.ts';
 import { onboard } from '../onboard/index.ts';
-import type { Gates } from '../project/index.ts';
 import {
   checkForge,
-  chosenGates,
   homeOf,
   initProject,
   requireOrigin,
-  verifiedLines,
-  verifyGates,
 } from '../project/index.ts';
 import type { Project, Store } from '../store/index.ts';
 import { refuse } from './ctx.ts';
@@ -78,19 +74,6 @@ function noteOf(repo: string, configDir: string): string {
   return `; its rules are kept on this machine in ${agentsDir}`;
 }
 
-function hasGoodGates(deps: RegisterDeps, repo: string, gates: Gates): boolean {
-  const verified =
-    Object.keys(gates).length > 0
-      ? verifyGates(repo, gates, deps.stateDir)
-      : [];
-  if (verified.every((one) => one.ok)) {
-    return true;
-  }
-  deps.out(verifiedLines(verified).join('\n'));
-  deps.out('fix the gates above; nothing was registered');
-  return false;
-}
-
 export function originAt(repo: string): string {
   return originKey(
     gitOutput(repo, [
@@ -120,19 +103,12 @@ export async function register(
   const home = homeOf(repo, deps.configDir);
   const hasConfig = existsSync(home.configFile);
   const forge = hasConfig || named ? named : await chooseForge(deps, repo);
-  const seeded = hasConfig ? {} : chosenGates(home, repo, {});
-  if (!hasGoodGates(deps, repo, seeded)) {
-    return undefined;
-  }
-  const gates =
-    hasConfig || Object.keys(seeded).length > 0
-      ? {}
-      : await onboard(deps, repo);
+  const gates = hasConfig ? {} : await onboard(deps, repo);
   if (gates === undefined) {
     deps.out('nothing was registered');
     return undefined;
   }
-  if (!(hasConfig || chosenGates(home, repo, gates).tests)) {
+  if (!(hasConfig || gates.tests)) {
     deps.out(
       'these gates run no tests, and Igor needs a tests gate to show '
         + 'a change works; nothing was registered',
