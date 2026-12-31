@@ -184,6 +184,9 @@ test('each bad field is named, with the file', () => {
     checks: [],
     defaultBranch: 'main',
     forge: 'github',
+    gates: {
+      tests: 'bun test',
+    },
     workflow: 'change',
   };
   for (const [field, value] of Object.entries(badFields)) {

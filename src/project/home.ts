@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { IgorError } from '../errors/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { configDirOf } from '../machine/index.ts';
 
@@ -17,8 +18,15 @@ function repoIn(dir: string): string | undefined {
   if (!existsSync(file)) {
     return undefined;
   }
-  const data = parseJson(readFileSync(file, 'utf8'), file);
-  return isRecord(data) && typeof data.repo === 'string' ? data.repo : '';
+  try {
+    const data = parseJson(readFileSync(file, 'utf8'), file);
+    return isRecord(data) && typeof data.repo === 'string' ? data.repo : '';
+  } catch (error) {
+    if (!(error instanceof IgorError)) {
+      throw error;
+    }
+    return '';
+  }
 }
 
 function claimedDirOf(repo: string, configDir: string): string | undefined {
@@ -50,22 +58,12 @@ function localHome(dir: string): Home {
   };
 }
 
-function repoHomeOf(repo: string): Home {
-  return {
-    agentsDir: repo,
-    configFile: join(repo, '.igor', 'config.json'),
-  };
-}
-
 export function homeOf(repo: string, configDir: string): Home {
   const claimed = claimedDirOf(repo, configDir);
   if (claimed) {
     return localHome(claimed);
   }
-  const inRepo = repoHomeOf(repo);
-  return existsSync(inRepo.configFile)
-    ? inRepo
-    : localHome(freeDirOf(repo, configDir));
+  return localHome(freeDirOf(repo, configDir));
 }
 
 export function whereOf(where: Partial<Where> = {}): Where {
