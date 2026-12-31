@@ -143,7 +143,7 @@ test('turning the gates down registers nothing', async () => {
   expect(isRegistered(repo)).toBe(false);
 });
 
-test('a repo whose AGENTS.md has gates skips the session', async () => {
+test('AGENTS.md does not skip deterministic gate onboarding', async () => {
   const repo = githubRepo();
   writeAgents(repo, [
     'lint: true',
@@ -154,10 +154,13 @@ test('a repo whose AGENTS.md has gates skips the session', async () => {
     [
       '',
       '',
+      'y',
     ],
-    depsFor(repo, []),
+    depsFor(repo, [
+      gatesPlan('tests: true'),
+    ]),
   );
-  expect(talk.asked).toHaveLength(2);
+  expect(talk.asked).toHaveLength(3);
   expect(isRegistered(repo)).toBe(true);
 });
 
@@ -179,6 +182,7 @@ test('an existing config is used as is', async () => {
   const talk = await offer(
     repo,
     [
+      '',
       '',
     ],
     deps,

@@ -1,7 +1,14 @@
 import { expect, test } from 'bun:test';
+import { mkdirSync } from 'node:fs';
 import { basename } from 'node:path';
 import { initProject } from '../project/index.ts';
-import { scratchRepo, withOrigin, writeAgents } from '../testing/index.ts';
+import {
+  fakePlanner,
+  gatesPlan,
+  scratchRepo,
+  withOrigin,
+  writeAgents,
+} from '../testing/index.ts';
 import { runCommand } from './commands.ts';
 import { init } from './init.ts';
 import type { Asking } from './setup-world.ts';
@@ -30,12 +37,27 @@ function withLead(answers: string[]): [
   string,
 ] {
   const world = asking(answers);
+  mkdirSync(world.configDir, {
+    recursive: true,
+  });
+  world.ctx.env.piBin = fakePlanner(
+    world.configDir,
+    Array(10).fill(gatesPlan('tests: true')),
+  );
   const lead = repoWith([
     'tests: true',
   ]);
-  initProject(world.ctx.store, lead, {}, 'github', {
-    configDir: world.configDir,
-  });
+  initProject(
+    world.ctx.store,
+    lead,
+    {
+      tests: 'true',
+    },
+    'github',
+    {
+      configDir: world.configDir,
+    },
+  );
   return [
     world,
     lead,
@@ -44,7 +66,9 @@ function withLead(answers: string[]): [
 
 test('init registers a repo, then offers to group it', async () => {
   const [world, lead] = withLead([
+    '',
     '1',
+    '',
     '2',
   ]);
   const api = repoWith([
@@ -58,9 +82,13 @@ test('init registers a repo, then offers to group it', async () => {
 
 test('init offers only the leads of groups', async () => {
   const [world, lead] = withLead([
+    '',
     '1',
+    '',
     '2',
+    '',
     '1',
+    '',
     '1',
   ]);
   const api = repoWith([
@@ -82,9 +110,16 @@ test('init offers only the leads of groups', async () => {
   ]);
 });
 
-test('init refuses AGENTS.md gates that fail on main', async () => {
+test('init verifies proposed gates against main', async () => {
   const world = asking([
     '1',
+    'n',
+  ]);
+  mkdirSync(world.configDir, {
+    recursive: true,
+  });
+  world.ctx.env.piBin = fakePlanner(world.configDir, [
+    gatesPlan('tests: echo red; exit 1'),
   ]);
   const repo = repoWith([
     'tests: echo red; exit 1',
@@ -97,10 +132,8 @@ test('init refuses AGENTS.md gates that fail on main', async () => {
       ],
     }),
   ).toBe(1);
-  expect(world.said.slice(-2)).toEqual([
-    '❌ tests\n\ntests:\nred',
-    'fix the gates above; nothing was registered',
-  ]);
+  expect(world.said).toContain('red');
+  expect(world.said.at(-1)).toBe('nothing was registered');
   expect(world.ctx.store.projects()).toEqual([]);
 });
 
