@@ -6,6 +6,7 @@ import { commitWork } from './index.ts';
 
 test('commitWork commits everything in a worktree', () => {
   const repo = scratchRepo();
+  git(repo, 'config', 'commit.gpgsign', 'false');
   writeFileSync(join(repo, 'new.txt'), 'new\n');
   expect(commitWork(repo, 'igor: #1 dark mode').ok).toBe(true);
   expect(git(repo, 'log', '-1', '--format=%s')).toBe('igor: #1 dark mode');
@@ -17,13 +18,6 @@ test('commitWork with nothing to commit commits nothing, and is fine', () => {
   const before = git(repo, 'rev-parse', 'HEAD');
   expect(commitWork(repo, 'nothing').ok).toBe(true);
   expect(git(repo, 'rev-parse', 'HEAD')).toBe(before);
-});
-
-test('commitWork ignores repo-wide signing for unattended commits', () => {
-  const repo = scratchRepo();
-  git(repo, 'config', 'commit.gpgsign', 'true');
-  writeFileSync(join(repo, 'new.txt'), 'new\n');
-  expect(commitWork(repo, 'igor: #1 dark mode').ok).toBe(true);
 });
 
 test("commitWork runs the repo's hooks and reports a failing one", () => {

@@ -197,10 +197,10 @@ test('evidence commands stop when the App cannot sign in', () => {
   expect(done.ok ? '' : done.out).toContain('answered 401');
 });
 
-test("Igor's commits are the App's bot's, unsigned", () => {
+test("Igor's commits use the App bot's identity", () => {
   const dir = signedIn();
   const repo = githubRepo();
-  git(repo, 'config', 'commit.gpgsign', 'true');
+  git(repo, 'config', 'commit.gpgsign', 'false');
   for (const name of [
     'one.txt',
     'two.txt',
@@ -213,6 +213,15 @@ test("Igor's commits are the App's bot's, unsigned", () => {
     'igor-test[bot] <99+igor-test[bot]@users.noreply.github.com> '
       + 'igor-test[bot] N',
   );
+});
+
+test("Igor's App commits honor the repo's signing config", () => {
+  signedIn();
+  const repo = githubRepo();
+  git(repo, 'config', 'gpg.program', 'false');
+  git(repo, 'config', 'commit.gpgsign', 'true');
+  writeFileSync(join(repo, 'new.txt'), 'new\n');
+  expect(commitWork(repo, 'feat: signed App commit').ok).toBe(false);
 });
 
 test('a bot GitHub cannot name stops the commit', () => {

@@ -51,9 +51,6 @@ export function botEnv(
       GIT_AUTHOR_NAME: name,
       GIT_COMMITTER_EMAIL: email,
       GIT_COMMITTER_NAME: name,
-      GIT_CONFIG_COUNT: '1',
-      GIT_CONFIG_KEY_0: 'commit.gpgsign',
-      GIT_CONFIG_VALUE_0: 'false',
     };
   });
 }
