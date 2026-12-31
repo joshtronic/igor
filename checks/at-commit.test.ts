@@ -124,8 +124,8 @@ test('pre-push gates the pushed commit, not the checked-out one', async () => {
   git(dir, 'commit', '-q', '-m', 'feat: bad');
   const bad = git(dir, 'rev-parse', 'HEAD');
   git(dir, 'checkout', '-q', good);
-  expect(await prePush(dir, pushOf(bad))).not.toBe(0);
-  expect(await prePush(dir, pushOf(good))).toBe(0);
+  expect(await prePush(dir, pushOf(bad), 'main')).not.toBe(0);
+  expect(await prePush(dir, pushOf(good), 'main')).toBe(0);
 });
 
 test('pre-push gates the commit even when the work tree is dirty', async () => {
@@ -139,7 +139,7 @@ test('pre-push gates the commit even when the work tree is dirty', async () => {
     'feat: good',
   );
   writeFileSync(join(dir, 'package.json'), checkScript('false'));
-  expect(await prePush(dir, pushOf(sha))).toBe(0);
+  expect(await prePush(dir, pushOf(sha), 'main')).toBe(0);
 });
 
 test('pre-push with nothing to push passes', async () => {
@@ -199,6 +199,42 @@ test('pre-push runs the tests the commit touches, not the suite', async () => {
     },
     'fix: value',
   );
-  expect(await prePush(dir, pushOf(broken))).not.toBe(0);
-  expect(await prePush(dir, pushOf(fixed))).toBe(0);
+  expect(await prePush(dir, pushOf(broken), 'main')).not.toBe(0);
+  expect(await prePush(dir, pushOf(fixed), 'main')).toBe(0);
+});
+
+function bigBranch(lines: number): [
+  string,
+  string,
+] {
+  const dir = scratchRepo();
+  commit(
+    dir,
+    {
+      'package.json': checkScript('true'),
+    },
+    'chore: package',
+  );
+  git(dir, 'switch', '-q', '-c', 'x');
+  const big = `${'line\n'.repeat(lines)}`;
+  return [
+    dir,
+    commit(
+      dir,
+      {
+        'big.txt': big,
+      },
+      'feat: big',
+    ),
+  ];
+}
+
+test('pre-push refuses a branch over the size limit', async () => {
+  const [dir, sha] = bigBranch(401);
+  expect(await prePush(dir, pushOf(sha), 'main')).not.toBe(0);
+});
+
+test('pre-push refuses when the base is missing', async () => {
+  const [dir, sha] = bigBranch(1);
+  expect(await prePush(dir, pushOf(sha), 'gone')).not.toBe(0);
 });

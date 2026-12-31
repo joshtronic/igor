@@ -3,7 +3,7 @@ const evidenceLine = /^## Evidence\n\nOn `([0-9a-f]{7})`\.$/gm;
 const sizeLine =
   /^📏 .*?\+(\d+) −(\d+)[^\n]*?(, all through \d+ merged PRs)?$/gm;
 
-const sizeLimit = 400;
+export const sizeLimit = 400;
 
 const ciLine = /^(✅|❌) `check` (\w+) on `([0-9a-f]{7})`/gm;
 
