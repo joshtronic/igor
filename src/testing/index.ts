@@ -106,6 +106,7 @@ export function scratchRepo(branch = 'main'): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'igor-repo-')));
   repos.push(dir);
   git(dir, 'init', '-q', '-b', branch);
+  git(dir, 'config', 'commit.gpgsign', 'false');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'start');
   return dir;
 }
