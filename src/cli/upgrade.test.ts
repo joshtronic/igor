@@ -122,11 +122,12 @@ test('a release that fails doctor or never lands rolls back', () => {
 
 test('an upgrade by hand on a server restarts the service', () => {
   const out: string[] = [];
-  const kit = fake(fresh);
+  const far = fresh.replace('v0.5.0', 'v99.0.0');
+  const kit = fake(far, 0, 'v99.0.0');
   expect(upgradeCommand(serverCtx(false, out), kit.run, kit.wrapper)).toBe(0);
   expect(kit.calls.at(-1)).toBe('systemctl');
   expect(out.at(-1)).toBe('the igor service restarted on it');
-  const service = fake(fresh);
+  const service = fake(far, 0, 'v99.0.0');
   upgradeCommand(serverCtx(true, []), service.run, service.wrapper);
   expect(service.calls).not.toContain('systemctl');
 });
