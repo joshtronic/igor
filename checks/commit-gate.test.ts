@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { git, scratchRepo } from '../src/testing/index.ts';
-import { commitSteps, relatedTests } from './commit-gate.ts';
+import { commitSteps, relatedTests, stagedGate } from './commit-gate.ts';
 import { fixtureGate } from './testing/gate.ts';
 
 const tests = new Map([
@@ -120,5 +120,5 @@ test('the staged gate runs the tests related to what is staged', async () => {
   expect(broken.out).toContain('(fail) m');
   await Bun.write(join(dir, 'm.ts'), 'export const m = 2;\n');
   git(dir, 'add', '.');
-  expect(fixtureGate(dir).code).toBe(0);
+  expect(stagedGate(dir)).toBe(0);
 });

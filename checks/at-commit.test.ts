@@ -204,7 +204,7 @@ test('pre-push runs the tests the commit touches, not the suite', async () => {
   expect(rejected.code).not.toBe(0);
   expect(rejected.out).toContain('(fail) value');
   expect(rejected.out).toContain("Cannot find module './other.ts'");
-  expect(fixtureGate(dir, pushOf(fixed)).code).toBe(0);
+  expect(await prePush(dir, pushOf(fixed), 'main')).toBe(0);
 });
 
 function bigBranch(lines: number): [
