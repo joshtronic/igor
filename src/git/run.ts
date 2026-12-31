@@ -23,9 +23,14 @@ const commitVerbs = [
   'merge',
 ];
 
+function verbOf(args: string[]): string {
+  return (
+    args.find((arg, at) => !arg.startsWith('-') && args[at - 1] !== '-c') ?? ''
+  );
+}
+
 function signedFor(dir: string, args: string[]): Signed {
-  const verb =
-    args.find((arg, at) => !arg.startsWith('-') && args[at - 1] !== '-c') ?? '';
+  const verb = verbOf(args);
   if (remoteVerbs.includes(verb)) {
     return signedEnv(dir);
   }
@@ -57,6 +62,12 @@ export function run(
       'git',
       '-C',
       dir,
+      ...(commitVerbs.includes(verbOf(args))
+        ? [
+            '-c',
+            'commit.gpgsign=false',
+          ]
+        : []),
       ...args,
     ],
     {

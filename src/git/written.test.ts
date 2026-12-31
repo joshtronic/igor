@@ -19,6 +19,13 @@ test('commitWork with nothing to commit commits nothing, and is fine', () => {
   expect(git(repo, 'rev-parse', 'HEAD')).toBe(before);
 });
 
+test('commitWork ignores repo-wide signing for unattended commits', () => {
+  const repo = scratchRepo();
+  git(repo, 'config', 'commit.gpgsign', 'true');
+  writeFileSync(join(repo, 'new.txt'), 'new\n');
+  expect(commitWork(repo, 'igor: #1 dark mode').ok).toBe(true);
+});
+
 test("commitWork runs the repo's hooks and reports a failing one", () => {
   const repo = scratchRepo();
   const hook = join(repo, '.git', 'hooks', 'pre-commit');
