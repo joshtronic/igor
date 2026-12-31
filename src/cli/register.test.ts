@@ -173,16 +173,21 @@ test('an unsupported forge is refused', async () => {
 
 test('an existing config is used as is', async () => {
   const repo = githubRepo();
-  writeRepoConfig(repo);
+  const deps = depsFor(repo, []);
+  writeRepoConfig(repo, deps.configDir);
   writeAgents(repo);
-  const talk = await offer(repo, [
-    '',
-  ]);
+  const talk = await offer(
+    repo,
+    [
+      '',
+    ],
+    deps,
+  );
   expect(talk.asked).toHaveLength(1);
   expect(talk.said).toEqual([
     `registered ${basename(repo)} (${repo})`,
   ]);
-  expect(readConfig(repo).gates).toHaveLength(1);
+  expect(readConfig(repo, deps.configDir).gates).toHaveLength(1);
 });
 
 test('a bad pick asks again, and running out of answers cancels', async () => {

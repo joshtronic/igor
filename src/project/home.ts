@@ -1,6 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { IgorError } from '../errors/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import { configDirOf } from '../machine/index.ts';
 
@@ -22,7 +21,10 @@ function repoIn(dir: string): string | undefined {
     const data = parseJson(readFileSync(file, 'utf8'), file);
     return isRecord(data) && typeof data.repo === 'string' ? data.repo : '';
   } catch (error) {
-    if (!(error instanceof IgorError)) {
+    if (
+      !(typeof error === 'object' && error !== null && 'name' in error)
+      || error.name !== 'IgorError'
+    ) {
       throw error;
     }
     return '';
