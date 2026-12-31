@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname } from 'node:path';
 import { configDirOf } from '../machine/index.ts';
 import { homeOf } from '../project/index.ts';
 
@@ -7,14 +7,19 @@ export function configFile(repo: string, configDir = configDirOf()): string {
   return homeOf(repo, configDir).configFile;
 }
 
-export function writeConfigFile(repo: string, text: string): void {
-  mkdirSync(join(repo, '.igor'), {
+export function writeConfigFile(
+  repo: string,
+  text: string,
+  configDir?: string,
+): void {
+  const file = configFile(repo, configDir);
+  mkdirSync(dirname(file), {
     recursive: true,
   });
-  writeFileSync(join(repo, '.igor', 'config.json'), text);
+  writeFileSync(file, text);
 }
 
-export function writeRepoConfig(repo: string): void {
+export function writeRepoConfig(repo: string, configDir?: string): void {
   writeConfigFile(
     repo,
     JSON.stringify({
@@ -27,6 +32,7 @@ export function writeRepoConfig(repo: string): void {
       },
       workflow: 'change',
     }),
+    configDir,
   );
 }
 

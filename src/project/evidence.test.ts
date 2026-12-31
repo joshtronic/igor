@@ -12,6 +12,9 @@ const pairGood = {
   checks: [],
   defaultBranch: 'main',
   forge: 'github',
+  gates: {
+    tests: 'bun test',
+  },
   workflow: 'change',
 };
 
