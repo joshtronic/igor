@@ -57,7 +57,7 @@ function countOf(root: string, base: string, only: string[]): number {
   );
 }
 
-function throughMerges(root: string, base: string): string {
+export function throughMerges(root: string, base: string): string {
   const merges = countOf(root, base, [
     '--merges',
   ]);
@@ -65,18 +65,29 @@ function throughMerges(root: string, base: string): string {
   return isAllMerges ? `, all through ${merges} merged PRs` : '';
 }
 
-export function diffSize(root: string, base: string): string {
+function sizeRows(root: string, base: string): string[][] {
   const stat = run(root, [
     'git',
     'diff',
     '--numstat',
     `${base}...HEAD`,
   ]).out;
-  const rows = stat
+  return stat
     .split('\n')
     .filter(Boolean)
     .map((r) => r.split('\t'))
     .filter((r) => !isLockFile(r[2] ?? ''));
+}
+
+export function changedLines(root: string, base: string): number {
+  return sizeRows(root, base).reduce(
+    (sum, r) => sum + (Number(r[0]) || 0) + (Number(r[1]) || 0),
+    0,
+  );
+}
+
+export function diffSize(root: string, base: string): string {
+  const rows = sizeRows(root, base);
   const plus = rows.reduce((sum, r) => sum + (Number(r[0]) || 0), 0);
   const minus = rows.reduce((sum, r) => sum + (Number(r[1]) || 0), 0);
   const tests = rows.filter((r) => isTest(r[2] ?? '')).length;
