@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { evidenceBody, findOpenPr } from '../forge/index.ts';
 import { parseJson } from '../json/index.ts';
-import { fakeCurl, git, scratchRepo } from '../testing/index.ts';
+import { appKeys, fakeAppCurl, git, scratchRepo } from '../testing/index.ts';
 import {
   appProblem,
   forgeEnv,
@@ -16,17 +16,7 @@ import {
 import { commitWork } from './index.ts';
 import { run } from './run.ts';
 
-const keys = generateKeyPairSync('rsa', {
-  modulusLength: 2_048,
-  privateKeyEncoding: {
-    format: 'pem',
-    type: 'pkcs1',
-  },
-  publicKeyEncoding: {
-    format: 'pem',
-    type: 'spki',
-  },
-});
+const keys = appKeys;
 
 const now = new Date('2026-12-28T12:00:00Z');
 
@@ -39,10 +29,7 @@ function decoded(part: string): unknown {
 }
 
 function signedIn(installed = 'Acme'): string {
-  const [curl, dir] = fakeCurl();
-  const key = join(dir, 'app.pem');
-  writeFileSync(key, keys.privateKey);
-  writeFileSync(join(dir, 'public.pem'), keys.publicKey);
+  const [curl, dir, key] = fakeAppCurl();
   writeFileSync(join(dir, 'expires'), '2026-12-28T13:00:00Z');
   writeFileSync(join(dir, 'slug'), 'igor-test');
   writeFileSync(
