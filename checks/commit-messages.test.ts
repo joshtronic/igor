@@ -47,6 +47,17 @@ test('the body follows a blank line and wraps at 72', () => {
   ]);
 });
 
+test('co-author trailers are refused, regardless of case', () => {
+  for (const trailer of [
+    'Co-authored-by: Model <model@example.com>',
+    'co-authored-by: Model <model@example.com>',
+  ]) {
+    expect(problems(`feat: a thing\n\n${trailer}`)).toEqual([
+      '3 co-author attribution is not allowed',
+    ]);
+  }
+});
+
 test('a body line that is one long word, like a URL, may run long', () => {
   const url = `https://example.com/${'a'.repeat(80)}`;
   expect(problems(`docs: a link\n\n${url}`)).toEqual([]);
