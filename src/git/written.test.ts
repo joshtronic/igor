@@ -6,6 +6,7 @@ import { commitWork } from './index.ts';
 
 test('commitWork commits everything in a worktree', () => {
   const repo = scratchRepo();
+  git(repo, 'config', 'commit.gpgsign', 'false');
   writeFileSync(join(repo, 'new.txt'), 'new\n');
   expect(commitWork(repo, 'igor: #1 dark mode').ok).toBe(true);
   expect(git(repo, 'log', '-1', '--format=%s')).toBe('igor: #1 dark mode');

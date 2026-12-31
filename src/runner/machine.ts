@@ -9,8 +9,9 @@ import {
 } from '../git/index.ts';
 import { settle } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
+import { configDirOf } from '../machine/index.ts';
 import type { ProjectConfig } from '../project/index.ts';
-import { mergeMessage, readConfig } from '../project/index.ts';
+import { homeOf, mergeMessage, readConfig } from '../project/index.ts';
 import { buildProof } from '../proof/index.ts';
 import { changedCallersOf } from './changed-callers.ts';
 import { changedClonesOf } from './changed-clones.ts';
@@ -74,7 +75,8 @@ function behindOn(ctx: Ctx, base: string, at: Place): Worked | undefined {
       outcome: 'merge_refused',
       reason:
         `${who}the commit hooks refused the merge message "${message}": `
-        + `${updated.out}; edit "merge" in .igor/config.json`,
+        + `${updated.out}; edit "merge" in `
+        + homeOf(at.repo, ctx.deps.configDir ?? configDirOf()).configFile,
     });
   }
   if (updated.state === 'failed') {

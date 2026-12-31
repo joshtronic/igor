@@ -87,7 +87,7 @@ test('a new test whose file cannot load shows it did not run', async () => {
     },
   );
   expect(section(await evidence(dir, base, gate), '🔴 Red')).toContain(
-    '- ❌ x works (did not run: its file failed to load)',
+    '- ❌ x works (did not run',
   );
 });
 

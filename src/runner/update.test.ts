@@ -156,7 +156,7 @@ test('a hook refusing the merge message stops the item at gates', async () => {
   await moved(world);
   expect(step(world)).toBe('gates');
   expect(stuck(world)).toContain('no chores');
-  expect(stuck(world)).toContain('edit "merge" in .igor/config.json');
+  expect(stuck(world)).toContain('edit "merge" in ');
   const wt = join(world.stateDir, 'worktrees', '1');
   expect(existsSync(join(wt, '.git'))).toBe(true);
   expect(git(wt, 'status', '--porcelain')).toBe('');

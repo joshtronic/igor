@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import {
@@ -10,7 +16,6 @@ import {
   scratchStore,
   withOrigin,
   writeAgents,
-  writeRepoConfig,
 } from '../testing/index.ts';
 import { initProject, readConfig } from './index.ts';
 
@@ -32,7 +37,7 @@ test('a local project reads its gates from the machine', () => {
   const repo = withOrigin(scratchRepo());
   const where = local();
   writeAgents(repo, [
-    'lint: from the repo',
+    'tests: false',
   ]);
   initProject(
     scratch.store(),
@@ -51,16 +56,15 @@ test('a local project reads its gates from the machine', () => {
   ]);
 });
 
-test('init moves a repo config onto the machine and leaves the repo', () => {
+test('init ignores legacy config and writes it externally', () => {
   const repo = withOrigin(scratchRepo());
   const where = local();
-  writeRepoConfig(repo);
-  initProject(scratch.store(), repo, {}, 'github', where);
-  const moved = join(where.configDir, 'projects', basename(repo));
-  expect(configFile(repo, where.configDir)).toBe(join(moved, 'config.json'));
-  expect(readConfig(repo, where.configDir).rulesFile).toBe(
-    join(moved, 'AGENTS.md'),
-  );
+  mkdirSync(join(repo, '.igor'));
+  writeFileSync(join(repo, '.igor', 'config.json'), '{"forge":"gitlab"}');
+  initProject(scratch.store(), repo, tests, 'github', where);
+  const external = join(where.configDir, 'projects', basename(repo));
+  expect(configFile(repo, where.configDir)).toBe(join(external, 'config.json'));
+  expect(readConfig(repo, where.configDir).forge).toBe('github');
   expect(existsSync(join(repo, '.igor', 'config.json'))).toBe(true);
 });
 

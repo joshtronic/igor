@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeGithubApp } from '../machine/index.ts';
 import {
   fakeAppCurl,
+  fakePlanner,
+  gatesPlan,
   git,
   scratchRepo,
   writeAgents,
@@ -18,8 +20,18 @@ type Hub = Asking & {
   repos: string;
 };
 
-function hub(answers: string[] = []): Hub {
-  const world = asking(answers);
+function hub(answers: string[] = [], gates = 'tests: true'): Hub {
+  const world = asking([
+    ...answers,
+    ...Array(20).fill(''),
+  ]);
+  mkdirSync(world.configDir, {
+    recursive: true,
+  });
+  world.ctx.env.piBin = fakePlanner(
+    world.configDir,
+    Array(20).fill(gatesPlan(gates)),
+  );
   const base = mkdtempSync(join(tmpdir(), 'igor-hub-'));
   const repos = join(world.configDir, '..', 'repos');
   world.ctx.env.githubUrl = base;
@@ -61,11 +73,13 @@ test('init clones owner/repo into its folder and registers it', async () => {
   expect(world.ctx.store.projects().map((p) => p.path)).toEqual([
     git(dest, 'rev-parse', '--show-toplevel'),
   ]);
-  expect(world.asked).toEqual([]);
+  expect(world.asked).toEqual([
+    'Save these gates? [Y/n] ',
+  ]);
 });
 
 test('a clone whose gates fail on main is removed', async () => {
-  const world = hub();
+  const world = hub([], 'tests: false');
   published(world, 'api.git', [
     'tests: false',
   ]);
@@ -125,6 +139,7 @@ function withApp(world: Hub, names: string[]): void {
 test('outside a repo, init offers the repos the App can reach', async () => {
   const world = hub([
     '2',
+    '',
     '1',
     '',
   ]);

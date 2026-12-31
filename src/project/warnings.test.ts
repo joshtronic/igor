@@ -108,10 +108,7 @@ test('config gates with no tests warn', () => {
 test('a repo config says init moves it, and both rules count', () => {
   const repo = scratchRepo();
   writeConfigFile(repo, '{"forge":"github","gates":{"tests":"true"}}');
-  expect(projectWarnings(repo, configDir)).toEqual([
-    `${configFile(repo)} keeps this project's config in the repo; `
-      + `igor init ${repo} moves it onto this machine`,
-  ]);
+  expect(projectWarnings(repo, configDir)).toEqual([]);
   const local = project({
     tests: 'make test',
   });

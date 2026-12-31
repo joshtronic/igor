@@ -16,7 +16,7 @@ import type { Visual } from './fields.ts';
 import { nonEmpty, optionals, strings } from './fields.ts';
 import type { Where } from './home.ts';
 import { homeOf, newHomeOf, whereOf } from './home.ts';
-import { moveConfig, writeConfig } from './write-config.ts';
+import { writeConfig } from './write-config.ts';
 
 export type ProjectConfig = {
   allowHosts: string[];
@@ -159,7 +159,7 @@ export function readConfig(
     ...config,
     ...gatesFrom(
       data.gates === undefined
-        ? readGates(home.agentsDir)
+        ? readGates(repo)
         : configGates(data.gates, path),
     ),
     ...(home.agentsDir === repo
@@ -225,7 +225,6 @@ export function initProject(
   }
   const where = whereOf(wanted);
   const home = newHomeOf(repo, where);
-  moveConfig(repo, homeOf(repo, where.configDir), home);
   const place = placeGates(home, repo, gates);
   writeConfig(home.configFile, repo, forgeFor(repo, forge));
   place();

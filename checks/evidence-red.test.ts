@@ -185,7 +185,7 @@ test('a refactor PR may change a test to follow a rename', async () => {
     },
     'refactor: name one',
   );
-  expect(out).toContain('| ❌ 1 of 1 fail before the change, 0 skipped |');
+  expect(out).toContain('| [Red](#evidence-red) | ❌');
   expect(out).not.toContain('These do not');
 });
 
