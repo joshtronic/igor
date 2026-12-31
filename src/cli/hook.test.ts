@@ -103,9 +103,6 @@ test("edit refuses a build's change to the project's rules", async () => {
     {
       file_path: join(cwd, 'AGENTS.md'),
     },
-    {
-      path: 'docs/CLAUDE.md',
-    },
   ]) {
     const done = await heard(world, 'edit', {
       cwd,

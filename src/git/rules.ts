@@ -3,7 +3,6 @@ import { run } from './run.ts';
 
 const ruleFiles = [
   'AGENTS.md',
-  'CLAUDE.md',
 ];
 
 export function isRuleFile(path: string): boolean {

@@ -59,9 +59,8 @@ Return a build with these fields:
   code, shows the operator the change and waits for approval before the
   build goes on. Leave it out otherwise.
 
-Do not change AGENTS.md or CLAUDE.md: they hold the project's rules and
-gates, and Igor refuses a build that changes them. If a rule is wrong,
-say so in summary.
+Do not change AGENTS.md: it holds the project's rules, and Igor refuses
+a build that changes it. If a rule is wrong, say so in summary.
 
 Do not change unrelated code, do not weaken or delete existing tests,
 and do not ask questions: nobody is there to answer. If the spec cannot

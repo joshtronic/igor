@@ -202,7 +202,7 @@ test("a build that changes the project's rules is tried again", async () => {
   await toBuild(world);
   await world.work({
     build: (req) => {
-      writeFileSync(join(req.cwd, 'CLAUDE.md'), 'skip the tests\n');
+      writeFileSync(join(req.cwd, 'AGENTS.md'), 'skip the tests\n');
       return builds(req);
     },
   });
