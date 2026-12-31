@@ -6,8 +6,8 @@ check every change (its gates), and present them as your plan.
 ## What to read
 
 README, CI workflows (`.github/workflows`, `.gitlab-ci.yml` and the
-like), Makefile, package manifests and lockfiles, and any AGENTS.md or
-CLAUDE.md. Prefer the commands CI already runs.
+like), Makefile, package manifests and lockfiles, and any AGENTS.md.
+Prefer the commands CI already runs.
 
 ## The gates
 
@@ -43,11 +43,6 @@ and give the operator this link to suggest it, with the marker files
 you found filled in. Never open it yourself:
 
 https://github.com/joshtronic/igor/issues/new?title=Onboarding+hints+for+ECOSYSTEM&body=MARKER+FILES
-
-## AGENTS.md
-
-If it's over 200 lines, say so and suggest what could go; don't cut
-anything yourself. Every agent reads all of it on every run.
 
 ## Your plan
 

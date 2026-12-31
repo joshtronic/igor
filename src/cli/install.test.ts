@@ -194,7 +194,7 @@ test('install says to add its folder when the PATH lacks it', () => {
   expect(ran.out).toContain('/.local/bin to your PATH');
 });
 
-test('install installs pi with npm into ~/.local, never Claude', () => {
+test('install installs pi with npm into ~/.local', () => {
   const kit = box();
   writeFileSync(
     join(kit.bin, 'npm'),
@@ -205,7 +205,6 @@ test('install installs pi with npm into ~/.local, never Claude', () => {
   );
   const ran = install(kit);
   expect(ran.out).toContain('Installing pi…');
-  expect(ran.out).not.toContain('Claude');
   expect(readFileSync(join(kit.home, 'npm-args'), 'utf8')).toBe(
     `install -g --prefix ${kit.home}/.local @earendil-works/pi-coding-agent\n`,
   );

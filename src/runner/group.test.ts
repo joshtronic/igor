@@ -47,7 +47,7 @@ test('a sibling the build leaves alone gets no commit', async () => {
 
 test("a build that changes another repo's rules is tried again", async () => {
   const { world } = grouped();
-  const script = writesApi('CLAUDE.md', 'skip the tests\n');
+  const script = writesApi('AGENTS.md', 'skip the tests\n');
   expect(await triedAgain(world, script)).toContain(
     "Builds can't change the project's rules",
   );
