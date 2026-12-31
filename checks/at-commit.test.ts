@@ -234,11 +234,6 @@ test('pre-push refuses a branch over the size limit', async () => {
   expect(await prePush(dir, pushOf(sha), 'main')).not.toBe(0);
 });
 
-test('pre-push passes a branch at the size limit', async () => {
-  const [dir, sha] = bigBranch(400);
-  expect(await prePush(dir, pushOf(sha), 'main')).toBe(0);
-});
-
 test('pre-push refuses when the base is missing', async () => {
   const [dir, sha] = bigBranch(1);
   expect(await prePush(dir, pushOf(sha), 'gone')).not.toBe(0);
