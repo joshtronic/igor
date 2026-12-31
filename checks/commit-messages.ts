@@ -71,6 +71,12 @@ export function commitProblems(message: string): Problem[] {
     });
   }
   body.forEach((text, i) => {
+    if (/^Co-authored-by:/i.test(text)) {
+      found.push({
+        line: i + 2,
+        message: 'co-author attribution is not allowed',
+      });
+    }
     if (isTooLong(text)) {
       found.push({
         line: i + 2,
