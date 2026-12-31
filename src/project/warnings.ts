@@ -75,15 +75,10 @@ function testsWarnings(configFile: string): string[] {
 }
 
 function lengthWarnings(repo: string, agentsDir: string): string[] {
-  const dirs =
-    agentsDir === repo
-      ? [
-          repo,
-        ]
-      : [
-          repo,
-          agentsDir,
-        ];
+  const dirs = [
+    repo,
+    agentsDir,
+  ];
   return dirs.flatMap((dir) => {
     const agents = join(dir, 'AGENTS.md');
     const lines = existsSync(agents)
@@ -104,12 +99,6 @@ export function projectWarnings(
 ): string[] {
   const { agentsDir, configFile } = homeOf(repo, configDir);
   return [
-    ...(agentsDir === repo
-      ? [
-          `${configFile} keeps this project's config in the repo; `
-            + `igor init ${repo} moves it onto this machine`,
-        ]
-      : []),
     ...gateWarnings(repo, configFile, agentsDir),
     ...testsWarnings(configFile),
     ...lengthWarnings(repo, agentsDir),
