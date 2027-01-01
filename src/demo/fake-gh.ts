@@ -54,7 +54,9 @@ function keyOf(branch: string): string {
 
 const [noun, verb] = args;
 
-const scripted = join(dir, `${noun}-${verb}.json`);
+const key = noun === 'api' ? verb?.replaceAll('/', '-') : verb;
+
+const scripted = join(dir, `${noun}-${key}.json`);
 
 if (existsSync(scripted)) {
   const reply = parseJson(readFileSync(scripted, 'utf8'), scripted);
