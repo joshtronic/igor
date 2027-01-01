@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeAgents } from '../testing/index.ts';
+import { writeAgents, writeConfigFile } from '../testing/index.ts';
 import { specced, started, work } from './world.ts';
 
 function drifted(repo: string): void {
@@ -13,8 +13,19 @@ const differs = "AGENTS.md's gates differ from ";
 test('AGENTS.md does not change doctor output', async () => {
   const cli = await started();
   drifted(cli.repo);
-  const lines = (await cli.run('doctor')).out.split('\n');
-  expect(lines.some((line) => line.includes(differs))).toBe(false);
+  writeConfigFile(
+    cli.repo,
+    JSON.stringify({
+      forge: 'github',
+      gates: {
+        lint: 'true',
+      },
+    }),
+    cli.configDir,
+  );
+  const { out } = await cli.run('doctor');
+  expect(out).toContain('has no tests gate');
+  expect(out).not.toContain(differs);
 });
 
 test('an item does not record gate drift from AGENTS.md', async () => {
