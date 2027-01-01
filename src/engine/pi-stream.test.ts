@@ -39,7 +39,6 @@ const turn = JSON.stringify({
 test('a submitted result is the artifact, with the tokens summed', () => {
   expect(parsed(recorded('pi-success'))).toEqual({
     artifact: {
-      commit: 'abc',
       summary: 'done',
     },
     result: 'success',

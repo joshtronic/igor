@@ -106,7 +106,6 @@ test("the build run's summary is capped at 600 characters", async () => {
   await world.work({
     ...happy,
     build: ok({
-      commit: 'feat: add a dark mode',
       pushbacks: [],
       summary: 'x'.repeat(700),
     }),
@@ -127,7 +126,6 @@ test('a build closes the pushbacks it says it resolved', async () => {
   await world.work({
     ...happy,
     build: ok({
-      commit: 'test: cover the toggle',
       pushbacks: [
         {
           id,
@@ -166,16 +164,17 @@ test('a failing commit hook sends the build back with its output', async () => {
   expect(step(world)).toBe('gates');
 });
 
-test("Igor commits the build with the build's own message", async () => {
+test('Igor chooses the build commit message deterministically', async () => {
   const world = createWorld();
   await toBuild(world);
   await world.work();
-  expect(
-    git(world.repo, 'log', '-1', '--format=%s', 'igor/1-add-a-dark-mode'),
-  ).toBe('feat: add a dark mode toggle');
+  expect(step(world)).toBe('gates');
+  expect(git(world.repo, 'log', '-1', '--format=%s', '--all')).toBe(
+    'build: Complete item #1',
+  );
 });
 
-test('a commit-msg hook refusing it sends the build back', async () => {
+test("a commit-msg hook can refuse Igor's deterministic message", async () => {
   const world = createWorld();
   hook(
     world.repo,
@@ -185,16 +184,8 @@ test('a commit-msg hook refusing it sends the build back', async () => {
   await toBuild(world);
   await world.work();
   expect(step(world)).toBe('build');
-  await world.work({
-    ...happy,
-    build: ok({
-      commit: 'fix: add a dark mode toggle',
-      pushbacks: [],
-      summary: 'Retitled.',
-    }),
-  });
-  expect(world.seen.at(-1)?.context).toContain('use fix:');
-  expect(step(world)).toBe('gates');
+  await world.work();
+  expect(stuck(world)).toContain('use fix:');
 });
 
 test("a build that changes the project's rules is tried again", async () => {

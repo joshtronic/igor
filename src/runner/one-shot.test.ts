@@ -14,7 +14,6 @@ function builds(proposed: unknown): (req: RunRequest) => RunResult {
   return (req) => {
     writeFileSync(join(req.cwd, 'feature.txt'), 'dark\n');
     return ok({
-      commit: 'feat: start the dark mode',
       pushbacks: [],
       spec: proposed,
       summary: 'Started; the setting has to be per user.',

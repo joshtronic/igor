@@ -93,7 +93,6 @@ const schemas: Record<string, Schema> = {
   }),
   build: shape(
     {
-      commit: text,
       pushbacks: list(
         shape({
           id: {
@@ -179,6 +178,9 @@ export function formatProblem(
   artifact: string,
   value: unknown,
 ): string | undefined {
+  if (artifact === 'build' && isRecord(value) && value.commit !== undefined) {
+    return 'build.commit is not allowed; Igor chooses commit messages';
+  }
   const schema = schemaOf(artifact);
   return schema ? problem(schema, value, artifact) : undefined;
 }

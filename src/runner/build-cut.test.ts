@@ -32,7 +32,6 @@ function cuts(
         parent: world.itemId,
         store: world.store,
       },
-      'feat: the first part',
       'The first part.',
     );
     writeFileSync(join(req.cwd, 'part.txt'), 'part\n');
@@ -40,7 +39,6 @@ function cuts(
       hookRefuses(world);
     }
     return ok({
-      commit: 'feat: the last part',
       pushbacks: [],
       summary: 'The rest of it.',
       ...(extra.spec === undefined
@@ -85,8 +83,8 @@ test("a build that cut sends what's left as the last slice", async () => {
     (c) => c.title,
   );
   expect(titles).toEqual([
-    'feat: the first part',
-    'feat: the last part',
+    'build: Slice 1 of item #1',
+    'build: Slice 2 of item #1',
   ]);
   expect(step(world)).toBe('feature');
 });
@@ -141,6 +139,6 @@ test('a build run lists the slices cut so far', async () => {
     build: cuts(world),
   });
   expect(world.seen.at(-1)?.context).toContain(
-    'Slices cut so far:\n- slice 1: feat: the first part',
+    'Slices cut so far:\n- slice 1: build: Slice 1 of item #1',
   );
 });
