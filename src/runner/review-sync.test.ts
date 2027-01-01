@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import type { World } from './world.ts';
 import { createWorld, step, toReview } from './world.ts';
 
@@ -60,7 +60,14 @@ test('unavailable or malformed reviews do not stop the worker', async () => {
   const world = createWorld();
   await toReview(world);
   world.gh.reply('repo view', 'invalid');
+  const log = spyOn(console, 'error').mockImplementation(() => undefined);
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => log.mockRestore());
   await poll(world, '');
+  expect(log).toHaveBeenCalledWith(
+    'GitHub review lookup failed',
+    expect.stringContaining('gh repo view is not valid JSON'),
+  );
   world.gh.reply('repo view', 'unavailable', 1);
   await poll(world, '');
   expect(decisions(world)).toEqual([]);
