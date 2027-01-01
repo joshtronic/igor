@@ -179,13 +179,13 @@ test("a commit-msg hook can refuse Igor's deterministic message", async () => {
   hook(
     world.repo,
     'commit-msg',
-    'grep -q "^fix: " "$1" || { echo "use fix:" >&2; exit 1; }',
+    'grep -q "^fix: " "$1" || { cat "$1" >&2; exit 1; }',
   );
   await toBuild(world);
   await world.work();
   expect(step(world)).toBe('build');
   await world.work();
-  expect(stuck(world)).toContain('use fix:');
+  expect(stuck(world)).toContain('build: Complete item #1');
 });
 
 test("a build that changes the project's rules is tried again", async () => {
