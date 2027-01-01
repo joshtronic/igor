@@ -62,9 +62,9 @@ test('config gates map each known role to one command', () => {
   }
 });
 
-test('new gates go to the config only, never to AGENTS.md', () => {
+test('new gates go to external config and never write AGENTS.md', () => {
   const at = home();
-  placeGates(at, at.agentsDir, {
+  placeGates(at, {
     tests: 'make test',
   })();
   expect(storedGates(at.configFile)).toEqual({
@@ -74,56 +74,33 @@ test('new gates go to the config only, never to AGENTS.md', () => {
   expect(existsSync(join(at.agentsDir, 'AGENTS.md'))).toBe(false);
 });
 
-test("AGENTS.md's gates seed a config that has none, untouched", () => {
-  const at = home();
-  writeAgents(at.agentsDir, [
-    'tests: x',
-  ]);
-  const agents = readFileSync(join(at.agentsDir, 'AGENTS.md'), 'utf8');
-  placeGates(at, at.agentsDir, {})();
-  expect(readFileSync(join(at.agentsDir, 'AGENTS.md'), 'utf8')).toBe(agents);
-  expect(storedGates(at.configFile)).toEqual({
-    tests: 'x',
-  });
-});
-
 test('a config with gates keeps them and refuses new ones', () => {
   const at = home();
-  placeGates(at, at.agentsDir, {
+  placeGates(at, {
     tests: 'x',
   })();
-  placeGates(at, at.agentsDir, {})();
+  placeGates(at, {})();
   expect(storedGates(at.configFile)).toEqual({
     tests: 'x',
   });
   expect(() =>
-    placeGates(at, at.agentsDir, {
+    placeGates(at, {
       tests: 'y',
     }),
   ).toThrow(`${at.configFile} already has gates; change them there`);
 });
 
-test('a project with no gates anywhere is refused', () => {
+test('AGENTS.md does not seed gates', () => {
   const at = home();
-  expect(() => placeGates(at, at.agentsDir, {})).toThrow(noTestsGate);
-});
-
-test("a machine home seeds its gates from the repo's AGENTS.md", () => {
-  const at = home();
-  const repo = mkdtempSync(join(tmpdir(), 'igor-repo-'));
-  writeAgents(repo, [
+  writeAgents(at.agentsDir, [
     'tests: make test',
   ]);
-  placeGates(at, repo, {})();
-  expect(storedGates(at.configFile)).toEqual({
-    tests: 'make test',
-  });
+  expect(() => placeGates(at, {})).toThrow(noTestsGate);
 });
 
 test('gates with no tests are refused', () => {
-  const at = home();
   expect(() =>
-    placeGates(at, at.agentsDir, {
+    placeGates(home(), {
       lint: 'x',
     }),
   ).toThrow(noTestsGate);

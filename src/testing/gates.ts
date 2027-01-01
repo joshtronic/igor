@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isRecord, parseJson } from '../json/index.ts';
-import { parseGates } from '../project/index.ts';
+import { parseGatePlan } from '../project/index.ts';
 import { configFile } from './config.ts';
 
 export function setGates(
@@ -10,17 +10,15 @@ export function setGates(
   configDir?: string,
 ): void {
   const agents = join(repo, 'AGENTS.md');
-  writeFileSync(
-    agents,
-    [
-      '## Gates',
-      '',
-      '```gates',
-      ...lines,
-      '```',
-      '',
-    ].join('\n'),
-  );
+  const plan = [
+    '## Gates',
+    '',
+    '```gates',
+    ...lines,
+    '```',
+    '',
+  ].join('\n');
+  writeFileSync(agents, plan);
   const file = configFile(repo, configDir);
   if (!existsSync(file)) {
     return;
@@ -30,7 +28,7 @@ export function setGates(
     file,
     JSON.stringify({
       ...(isRecord(data) ? data : {}),
-      gates: parseGates(readFileSync(agents, 'utf8'), agents),
+      gates: parseGatePlan(plan, 'test gates'),
     }),
   );
 }

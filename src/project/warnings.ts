@@ -6,14 +6,14 @@ import {
   agentsLimit,
   gateRoles,
   hasGatesSection,
-  parseGates,
+  parseGatePlan,
 } from './agents.ts';
 import { storedGates } from './config-gates.ts';
 import { homeOf } from './home.ts';
 
 function agentsGates(path: string): Gates | string {
   try {
-    return parseGates(readFileSync(path, 'utf8'), path);
+    return parseGatePlan(readFileSync(path, 'utf8'), path);
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }

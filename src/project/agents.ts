@@ -87,7 +87,7 @@ export function checkedGate(
   return command;
 }
 
-export function parseGates(text: string, path: string): Gates {
+export function parseGatePlan(text: string, path: string): Gates {
   function fail(why: string): never {
     throw new IgorError('project', `${path}: ${why}`);
   }
@@ -126,14 +126,6 @@ export function hasGatesSection(repo: string): boolean {
     existsSync(path)
     && sectionBounds(readFileSync(path, 'utf8').split('\n')) !== undefined
   );
-}
-
-export function readGates(repo: string): Gates {
-  const path = agentsFile(repo);
-  if (!existsSync(path)) {
-    throw new IgorError('project', `${path}: no AGENTS.md; run igor init`);
-  }
-  return parseGates(readFileSync(path, 'utf8'), path);
 }
 
 const notGates: GateRole[] = [

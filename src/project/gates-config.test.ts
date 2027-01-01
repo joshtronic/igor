@@ -12,6 +12,9 @@ const goodConfig = {
   checks: [],
   defaultBranch: 'main',
   forge: 'github',
+  gates: {
+    tests: 'make test',
+  },
   workflow: 'change',
 };
 
@@ -46,7 +49,6 @@ test("the config's gates win over AGENTS.md's", () => {
 
 test('readConfig reads checks, and names a bad one', () => {
   const repo = scratchRepo();
-  writeAgents(repo, []);
   const check = {
     cmd: [
       'make',
@@ -83,11 +85,16 @@ test('readConfig reads checks, and names a bad one', () => {
 
 test('readConfig takes the run gate apart from the gates', () => {
   const repo = scratchRepo();
-  writeAgents(repo, [
-    'run: bun dev',
-    'tests: bun test',
-  ]);
-  writeConfigFile(repo, JSON.stringify(goodConfig));
+  writeConfigFile(
+    repo,
+    JSON.stringify({
+      ...goodConfig,
+      gates: {
+        run: 'bun dev',
+        tests: 'bun test',
+      },
+    }),
+  );
   const cfg = readConfig(repo);
   expect(cfg.run).toBe('bun dev');
   expect(cfg.gates.map((g) => g.name)).toEqual([
@@ -97,7 +104,6 @@ test('readConfig takes the run gate apart from the gates', () => {
 
 test('readConfig reads visual, and names a bad one', () => {
   const repo = scratchRepo();
-  writeAgents(repo, []);
   const visual = {
     pages: [
       '/',
