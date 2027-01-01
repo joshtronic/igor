@@ -115,7 +115,7 @@ test('a window that lost its sidebar gets it back on the left', () => {
 
 test('a window left with only its sidebar closes', () => {
   opened('two', item(8));
-  const [, , session = ''] = tmux([
+  const paneIds = tmux([
     'list-panes',
     '-s',
     '-t',
@@ -123,7 +123,7 @@ test('a window left with only its sidebar closes', () => {
     '-F',
     '#{pane_id}',
   ]).out.split('\n');
-  kill(session);
+  kill(paneIds[2] ?? '');
   mendWindows(tmux, 'two', 'sleep 62');
   expect(panes('two')).toEqual([
     'overview::1',

@@ -1,3 +1,4 @@
+import { noUnreadableArrayDestructuring } from './array-skips.ts';
 import { booleanNames } from './boolean-names.ts';
 import { caughtErrors } from './caught-errors.ts';
 import { commitMessages } from './commit-messages.ts';
@@ -33,6 +34,7 @@ export const checks: Check[] = [
   noBareJsonParse,
   sqlNamedParams,
   noRawError,
+  noUnreadableArrayDestructuring,
   noCasts,
   preferIncludes,
   functionBlankLines,
