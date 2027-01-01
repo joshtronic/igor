@@ -1,6 +1,7 @@
 import type { ItemState } from '../item/index.ts';
 import { isHeld, itemState, partOf, runningStep } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
+import { age, reviewStartedAt } from '../review/index.ts';
 import type { Store } from '../store/index.ts';
 import type { Actor, Workflow } from '../workflow/index.ts';
 import type { Card, Status } from './view.ts';
@@ -14,18 +15,6 @@ const notes: Record<string, string> = {
   review: 'Ready for your review',
   ship: 'Igor is merging the PR',
 };
-
-function age(from: string | undefined, now: Date): string {
-  const minutes = Math.floor((now.getTime() - Date.parse(from ?? '')) / 60_000);
-  if (!(minutes >= 1)) {
-    return 'now';
-  }
-  if (minutes < 60) {
-    return `${minutes}m`;
-  }
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
-}
 
 function igorStatus(store: Store, item: ItemState, isUp: boolean): Status {
   if (isUp && runningStep(store, item.id) !== undefined) {
@@ -150,11 +139,13 @@ export function cardOf(
   const project = store.projects().find((p) => p.id === item.projectId);
   const status = statusOf(store, item, isUp);
   const at =
-    store
-      .events({
-        itemId: id,
-      })
-      .at(-1)?.createdAt ?? '';
+    item.step === 'review'
+      ? (reviewStartedAt(store, id) ?? '')
+      : (store
+          .events({
+            itemId: id,
+          })
+          .at(-1)?.createdAt ?? '');
   return {
     at,
     status,
