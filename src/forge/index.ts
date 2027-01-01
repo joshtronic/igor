@@ -45,3 +45,5 @@ export { closePr, findOpenPr, openPr, reopenPr } from './github.ts';
 export type { Checks, Merged } from './merge.ts';
 
 export { mergePr, prChecks } from './merge.ts';
+export type { ReviewNote, ReviewSnapshot } from './review.ts';
+export { reviewSnapshot } from './review.ts';
