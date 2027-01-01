@@ -27,11 +27,36 @@ test('each role takes a model pi knows; enter keeps the one set', async () => {
     'advise model [pi default]: ',
   ]);
   expect(world.said).toEqual([
+    'Pi providers: local signed in, openrouter signed in',
+    '  build: coding model; balance capability and spend',
+    '  review: independent model or provider from the build',
+    '  session: strong reasoning model for discussion',
+    '  advise: OpenRouter model; Igor checks its data routing',
     "pi doesn't know nope/x; pi --list-models lists the ones it does",
   ]);
   expect(readModels(world.configDir)).toEqual({
     build: 'local/m1',
   });
+});
+
+test('setup reports provider sign-in before asking for models', async () => {
+  const world = asking([
+    '',
+    '',
+    '',
+    '',
+  ]);
+  await setupModels(
+    world.ctx,
+    world.ask,
+    piWith(known, [
+      'openrouter/acme/big',
+    ]),
+  );
+  expect(world.said[0]).toBe(
+    'Pi providers: local signed in, openrouter needs login',
+  );
+  expect(world.asked[0]).toBe('build model [pi default]: ');
 });
 
 test('setup stops until pi has a model and is signed in', async () => {
