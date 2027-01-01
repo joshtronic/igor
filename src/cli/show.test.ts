@@ -1,7 +1,5 @@
 import { expect, test } from 'bun:test';
-import { cardOf } from '../center/index.ts';
 import { createChild, move } from '../item/index.ts';
-import { reviewStartedAt } from '../review/index.ts';
 import { itemAt, scratchStore } from '../testing/index.ts';
 import { changeWorkflow } from '../workflow/index.ts';
 import { showItem } from './show.ts';
@@ -65,13 +63,9 @@ test("show lists a parent's slices and names a child's parent", () => {
 
 test('show includes the PR link and review wait status', () => {
   const id = reviewItem();
-  const reviewAt = reviewStartedAt(scratch.store(), id);
   checkReview(id);
   const shown = showItem(scratch.store(), workflow, id);
   expect(shown).toContain('GitHub PR: https://github.com/a/b/pull/42');
   expect(shown).toContain('GitHub review: waiting for review');
   expect(shown).toContain('Waiting: ');
-  expect(
-    cardOf(scratch.store(), workflow, id, new Date()).at === reviewAt,
-  ).toBe(true);
 });

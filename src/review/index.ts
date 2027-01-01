@@ -9,7 +9,12 @@ export function reviewDecision(
     .events({
       itemId,
     })
-    .findLast((entry) => entry.type === 'review.decision');
+    .findLast((entry) =>
+      [
+        'item.moved',
+        'review.decision',
+      ].includes(entry.type),
+    );
   const data = isRecord(event?.data) ? event.data : {};
   return typeof data.decision === 'string' ? data.decision : undefined;
 }
