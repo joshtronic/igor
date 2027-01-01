@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { gatesFrom } from './agents.ts';
 
-test('gatesFrom keeps fast and run apart from shell gates', () => {
+test('gatesFrom runs each gate through the shell, fast apart', () => {
   expect(
     gatesFrom({
       fast: 'lint-files {files}',
