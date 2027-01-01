@@ -243,7 +243,7 @@ export type { Command, GateRole, Gates } from './agents.ts';
 export {
   gateRoles,
   isGateRole,
-  parseGatePlan,
+  parseGates,
 } from './agents.ts';
 export type { Origin } from './detect.ts';
 export { groupOf } from './group.ts';

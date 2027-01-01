@@ -4,7 +4,7 @@ import { basename } from 'node:path';
 import { briefs } from '../briefs/index.ts';
 import { IgorError } from '../errors/index.ts';
 import type { Gates } from '../project/index.ts';
-import { parseGatePlan, verifiedLines, verifyGates } from '../project/index.ts';
+import { parseGates, verifiedLines, verifyGates } from '../project/index.ts';
 import type { Opening } from '../session/index.ts';
 import {
   piSessionArgs,
@@ -55,7 +55,7 @@ function gatesIn(text: string): Gates | string {
     return "the session's plan had no gates block";
   }
   try {
-    return parseGatePlan(`## Gates\n\n${block}\n`, 'the plan');
+    return parseGates(`## Gates\n\n${block}\n`, 'the plan');
   } catch (error) {
     if (error instanceof IgorError) {
       return error.message;

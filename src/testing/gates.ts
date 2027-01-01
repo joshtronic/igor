@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isRecord, parseJson } from '../json/index.ts';
-import { parseGatePlan } from '../project/index.ts';
+import { parseGates } from '../project/index.ts';
 import { configFile } from './config.ts';
 
 export function setGates(
@@ -28,7 +28,7 @@ export function setGates(
     file,
     JSON.stringify({
       ...(isRecord(data) ? data : {}),
-      gates: parseGatePlan(plan, 'test gates'),
+      gates: parseGates(plan, 'test gates'),
     }),
   );
 }
