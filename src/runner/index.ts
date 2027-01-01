@@ -8,6 +8,7 @@ import { withLock } from './lock.ts';
 import { gatesStep, proofStep } from './machine.ts';
 import { prStep } from './pr-step.ts';
 import { isWaiting, runsOf } from './record.ts';
+import { syncReview } from './review-sync.ts';
 import { runStep } from './run-step.ts';
 import { formatProblem, schemaFor } from './schemas.ts';
 import { shipStep } from './ship-step.ts';
@@ -101,6 +102,7 @@ export async function workOnce(deps: RunnerDeps): Promise<Worked | null> {
     );
   for (const { id } of items) {
     noteInterrupted(deps.store, changeWorkflow, id);
+    syncReview(deps, itemState(deps.store, changeWorkflow, id), now);
     const ctx = ctxFor(deps, id, now);
     if (ctx) {
       deps.store.append({
