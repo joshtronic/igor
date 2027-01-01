@@ -27,7 +27,8 @@ test('an item goes from idea to ship, with a pushback on the way', async () => {
   await work(cli, 1);
   expect((await cli.run('show', '1')).out).not.toContain('open pushback');
   await work(cli, 4);
-  expect((await cli.run('approve', '1')).code).toBe(0);
+  expect((await cli.run('approve', '1')).code).toBe(1);
+  expect((await cli.run('merge', '1')).code).toBe(0);
   await work(cli, 1);
   const shown = (await cli.run('show', '1')).out;
   for (const word of [
@@ -45,6 +46,16 @@ test('an item goes from idea to ship, with a pushback on the way', async () => {
   ]) {
     expect(shown).toContain(word);
   }
+});
+
+test('approve cannot authorize merging a reviewed PR', async () => {
+  const cli = await started();
+  specced(cli);
+  await cli.run('go', '1');
+  await work(cli, 5);
+  const ran = await cli.run('approve', '1');
+  expect(ran.code).toBe(1);
+  expect(ran.err).toBe('igor: item #1 is waiting for merge; run igor merge 1');
 });
 
 test('approve on an item that is not waiting on you is refused', async () => {
