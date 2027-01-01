@@ -76,6 +76,12 @@ one PR per repo, together.
 
 `igor help` lists the rest.
 
+## TypeScript style
+
+To reuse Igor's Biome rules, extend `biome.typescript.json` from a pinned
+Igor checkout in your project's `biome.json`. Set `files.includes` locally
+to match your layout. The preset contains only formatting and lint rules.
+
 ## License
 
 GPL-3.0.
