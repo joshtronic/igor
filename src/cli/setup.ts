@@ -18,10 +18,15 @@ async function answer(
 }
 
 async function appId(ctx: Ctx, ask: Ask): Promise<string> {
+  const fresh = !readGithubApp(ctx.env.configDir);
+  const prompt = fresh
+    ? 'GitHub App ID, gh for account, enter for new App: '
+    : 'GitHub App ID (enter to make one): ';
   for (;;) {
-    const id = (
-      await answer(ask, 'GitHub App ID (enter to make one): ')
-    ).trim();
+    const id = (await answer(ask, prompt)).trim();
+    if (fresh && id === 'gh') {
+      return id;
+    }
     if (/^\d+$/.test(id)) {
       return id;
     }
@@ -66,8 +71,23 @@ function savedKey(configDir: string, pem: string): string {
   return file;
 }
 
-async function setupApp(ctx: Ctx, ask: Ask): Promise<void> {
-  const id = await appId(ctx, ask);
+function account(ctx: Ctx, probe: ModelProbe): void {
+  const login = probe.run([
+    'gh',
+    'api',
+    'user',
+    '--jq',
+    '.login',
+  ]);
+  if (login.code !== 0 || !login.out.trim()) {
+    refuse('run gh auth login as the worker, then run igor setup again');
+  }
+  ctx.io.out(
+    `Using gh as ${login.out.trim()}. Git uses its own signing config.`,
+  );
+}
+
+async function setupApp(ctx: Ctx, ask: Ask, id: string): Promise<void> {
   const key = savedKey(ctx.env.configDir, await pastedKey(ctx, ask));
   const check = checkApp({
     id,
@@ -116,7 +136,12 @@ export async function setup(
   const app = readGithubApp(ctx.env.configDir);
   const keep = app && (await answer(ask, `Keep GitHub App ${app.id}? [Y/n] `));
   if (!(app && /^y?$/i.test((keep ?? '').trim()))) {
-    await setupApp(ctx, ask);
+    const id = await appId(ctx, ask);
+    if (id === 'gh') {
+      account(ctx, probe);
+    } else {
+      await setupApp(ctx, ask, id);
+    }
   }
   if (flag) {
     writeMode(ctx.env.configDir, 'server');

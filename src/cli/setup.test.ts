@@ -90,8 +90,8 @@ test('setup takes an App ID and a pasted key, then checks it', async () => {
   const setup = run(`abc\n123\n${pasted}`, app);
   expect(await setup.ran).toBe(0);
   expect(setup.asked.slice(4, 7)).toEqual([
-    'GitHub App ID (enter to make one): ',
-    'GitHub App ID (enter to make one): ',
+    'GitHub App ID, gh for account, enter for new App: ',
+    'GitHub App ID, gh for account, enter for new App: ',
     '(hidden)',
   ]);
   expect(setup.said.at(-2)).toBe(
@@ -173,4 +173,48 @@ test('setup is the one way to add a GitHub App', async () => {
   const ran = await cli.run('github-app', '123', 'app.pem');
   expect(ran.code).toBe(2);
   expect(ran.err).toContain('| setup |');
+});
+
+test('fresh setup checks the gh login without creating an App', async () => {
+  const world = asking([
+    '',
+    '',
+    '',
+    '',
+    'gh',
+  ]);
+  const probe = piWith([]);
+  const run = probe.run;
+  probe.run = (args): ReturnType<typeof run> => {
+    if (args[0] !== 'gh') {
+      return run(args);
+    }
+    expect(args).toEqual([
+      'gh',
+      'api',
+      'user',
+      '--jq',
+      '.login',
+    ]);
+    return {
+      code: 0,
+      out: 'worker\n',
+    };
+  };
+  expect(await setup(world.ctx, probe)).toBe(0);
+  expect(world.said.at(-2)).toBe(
+    'Using gh as worker. Git uses its own signing config.',
+  );
+  expect(readGithubApp(world.configDir)).toBeUndefined();
+});
+
+test('account setup stops without a login', async () => {
+  const world = asking([
+    '',
+    '',
+    '',
+    '',
+    'gh',
+  ]);
+  await expect(setup(world.ctx, piWith([]))).rejects.toThrow('gh auth login');
 });
