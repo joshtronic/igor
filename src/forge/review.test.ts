@@ -72,3 +72,54 @@ test('GitHub review snapshots name failures to read the PR', () => {
     out: 'HTTP 401: bad credentials',
   });
 });
+
+test('a failed review endpoint never yields partial feedback', () => {
+  const gh = fakeGh();
+  const repo = scratchRepo();
+  gh.reply('repo view', '{}');
+  expect(reviewSnapshot(gh.bin, repo, 9)).toMatchObject({
+    ok: false,
+  });
+  gh.reply('repo view', '{"nameWithOwner":"a/b"}');
+  gh.reply('pr view', 'null');
+  expect(reviewSnapshot(gh.bin, repo, 9)).toMatchObject({
+    ok: false,
+  });
+  for (const command of [
+    'pr view',
+    'api repos-a-b-pulls-9-reviews',
+    'api repos-a-b-pulls-9-comments',
+    'api repos-a-b-issues-9-comments',
+  ]) {
+    gh.reply(command, 'denied', 1);
+    expect(reviewSnapshot(gh.bin, repo, 9)).toEqual({
+      ok: false,
+      out: 'denied',
+    });
+    gh.reply(command, command === 'pr view' ? '{}' : '[]');
+  }
+});
+
+test('conversation notes keep links and ignore blank bodies', () => {
+  const gh = fakeGh();
+  gh.reply('repo view', '{"nameWithOwner":"a/b"}');
+  gh.reply('pr view', '{}');
+  gh.reply('api repos-a-b-pulls-9-reviews', '[]');
+  gh.reply('api repos-a-b-pulls-9-comments', '[]');
+  gh.reply(
+    'api repos-a-b-issues-9-comments',
+    '[{},{"id":1,"body":"details","html_url":"https://example.org"}]',
+  );
+  expect(reviewSnapshot(gh.bin, scratchRepo(), 9)).toEqual({
+    changes: [
+      {
+        author: 'reviewer',
+        body: 'details',
+        id: 1,
+        url: 'https://example.org',
+      },
+    ],
+    decision: '',
+    ok: true,
+  });
+});
