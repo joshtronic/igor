@@ -111,7 +111,7 @@ commit, round, CI and evidence in the inbox detail view.
   and advise roles. Inherit machine defaults with project overrides.
   Enforce provider restrictions before sending any project data.
 - [ ] M7.2 Replay public, versioned cases from
-  [igor-benchmarks](https://github.com/joshtronic/igor-benchmarks).
+  [benchmarks](benchmarks/).
   Keep private cases local. Isolate attempts, logs and withheld solutions.
   Compare multiple models under identical task budgets with bounded
   concurrency. Record provider, routing, prompt and harness revisions.
