@@ -127,7 +127,7 @@ export async function supervise(
     }
     await Promise.allSettled(pending);
   });
-  for (;;) {
+  while (true) {
     for (const { name } of store.projects()) {
       const life = lives.get(name) ?? {
         crashes: 0,

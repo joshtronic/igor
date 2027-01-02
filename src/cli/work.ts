@@ -76,7 +76,7 @@ export async function work(ctx: Ctx): Promise<number> {
   const once = ctx.args.includes('--once');
   return await withLock(ctx.env.stateDir, projects, async () => {
     let said = '';
-    for (;;) {
+    while (true) {
       if (isDraining(ctx.env.stateDir)) {
         ctx.io.out('draining: stopped between steps');
         return 0;

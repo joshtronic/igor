@@ -40,7 +40,7 @@ async function chosen(
   known: string[],
 ): Promise<void> {
   const now = readModels(ctx.env.configDir)[role] ?? 'pi default';
-  for (;;) {
+  while (true) {
     const typed = (await ask(`${role} model [${now}]: `))?.trim();
     if (typed === undefined) {
       refuse('setup stopped');

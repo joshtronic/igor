@@ -14,7 +14,7 @@ const newline = 10;
 export async function followLog(path: string, follow: Follow): Promise<void> {
   const render = createRender();
   let offset = 0;
-  for (;;) {
+  while (true) {
     const isLive = follow.isLive();
     const hasLog = existsSync(path);
     const bytes = hasLog ? readFileSync(path) : Buffer.alloc(0);
