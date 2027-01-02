@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
+import { gitOutput } from '../src/git/index.ts';
 import { gateSteps, suiteStep } from './evidence.ts';
 import { isTest, run, testTimeout } from './evidence-run.ts';
-import { runGate } from './hermetic.ts';
+import { emptyHome, hermeticEnv, runGate } from './hermetic.ts';
 
 const importPath = /from '(\.{1,2}\/[^']+)'/g;
 
@@ -78,31 +79,102 @@ export function changedGate(root: string, changed: string[]): number {
   return runGate(root, commitSteps(pkg, relatedTests(changed, tests)));
 }
 
-export function stagedGate(root: string): number {
-  return changedGate(
+function redGate(root: string, file: string, expected: string): number {
+  const failed = runGate(
     root,
-    gitNames(root, [
+    commitSteps(readFileSync(join(root, 'package.json'), 'utf8'), []),
+  );
+  if (failed !== 0) {
+    return failed;
+  }
+  const result = Bun.spawnSync(
+    [
+      'bun',
+      'test',
+      testTimeout,
+      `./${file}`,
+    ],
+    {
+      cwd: root,
+      env: {
+        ...hermeticEnv(emptyHome()),
+        NO_COLOR: '1',
+      },
+    },
+  );
+  const log = result.stderr.toString();
+  if (process.env.NODE_ENV !== 'test') {
+    process.stderr.write(log);
+  }
+  const failures = log.split('\n').filter((line) => line.startsWith('(fail) '));
+  const name = failures[0]?.slice(7).replace(/ \[\d+(?:\.\d+)?(?:ms|s)\]$/, '');
+  return result.exitCode === 1
+    && failures.length === 1
+    && name === expected
+    && /^error: expect\(/m.test(log)
+    && !/Unhandled error|^\s*\d+ error/m.test(log)
+    ? 0
+    : 1;
+}
+
+export function stagedGate(root: string, expected?: string): number {
+  const staged = gitNames(root, [
+    'diff',
+    '--cached',
+    '--name-only',
+  ]);
+  if (expected === undefined) {
+    return changedGate(
+      root,
+      gitNames(root, [
+        'diff',
+        '--cached',
+        '--name-only',
+        '--diff-filter=ACMR',
+      ]),
+    );
+  }
+  const [file] = staged;
+  if (
+    staged.length !== 1
+    || !file?.endsWith('.test.ts')
+    || file.startsWith('checks/fixtures/')
+    || gitNames(root, [
+      'diff',
+      '--name-only',
+    ]).length > 0
+    || gitNames(root, [
       'diff',
       '--cached',
+      '--diff-filter=AM',
       '--name-only',
-      '--diff-filter=ACMR',
-    ]),
-  );
+    ]).length !== 1
+  ) {
+    return 1;
+  }
+  return redGate(root, file, expected);
 }
 
 export function commitGate(root: string, sha: string): number {
-  return changedGate(
-    root,
-    gitNames(root, [
-      'diff-tree',
-      '-r',
-      '--root',
-      '-m',
-      '--first-parent',
-      '--no-commit-id',
-      '--name-only',
-      '--diff-filter=ACMR',
-      sha,
-    ]),
-  );
+  const branch = gitOutput(root, [
+    'diff',
+    '--name-only',
+    '--diff-filter=ACMR',
+    `origin/main...${sha}`,
+  ]);
+  const tip = gitNames(root, [
+    'diff-tree',
+    '-r',
+    '--root',
+    '-m',
+    '--first-parent',
+    '--no-commit-id',
+    '--name-only',
+    '--diff-filter=ACMR',
+    sha,
+  ]);
+  return changedGate(root, [
+    ...tip,
+    ...(branch ?? '').split('\n'),
+  ]);
 }

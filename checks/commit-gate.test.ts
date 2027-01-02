@@ -122,3 +122,60 @@ test('the staged gate runs the tests related to what is staged', async () => {
   git(dir, 'add', '.');
   expect(stagedGate(dir)).toBe(0);
 });
+
+async function redFixture(): Promise<string> {
+  const dir = scratchRepo();
+  const scripts = {
+    check: 'true && bun run test',
+  };
+  await Bun.write(
+    join(dir, 'package.json'),
+    JSON.stringify({
+      scripts,
+    }),
+  );
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-qm', 'build: configure gates');
+  git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  await writeTest(dir, 'expect(1).toBe(2)');
+  return dir;
+}
+
+async function writeTest(dir: string, body: string): Promise<void> {
+  await Bun.write(
+    join(dir, 'limit.test.ts'),
+    "import {expect,test} from 'bun:test';\n"
+      + `test('round up', () => { ${body}; });\n`,
+  );
+  git(dir, 'add', 'limit.test.ts');
+}
+
+test('a named red commit accepts just the expected assertion', async () => {
+  const dir = await redFixture();
+  expect(fixtureGate(dir).code).not.toBe(0);
+  expect(stagedGate(dir, 'round up')).toBe(0);
+  expect(stagedGate(dir, 'another test')).not.toBe(0);
+  await writeTest(dir, 'expect(1).toBe(1)');
+  expect(stagedGate(dir, 'round up')).not.toBe(0);
+  await writeTest(dir, "throw new TypeError('bad setup')");
+  expect(stagedGate(dir, 'round up')).not.toBe(0);
+});
+
+test('red commits refuse mixed and partial changes', async () => {
+  const dir = await redFixture();
+  await Bun.write(join(dir, 'limit.ts'), 'export const limit = 2;');
+  git(dir, 'add', 'limit.ts');
+  expect(stagedGate(dir, 'round up')).not.toBe(0);
+  git(dir, 'restore', '--staged', 'limit.ts');
+  await Bun.write(join(dir, 'limit.test.ts'), '');
+  expect(stagedGate(dir, 'round up')).not.toBe(0);
+});
+
+test('a later commit cannot hide a red test on push', async () => {
+  const dir = await redFixture();
+  git(dir, 'commit', '-qm', 'test: require rounding');
+  await Bun.write(join(dir, 'notes'), 'more');
+  git(dir, 'add', 'notes');
+  git(dir, 'commit', '-qm', 'docs: explain rounding');
+  expect(fixtureGate(dir, 'ref HEAD ref old').out).toContain('(fail) round up');
+});
