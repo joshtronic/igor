@@ -58,6 +58,7 @@
       },
       "complexity": {
         "noUselessRename": "error",
+        "useWhile": "error",
         "noExcessiveLinesPerFunction": {
           "level": "error",
           "options": {

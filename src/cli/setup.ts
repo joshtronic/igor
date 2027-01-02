@@ -18,7 +18,7 @@ async function answer(
 }
 
 async function appId(ctx: Ctx, ask: Ask): Promise<string> {
-  for (;;) {
+  while (true) {
     const id = (
       await answer(ask, 'GitHub App ID (enter to make one): ')
     ).trim();
@@ -37,7 +37,7 @@ async function appId(ctx: Ctx, ask: Ask): Promise<string> {
 async function pastedKey(ctx: Ctx, ask: Ask): Promise<string> {
   ctx.io.out("Paste the App's private key; it ends at its END line.");
   const lines: string[] = [];
-  for (;;) {
+  while (true) {
     const line = await answer(ask, '', true);
     lines.push(line.trim());
     if (/^-----END [A-Z ]*PRIVATE KEY-----$/.test(line.trim())) {

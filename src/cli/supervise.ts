@@ -123,7 +123,7 @@ export async function supervise(
       life.child?.kill();
     }
   });
-  for (;;) {
+  while (true) {
     for (const { name } of store.projects()) {
       const life = lives.get(name) ?? {
         crashes: 0,
