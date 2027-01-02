@@ -58,17 +58,17 @@ test('igor cut in Bash cuts the slice and tells the agent', async () => {
   const done = await heard(world, 'bash', {
     cwd,
     tool_input: {
-      command: 'igor cut "feat: slice one" \'The first slice.\'',
+      command: "igor cut 'The first slice.'",
     },
   });
   expect(done).toEqual({
     code: 2,
-    err: 'Cut slice 1: feat: slice one (item #2).',
+    err: 'Cut slice 1: build: Slice 1 of item #1 (item #2).',
     out: '',
   });
 });
 
-test('an igor cut without a title and summary gets its usage', async () => {
+test('an igor cut without a summary gets its usage', async () => {
   const world = createWorld();
   const done = await heard(world, 'bash', {
     cwd: slicing(world),
@@ -77,7 +77,7 @@ test('an igor cut without a title and summary gets its usage', async () => {
     },
   });
   expect(done.code).toBe(2);
-  expect(done.err).toBe('usage: igor cut "<title>" "<summary>"');
+  expect(done.err).toBe('usage: igor cut "<summary>"');
 });
 
 test('other Bash commands pass through', async () => {

@@ -12,10 +12,9 @@ const warnAt = 300;
 
 const refuseAt = 400;
 
-const cutLine = 'igor cut "<title>" "<summary>"';
+const cutLine = 'igor cut "<summary>"';
 
-const cutCommand =
-  /^\s*igor\s+cut\s+(?:"([^"]*)"|'([^']*)')\s+(?:"([^"]*)"|'([^']*)')\s*$/;
+const cutCommand = /^\s*igor\s+cut\s+(?:"([^"]*)"|'([^']*)')\s*$/;
 
 type Input = {
   command: string;
@@ -156,7 +155,6 @@ function bash(ctx: Ctx, input: Input): number {
       workflow: changeWorkflow,
     },
     match[1] ?? match[2] ?? '',
-    match[3] ?? match[4] ?? '',
   );
   ctx.io.err(done.message);
   return 2;

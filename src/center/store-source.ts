@@ -130,6 +130,9 @@ function starters(
 ): Record<'approve' | 'go', (action: Action) => string> {
   return {
     approve: onItem((id) => {
+      if (itemState(store, workflow, id).step !== 'approve') {
+        return `#${id} is not waiting for spec approval`;
+      }
       const { step } = move(store, workflow, id, 'approve');
       return `#${id} approved; now at ${step}`;
     }),
@@ -138,6 +141,21 @@ function starters(
       return `#${id} started; now at ${step}`;
     }),
   };
+}
+
+function mergeItem(store: Store, workflow: Workflow, id: number): string {
+  const item = itemState(store, workflow, id);
+  if (
+    ![
+      'review',
+      'land',
+    ].includes(item.step)
+    || item.with?.type !== 'operator'
+  ) {
+    return `#${id} at ${item.step} is not waiting to merge`;
+  }
+  const { step } = move(store, workflow, id, 'approve');
+  return `#${id} approved for merge; now at ${step}`;
 }
 
 function handlersFor(
@@ -158,6 +176,7 @@ function handlersFor(
       return open ? open(id) : `#${id} added`;
     },
     help: () => (options.help ? options.help() : keyHelp.join(' · ')),
+    merge: onItem((id) => attempt(() => mergeItem(store, workflow, id))),
     open: (action) =>
       opened(store, workflow, options, 'itemId' in action ? action.itemId : 0),
     push: onItem((id, text) => {

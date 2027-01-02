@@ -6,8 +6,8 @@ check every change (its gates), and present them as your plan.
 ## What to read
 
 README, CI workflows (`.github/workflows`, `.gitlab-ci.yml` and the
-like), Makefile, package manifests and lockfiles, and any AGENTS.md.
-Prefer the commands CI already runs.
+like), Makefile, package manifests and lockfiles. Prefer the commands CI
+already runs. Never use AGENTS.md as a source for gates.
 
 ## The gates
 

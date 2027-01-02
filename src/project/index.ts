@@ -8,7 +8,7 @@ import { isRecord, parseJson } from '../json/index.ts';
 import { configDirOf } from '../machine/index.ts';
 import type { Project, Store } from '../store/index.ts';
 import type { Command, Gates } from './agents.ts';
-import { gatesFrom, readGates } from './agents.ts';
+import { gatesFrom } from './agents.ts';
 import { configGates, placeGates } from './config-gates.ts';
 import type { Origin } from './detect.ts';
 import { originOf } from './detect.ts';
@@ -159,7 +159,7 @@ export function readConfig(
     ...config,
     ...gatesFrom(
       data.gates === undefined
-        ? readGates(repo)
+        ? fail(`${path}: bad gates`)
         : configGates(data.gates, path),
     ),
     ...(home.agentsDir === repo
@@ -225,7 +225,7 @@ export function initProject(
   }
   const where = whereOf(wanted);
   const home = newHomeOf(repo, where);
-  const place = placeGates(home, repo, gates);
+  const place = placeGates(home, gates);
   writeConfig(home.configFile, repo, forgeFor(repo, forge));
   place();
   checkMerge(repo, where.configDir);
@@ -242,12 +242,9 @@ export function initProject(
 export type { Command, GateRole, Gates } from './agents.ts';
 export {
   gateRoles,
-  hasGatesSection,
   isGateRole,
   parseGates,
-  readGates,
 } from './agents.ts';
-export { chosenGates } from './config-gates.ts';
 export type { Origin } from './detect.ts';
 export { groupOf } from './group.ts';
 export type { Where } from './home.ts';

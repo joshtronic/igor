@@ -20,7 +20,6 @@ const branch = 'igor/1-add-a-dark-mode';
 function resolves(req: RunRequest): RunResult {
   writeFileSync(join(req.cwd, 'feature.txt'), 'dark and light\n');
   return ok({
-    commit: 'fix: keep both modes',
     pushbacks: [],
     summary: 'Kept both.',
   })(req);
@@ -96,7 +95,6 @@ test('a build that leaves conflict markers stops the item', async () => {
   mainMoves(world.repo, 'feature.txt', 'light\n');
   await world.work();
   const untouched = ok({
-    commit: 'chore: nothing',
     pushbacks: [],
     summary: 'Did nothing.',
   });

@@ -9,6 +9,30 @@ import { isSignedIn, knownModels } from './pi-models.ts';
 
 export type ModelProbe = Pick<Probe, 'keyProblem' | 'piModels' | 'run'>;
 
+const guidance: Record<Role, string> = {
+  advise: 'OpenRouter model; Igor checks its data routing',
+  build: 'coding model; balance capability and spend',
+  review: 'independent model or provider from the build',
+  session: 'strong reasoning model for discussion',
+};
+
+function providerStatus(run: ModelProbe['run'], models: string[]): string {
+  const providers = new Map<string, string>();
+  for (const model of models) {
+    const [provider] = model.split('/');
+    if (provider && !providers.has(provider)) {
+      providers.set(provider, model);
+    }
+  }
+  const status = [
+    ...providers,
+  ].map(
+    ([provider, model]) =>
+      `${provider} ${isSignedIn(run, model) ? 'signed in' : 'needs login'}`,
+  );
+  return `Pi providers: ${status.join(', ') || 'none found'}`;
+}
+
 async function chosen(
   ctx: Ctx,
   ask: Ask,
@@ -52,6 +76,10 @@ export async function setupModels(
 ): Promise<void> {
   const known =
     knownModels(probe.run) ?? refuse(`${modelFix}, then run igor setup again`);
+  ctx.io.out(providerStatus(probe.run, known));
+  for (const role of roles) {
+    ctx.io.out(`  ${role}: ${guidance[role]}`);
+  }
   for (const role of roles) {
     await chosen(ctx, ask, role, known);
   }

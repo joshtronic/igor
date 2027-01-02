@@ -83,16 +83,60 @@ test('f flips to shelved and finished, and back', () => {
 });
 
 test('a approves an item that waits on the operator', () => {
-  expect(press(start, 'a').action).toEqual({
+  const atApprove = {
+    ...card(1, 'waiting'),
+    step: 'approve',
+  };
+  expect(
+    press(
+      {
+        ...start,
+        cards: [
+          atApprove,
+        ],
+      },
+      'a',
+    ).action,
+  ).toEqual({
     itemId: 1,
     kind: 'approve',
   });
 });
 
 test('a on an item not waiting on the operator says so instead', () => {
-  const result = press(start, '\t', 'a');
+  const atBuild = {
+    ...card(9, 'waiting'),
+    step: 'build',
+  };
+  const result = press(
+    {
+      ...start,
+      cards: [
+        atBuild,
+      ],
+    },
+    'a',
+  );
   expect(result.action).toBeUndefined();
-  expect(result.view.message).toBe("#9 isn't waiting on you");
+  expect(result.view.message).toBe("#9 isn't waiting for approval");
+});
+
+test('m only authorizes a reviewed PR for merge', () => {
+  const atReview = {
+    ...card(3, 'waiting'),
+    step: 'review',
+  };
+  const view = {
+    ...start,
+    cards: [
+      atReview,
+    ],
+  };
+  expect(press(view, 'm').action).toEqual({
+    itemId: 3,
+    kind: 'merge',
+  });
+  expect(press(start, 'm').view.message).toBe("#1 isn't waiting to merge");
 });
 
 test('g starts an item waiting at approve or ready', () => {

@@ -86,7 +86,7 @@ test('a build across repos cannot be cut', async () => {
     {
       cwd: slicing(world),
       tool_input: {
-        command: 'igor cut "feat: one" "The first."',
+        command: 'igor cut "The first."',
       },
     },
     group,

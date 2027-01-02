@@ -226,3 +226,28 @@ test('the supervisor stops once a release asks it to', async () => {
   expect(seen[0]).toBe(1);
   expect(seen.at(-1)).toBe(0);
 });
+
+test('shutdown waits for the final worker exit message', async () => {
+  const store = createStore();
+  const out: string[] = [];
+  const exit = Promise.withResolvers<number>();
+  const ran = supervise(
+    {
+      out: (line): number => out.push(line),
+      sleep: (): Promise<void> => Promise.reject('stop'),
+    },
+    store,
+    () => ({
+      exited: exit.promise,
+      kill: (): void => {
+        setTimeout(() => exit.resolve(0), 10);
+      },
+      streams: [],
+    }),
+  );
+  await expect(ran).rejects.toBe('stop');
+  expect(out).toEqual([
+    '[api] worker stopped (exit 0)',
+  ]);
+  store.close();
+});

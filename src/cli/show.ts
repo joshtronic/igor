@@ -1,6 +1,7 @@
 import type { ItemState } from '../item/index.ts';
 import { childrenOf, itemState, partOf } from '../item/index.ts';
 import { isRecord } from '../json/index.ts';
+import { age, reviewDecision, reviewStartedAt } from '../review/index.ts';
 import type { Event, Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 
@@ -53,6 +54,31 @@ function stopped(item: ItemState): string[] {
       ];
 }
 
+function prLines(store: Store, item: ItemState): string[] {
+  const pr = item.artifacts.pr;
+  if (!isRecord(pr) || typeof pr.url !== 'string') {
+    return [];
+  }
+  const lines = [
+    `GitHub PR: ${pr.url}`,
+  ];
+  if (item.step !== 'review') {
+    return lines;
+  }
+  const decision = reviewDecision(store, item.id);
+  const status =
+    decision === 'APPROVED'
+      ? 'approved'
+      : decision === 'CHANGES_REQUESTED'
+        ? 'changes requested'
+        : 'waiting for review';
+  return [
+    ...lines,
+    `GitHub review: ${status}`,
+    `Waiting: ${age(reviewStartedAt(store, item.id), new Date())}`,
+  ];
+}
+
 function familyLines(
   store: Store,
   workflow: Workflow,
@@ -82,6 +108,7 @@ export function showItem(store: Store, workflow: Workflow, id: number): string {
           `after #${item.after}`,
         ]),
     ...familyLines(store, workflow, item),
+    ...prLines(store, item),
     ...stopped(item),
     ...(item.stuck
       ? [

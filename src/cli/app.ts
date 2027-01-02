@@ -36,6 +36,7 @@ import { startWorker, workerPid } from './background.ts';
 import { detachWorker } from './detach.ts';
 import { follow, itemFolder } from './folder.ts';
 import { offerRegister } from './register.ts';
+import { reviewFromSidebar } from './review-sidebar.ts';
 import { quoted, selfCommand } from './self.ts';
 import type { Place } from './status.ts';
 import { statusBar, watchWindow } from './status.ts';
@@ -86,6 +87,12 @@ function openInWindow(store: Store, itemId: number): string {
 }
 
 function openFromSidebar(store: Store, itemId: number): string {
+  const item = itemState(store, workflow, itemId);
+  if (item.step === 'review') {
+    return reviewFromSidebar(store, itemId, igor, tmux, () =>
+      openInWindow(store, itemId),
+    );
+  }
   if (liveWindow(tmux, sessionName, itemId)) {
     return openInWindow(store, itemId);
   }

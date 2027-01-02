@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { agentsLimit, parseGates } from './agents.ts';
+import { parseGates } from './agents.ts';
 
 const fence = '```';
 
@@ -79,8 +79,8 @@ test('parseGates refuses an empty command', () => {
   expect(refusal(doc('tests:'))).toContain('bad gate line: tests:');
 });
 
-test('parseGates reads a long file; its length is only a warning', () => {
-  const long = `${doc('lint: x')}${'\n'.repeat(agentsLimit)}`;
+test('parseGates reads a long file', () => {
+  const long = `${doc('lint: x')}${'\n'.repeat(200)}`;
   expect(parseGates(long, 'AGENTS.md')).toEqual({
     lint: 'x',
   });

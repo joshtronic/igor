@@ -2,12 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { IgorError } from '../errors/index.ts';
 import { isRecord, parseJson } from '../json/index.ts';
 import type { Gates } from './agents.ts';
-import {
-  checkedGate,
-  hasGatesSection,
-  isGateRole,
-  readGates,
-} from './agents.ts';
+import { checkedGate, isGateRole } from './agents.ts';
 import type { Home } from './home.ts';
 
 export const noTestsGate =
@@ -46,18 +41,7 @@ export function storedGates(file: string): Gates | undefined {
   return data.gates === undefined ? undefined : configGates(data.gates, file);
 }
 
-export function chosenGates(home: Home, repo: string, gates: Gates): Gates {
-  if (Object.keys(gates).length > 0) {
-    return gates;
-  }
-  const seed = [
-    home.agentsDir,
-    repo,
-  ].find((dir) => hasGatesSection(dir));
-  return seed === undefined ? {} : readGates(seed);
-}
-
-export function placeGates(home: Home, repo: string, gates: Gates): () => void {
+export function placeGates(home: Home, gates: Gates): () => void {
   const stored = storedGates(home.configFile);
   if (stored !== undefined) {
     if (Object.keys(gates).length > 0) {
@@ -68,8 +52,7 @@ export function placeGates(home: Home, repo: string, gates: Gates): () => void {
     }
     return () => undefined;
   }
-  const chosen = chosenGates(home, repo, gates);
-  if (chosen.tests === undefined) {
+  if (gates.tests === undefined) {
     throw new IgorError('project', noTestsGate);
   }
   return () => {
@@ -78,7 +61,7 @@ export function placeGates(home: Home, repo: string, gates: Gates): () => void {
       `${JSON.stringify(
         {
           ...configData(home.configFile),
-          gates: chosen,
+          gates,
         },
         null,
         2,

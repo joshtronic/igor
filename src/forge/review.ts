@@ -161,7 +161,7 @@ function reviewInfo(
     'view',
     String(number),
     '--json',
-    'reviewDecision',
+    'reviewDecision,headRefOid',
   ]);
   if (!head.ok) {
     return {
@@ -177,6 +177,31 @@ function reviewInfo(
     : {
         out: 'gh pr view returned no pull request',
       };
+}
+
+function decisionFor(info: Record<string, unknown>, reviews: unknown): string {
+  if (info.reviewDecision || !info.headRefOid) {
+    return String(info.reviewDecision ?? '');
+  }
+  const requests = new Set<string>();
+  for (const review of rows(reviews)) {
+    if (review.commit_id !== info.headRefOid || !isRecord(review.user)) {
+      continue;
+    }
+    const author = String(review.user.login);
+    if (review.state === 'CHANGES_REQUESTED') {
+      requests.add(author);
+    }
+    if (
+      [
+        'APPROVED',
+        'DISMISSED',
+      ].includes(String(review.state))
+    ) {
+      requests.delete(author);
+    }
+  }
+  return requests.size ? 'CHANGES_REQUESTED' : '';
 }
 
 export function reviewSnapshot(
@@ -220,7 +245,7 @@ export function reviewSnapshot(
   }
   return {
     changes: changesFor(reviews, comments, conversation),
-    decision: String(info.reviewDecision ?? ''),
+    decision: decisionFor(info, reviews),
     ok: true,
   };
 }

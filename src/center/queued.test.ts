@@ -53,7 +53,6 @@ test('an item the build sent back says it proposes a new spec', () => {
   scratch.store().append({
     data: {
       artifact: {
-        commit: 'feat: start',
         pushbacks: [],
         spec: {
           goal: 'something else',

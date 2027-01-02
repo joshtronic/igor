@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { IgorError } from '../errors/index.ts';
 
 export const gateRoles = [
@@ -19,8 +17,6 @@ export type Command = {
   cmd: string[];
   name: string;
 };
-
-export const agentsLimit = 200;
 
 const heading = '## Gates';
 
@@ -114,26 +110,6 @@ export function parseGates(text: string, path: string): Gates {
     gates[role] = checkedGate(role, command, fail);
   }
   return gates;
-}
-
-export function agentsFile(repo: string): string {
-  return join(repo, 'AGENTS.md');
-}
-
-export function hasGatesSection(repo: string): boolean {
-  const path = agentsFile(repo);
-  return (
-    existsSync(path)
-    && sectionBounds(readFileSync(path, 'utf8').split('\n')) !== undefined
-  );
-}
-
-export function readGates(repo: string): Gates {
-  const path = agentsFile(repo);
-  if (!existsSync(path)) {
-    throw new IgorError('project', `${path}: no AGENTS.md; run igor init`);
-  }
-  return parseGates(readFileSync(path, 'utf8'), path);
 }
 
 const notGates: GateRole[] = [

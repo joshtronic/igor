@@ -57,7 +57,6 @@ test('a trim that changes nothing is done without a PR', async () => {
   const world = createWorld();
   const id = atTrim(world);
   const quiet = ok({
-    commit: 'refactor: trim the feature',
     pushbacks: [],
     summary: 'Nothing to trim.',
   });
@@ -66,9 +65,10 @@ test('a trim that changes nothing is done without a PR', async () => {
   expect(existsSync(join(world.stateDir, 'worktrees', String(id)))).toBe(false);
 });
 
-test('a trim graded A ships to the feature without your review', async () => {
+test('a trim graded A waits for human review', async () => {
   const world = createWorld();
   const id = atTrim(world);
   await workTimes(world, builds, 6);
-  expect(runsOf(world.store, id, 'pr').at(-1)?.outcome).toBe('approved');
+  expect(runsOf(world.store, id, 'pr').at(-1)?.outcome).toBe('success');
+  expect(itemState(world.store, workflow, id).step).toBe('review');
 });

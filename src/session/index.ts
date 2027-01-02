@@ -86,7 +86,7 @@ function promptFor(deps: SessionDeps, item: ItemState, base: string): string[] {
   }
   return isNeedingYou(item)
     ? [
-        needsYouPrompt(item, base),
+        needsYouPrompt(item, base, deps.store),
       ]
     : [];
 }
@@ -104,7 +104,7 @@ function opening(deps: SessionDeps, item: ItemState, base: string): Opening {
       name,
       id: known,
       isNew: false,
-      prompt: [],
+      prompt: item.step === 'review' ? promptFor(deps, item, base) : [],
       ...plans,
     };
   }
