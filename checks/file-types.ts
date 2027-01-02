@@ -31,6 +31,8 @@ const scripts = [
 const markdown = [
   'AGENTS.md',
   'README.md',
+  'TODO.md',
+  'docs/workflow.md',
   'src/briefs/build.md',
   'src/briefs/onboard.md',
   'src/briefs/review.md',
