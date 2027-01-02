@@ -6,9 +6,15 @@
   "files": {
     "includes": [
       "src/**",
+      "skills/**",
       "checks/**",
       "*.json",
       "!**/checks/fixtures"
     ]
+  },
+  "markdown": {
+    "parser": {
+      "frontmatter": true
+    }
   }
 }
