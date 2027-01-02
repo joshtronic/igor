@@ -26,6 +26,22 @@ function proxyEnv(port: number): string {
     .join(' ');
 }
 
+function commandEnv(fence: Fence): string[] {
+  const path = (process.env.PATH ?? '/usr/bin:/bin')
+    .split(':')
+    .filter((entry) => entry.startsWith('/'))
+    .join(':');
+  return [
+    '/usr/bin/env -i',
+    `PATH=${quoted(path)}`,
+    `HOME=${quoted(fence.temp)}`,
+    `TMPDIR=${quoted(fence.temp)}`,
+    'GIT_TERMINAL_PROMPT=0',
+    'LANG=C',
+    proxyEnv(fence.port),
+  ];
+}
+
 export function seatbeltProfile(fence: Fence): string {
   return [
     '(version 1)',
@@ -45,9 +61,7 @@ export function seatbeltProfile(fence: Fence): string {
 
 export function seatbeltCommand(fence: Fence, command: string): string {
   return [
-    'env',
-    `TMPDIR=${quoted(fence.temp)}`,
-    proxyEnv(fence.port),
+    ...commandEnv(fence),
     'sandbox-exec',
     '-p',
     quoted(seatbeltProfile(fence)),
@@ -75,9 +89,7 @@ export function bwrapCommand(fence: Fence, command: string): string {
   return [
     'command -v bwrap >/dev/null ||',
     `{ echo ${quoted(needsBwrap)} >&2; exit 127; };`,
-    'env',
-    `TMPDIR=${quoted(fence.temp)}`,
-    proxyEnv(fence.port),
+    ...commandEnv(fence),
     'bwrap',
     '--ro-bind / /',
     '--dev /dev',
