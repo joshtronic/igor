@@ -1,5 +1,11 @@
 import { afterEach, expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -185,4 +191,36 @@ test('the fence also lets the run write its other worktrees', async () => {
   expect(fencedCommand('linux', fence, 'true')).toContain(
     `--bind '${other}' '${other}'`,
   );
+});
+
+test('both platforms start commands with a minimal environment', async () => {
+  const fence = await fenceFor([]);
+  for (const platform of [
+    'darwin',
+    'linux',
+  ]) {
+    const command = fencedCommand(platform, fence, 'true');
+    expect(command).toContain('/usr/bin/env -i ');
+    expect(command).toContain(`HOME=${quoted(fence.temp)}`);
+    expect(command).toContain('GIT_TERMINAL_PROMPT=0');
+  }
+});
+
+test.skipIf(!fenced)('fenced children lose ambient credentials', async () => {
+  const fence = await fenceFor([]);
+  const startup = join(fence.cwd, 'startup');
+  writeFileSync(startup, 'echo inherited; exit 13');
+  const probe = [
+    'test "$HOME" = "$TMPDIR" || exit 10',
+    'test -z "$SSH_AUTH_SOCK$GH_TOKEN$OPENAI_API_KEY" || exit 11',
+    'test -z "$BASH_ENV$GIT_CONFIG_GLOBAL" || exit 12',
+    'command -v git >/dev/null || exit 14',
+    '/bin/bash -c \'test -z "$GH_TOKEN"\'',
+  ].join('; ');
+  const prefix = [
+    'export GH_TOKEN=fake OPENAI_API_KEY=fake SSH_AUTH_SOCK=fake',
+    `export BASH_ENV=${quoted(startup)} GIT_CONFIG_GLOBAL=fake`,
+  ].join('; ');
+  const command = fencedCommand(process.platform, fence, probe);
+  expect(await ran(`${prefix}; ${command}`, fence.cwd)).toBe('exit 0');
 });
