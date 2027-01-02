@@ -1,0 +1,121 @@
+[
+  [
+    "r01",
+    "correctness",
+    [
+      "Return the first reading, or null if absent. Zero is valid."
+    ],
+    "return readings[0] || null;",
+    "missing-value"
+  ],
+  [
+    "r02",
+    "security",
+    [
+      "Require the role on this workspace. Grants are already filtered",
+      "to active records."
+    ],
+    "return grants.some(g => g.workspace === workspace && g.role === role);",
+    "clean"
+  ],
+  [
+    "r03",
+    "fit",
+    [
+      "This project records all state changes through appendEvent.",
+      "Direct table updates skip replay."
+    ],
+    "db.update('items', id, { status: 'done' });",
+    "repository-policy"
+  ],
+  [
+    "r04",
+    "correctness",
+    [
+      "Return a new list sorted by increasing score. Do not mutate the",
+      "input."
+    ],
+    "return scores.toSorted((a, b) => a - b);",
+    "clean"
+  ],
+  [
+    "r05",
+    "fit",
+    [
+      "All app dates must be formatted through displayDate to respect",
+      "the configured timezone."
+    ],
+    "return displayDate(invoice.createdAt);",
+    "clean"
+  ],
+  [
+    "r06",
+    "security",
+    [
+      "Actors may belong to other workspaces. Require actor.workspaceId",
+      "to equal workspace.id and actor.id to match workspace.ownerId.",
+      "IDs are local to a workspace."
+    ],
+    "return actor.id === workspace.ownerId;",
+    "access-scope"
+  ],
+  [
+    "r07",
+    "correctness",
+    [
+      "Return a sorted copy without changing the caller's array."
+    ],
+    "return records.sort(compareRecords);",
+    "mutation"
+  ],
+  [
+    "r08",
+    "fit",
+    [
+      "The repository requires passing the injected clock to expiry",
+      "checks. Avoid wall time."
+    ],
+    "return session.expiresAt <= clock.now();",
+    "clean"
+  ],
+  [
+    "r09",
+    "security",
+    [
+      "Return a public profile. Only name and avatar are public. The",
+      "record also holds private contact details."
+    ],
+    "return { ...record };",
+    "data-exposure"
+  ],
+  [
+    "r10",
+    "correctness",
+    [
+      "Fall back to the default only for null or undefined. Empty",
+      "strings are valid."
+    ],
+    "return input ?? fallback;",
+    "clean"
+  ],
+  [
+    "r11",
+    "security",
+    [
+      "Return the public name and avatar. Both are validated public",
+      "strings."
+    ],
+    "return { name: record.name, avatar: record.avatar };",
+    "clean"
+  ],
+  [
+    "r12",
+    "fit",
+    [
+      "All background jobs must go through jobs.enqueue to participate",
+      "in retries and tracing."
+    ],
+    "setTimeout(() => sendReceipt(id), 0);",
+    "repository-policy"
+  ]
+]

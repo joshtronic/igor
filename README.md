@@ -93,6 +93,20 @@ Run `bun install --frozen-lockfile`, then `bun run check`. See the
 [delivery checklist](TODO.md) and [personal workflow](docs/workflow.md)
 for implementation status and design decisions.
 
+### Reviewer benchmarks
+
+Run `bun benchmarks/review/grade.ts` to print the prompt. Give each model
+only that prompt in a fresh session without tools. Save its raw JSON
+outside the repository. Grade one or more responses locally with
+`bun benchmarks/review/grade.ts /tmp/a.json /tmp/b.json`.
+
+The 12 public cases measure classification against explicit contracts.
+Each lens has two defects and two clean controls. Always answering clean
+scores 6/12. Reports separate missed defects, false alarms and wrong
+categories. Record invalid outputs separately and keep retries distinct.
+Record the Git revision, model, provider, settings, cost and duration.
+Keep the answer key, credentials and private logs out of model context.
+
 ## License
 
 GPL-3.0.
