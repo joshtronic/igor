@@ -66,6 +66,12 @@ Project configuration lives on the operator's machine.
 Init can group repos into one project; a change across them ships as
 one PR per repo, together.
 
+## TypeScript style
+
+To reuse these rules, copy `biome.typescript.json` into your project and
+extend the local copy from `biome.json`. Set `files.includes` to match
+your layout. The preset contains only formatting and lint rules.
+
 ## Usage
 
 - `igor`: the board, in tmux, with the worker.
