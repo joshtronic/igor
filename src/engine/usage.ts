@@ -45,3 +45,7 @@ export function resetAt(message: string): string | undefined {
   const date = new Date(at);
   return date.getTime() > now ? date.toISOString() : undefined;
 }
+
+export function isUsageLimit(message: string): boolean {
+  return /^429\b|rate limit|usage limit|quota/i.test(message);
+}

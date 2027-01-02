@@ -102,7 +102,7 @@ test('a session that writes no markdown settles nothing', async () => {
 });
 
 test('a session past shaping leaves the item where it is', async () => {
-  const setup = createSetup(writesPlan);
+  const setup = createSetup(`[ -z "$IGOR_PLANS" ] || ${writesPlan}`);
   await open(setup);
   const said = await open(setup);
   expect(said).toBe(`#${setup.itemId} session closed; still at approve`);
