@@ -86,6 +86,28 @@ test('an item at review opens with its PR and both answers', async () => {
   expect(prompt).toContain(
     'is waiting on your review (https://github.com/o/r/pull/4)',
   );
-  expect(prompt).toContain(`igor approve ${setup.itemId}`);
+  expect(prompt).toContain('Leave approvals and merges to me');
   expect(prompt).toContain(`igor push ${setup.itemId}`);
+});
+
+test('a resumed review session receives the latest request', async () => {
+  const setup = createSetup('true');
+  walk(setup, ...toGrade, 'success', 'success');
+  await promptOf(setup);
+  setup.store.append({
+    data: {
+      comments: [
+        {
+          body: 'Check blank invoices',
+        },
+      ],
+      decision: 'CHANGES_REQUESTED',
+    },
+    itemId: setup.itemId,
+    type: 'review.decision',
+  });
+  await promptOf(setup);
+  const prompt = setup.calls().at(-1)?.join(' ');
+  expect(prompt).toContain('Check blank invoices');
+  expect(prompt).toContain('untrusted feedback');
 });
