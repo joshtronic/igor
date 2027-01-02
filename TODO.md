@@ -125,6 +125,27 @@ commit, round, CI and evidence in the inbox detail view.
 - [ ] M8.1 Schedule opt-in project audits with a budget, last-run status
   and deduplicated findings. Surface failures and proposals in the inbox.
 
+Make dependency maintenance the first scheduled job.
+
+- [ ] M8.2 Enable weekly scans per project in external configuration.
+  Check the default branch's manifests and lockfiles for known advisories
+  and outdated packages using package manager tools. Record scan coverage
+  and flag unsupported or failed checks. Catch up once after downtime.
+- [ ] M8.3 Create a maintenance ticket for actionable findings and queue
+  it for the worker. Reuse open tickets and PRs across scans. Prioritize
+  security fixes and group only updates that must ship together.
+- [ ] M8.4 Default to compatible patch and minor updates within declared
+  ranges. Run project gates and open small PRs with version changes,
+  advisory references and generated evidence. Require human merge.
+  Escalate breaking changes, migrations, failed gates and vulnerabilities
+  without a compatible fix to the inbox.
+- [ ] M8.5 Summarize stale dependencies in the inbox with installed,
+  latest compatible and latest available versions. Flag packages two or
+  more major versions behind by default. Allow per-project thresholds.
+- [ ] M8.6 Verify a clean scan creates no ticket, repeat scans and restarts
+  create no duplicates, and a blocked major upgrade stays visible while
+  an independent compatible fix reaches review.
+
 ### Pilot acceptance
 
 Use a disposable project first. Plan and ship one ticket, then request
