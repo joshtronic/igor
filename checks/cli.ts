@@ -108,7 +108,7 @@ async function run(): Promise<Report> {
     case 'gate':
       return exited(
         arg === '--staged'
-          ? stagedGate(root)
+          ? stagedGate(root, process.env.IGOR_RED_TEST)
           : runGate(root, gateSteps(await packageJson())),
       );
     case 'pre-push':

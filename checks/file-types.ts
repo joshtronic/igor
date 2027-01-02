@@ -29,6 +29,7 @@ const scripts = [
 ];
 
 const markdown = [
+  'docs/test-first.md',
   'AGENTS.md',
   'README.md',
   'src/briefs/build.md',
