@@ -72,6 +72,15 @@ To reuse these rules, copy `biome.typescript.json` into your project and
 extend the local copy from `biome.json`. Set `files.includes` to match
 your layout. The preset contains only formatting and lint rules.
 
+## Reviewing a local edit
+
+In chat, send a clean tracked file with `/source path/to/file`. Ask for
+the complete replacement as one fenced code block with no other prose.
+Run `/apply` to inspect the diff for the last shared file. Confirm to
+change the working copy. Nothing is staged or committed. Igor refuses
+local edits, staged changes and changes made while the diff was open.
+Use LF text files up to 64 KiB. Re-share the file after restarting.
+
 ## Usage
 
 - `igor`: the board, in tmux, with the worker.
