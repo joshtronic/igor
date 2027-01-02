@@ -42,6 +42,7 @@ type Life = {
   retryAt: number;
   startedAt: number;
   child?: Child;
+  watching?: Promise<void>;
 };
 
 export function backoffMs(crashes: number): number {
@@ -117,11 +118,14 @@ export async function supervise(
   if (crashFile) {
     writeFileSync(crashFile, '{}\n');
   }
-  using stop = new DisposableStack();
-  stop.defer(() => {
+  await using stop = new AsyncDisposableStack();
+  stop.defer(async () => {
+    const pending = [];
     for (const life of lives.values()) {
       life.child?.kill();
+      pending.push(life.watching);
     }
+    await Promise.allSettled(pending);
   });
   for (;;) {
     for (const { name } of store.projects()) {
@@ -134,7 +138,7 @@ export async function supervise(
       if (!(life.child || isDraining()) && clock() >= life.retryAt) {
         life.child = start(name);
         life.startedAt = clock();
-        void watch(io, name, life, {
+        life.watching = watch(io, name, life, {
           clock,
           crashFile,
           isDraining,
