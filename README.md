@@ -10,8 +10,7 @@
   and Node 22.19+. On Linux, bubblewrap.
 - A model provider [pi](https://pi.dev) can sign in to, and an
   OpenRouter key with a spending limit for the `advise` role.
-- A GitHub App's ID and private key. On a server, keep the key on the
-  machine you browse from; setup has you paste it.
+- A dedicated GitHub account or a GitHub App ID and private key.
 
 The installer adds Bun and pi when they're missing.
 
@@ -37,9 +36,15 @@ On your own machine, `igor upgrade` upgrades and goes back if
 ## Setup
 
 The first install runs `igor setup`. It asks for a model for each role
-(build, review, session, advise) and for the GitHub App, and checks
-both. With no App yet, it links to GitHub's form with the access
-filled in. `igor doctor` checks the rest and prints each fix.
+(build, review, session, advise). On a fresh installation, enter
+`gh` at the GitHub prompt to use the account signed in through
+`gh auth login`. Check the login Igor prints. Configure Git identity
+and signing separately under the same Linux user. Verify a signed
+pilot commit on GitHub before dispatching real work.
+
+For an App, enter its ID or press Enter for the creation link.
+Setup checks its permissions and installations. Run `igor doctor`
+to check the environment.
 
 `advise` must use OpenRouter's US-only endpoint with zero data
 retention. Doctor prints the `models.json` to add; Igor never writes
