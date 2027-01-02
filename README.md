@@ -19,7 +19,11 @@ session model. If you use Pi defaults, start fresh when changing providers.
 
 Chat uses the bundled planning skill. Model tools and automatic
 project instructions are disabled.
-Supply the context you want to discuss.
+With the bundled source extension, type `/source src/index.ts` to send
+one text file from HEAD to your model. Check it for secrets first.
+Only regular files up to 64 KiB are accepted. Local edits stay private.
+The bundled retry extension continues the conversation after a usage
+limit while the session stays open. New input cancels the pending retry.
 Bare `igor` still opens the dashboard.
 
 ## Prerequisites

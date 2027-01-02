@@ -6,6 +6,7 @@ import { gitOutput } from '../git/index.ts';
 import { configDirOf, readModels } from '../machine/index.ts';
 import { interactivePi, plansEnv } from '../session/index.ts';
 import { stateDir } from './app.ts';
+import { chatExtensions } from './chat-extensions.ts';
 
 function history(cwd: string, mode?: string): string[] {
   if (mode === '--temporary') {
@@ -34,6 +35,15 @@ function history(cwd: string, mode?: string): string[] {
   return flags;
 }
 
+function checkout(): string {
+  const here = process.cwd();
+  const root = gitOutput(here, [
+    'rev-parse',
+    '--show-toplevel',
+  ])?.replace(/\n$/, '');
+  return realpathSync(root || here);
+}
+
 export async function chat(...args: string[]): Promise<number> {
   const [mode] = args;
   if (
@@ -50,12 +60,7 @@ export async function chat(...args: string[]): Promise<number> {
     );
     return 1;
   }
-  const here = process.cwd();
-  const root = gitOutput(here, [
-    'rev-parse',
-    '--show-toplevel',
-  ])?.replace(/\n$/, '');
-  const cwd = realpathSync(root || here);
+  const cwd = checkout();
   return await interactivePi(
     {
       piBin,
@@ -67,6 +72,7 @@ export async function chat(...args: string[]): Promise<number> {
       ...history(cwd, mode),
       '--no-approve',
       '--no-extensions',
+      ...chatExtensions(join(import.meta.dir, '../engine')),
       '--no-mcp',
       '--no-skills',
       '--no-prompt-templates',
