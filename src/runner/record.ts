@@ -160,7 +160,8 @@ export function recorded(ctx: Ctx, note: RunNote): Worked {
 function waitFor(ctx: Ctx, ran: RunResult): number | undefined {
   if (ran.result === 'usage_limit') {
     const at = ran.retryAt ? Date.parse(ran.retryAt) : Number.NaN;
-    return Number.isNaN(at) ? ctx.now.getTime() + 60 * minute : at;
+    const now = ctx.now.getTime();
+    return at > now ? at : now + 15 * minute;
   }
   const waits = outageWaits[outagesInRow(ctx.deps.store, ctx.item)];
   return ran.result === 'api_unavailable' && waits !== undefined

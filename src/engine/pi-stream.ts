@@ -2,6 +2,7 @@ import { isRecord } from '../json/index.ts';
 import type { Outcome, RunResult } from './index.ts';
 import type { Note } from './stream.ts';
 import { streamEvents } from './stream.ts';
+import { resetAt } from './usage.ts';
 
 type Parsed = Omit<RunResult, 'log'>;
 
@@ -61,17 +62,6 @@ function errorOutcome(message: string): Outcome {
   return /^5\d\d\b|overloaded|unavailable/i.test(message)
     ? 'api_unavailable'
     : 'crash';
-}
-
-function resetAt(message: string): string | undefined {
-  const found = /resets in (?:(\d+)d)? ?(?:(\d+)h)? ?(?:(\d+)m)?/i.exec(
-    message,
-  );
-  const [days = 0, hours = 0, minutes = 0] = (found ?? [])
-    .slice(1)
-    .map((part) => Number(part ?? 0));
-  const ms = ((days * 24 + hours) * 60 + minutes) * 60_000;
-  return ms > 0 ? new Date(Date.now() + ms).toISOString() : undefined;
 }
 
 export function parsePiStream(

@@ -50,6 +50,12 @@ to check the environment.
 retention. Doctor prints the `models.json` to add; Igor never writes
 it.
 
+When a provider reports a usage limit, the worker records the next
+attempt on the ticket. It uses a future reset timestamp or relative
+delay when available. Without a reliable time it retries after 15 minutes.
+Keep the worker running for automatic recovery. A one-shot invocation
+does not stay alive to retry.
+
 ## Projects
 
 ```sh
