@@ -37,7 +37,6 @@ function writes(answer: string): ReturnType<typeof fakeEngine> {
       writeFileSync(join(req.cwd, 'answer.txt'), answer);
       return {
         artifact: {
-          commit: 'feat: answer',
           pushbacks: [],
           summary: 'Answered.',
         },

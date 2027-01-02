@@ -98,7 +98,6 @@ test('a build that ends after the item is abandoned is dropped', async () => {
     build: (req) => {
       abandon(world, 'changed my mind');
       return ok({
-        commit: 'feat: add a dark mode toggle',
         pushbacks: [],
         summary: 'Added the toggle.',
       })(req);

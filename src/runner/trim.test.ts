@@ -57,7 +57,6 @@ test('a trim that changes nothing is done without a PR', async () => {
   const world = createWorld();
   const id = atTrim(world);
   const quiet = ok({
-    commit: 'refactor: trim the feature',
     pushbacks: [],
     summary: 'Nothing to trim.',
   });

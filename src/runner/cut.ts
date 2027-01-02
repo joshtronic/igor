@@ -45,7 +45,22 @@ function unready(cwd: string): Cut | undefined {
   return rules.length > 0 ? refused(rulesRefusal(rules)) : undefined;
 }
 
-export function cutSlice(deps: CutDeps, title: string, summary: string): Cut {
+function nextSlice(deps: CutDeps): {
+  base: string;
+  number: number;
+} {
+  const slices = childrenOf(deps.store, deps.workflow, deps.parent).filter(
+    (c) => c.family?.slice !== null,
+  );
+  return {
+    base:
+      slices.at(-1)?.family?.branch
+      ?? featureBranchOf(itemState(deps.store, deps.workflow, deps.parent)),
+    number: slices.length + 1,
+  };
+}
+
+export function cutSlice(deps: CutDeps, summary: string): Cut {
   const blocked = unready(deps.cwd);
   if (blocked) {
     return blocked;
@@ -62,6 +77,9 @@ export function cutSlice(deps: CutDeps, title: string, summary: string): Cut {
       return refused(`Couldn't push ${feature}:\n${pushed.out}`);
     }
   }
+  const slice = nextSlice(deps);
+  const sliceNumber = slice.number;
+  const title = `build: Slice ${sliceNumber} of item #${deps.parent}`;
   const committed = commitWork(deps.cwd, title);
   if (!committed.ok) {
     return refused(
@@ -72,17 +90,13 @@ export function cutSlice(deps: CutDeps, title: string, summary: string): Cut {
       ].join('\n'),
     );
   }
-  const slices = childrenOf(deps.store, deps.workflow, deps.parent).filter(
-    (c) => c.family?.slice !== null,
-  );
-  const sliceNumber = slices.length + 1;
   const branch = `${branchOf(parent)}-${sliceNumber}`;
   branchAt(deps.cwd, branch);
   const id = createChild(deps.store, deps.workflow, {
     branch,
     summary,
     title,
-    base: slices.at(-1)?.family?.branch ?? feature,
+    base: slice.base,
     merges: [],
     parent: deps.parent,
     slice: sliceNumber,

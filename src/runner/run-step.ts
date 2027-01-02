@@ -132,7 +132,7 @@ function committed(
   if (rules.length > 0) {
     return hookFailed(ctx, ran, rulesRefusal(rules));
   }
-  const message = isRecord(ran.artifact) ? String(ran.artifact.commit) : '';
+  const message = `build: Complete item #${ctx.item.id}`;
   const commit = commitWork(cwd, message);
   if (!commit.ok) {
     return hookFailed(ctx, ran, commit.out);

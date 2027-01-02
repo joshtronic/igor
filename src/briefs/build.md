@@ -19,11 +19,10 @@ it as a series of slices instead, cutting each one as you finish it.
    its own and builds on the slices before it.
 2. Write its tests first and run them: they should fail. Implement
    until they and the project's existing tests pass.
-3. Cut it: run `igor cut "<title>" "<summary>"`. The title is the
-   slice's commit message, following the repo's conventions; the
-   summary says in a few plain sentences what the slice does. Igor
-   commits the slice, and the repo's commit hooks must pass. If they
-   refuse, you get their output: fix it and cut again.
+3. Cut it: run `igor cut "<summary>"`. Igor chooses the commit message
+   deterministically. The summary says in a few plain sentences what
+   the slice does. The repo's commit hooks must pass. If they refuse,
+   you get their output: fix it and cut again.
 
 Igor tells you when your uncut work passes 300 lines, and refuses edits
 past 400 until you cut. Work you leave uncut after a cut becomes the
@@ -42,10 +41,6 @@ For every one:
 
 Return a build with these fields:
 
-- commit: the commit message for your work. Follow the repo's own
-  conventions: read its AGENTS.md or CONTRIBUTING file, its commit-msg
-  hook, and `git log` for recent messages. Igor commits with exactly
-  this message, and the repo's hooks check it.
 - summary: at most a few sentences, in plain words, on what you did.
   Igor shows it labelled as your own words, after the facts it gathered.
 - pushbacks: one entry per open pushback you addressed, with its id,

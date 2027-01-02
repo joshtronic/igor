@@ -56,7 +56,6 @@ export function cutRest(
       store: ctx.deps.store,
       workflow: ctx.workflow,
     },
-    String(artifact.commit ?? ''),
     String(artifact.summary ?? ''),
   );
   return done.ok || done.message.startsWith('Nothing')
