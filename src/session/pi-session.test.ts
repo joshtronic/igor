@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { extensionPath } from '../engine/index.ts';
@@ -111,4 +111,11 @@ test('a session on openrouter needs the routing first', () => {
   } else {
     process.env.PI_CODING_AGENT_DIR = was;
   }
+});
+
+test('temporary Pi settings disappear even on a nonzero exit', async () => {
+  const setup = createSetup('echo "$IGOR_PI_SETTINGS" > settings-path; exit 7');
+  await openPi(setup);
+  const path = join(worktreeOf(setup), 'settings-path');
+  expect(existsSync(readFileSync(path, 'utf8').trim())).toBe(false);
 });
