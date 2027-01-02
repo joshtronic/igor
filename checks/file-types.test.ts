@@ -39,3 +39,19 @@ test('file-types allows the install script and no other shell', async () => {
     'src/run.sh .sh files are not allowed; the types are in file-types.ts',
   ]);
 });
+
+test('workflow docs and reviewed skills have explicit paths', async () => {
+  const dir = scratchRepo();
+  await stage(dir, {
+    'docs/workflow.md': 'workflow',
+    'skills/plan/run.ts': 'unexpected',
+    'skills/plan/SKILL.md': 'plan',
+    'skills/unknown/SKILL.md': 'unexpected',
+    'TODO.md': 'tasks',
+  });
+  const found = await fileTypes.run(dir);
+  expect(found.map((item) => item.file).sort()).toEqual([
+    'skills/plan/run.ts',
+    'skills/unknown/SKILL.md',
+  ]);
+});

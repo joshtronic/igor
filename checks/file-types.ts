@@ -29,11 +29,19 @@ const scripts = [
 ];
 
 const markdown = [
+  'docs/test-first.md',
   'AGENTS.md',
   'README.md',
+  'TODO.md',
+  'docs/workflow.md',
   'src/briefs/build.md',
   'src/briefs/onboard.md',
   'src/briefs/review.md',
+  'docs/skills.md',
+  'skills/design/SKILL.md',
+  'skills/plan/SKILL.md',
+  'skills/review/SKILL.md',
+  'skills/tdd/SKILL.md',
 ];
 
 function typeOf(file: string): string | undefined {
@@ -43,6 +51,9 @@ function typeOf(file: string): string | undefined {
 }
 
 function problem(file: string): string | undefined {
+  if (file.startsWith('skills/') && !markdown.includes(file)) {
+    return 'only reviewed skill files are allowed';
+  }
   const type = typeOf(file);
   if (scripts.includes(file)) {
     return undefined;
