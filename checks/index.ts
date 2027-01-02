@@ -14,6 +14,7 @@ import { noBareJsonParse } from './no-bare-json-parse.ts';
 import { noCasts } from './no-casts.ts';
 import { noClones } from './no-clones.ts';
 import { noComments } from './no-comments.ts';
+import { noExportAliases } from './no-export-aliases.ts';
 import { noFinally } from './no-finally.ts';
 import { noRawError } from './no-raw-error.ts';
 import { oneLetterNames } from './one-letter-names.ts';
@@ -27,6 +28,7 @@ import { topLevelBlankLines } from './top-level-blank-lines.ts';
 
 export const checks: Check[] = [
   noComments,
+  noExportAliases,
   depsAllowlist,
   fileTypes,
   importBoundaries,

@@ -272,3 +272,12 @@ test('array patterns reject consecutive skips', async () => {
     'examples.ts:9',
   ]);
 });
+
+test('exports keep their names across module boundaries', async () => {
+  expect(await lines('no-export-aliases')).toEqual([
+    'examples.ts:1',
+    'examples.ts:2',
+    'examples.ts:3',
+    'examples.ts:9',
+  ]);
+});

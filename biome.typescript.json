@@ -57,6 +57,7 @@
         "useExplicitReturnType": "error"
       },
       "complexity": {
+        "noUselessRename": "error",
         "noExcessiveLinesPerFunction": {
           "level": "error",
           "options": {
