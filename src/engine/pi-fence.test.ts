@@ -1,14 +1,18 @@
 import { expect, test } from 'bun:test';
 import {
   existsSync,
+  linkSync,
   mkdtempSync,
   readdirSync,
   realpathSync,
   rmSync,
+  symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startFence } from './pi-fence.ts';
+import { scratchDir } from './spawn.ts';
 
 const tool = process.platform === 'darwin' ? 'sandbox-exec' : 'bwrap';
 
@@ -147,4 +151,45 @@ test('a fence with other worktrees lets writes into them', async () => {
       toolName: 'write',
     }),
   ).toBeUndefined();
+});
+
+test('direct file tools reject links and protected paths', async () => {
+  using work = scratchDir();
+  using outside = scratchDir();
+  const root = realpathSync(work.path);
+  const fenced = await startFence([], root);
+  const file = join(outside.path, 'note');
+  writeFileSync(file, 'private');
+  symlinkSync(outside.path, join(root, 'linked'));
+  symlinkSync(file, join(root, 'alias'));
+  symlinkSync(join(outside.path, 'missing'), join(root, 'dangling'));
+  linkSync(file, join(root, 'hard'));
+  for (const name of [
+    'linked/note',
+    'linked/new',
+    'alias',
+    'dangling',
+    'hard',
+    '.git',
+    '.GIT/config',
+    'nested/.git/hooks/pre-commit',
+    'linked/../note',
+  ]) {
+    for (const toolName of [
+      'read',
+      'write',
+      'edit',
+    ]) {
+      expect(
+        fenced({
+          toolName,
+          input: {
+            path: `${root}/${name}`,
+          },
+        }),
+      ).toMatchObject({
+        block: true,
+      });
+    }
+  }
 });
