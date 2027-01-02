@@ -6,6 +6,7 @@
   "files": {
     "includes": [
       "src/**",
+      "benchmarks/**",
       "skills/**",
       "checks/**",
       "*.json",
