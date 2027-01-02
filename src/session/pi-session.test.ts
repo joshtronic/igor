@@ -74,7 +74,9 @@ test('the plan pi writes is settled when the session ends', async () => {
 test('a pi session past shaping may write the whole worktree', async () => {
   const setup = createSetup(
     [
+      'if [ -n "$IGOR_PLANS" ]; then',
       'printf "# Plan\\n" > "$IGOR_PLANS/reminders.md"',
+      'fi',
       'cp "$IGOR_PI_SETTINGS" seen.json',
     ].join('\n'),
   );
