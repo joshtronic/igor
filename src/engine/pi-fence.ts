@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { lstatSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fencedCommand, startProxy } from '../sandbox/index.ts';
@@ -8,8 +8,27 @@ type Event = Record<string, unknown>;
 export type Fenced = (event: Event) => unknown;
 
 function isInside(writable: string, path: string): boolean {
+  if (/^[@~]/.test(path) || path.split(sep).includes('..')) {
+    return false;
+  }
   const rel = relative(writable, resolve(process.cwd(), path));
-  return !(rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel));
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    return false;
+  }
+  let current = writable;
+  for (const part of rel.split(sep)) {
+    if (part.toLowerCase() === '.git') {
+      return false;
+    }
+    current = join(current, part);
+    const stat = lstatSync(current, {
+      throwIfNoEntry: false,
+    });
+    if (stat && !stat.isDirectory() && !(stat.isFile() && stat.nlink === 1)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export async function startFence(
