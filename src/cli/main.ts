@@ -57,7 +57,7 @@ process.on('unhandledRejection', fail);
 const [command, arg] = process.argv.slice(2);
 
 if (command === 'chat') {
-  process.exit(await chat(arg));
+  process.exit(await chat(...process.argv.slice(3)));
 }
 
 useGithubApp(readGithubApp(dirsOf(process.env, homedir()).config));
