@@ -16,6 +16,7 @@ export const keyHelp = [
   '⏎ open',
   'n new brainstorm',
   'a approve',
+  'm merge',
   'g go',
   'p push back',
   'r retry',
@@ -26,7 +27,7 @@ export const keyHelp = [
 ];
 
 const boardKeys =
-  'tab/⇧tab pane · j/k move · ⏎ open · n new · a approve · s stop';
+  'tab/⇧tab pane · j/k move · ⏎ open · n new · a approve · m merge · s stop';
 
 function flipKey(view: View): string {
   return boardOf(view.pane).includes('needs') ? 'f finished' : 'f board';

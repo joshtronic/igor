@@ -30,7 +30,8 @@ export type { Ctx, Env, Io };
 const workflow = changeWorkflow;
 
 const usageLine = [
-  'usage: igor [init | idea | after | inbox | show | approve | push | retry |',
+  'usage: igor [init | idea | after | inbox | show | approve | merge | push |',
+  'retry |',
   'shelve | resume | abandon | restore | go | watch | work | worker | bench |',
   'advise | doctor | model | setup | stats | upgrade | version]',
 ].join(' ');
@@ -55,7 +56,15 @@ async function idea(ctx: Ctx): Promise<number> {
 
 function approve(ctx: Ctx, id: number): string {
   const { step, with: actor } = itemState(ctx.store, workflow, id);
-  if (actor?.type !== 'operator') {
+  if (
+    [
+      'review',
+      'land',
+    ].includes(step)
+  ) {
+    refuse(`item #${id} is waiting for merge; run igor merge ${id}`);
+  }
+  if (actor?.type !== 'operator' || step !== 'approve') {
     refuse(`item #${id} at ${step} is not waiting on you`);
   }
   const moved = move(ctx.store, workflow, id, 'approve');
@@ -83,6 +92,20 @@ const commands: Record<string, Command> = {
   go: onItem('go <id>', 'none', (c, id) => {
     const { step } = start(c.store, workflow, id);
     return `#${id} started; now at ${step}`;
+  }),
+  merge: onItem('merge <id>', 'none', (c, id) => {
+    const { step, with: actor } = itemState(c.store, workflow, id);
+    if (
+      actor?.type !== 'operator'
+      || ![
+        'review',
+        'land',
+      ].includes(step)
+    ) {
+      refuse(`item #${id} at ${step} is not waiting to merge`);
+    }
+    const moved = move(c.store, workflow, id, 'approve');
+    return `#${id} approved for merge; now at ${moved.step}`;
   }),
   push: onItem('push <id> <note>', 'stdin', (c, id, note) => {
     pushBack(c.store, workflow, id, note);

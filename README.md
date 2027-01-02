@@ -70,8 +70,9 @@ one PR per repo, together.
 
 - `igor`: the board, in tmux, with the worker.
 - `igor idea <text>`: add an item.
-- `igor go <id>`: start it. `igor approve <id>`: pass the step
-  waiting on you, such as the merge.
+- `igor go <id>`: start it. `igor approve <id>`: approve a spec.
+- `igor merge <id>`: authorize the worker to merge a reviewed PR.
+  In the board, use `a` for specs and `m` for merge authorization.
 - `igor push <id> <note>`: send it back.
 - `igor inbox`: what waits on you.
 - `igor show <id>`, `igor watch <id>`: print or follow an item.

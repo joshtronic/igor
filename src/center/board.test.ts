@@ -168,8 +168,10 @@ test('the strip carries the week and the footer the main keys', () => {
     'this week: shipped 1 · pushbacks 0 · retried 0 · stuck 1',
   );
   expect(lines.at(-1)).toStartWith(
-    ' tab/⇧tab pane · j/k move · ⏎ open · n new · a approve · s stop · f',
+    ' tab/⇧tab pane · j/k move · ⏎ open · n new · a approve',
   );
+  expect(lines.at(-1)).toContain('· m merge ·');
+  expect(lines.at(-1)).toContain('· s stop · f');
 });
 
 test('the footer says whether the worker is up', () => {

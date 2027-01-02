@@ -7,7 +7,7 @@ import { boardOf, inPane, listed, otherBoard, selected } from './view.ts';
 export type Action =
   | {
       itemId: number;
-      kind: 'approve' | 'go' | 'open' | 'restore' | 'resume';
+      kind: 'approve' | 'go' | 'merge' | 'open' | 'restore' | 'resume';
     }
   | {
       itemId: number;
@@ -60,21 +60,31 @@ export function splitKeys(chunk: string): string[] {
 function decide(view: View, card: Card, key: string): Result {
   const isWaiting = card.status === 'waiting';
   const isGo = key === 'g';
+  const isMerge = key === 'm';
+  const kind = isGo ? 'go' : isMerge ? 'merge' : 'approve';
   const isOk = isGo
     ? card.status === 'ready' || (isWaiting && card.step === 'approve')
-    : isWaiting;
+    : isMerge
+      ? isWaiting
+        && [
+          'review',
+          'land',
+        ].includes(card.step)
+      : isWaiting && card.step === 'approve';
   return isOk
     ? {
         view,
         action: {
+          kind,
           itemId: card.id,
-          kind: isGo ? 'go' : 'approve',
         },
       }
     : {
         view: {
           ...view,
-          message: `#${card.id} isn't waiting ${isGo ? 'to start' : 'on you'}`,
+          message: `#${card.id} isn't waiting ${
+            isGo ? 'to start' : isMerge ? 'to merge' : 'for approval'
+          }`,
         },
       };
 }
@@ -101,7 +111,7 @@ function onItem(view: View, key: string): Result {
   if (key === 's') {
     return stop(view, card);
   }
-  if (/^[ag]$/.test(key)) {
+  if (/^[agm]$/.test(key)) {
     return decide(view, card, key);
   }
   const label = key === 'p' ? 'push back' : 'retry';
@@ -227,6 +237,7 @@ export function onKey(current: View, key: string): Result {
     '\r',
     'a',
     'g',
+    'm',
     'p',
     'r',
     's',
