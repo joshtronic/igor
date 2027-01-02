@@ -172,3 +172,36 @@ test('the table gives each engine its pass count, tokens and time', () => {
     '| pi github-copilot/gpt-5 | 1 of 1 | 1,000 | 0.5 |',
   ]);
 });
+
+test('install alone cannot earn a pass', async () => {
+  const score = await scored('41\n', {
+    gates: [
+      {
+        cmd: [
+          'true',
+        ],
+        name: 'install',
+      },
+    ],
+  });
+  expect(score.passed).toBe(false);
+});
+
+test('an engine exception leaves no benchmark worktree', async () => {
+  const { repo, task } = answerTask();
+  const deps = {
+    repo,
+    allowHosts: [],
+    brief: 'Build.',
+    engine: fakeEngine({
+      build: () => {
+        throw new IgorError('bench', 'engine stopped');
+      },
+    }),
+    gates: [],
+    label: 'fake',
+    logDir: mkdtempSync(join(tmpdir(), 'igor-logs-')),
+  };
+  await expect(runTask(deps, task)).rejects.toThrow('engine stopped');
+  expect(git(repo, 'worktree', 'list').split('\n')).toHaveLength(1);
+});
