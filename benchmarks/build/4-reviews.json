@@ -1,0 +1,15 @@
+{
+  "name": "reviews",
+  "spec": [
+    "decision(events, head) receives chronological entries with sha",
+    "and state. Return the latest APPROVED or CHANGES_REQUESTED for",
+    "the exact head. A DISMISSED event clears the decision for its",
+    "own sha. Comments and unknown states have no effect. Return",
+    "null when undecided."
+  ],
+  "start": [
+    "export function decision(events, head) {",
+    "  return events.at(-1)?.state ?? null;",
+    "}"
+  ]
+}

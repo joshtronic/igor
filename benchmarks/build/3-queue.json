@@ -1,0 +1,15 @@
+{
+  "name": "queue",
+  "spec": [
+    "next(jobs) returns the id of the highest priority job whose",
+    "blocked flag is false. Larger numbers win. Break ties by",
+    "earliest position. Return null when none qualify. Never",
+    "reorder or mutate input."
+  ],
+  "start": [
+    "export function next(jobs) {",
+    "  return jobs.sort((a, b) => b.priority - a.priority)[0]?.id",
+    "?? null;",
+    "}"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "access",
+  "spec": [
+    "isAllowed(grants, workspace, role) must find both exact strings",
+    "on a single active grant. Only the boolean true counts as",
+    "active. Preserve input order and never mutate grants."
+  ],
+  "start": [
+    "export function isAllowed(grants, workspace, role) {",
+    "  return grants.some(g => g.workspace === workspace) &&",
+    "grants.some(g => g.role === role);",
+    "}"
+  ]
+}
