@@ -1,9 +1,8 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openRouterProblem, piModelsConfig } from '../advise/index.ts';
 import type { PiSettings } from '../engine/index.ts';
-import { extensionPath, settingsEnv } from '../engine/index.ts';
+import { extensionPath, scratchDir, settingsEnv } from '../engine/index.ts';
 import { IgorError } from '../errors/index.ts';
 import { readModels } from '../machine/index.ts';
 
@@ -62,21 +61,54 @@ export function piSessionSettings(writable: string): PiSettings {
   };
 }
 
-export function piSessionEnv(
-  worktree: string,
-  plans: string | undefined,
-): Record<string, string | undefined> {
-  const writable = plans ?? worktree;
+type Terminal = {
+  configDir?: string;
+  piBin?: string;
+};
+
+export async function interactivePi(
+  deps: Terminal,
+  cwd: string,
+  args: string[],
+  env: Record<string, string | undefined>,
+): Promise<number> {
+  const child = Bun.spawn(
+    [
+      deps.piBin ?? 'pi',
+      ...sessionModel(deps.configDir, deps.piBin),
+      ...args,
+    ],
+    {
+      cwd,
+      env,
+      stdio: [
+        'inherit',
+        'inherit',
+        'inherit',
+      ],
+    },
+  );
+  return await child.exited;
+}
+
+export async function runSession(
+  deps: Terminal,
+  cwd: string,
+  at: Opening,
+  rules = '',
+): Promise<number> {
+  const writable = at.plans ?? cwd;
   mkdirSync(writable, {
     recursive: true,
   });
-  const file = join(mkdtempSync(join(tmpdir(), 'igor-session-')), 'pi.json');
+  using scratch = scratchDir();
+  const file = join(scratch.path, 'pi.json');
   writeFileSync(file, JSON.stringify(piSessionSettings(writable)));
-  return {
+  return await interactivePi(deps, cwd, piSessionArgs(at, rules), {
     ...process.env,
-    [plansEnv]: plans,
+    [plansEnv]: at.plans,
     [settingsEnv]: file,
-  };
+  });
 }
 
 export function sessionModel(

@@ -6,13 +6,7 @@ import { IgorError } from '../errors/index.ts';
 import type { Gates } from '../project/index.ts';
 import { parseGates, verifiedLines, verifyGates } from '../project/index.ts';
 import type { Opening } from '../session/index.ts';
-import {
-  piSessionArgs,
-  piSessionEnv,
-  planFiles,
-  plansDir,
-  sessionModel,
-} from '../session/index.ts';
+import { planFiles, plansDir, runSession } from '../session/index.ts';
 
 export type OnboardDeps = {
   ask: (question: string) => Promise<string | undefined>;
@@ -85,30 +79,13 @@ function settle(deps: OnboardDeps, repo: string, plans: string): Settled {
       };
 }
 
-function argvOf(deps: OnboardDeps, at: Opening): string[] {
-  return [
-    deps.piBin ?? 'pi',
-    ...sessionModel(deps.configDir, deps.piBin),
-    ...piSessionArgs(at),
-  ];
-}
-
 async function round(
   deps: OnboardDeps,
   repo: string,
   at: Planning,
 ): Promise<Settled> {
   const { plans } = at;
-  const session = Bun.spawn(argvOf(deps, at), {
-    cwd: repo,
-    env: piSessionEnv(repo, plans),
-    stdio: [
-      'inherit',
-      'inherit',
-      'inherit',
-    ],
-  });
-  await session.exited;
+  await runSession(deps, repo, at);
   return settle(deps, repo, plans);
 }
 
