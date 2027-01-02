@@ -56,6 +56,11 @@ delay when available. Without a reliable time it retries after 15 minutes.
 Keep the worker running for automatic recovery. A one-shot invocation
 does not stay alive to retry.
 
+In an open ticket or onboarding session Igor waits for Pi to exhaust
+its own retries, then schedules a continuation on a usage limit. Send a
+new message, change models or close the session to cancel the timer.
+Interactive recovery requires Pi with the `agent_settled` event.
+
 ## Projects
 
 ```sh

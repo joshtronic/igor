@@ -2,7 +2,7 @@ import { isRecord } from '../json/index.ts';
 import type { Outcome, RunResult } from './index.ts';
 import type { Note } from './stream.ts';
 import { streamEvents } from './stream.ts';
-import { resetAt } from './usage.ts';
+import { isUsageLimit, resetAt } from './usage.ts';
 
 type Parsed = Omit<RunResult, 'log'>;
 
@@ -56,7 +56,7 @@ function errorOf(all: Event[]): string | undefined {
 }
 
 function errorOutcome(message: string): Outcome {
-  if (/^429\b|rate limit|usage limit|quota/i.test(message)) {
+  if (isUsageLimit(message)) {
     return 'usage_limit';
   }
   return /^5\d\d\b|overloaded|unavailable/i.test(message)

@@ -40,6 +40,8 @@ export function piSessionArgs(opening: Opening, rules = ''): string[] {
     opening.name,
     '-e',
     extensionPath,
+    '-e',
+    join(import.meta.dir, '../engine/pi-retry.ts'),
     ...(prompt === ''
       ? []
       : [
