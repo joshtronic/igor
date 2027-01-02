@@ -261,3 +261,14 @@ test('the report passes when nothing is found', () => {
     }).code,
   ).toBe(0);
 });
+
+test('array patterns reject consecutive skips', async () => {
+  expect(await lines('no-unreadable-array-destructuring')).toEqual([
+    'examples.ts:2',
+    'examples.ts:3',
+    'examples.ts:5',
+    'examples.ts:6',
+    'examples.ts:7',
+    'examples.ts:9',
+  ]);
+});
