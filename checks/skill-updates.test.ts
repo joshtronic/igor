@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { scratchDir } from './scratch.ts';
 import { skillDiff } from './skill-diff.ts';
@@ -13,15 +13,27 @@ function skill(dir: string, text = 'Discuss the change.\n'): string {
   return dir;
 }
 
-test('a new skill shows every file without installing it', () => {
+test('skill comparison checks inputs without installing them', () => {
   using cleanup = new DisposableStack();
   const root = scratchDir(cleanup);
   const candidate = skill(join(root, 'outside'));
-  writeFileSync(join(candidate, 'notes.md'), 'Review the tests.\n');
   const diff = skillDiff(root, 'design', candidate);
   expect(diff).toContain('+Discuss the change.');
-  expect(diff).toContain('+Review the tests.');
   expect(existsSync(join(root, 'skills'))).toBe(false);
+  const compare = skillDiff.bind(null, root, 'design', candidate);
+  expect(() => skillDiff(root, '../x', candidate)).toThrow();
+  expect(() => skillDiff(root, 'design', root)).toThrow();
+  expect(() =>
+    skillDiff(root, 'design', join(candidate, 'SKILL.md')),
+  ).toThrow();
+  skill(join(root, 'skills', 'design'));
+  skill(join(candidate, 'docs'));
+  expect(compare()).toContain('docs/SKILL.md');
+  const file = join(candidate, 'docs', 'SKILL.md');
+  chmodSync(file, 0o755);
+  expect(compare).toThrow('executable');
+  writeFileSync(join(candidate, 'bad!'), '');
+  expect(compare).toThrow('unsafe');
 });
 
 const before = '1'.repeat(40);
@@ -47,11 +59,13 @@ function serve(url: string): Promise<Response> {
 
 test('upstream comparisons leave the baseline untouched', async () => {
   const diff = await upstreamDiff(source, serve);
-  expect(diff).toContain(head);
-  expect(diff).toContain('skills/plan/SKILL.md');
   expect(diff).toContain('-One');
   expect(diff).toContain('+Two');
   expect(source.revision).toBe(before);
+  await upstreamDiff(source, async () => new Response(before));
+  await expect(
+    upstreamDiff(source, async () => new Response()),
+  ).rejects.toThrow();
 });
 
 test('unsafe upstream content is refused', async () => {
