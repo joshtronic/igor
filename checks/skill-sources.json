@@ -1,0 +1,23 @@
+[
+  {
+    "branch": "main",
+    "files": [
+      "skills/brainstorming/SKILL.md",
+      "skills/writing-plans/SKILL.md",
+      "skills/test-driven-development/SKILL.md",
+      "skills/verification-before-completion/SKILL.md"
+    ],
+    "repo": "obra/superpowers",
+    "revision": "522986dabe61efd8bee711a6ffe30df679cf6195"
+  },
+  {
+    "branch": "main",
+    "files": [
+      "skill/SKILL.src.md",
+      "skill/reference/critique.md",
+      "skill/reference/craft-floor.md"
+    ],
+    "repo": "pbakaus/impeccable",
+    "revision": "a4c486206b5f17c7aab885bc314046352c62877a"
+  }
+]
