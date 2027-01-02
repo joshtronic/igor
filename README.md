@@ -11,9 +11,15 @@ From a source checkout use `bun src/cli/main.ts chat`. No project
 registration, GitHub account, tmux session or background service is needed.
 Igor uses the session model when configured and otherwise lets Pi choose.
 
-This first version starts a fresh discussion with the bundled planning
-skill. Model tools and automatic project instructions are disabled.
-Supply the context you want to discuss. Pi does not save the session.
+Chat resumes the latest discussion for this Git checkout, or the current
+directory outside Git. Use `igor chat --new` to start fresh or
+`igor chat --temporary` to avoid reading or saving history. Transcripts
+live under Igor's state directory in `chat/`, separated by configured
+session model. If you use Pi defaults, start fresh when changing providers.
+
+Chat uses the bundled planning skill. Model tools and automatic
+project instructions are disabled.
+Supply the context you want to discuss.
 Bare `igor` still opens the dashboard.
 
 ## Prerequisites

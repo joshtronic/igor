@@ -1,11 +1,46 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { settingsEnv } from '../engine/index.ts';
-import { configDirOf } from '../machine/index.ts';
+import { gitOutput } from '../git/index.ts';
+import { configDirOf, readModels } from '../machine/index.ts';
 import { interactivePi, plansEnv } from '../session/index.ts';
+import { stateDir } from './app.ts';
 
-export async function chat(arg?: string): Promise<number> {
-  if (arg !== undefined) {
-    console.error('usage: igor chat');
+function history(cwd: string, mode?: string): string[] {
+  if (mode === '--temporary') {
+    return [
+      '--no-session',
+    ];
+  }
+  const stat = statSync(cwd);
+  const id = createHash('sha256')
+    .update(`${stat.dev}:${stat.ino}:${cwd}`)
+    .update('\0')
+    .update(readModels(configDirOf()).session ?? '')
+    .digest('hex');
+  const dir = join(stateDir(), 'chat', id);
+  mkdirSync(dir, {
+    mode: 0o700,
+    recursive: true,
+  });
+  const flags = [
+    '--session-dir',
+    dir,
+  ];
+  if (!mode) {
+    flags.push('--continue');
+  }
+  return flags;
+}
+
+export async function chat(...args: string[]): Promise<number> {
+  const [mode] = args;
+  if (
+    args.length > 1
+    || (mode !== undefined && mode !== '--new' && mode !== '--temporary')
+  ) {
+    console.error('usage: igor chat [--new | --temporary]');
     return 2;
   }
   const piBin = Bun.which(process.env.IGOR_PI_BIN ?? 'pi');
@@ -15,15 +50,21 @@ export async function chat(arg?: string): Promise<number> {
     );
     return 1;
   }
+  const here = process.cwd();
+  const root = gitOutput(here, [
+    'rev-parse',
+    '--show-toplevel',
+  ])?.replace(/\n$/, '');
+  const cwd = realpathSync(root || here);
   return await interactivePi(
     {
       piBin,
       configDir: configDirOf(),
     },
-    process.cwd(),
+    cwd,
     [
       '--no-tools',
-      '--no-session',
+      ...history(cwd, mode),
       '--no-approve',
       '--no-extensions',
       '--no-mcp',

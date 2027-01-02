@@ -61,8 +61,24 @@ test('chat runs in place without project or server setup', () => {
   expect(args).toContain('--no-mcp');
   expect(args.at(-1)).toEndWith('/skills/plan/SKILL.md');
   expect(readdirSync(cwd)).toEqual([]);
-  expect(existsSync(join(home, '.local/state/igor'))).toBe(false);
+  expect(args).toContain('--continue');
+  checkHistory(home, cwd, args);
 });
+
+function checkHistory(home: string, cwd: string, args: string[]): void {
+  const dir = args[args.indexOf('--session-dir') + 1] ?? '';
+  expect(existsSync(dir)).toBe(true);
+  expect(dir).toContain('/.local/state/igor/chat/');
+  const fresh = launch(home, cwd, '--new');
+  expect(fresh.stdout?.toString()).toContain(dir);
+  expect(fresh.stdout?.toString()).not.toContain('--continue');
+  writeModel(join(home, '.config/igor'), 'session', 'other/model');
+  expect(launch(home, cwd).stdout?.toString()).not.toContain(dir);
+  const temporary = launch(home, cwd, '--temporary');
+  expect(temporary.stdout?.toString()).toContain('--no-session');
+  expect(temporary.stdout?.toString()).not.toContain(dir);
+  expect(launch(home, cwd, '--new', 'extra').exitCode).toBe(2);
+}
 
 test('chat rejects extra Pi flags and explains a missing binary', () => {
   using scratch = scratchDir();
@@ -71,4 +87,28 @@ test('chat rejects extra Pi flags and explains a missing binary', () => {
   const ran = launch(home, home);
   expect(ran.exitCode).toBe(1);
   expect(ran.stderr?.toString()).toContain('pi-coding-agent');
+});
+
+test('nested chat uses the checkout while other folders stay separate', () => {
+  using scratch = scratchDir();
+  const home = scratch.path;
+  const repo = join(home, 'repo');
+  const sub = join(repo, 'nested');
+  mkdirSync(sub, {
+    recursive: true,
+  });
+  Bun.spawnSync([
+    'git',
+    'init',
+    repo,
+  ]);
+  writeFileSync(join(home, 'pi'), '#!/bin/sh\npwd -P\necho "$@"', {
+    mode: 0o755,
+  });
+  const root = launch(home, repo).stdout?.toString();
+  expect(root).toContain('--session-dir');
+  expect(launch(home, sub).stdout?.toString()).toBe(root);
+  expect(launch(home, home).stdout?.toString()).not.toContain(
+    root?.split('--session-dir ')[1]?.split(' ')[0] ?? '',
+  );
 });
