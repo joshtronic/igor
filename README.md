@@ -4,6 +4,18 @@
 >
 > — Igor, *Young Frankenstein* (1974)
 
+## Local discussion
+
+Run `igor chat` in any directory with Pi installed and authenticated.
+From a source checkout use `bun src/cli/main.ts chat`. No project
+registration, GitHub account, tmux session or background service is needed.
+Igor uses the session model when configured and otherwise lets Pi choose.
+
+This first version starts a fresh discussion with the bundled planning
+skill. Model tools and automatic project instructions are disabled.
+Supply the context you want to discuss. Pi does not save the session.
+Bare `igor` still opens the dashboard.
+
 ## Prerequisites
 
 - Linux or macOS with `curl`, `gh` (signed in), `git`, `tar`, `tmux`

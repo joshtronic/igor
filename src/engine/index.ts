@@ -57,6 +57,7 @@ export type Engine = {
 };
 
 export type { PiSettings } from './pi-extension.ts';
+export { scratchDir } from './spawn.ts';
 export {
   extensionPath,
   fakeEngine,

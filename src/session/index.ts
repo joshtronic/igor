@@ -9,7 +9,7 @@ import type { Store } from '../store/index.ts';
 import type { Workflow } from '../workflow/index.ts';
 import { isNeedingYou, needsYouPrompt } from './needs-you.ts';
 import type { Opening } from './pi-session.ts';
-import { piSessionArgs, piSessionEnv, sessionModel } from './pi-session.ts';
+import { runSession } from './pi-session.ts';
 import { planFiles, plansDir } from './plans.ts';
 
 export type SessionDeps = {
@@ -164,32 +164,17 @@ export async function openSession(
   const { path } = createWorktree(project.path, deps.stateDir, item, base);
   const branch = baseOf(deps.store, deps.workflow, item, cfg.defaultBranch);
   const at = opening(deps, item, `origin/${branch}`);
-  const session = Bun.spawn(
-    [
-      deps.piBin ?? 'pi',
-      ...sessionModel(deps.configDir, deps.piBin),
-      ...piSessionArgs(at, rules),
-    ],
-    {
-      cwd: path,
-      env: piSessionEnv(path, at.plans),
-      stdio: [
-        'inherit',
-        'inherit',
-        'inherit',
-      ],
-    },
-  );
-  await session.exited;
+  await runSession(deps, path, at, rules);
   return finish(deps, itemId);
 }
 
 export type { Opening } from './pi-session.ts';
 export {
+  interactivePi,
   piSessionArgs,
-  piSessionEnv,
   planBrief,
   plansEnv,
+  runSession,
   sessionModel,
 } from './pi-session.ts';
 export { planFiles, plansDir } from './plans.ts';

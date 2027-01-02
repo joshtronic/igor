@@ -65,6 +65,10 @@ function box(
     'console.log("igor ran: " + process.argv.slice(2).join(" "));\n'
       + 'console.error("PATH=" + process.env.PATH);\n',
   );
+  mkdirSync(join(source, 'skills', 'plan'), {
+    recursive: true,
+  });
+  writeFileSync(join(source, 'skills', 'plan', 'SKILL.md'), 'plan');
   writeFileSync(join(source, 'package.json'), '{}\n');
   writeFileSync(join(source, 'tsconfig.json'), '{}\n');
   const archive = join(root, 'igor.tar.gz');
@@ -138,6 +142,8 @@ test('install puts an igor command on the PATH that runs the release', () => {
   const kit = box();
   const ran = install(kit);
   expect(ran.out).toContain('Installed Igor v9.9.9');
+  const data = join(kit.home, '.local/share/igor/releases/v9.9.9');
+  expect(readFileSync(join(data, 'skills/plan/SKILL.md'), 'utf8')).toBe('plan');
   expect(igor(kit, 'inbox', 'now')).toBe('igor ran: inbox now\n');
 });
 
