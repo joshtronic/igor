@@ -1,0 +1,16 @@
+{
+  "name": "money",
+  "spec": [
+    "total(lines) takes nonnegative integer cents in each line and",
+    "a discount in basis points (0 to 10000). Compute the",
+    "discounted invoice in cents, rounding half up only after",
+    "adding all lines. Intermediate products and sums fit in safe",
+    "integers before division."
+  ],
+  "start": [
+    "export function total(lines) {",
+    "  return lines.reduce((sum, { cents, discount }) => sum +",
+    "Math.round(cents * (10_000 - discount) / 10_000), 0);",
+    "}"
+  ]
+}

@@ -87,6 +87,20 @@ your layout. The preset contains only formatting and lint rules.
 
 `igor help` lists the rest.
 
+## Build benchmarks
+
+Run `bun benchmarks/verify.ts` offline. Each starter must pass its baseline
+and fail acceptance. Each reference solution must pass both.
+
+`bun benchmarks/compare.ts provider/model-a provider/model-b` spends provider
+usage for every task and model. Authenticate Pi first. Live comparisons
+are disabled in CI. Use an isolated account for generated code. Temporary
+directories alone provide no sandbox. Keep provider logs private.
+
+The runner prints JSON lines with model, case, result, pass status,
+elapsed seconds and tokens when available. Record the Git revision when
+comparing runs. Public smoke tests cannot establish blind performance.
+
 ## Development
 
 Run `bun install --frozen-lockfile`, then `bun run check`. See the
