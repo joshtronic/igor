@@ -39,15 +39,17 @@ test('a pi machine brainstorms in pi with igor extension', async () => {
   expect(cwd).toBe(worktreeOf(setup));
   expect(args[0]).toBe('--session-id');
   expect(args[1]).toMatch(/^[0-9a-f-]{36}$/);
-  expect(args.slice(2, 8)).toEqual([
+  expect(args.slice(2, 10)).toEqual([
     '-n',
     `${setup.store.projects()[0]?.name} · #${setup.itemId} Reminders`,
     '-e',
     extensionPath,
+    '-e',
+    join(import.meta.dir, '../engine/pi-retry.ts'),
     '--append-system-prompt',
     planBrief(plansOf(setup)),
   ]);
-  expect(args[8]).toContain('Reminders');
+  expect(args[10]).toContain('Reminders');
   const seen = readFileSync(join(cwd ?? '', 'seen.json'), 'utf8');
   expect(parseJson(seen, 'seen')).toEqual(piSessionSettings(plansOf(setup)));
 });
