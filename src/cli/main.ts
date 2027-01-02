@@ -9,6 +9,7 @@ import { dirsOf, readGithubApp } from '../machine/index.ts';
 import { stopServer } from '../tmux/index.ts';
 import { attach, board, mend, session, sidebar, stateDir } from './app.ts';
 import { stopWorker } from './background.ts';
+import { chat } from './chat.ts';
 import { commandNames, runCommand } from './commands.ts';
 import type { Ask } from './ctx.ts';
 import { nextIdea, seedDemo } from './demo.ts';
@@ -54,6 +55,10 @@ process.on('uncaughtException', fail);
 process.on('unhandledRejection', fail);
 
 const [command, arg] = process.argv.slice(2);
+
+if (command === 'chat') {
+  process.exit(await chat(arg));
+}
 
 useGithubApp(readGithubApp(dirsOf(process.env, homedir()).config));
 
@@ -179,6 +184,7 @@ if (command === undefined) {
 console.error(
   `usage: igor [${[
     ...commandNames,
+    'chat',
     'demo',
   ].join(' | ')}]`,
 );

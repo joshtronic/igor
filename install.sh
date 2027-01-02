@@ -64,6 +64,9 @@ done
 rm -rf "$dir"
 mkdir -p "$dir" "$bin"
 cp -R "$tmp/src" "$tmp/package.json" "$tmp/tsconfig.json" "$dir/"
+if [ -d "$tmp/skills" ]; then
+  cp -R "$tmp/skills" "$dir/"
+fi
 cat >"$bin/igor" <<EOF
 #!/bin/sh
 exec "$bun_bin" "$dir/src/cli/main.ts" "\$@"
