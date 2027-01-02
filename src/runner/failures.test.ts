@@ -255,3 +255,23 @@ test('a later success clears the failure', async () => {
   await world.work();
   expect(itemState(world.store, workflow, world.itemId).bounced).toBeNull();
 });
+
+test('missing and stale reset times wait between attempts', async () => {
+  const world = createWorld();
+  await toBuild(world);
+  await world.work(fails('usage_limit'));
+  world.clock.now = new Date('2026-12-04T08:14:59Z');
+  expect(await world.work()).toBeNull();
+  world.clock.now = new Date('2026-12-04T08:15:01Z');
+  expect(
+    await world.work(
+      fails('usage_limit', {
+        retryAt: '2026-12-04T08:00:00Z',
+      }),
+    ),
+  ).not.toBeNull();
+  expect(await world.work()).toBeNull();
+  world.clock.now = new Date('2026-12-04T08:30:02Z');
+  await world.work();
+  expect(step(world)).toBe('gates');
+});

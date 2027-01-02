@@ -172,3 +172,44 @@ test('a line that is not JSON is noted and skipped', () => {
   );
   expect(notes[0]).toContain('stream line 1 is not JSON');
 });
+
+test('usage limits honor absolute provider reset times', () => {
+  for (const hint of [
+    'resets at 2099-01-02T12:30:00+01:00',
+    '{"resets_at":4071036600}',
+  ]) {
+    const ran = parsed([
+      assistantError(`429 Usage limit reached. ${hint}`),
+    ]);
+    expect(ran.retryAt).toBe('2099-01-02T11:30:00.000Z');
+  }
+});
+
+test('relative retries include seconds and reject bad hints', () => {
+  for (const hint of [
+    'Retry-After: 90',
+    'try again in 1m30s',
+    'resets in 90 seconds',
+    '{"retry_after":90}',
+  ]) {
+    const before = Date.now();
+    const ran = parsed([
+      assistantError(`429 ${hint}`),
+    ]);
+    const at = Date.parse(ran.retryAt ?? '');
+    expect(at).toBeGreaterThanOrEqual(before + 90_000);
+    expect(at).toBeLessThanOrEqual(Date.now() + 90_000);
+  }
+  for (const hint of [
+    'resets in 0m',
+    'resets in 9000000000000000d',
+    'resets at 2000-01-01T00:00:00Z',
+    'resets at 2099-01-01T12:30:00',
+  ]) {
+    expect(
+      parsed([
+        assistantError(`429 ${hint}`),
+      ]).retryAt,
+    ).toBeUndefined();
+  }
+});
