@@ -10,17 +10,15 @@ export function setGates(
   configDir?: string,
 ): void {
   const agents = join(repo, 'AGENTS.md');
-  writeFileSync(
-    agents,
-    [
-      '## Gates',
-      '',
-      '```gates',
-      ...lines,
-      '```',
-      '',
-    ].join('\n'),
-  );
+  const plan = [
+    '## Gates',
+    '',
+    '```gates',
+    ...lines,
+    '```',
+    '',
+  ].join('\n');
+  writeFileSync(agents, plan);
   const file = configFile(repo, configDir);
   if (!existsSync(file)) {
     return;
@@ -30,7 +28,7 @@ export function setGates(
     file,
     JSON.stringify({
       ...(isRecord(data) ? data : {}),
-      gates: parseGates(readFileSync(agents, 'utf8'), agents),
+      gates: parseGates(plan, 'test gates'),
     }),
   );
 }

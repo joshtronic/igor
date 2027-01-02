@@ -11,6 +11,14 @@ test('the build brief asks for tests that fail before the change', () => {
   );
 });
 
+test('onboarding does not use AGENTS.md as a source for gates', () => {
+  const expected = [
+    'Never use AGENTS.md',
+    'as a source for gates',
+  ].join(' ');
+  expect(briefs().onboard).toContain(expected);
+});
+
 test("the build brief keeps the agent out of the project's rules", () => {
   expect(briefs().build).toContain('Do not change AGENTS.md');
 });
